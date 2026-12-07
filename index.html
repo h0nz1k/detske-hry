@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dětské hry 🎮</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      min-height: 100vh;
+      background: linear-gradient(135deg, #FFE0F0 0%, #FFF8E8 50%, #E8F0FF 100%);
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      display: flex; flex-direction: column; align-items: center;
+      padding: 32px 16px 48px;
+      gap: 24px;
+    }
+    h1 {
+      font-size: clamp(28px, 7vw, 48px);
+      color: #C03070;
+      text-align: center;
+      line-height: 1.2;
+    }
+    .subtitle { font-size: 16px; color: #907060; }
+    .cards {
+      display: flex; flex-wrap: wrap; gap: 20px;
+      justify-content: center; width: 100%; max-width: 700px;
+    }
+    .card {
+      background: #fff;
+      border-radius: 24px;
+      padding: 28px 24px;
+      width: min(280px, 100%);
+      display: flex; flex-direction: column; align-items: center; gap: 12px;
+      box-shadow: 0 6px 24px rgba(200,80,120,0.12);
+      text-decoration: none;
+      transition: transform 0.15s, box-shadow 0.15s;
+    }
+    .card:hover, .card:focus { transform: translateY(-4px); box-shadow: 0 12px 32px rgba(200,80,120,0.2); }
+    .card.placeholder { opacity: 0.6; cursor: not-allowed; }
+    .card-icon { font-size: 72px; }
+    .card-title { font-size: 20px; font-weight: 800; color: #C03070; text-align: center; }
+    .card-desc  { font-size: 14px; color: #907060; text-align: center; }
+    .card-badge {
+      background: #FF8FB1; color: #fff;
+      border-radius: 20px; padding: 6px 18px;
+      font-size: 15px; font-weight: bold;
+      margin-top: 4px;
+    }
+    .card-badge-soon {
+      background: #E0D0C0; color: #806050;
+      border-radius: 20px; padding: 6px 18px;
+      font-size: 14px; font-weight: bold;
+      margin-top: 4px;
+    }
+  </style>
+</head>
+<body>
+  <h1>🎮 Dětské hry</h1>
+  <p class="subtitle">Zábava pro malé i velké!</p>
+
+  <div class="cards">
+    <!-- Hamster game -->
+    <a href="krecek/" class="card">
+      <span class="card-icon">🐹</span>
+      <span class="card-title">Chyť si svého křečka!</span>
+      <span class="card-desc">Chytej roztomilé křečíky a odnášej je domů. 30 úrovní, obchod, kostýmy!</span>
+      <span class="card-badge">▶ Hrát</span>
+    </a>
+
+    <!-- Placeholder -->
+    <div class="card placeholder">
+      <span class="card-icon">🎄</span>
+      <span class="card-title">Nakresli si vánoční strom</span>
+      <span class="card-desc">Vytvoř si svůj vlastní vánoční stromeček!</span>
+      <span class="card-badge-soon">Brzy…</span>
+    </div>
+  </div>
+</body>
+</html>

@@ -1,0 +1,31 @@
+// LocalStorage persistence for Chyť si svého křečka
+const KEY = 'krecek_v1';
+
+const DEFAULTS = () => ({
+  coins: 0,
+  levelStars: {},      // levelNum -> 1|2|3
+  unlockedLevel: 1,    // max unlocked level
+  owned: [],           // array of item ids owned
+  equipped: {},        // slot -> item id  { hat, glasses, scarf, bow, costume }
+});
+
+export function loadProgress() {
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      return { ...DEFAULTS(), ...parsed };
+    }
+  } catch (e) { /* ignore */ }
+  return DEFAULTS();
+}
+
+export function saveProgress(progress) {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(progress));
+  } catch (e) { /* ignore */ }
+}
+
+export function resetProgress() {
+  localStorage.removeItem(KEY);
+}

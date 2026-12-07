@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <title>Chyť si svého křečka! 🐹</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- ══ Game canvas (behind everything) ══ -->
+<canvas id="gameCanvas"></canvas>
+
+<!-- ══ HUD (shown during gameplay) ══ -->
+<div id="hud" class="hud hidden">
+  <div class="hud-left">
+    <span id="hud-level">Úroveň 1</span>
+  </div>
+  <div class="hud-center">
+    <span id="hud-hamsters">🐹 0/1</span>
+    <span id="hud-timer"></span>
+  </div>
+  <div class="hud-right">
+    <span id="hud-coins">🌻 0</span>
+    <button id="btn-pause" aria-label="Pauza">⏸</button>
+    <button id="btn-mute"  aria-label="Zvuk">🔊</button>
+  </div>
+</div>
+
+<!-- ══ Title screen ══ -->
+<div id="screen-title" class="screen active">
+  <div class="title-logo">
+    Chyť si svého
+    <span class="sub">křečka! 🐹</span>
+  </div>
+  <div class="title-hamster-row">🐹🐹🐹</div>
+  <div class="title-buttons">
+    <button id="btn-play" class="btn btn-primary">▶ Hrát!</button>
+    <button id="btn-levels" class="btn btn-secondary">🗺️ Úrovně</button>
+    <button id="btn-shop-title" class="btn btn-secondary">🛍️ Obchod</button>
+  </div>
+</div>
+
+<!-- ══ Level select ══ -->
+<div id="screen-levels" class="screen">
+  <h2>🗺️ Úrovně</h2>
+  <div id="level-grid"></div>
+  <button id="btn-back-levels" class="btn btn-secondary" style="margin-top:16px">← Zpět</button>
+</div>
+
+<!-- ══ Shop ══ -->
+<div id="screen-shop" class="screen">
+  <!-- dynamically built by shop.js -->
+  <canvas id="shop-preview-canvas"></canvas>
+</div>
+
+<!-- ══ Level complete popup ══ -->
+<div id="screen-complete" class="screen">
+  <div class="complete-popup">
+    <h2>🎉 Hotovo!</h2>
+    <div id="complete-stars">★★★</div>
+    <div id="complete-coins">+20 🌻</div>
+    <div class="complete-buttons">
+      <button id="btn-next-level" class="btn btn-primary">Další úroveň →</button>
+      <button id="btn-retry"      class="btn btn-secondary">↺ Zkusit znovu</button>
+      <button id="btn-to-levels"  class="btn btn-secondary">🗺️ Úrovně</button>
+    </div>
+  </div>
+</div>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
