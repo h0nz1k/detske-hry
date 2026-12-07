@@ -1,9 +1,8 @@
-// Shop screen — HTML-based, draws preview hamster on a small canvas
-import { SHOP_ITEMS, getItemById } from './items.js';
-import { Hamster, VARIANTS } from './hamster.js';
-import { saveProgress } from './storage.js';
-
-const HUD_H = 60;
+// Shop screen — HTML-based, with a big preview hamster drawn on a canvas
+import { SHOP_ITEMS, SLOTS, SLOT_LABELS, outfitFrom } from './items.js';
+import { drawHamster, VARIANTS } from './hamster.js';
+import { saveProgress, resetProgress } from './storage.js';
+import { icon } from './icons.js';
 
 export class Shop {
   constructor(el, previewCanvas, progress, onClose) {
@@ -11,21 +10,20 @@ export class Shop {
     this.previewCanvas = previewCanvas;
     this.progress = progress;
     this.onClose = onClose;
-    this.selectedId = null;
-    this._previewHamster = new Hamster(0, 0, 0, 200, 200, 1, VARIANTS[0], 'Ukázkáč');
-    this._previewHamster.hudH = 0;
     this._animRaf = null;
+    this._list = null;
+    this._onResize = () => this._updateCue();
   }
 
   open() {
     this._build();
-    this.el.classList.add('active');
     this._startPreviewLoop();
+    window.addEventListener('resize', this._onResize);
   }
 
   close() {
-    this.el.classList.remove('active');
     this._stopPreviewLoop();
+    window.removeEventListener('resize', this._onResize);
   }
 
   _build() {
@@ -33,92 +31,155 @@ export class Shop {
 
     // Header
     const hdr = document.createElement('div');
-    hdr.className = 'shop-header';
-    hdr.innerHTML = `<h2>🛍️ Obchod</h2><span id="shop-coins">🌻 ${this.progress.coins}</span>`;
+    hdr.className = 'screen-header shop-header';
+    hdr.innerHTML =
+      `<button class="icon-btn" id="btn-shop-back" aria-label="Zpět">${icon('back', 26)}</button>` +
+      `<h2>${icon('bag', 26)}Obchod</h2>` +
+      `<span class="pill" title="Semínka">${icon('coin', 22)}<b id="shop-coins">${this.progress.coins}</b></span>`;
+    hdr.querySelector('#btn-shop-back').addEventListener('click', () => { saveProgress(this.progress); this.onClose(); });
     this.el.appendChild(hdr);
 
-    // Preview pane
+    const body = document.createElement('div');
+    body.className = 'shop-body';
+
+    // Preview pane (side panel on wide screens, top panel in portrait)
     const preview = document.createElement('div');
     preview.className = 'shop-preview';
     preview.appendChild(this.previewCanvas);
-    this.el.appendChild(preview);
+    const cap = document.createElement('div');
+    cap.className = 'shop-preview-caption';
+    cap.textContent = 'Tvůj křeček';
+    preview.appendChild(cap);
+    body.appendChild(preview);
 
-    // Items grid
-    const grid = document.createElement('div');
-    grid.className = 'shop-grid';
+    // Scrollable list
+    const wrap = document.createElement('div');
+    wrap.className = 'shop-list-wrap';
+    const list = this._list = document.createElement('div');
+    list.className = 'shop-list';
+    list.addEventListener('scroll', () => this._updateCue(), { passive: true });
+    wrap.appendChild(list);
+    const cue = this._cue = document.createElement('button');
+    cue.className = 'shop-scroll-cue';
+    cue.setAttribute('aria-label', 'Posunout dolů');
+    cue.innerHTML = icon('down', 24);
+    cue.addEventListener('click', () => list.scrollBy({ top: list.clientHeight * 0.7, behavior: 'smooth' }));
+    wrap.appendChild(cue);
+    body.appendChild(wrap);
+    this.el.appendChild(body);
 
-    const slots = ['bow', 'hat', 'glasses', 'scarf', 'costume'];
-    const slotLabel = { bow:'Mašličky', hat:'Čepice', glasses:'Brýle', scarf:'Šály', costume:'Kostýmy' };
+    this._renderList();
+  }
 
-    for (const slot of slots) {
+  _renderList() {
+    const list = this._list;
+    const scroll = list.scrollTop;
+    list.innerHTML = '';
+    const p = this.progress;
+
+    for (const slot of SLOTS) {
       const items = SHOP_ITEMS.filter(i => i.slot === slot);
       if (!items.length) continue;
-      const sec = document.createElement('div'); sec.className='shop-section';
-      sec.innerHTML = `<div class="shop-slot-label">${slotLabel[slot]}</div>`;
+      const label = document.createElement('h3');
+      label.className = 'shop-slot-label';
+      label.textContent = SLOT_LABELS[slot];
+      list.appendChild(label);
+
+      const sec = document.createElement('div');
+      sec.className = 'shop-section';
       for (const item of items) {
+        const owned = p.owned.includes(item.id);
+        const equipped = p.equipped[slot] === item.id;
+        const poor = !owned && p.coins < item.price;
+
         const btn = document.createElement('button');
-        btn.className = 'shop-item' +
-          (this.progress.owned.includes(item.id) ? ' owned' : '') +
-          (this.progress.equipped[slot] === item.id ? ' equipped' : '');
+        btn.className = 'shop-item' + (owned ? ' owned' : '') + (equipped ? ' equipped' : '') + (poor ? ' too-expensive' : '');
         btn.dataset.id = item.id;
-        const price = this.progress.owned.includes(item.id) ? '' : `<div class="item-price">🌻${item.price}</div>`;
-        const badge = this.progress.equipped[slot] === item.id ? '<div class="item-badge">✓</div>' : '';
-        btn.innerHTML = `<span class="item-emoji">${item.emoji}</span><div class="item-name">${item.name}</div>${price}${badge}`;
-        if (!this.progress.owned.includes(item.id) && this.progress.coins < item.price) {
-          btn.disabled = true; btn.classList.add('too-expensive');
+
+        let status, action;
+        if (equipped) {
+          status = `<span class="badge badge-on">${icon('check', 16)}Nasazeno</span>`;
+          action = '<span class="item-action ghost">Sundat</span>';
+        } else if (owned) {
+          status = '<span class="item-owned">Koupeno</span>';
+          action = '<span class="item-action">Nasadit</span>';
+        } else if (poor) {
+          status = `<span class="item-price">${icon('coin', 20)}${item.price}</span>`;
+          action = `<span class="item-action none">Chybí ${item.price - p.coins}</span>`;
+        } else {
+          status = `<span class="item-price">${icon('coin', 20)}${item.price}</span>`;
+          action = '<span class="item-action buy">Koupit</span>';
         }
-        btn.addEventListener('click', () => this._onItemClick(item, btn));
+        btn.innerHTML = `<canvas class="item-thumb"></canvas><span class="item-name">${item.name}</span>${status}${action}`;
+        if (poor) btn.disabled = true;
+        btn.addEventListener('click', () => this._onItemClick(item));
         sec.appendChild(btn);
+        this._drawThumb(btn.querySelector('canvas'), item);
       }
-      grid.appendChild(sec);
+      list.appendChild(sec);
     }
-    this.el.appendChild(grid);
 
-    // Reset / Close buttons
-    const footer = document.createElement('div'); footer.className='shop-footer';
-    const closeBtn = document.createElement('button'); closeBtn.className='btn btn-primary'; closeBtn.textContent='← Zpět';
-    closeBtn.addEventListener('click', () => { saveProgress(this.progress); this.onClose(); });
-    const resetBtn = document.createElement('button'); resetBtn.className='btn btn-warn'; resetBtn.textContent='Začít znovu';
+    // Reset
+    const footer = document.createElement('div');
+    footer.className = 'shop-footer';
+    const resetBtn = document.createElement('button');
+    resetBtn.className = 'btn btn-warn';
+    resetBtn.textContent = 'Začít celou hru znovu';
     resetBtn.addEventListener('click', () => {
-      if (confirm('Opravdu chceš začít znovu? Přijdeš o vše!')) {
-        import('./storage.js').then(({ resetProgress }) => { resetProgress(); location.reload(); });
-      }
+      if (confirm('Opravdu chceš začít znovu? Přijdeš o všechno!')) { resetProgress(); location.reload(); }
     });
-    footer.appendChild(closeBtn); footer.appendChild(resetBtn);
-    this.el.appendChild(footer);
+    footer.appendChild(resetBtn);
+    list.appendChild(footer);
 
-    this._resizePreview();
+    list.scrollTop = scroll;
+    const coins = this.el.querySelector('#shop-coins');
+    if (coins) coins.textContent = p.coins;
+    requestAnimationFrame(() => this._updateCue());
   }
 
-  _onItemClick(item, btn) {
-    if (!this.progress.owned.includes(item.id)) {
+  // Show the "more below" cue until the list is scrolled to its end
+  _updateCue() {
+    const l = this._list;
+    if (!l || !this._cue) return;
+    const more = l.scrollHeight - l.scrollTop - l.clientHeight > 12;
+    this._cue.parentElement.classList.toggle('has-more', more);
+  }
+
+  _onItemClick(item) {
+    const p = this.progress;
+    if (!p.owned.includes(item.id)) {
       // Buy
-      if (this.progress.coins < item.price) return;
-      this.progress.coins -= item.price;
-      this.progress.owned.push(item.id);
-    }
-    // Equip / unequip toggle
-    if (this.progress.equipped[item.slot] === item.id) {
-      delete this.progress.equipped[item.slot];
+      if (p.coins < item.price) return;
+      p.coins -= item.price;
+      p.owned.push(item.id);
+      p.equipped[item.slot] = item.id;
+    } else if (p.equipped[item.slot] === item.id) {
+      delete p.equipped[item.slot];
     } else {
-      this.progress.equipped[item.slot] = item.id;
+      p.equipped[item.slot] = item.id;
     }
-    saveProgress(this.progress);
-    this._build(); // Rebuild UI
+    saveProgress(p);
+    this._renderList();
   }
 
-  _resizePreview() {
-    const c = this.previewCanvas;
-    const size = Math.min(140, window.innerWidth * 0.3);
-    const dpr = window.devicePixelRatio || 1;
-    c.style.width = size + 'px'; c.style.height = size + 'px';
-    c.width = size * dpr; c.height = size * dpr;
+  // Small picture of a hamster wearing just this item
+  _drawThumb(c, item) {
+    const w = 104, h = 84, dpr = window.devicePixelRatio || 1;
+    c.style.width = w + 'px'; c.style.height = h + 'px';
+    c.width = w * dpr; c.height = h * dpr;
+    const ctx = c.getContext('2d');
+    ctx.scale(dpr, dpr);
+    const tall = item.slot === 'hat' || item.slot === 'costume';
+    const r = tall ? 25 : 30;
+    ctx.translate(w / 2 + (item.slot === 'costume' ? 5 : -1), tall ? h * 0.76 : h * 0.57);
+    drawHamster(ctx, VARIANTS[0], r, { outfit: { [item.slot]: item } });
   }
 
   _startPreviewLoop() {
-    const draw = () => {
-      this._drawPreview();
+    this._stopPreviewLoop();
+    const draw = (now) => {
       this._animRaf = requestAnimationFrame(draw);
+      this._drawPreview(now / 1000);
     };
     this._animRaf = requestAnimationFrame(draw);
   }
@@ -127,33 +188,40 @@ export class Shop {
     if (this._animRaf) { cancelAnimationFrame(this._animRaf); this._animRaf = null; }
   }
 
-  _drawPreview() {
+  _drawPreview(t) {
     const c = this.previewCanvas;
-    if (!c.isConnected) return;
+    const W = c.clientWidth, H = c.clientHeight;
+    if (!c.isConnected || !W || !H) return;
     const dpr = window.devicePixelRatio || 1;
-    const W = c.width / dpr, H = c.height / dpr;
+    if (c.width !== Math.round(W * dpr) || c.height !== Math.round(H * dpr)) {
+      c.width = Math.round(W * dpr); c.height = Math.round(H * dpr);
+    }
     const ctx = c.getContext('2d');
-    ctx.save(); ctx.scale(dpr, dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, W, H);
 
-    // Background circle
-    ctx.beginPath(); ctx.arc(W/2, H/2, W/2, 0, Math.PI*2);
-    ctx.fillStyle = '#FFF5EC'; ctx.fill();
+    // Hamster 3–4× the in-game size; leave head-room for tall hats and wings
+    const r = Math.min(W / 2.7, H / 2.75, 160);
+    const cx = W / 2, cy = H * 0.5 + r * 0.42;
 
-    // Animate preview hamster
-    const h = this._previewHamster;
-    h.x = W/2; h.y = H/2 + 10;
-    h.bouncePhase += 0.05;
-    h.footPhase += 0.04;
-    h.facingRight = true;
+    // Spotlight + little podium
+    const g = ctx.createRadialGradient(cx, cy - r * 0.2, r * 0.2, cx, cy - r * 0.2, r * 1.7);
+    g.addColorStop(0, 'rgba(255,255,255,0.95)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    ctx.beginPath(); ctx.ellipse(cx, cy + r * 0.72, r * 1.15, r * 0.16, 0, 0, Math.PI * 2);
+    ctx.fillStyle = '#F9C9D8'; ctx.fill();
+    ctx.beginPath(); ctx.ellipse(cx, cy + r * 0.70, r * 0.8, r * 0.09, 0, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(160,90,110,0.22)'; ctx.fill();
 
-    // Build outfit from progress
-    const outfit = {};
-    for (const [slot, id] of Object.entries(this.progress.equipped || {})) {
-      if (id) { const item = getItemById(id); if (item) outfit[slot] = item; }
-    }
-
-    h.draw(ctx, Object.keys(outfit).length ? outfit : null);
-    ctx.restore();
+    // Gentle idle bounce
+    const hop = Math.abs(Math.sin(t * 2.2)) * r * 0.04;
+    const sq = 1 + Math.sin(t * 4.4) * 0.012;
+    ctx.translate(cx, cy - hop + r * 0.68);
+    ctx.scale(1 / sq, sq);
+    ctx.translate(0, -r * 0.68);
+    drawHamster(ctx, VARIANTS[0], r, {
+      outfit: outfitFrom(this.progress.equipped),
+      blink: (t % 3.6) < 0.13,
+    });
   }
 }

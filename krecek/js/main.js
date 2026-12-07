@@ -1,28 +1,31 @@
 // Main entry — screen management, HUD, test hook
-import { loadProgress, saveProgress, resetProgress } from './storage.js';
+import { loadProgress, saveProgress } from './storage.js';
 import { getLevel, MAX_LEVELS } from './levels.js';
 import { Game } from './game.js';
 import { Shop } from './shop.js';
-import { isMuted, toggleMute, unlockAudio } from './audio.js';
-
-const HUD_H = 60;
+import { toggleMute, unlockAudio } from './audio.js';
+import { icon, hydrateIcons } from './icons.js';
+import { mountMascot } from './hamster.js';
 
 // ── DOM refs ──────────────────────────────────────────────────────────────────
-const canvas        = document.getElementById('gameCanvas');
-const hud           = document.getElementById('hud');
-const hudLevel      = document.getElementById('hud-level');
-const hudHamsters   = document.getElementById('hud-hamsters');
-const hudTimer      = document.getElementById('hud-timer');
-const hudCoins      = document.getElementById('hud-coins');
-const btnPause      = document.getElementById('btn-pause');
-const btnMute       = document.getElementById('btn-mute');
+const $ = (id) => document.getElementById(id);
+const canvas        = $('gameCanvas');
+const hud           = $('hud');
+const hudLevel      = $('hud-level');
+const hudHamsters   = $('hud-hamsters');
+const hudTimerWrap  = $('hud-timer-wrap');
+const hudTimer      = $('hud-timer');
+const hudCoins      = $('hud-coins');
+const btnPause      = $('btn-pause');
+const btnMute       = $('btn-mute');
 
-const scrTitle      = document.getElementById('screen-title');
-const scrLevels     = document.getElementById('screen-levels');
-const scrShop       = document.getElementById('screen-shop');
-const scrComplete   = document.getElementById('screen-complete');
+const scrTitle      = $('screen-title');
+const scrLevels     = $('screen-levels');
+const scrShop       = $('screen-shop');
+const scrPause      = $('screen-pause');
+const scrComplete   = $('screen-complete');
 
-const previewCanvas = document.getElementById('shop-preview-canvas');
+const previewCanvas = $('shop-preview-canvas');
 
 // ── State ─────────────────────────────────────────────────────────────────────
 let progress      = loadProgress();
@@ -31,33 +34,49 @@ let currentScreen = 'title';
 let currentLevel  = 1;
 let shop          = null;
 
+hydrateIcons();
+mountMascot($('title-mascot'));
+mountMascot($('complete-mascot'));
+
 // ── Utility ───────────────────────────────────────────────────────────────────
 function showScreen(name) {
-  for (const s of [scrTitle, scrLevels, scrShop, scrComplete]) s.classList.remove('active');
+  for (const s of [scrTitle, scrLevels, scrShop, scrPause, scrComplete]) s.classList.remove('active');
   hud.classList.add('hidden');
   canvas.classList.remove('game-active');
+  if (shop && name !== 'shop') shop.close();
 
   currentScreen = name;
-  if (name === 'title')    { scrTitle.classList.add('active'); }
+  if (name === 'title')    { scrTitle.classList.add('active'); $('title-coins').textContent = progress.coins; }
   if (name === 'levels')   { scrLevels.classList.add('active'); buildLevelSelect(); }
   if (name === 'shop')     { scrShop.classList.add('active'); openShop(); }
-  if (name === 'complete') { scrComplete.classList.add('active'); }
   if (name === 'game')     { hud.classList.remove('hidden'); canvas.classList.add('game-active'); }
+  // complete: popup over the finished level
+  if (name === 'complete') { scrComplete.classList.add('active'); hud.classList.remove('hidden'); canvas.classList.add('game-active'); }
+}
+
+function stopGame() {
+  if (currentGame) { currentGame.stop(); currentGame = null; }
 }
 
 // ── Title screen ──────────────────────────────────────────────────────────────
-document.getElementById('btn-play').addEventListener('click', () => {
+$('btn-play').addEventListener('click', () => {
   unlockAudio();
   startLevel(progress.unlockedLevel || 1);
 });
-document.getElementById('btn-levels').addEventListener('click', () => { unlockAudio(); showScreen('levels'); });
-document.getElementById('btn-shop-title').addEventListener('click', () => { unlockAudio(); showScreen('shop'); });
+$('btn-levels').addEventListener('click', () => { unlockAudio(); showScreen('levels'); });
+$('btn-shop-title').addEventListener('click', () => { unlockAudio(); showScreen('shop'); });
 
 // ── Level select ──────────────────────────────────────────────────────────────
-document.getElementById('btn-back-levels').addEventListener('click', () => showScreen('title'));
+$('btn-back-levels').addEventListener('click', () => showScreen('title'));
+
+function starsHtml(n, size) {
+  let out = '';
+  for (let i = 0; i < 3; i++) out += icon(i < n ? 'star' : 'starEmpty', size);
+  return out;
+}
 
 function buildLevelSelect() {
-  const grid = document.getElementById('level-grid');
+  const grid = $('level-grid');
   grid.innerHTML = '';
   for (let n = 1; n <= MAX_LEVELS; n++) {
     const btn = document.createElement('button');
@@ -66,10 +85,12 @@ function buildLevelSelect() {
     const locked = n > (progress.unlockedLevel || 1);
     if (locked) {
       btn.classList.add('locked');
-      btn.innerHTML = `<span class="lvl-num">${n}</span><span>🔒</span>`;
+      btn.innerHTML = `<span class="lvl-num">${n}</span><span class="lvl-lock">${icon('lock', 20)}</span>`;
       btn.disabled = true;
+      btn.setAttribute('aria-label', `Úroveň ${n}, zamčeno`);
     } else {
-      btn.innerHTML = `<span class="lvl-num">${n}</span><span class="lvl-stars">${'★'.repeat(stars)}${'☆'.repeat(3-stars)}</span>`;
+      btn.innerHTML = `<span class="lvl-num">${n}</span><span class="lvl-stars">${starsHtml(stars, 15)}</span>`;
+      btn.setAttribute('aria-label', `Úroveň ${n}, hvězdičky: ${stars}`);
       btn.addEventListener('click', () => { unlockAudio(); startLevel(n); });
     }
     grid.appendChild(btn);
@@ -77,46 +98,59 @@ function buildLevelSelect() {
 }
 
 // ── Game ──────────────────────────────────────────────────────────────────────
+function updateHud() {
+  if (!currentGame) return;
+  const st = currentGame.getState();
+  hudHamsters.textContent = `${st.hamstersHome}/${st.totalHamsters}`;
+  if (st.timeLimit) {
+    const remaining = Math.max(0, st.timeLimit - Math.floor(st.levelTime));
+    hudTimer.textContent = remaining;
+    // calm colours until the last 10 seconds
+    hudTimerWrap.classList.toggle('low', remaining <= 10);
+  }
+  _state.game = st;
+}
+
+function setPauseIcon(paused) {
+  btnPause.innerHTML = icon(paused ? 'play' : 'pause', 26);
+  btnPause.setAttribute('aria-label', paused ? 'Pokračovat' : 'Pauza');
+}
+
 function startLevel(n) {
-  if (currentGame) { currentGame.stop(); currentGame = null; }
+  stopGame();
 
   currentLevel = n;
   showScreen('game');
+  setPauseIcon(false);
 
   // HUD initial state
   const lvl = getLevel(n);
-  hudLevel.textContent    = `Úroveň ${n}`;
-  hudHamsters.textContent = `🐹 0/${lvl.hamsterCount}`;
-  hudTimer.textContent    = '';
-  hudTimer.style.display  = lvl.timeLimit ? 'inline' : 'none';
-  hudCoins.textContent    = `🌻 ${progress.coins}`;
+  hudLevel.textContent = n;
+  hudTimerWrap.style.display = lvl.timeLimit ? '' : 'none';
+  hudTimerWrap.classList.remove('low');
+  hudCoins.textContent = progress.coins;
 
-  currentGame = new Game(canvas, n, progress, {
-    onComplete(result) { onLevelComplete(result); },
+  const game = currentGame = new Game(canvas, n, progress, {
+    onComplete(result) { if (currentGame === game) onLevelComplete(result); },
     onCoinsChange(total) {
       progress.coins = total;
-      hudCoins.textContent = `🌻 ${total}`;
+      hudCoins.textContent = total;
       saveProgress(progress);
     },
   });
-  currentGame.start();
+  game.start();
+  updateHud();
 
   // HUD tick for hamsters + timer
   const hudInterval = setInterval(() => {
-    if (!currentGame || currentScreen !== 'game') { clearInterval(hudInterval); return; }
-    const st = currentGame.getState();
-    hudHamsters.textContent = `🐹 ${st.hamstersHome}/${st.totalHamsters}`;
-    if (lvl.timeLimit) {
-      const remaining = Math.max(0, lvl.timeLimit - Math.floor(st.levelTime));
-      hudTimer.textContent = `⏱ ${remaining}`;
-    }
-    // Update test hook state
-    _state.game = st;
+    if (currentGame !== game) { clearInterval(hudInterval); return; }
+    updateHud();
   }, 200);
 }
 
 function onLevelComplete(result) {
-  if (currentGame) { currentGame.stop(); }
+  // The finished level keeps rendering behind the popup, input is blocked by the overlay
+  updateHud();
 
   // Update progress
   const prev = progress.levelStars[result.levelNum] || 0;
@@ -126,19 +160,17 @@ function onLevelComplete(result) {
     progress.unlockedLevel = Math.min(MAX_LEVELS, result.levelNum + 1);
   }
   saveProgress(progress);
+  hudCoins.textContent = progress.coins;
 
   // Build complete screen
-  const starsEl    = document.getElementById('complete-stars');
-  const coinsEl    = document.getElementById('complete-coins');
-  const nextBtn    = document.getElementById('btn-next-level');
-  starsEl.textContent = '★'.repeat(result.stars) + '☆'.repeat(3 - result.stars);
-  coinsEl.textContent = `+${result.coinsEarned} 🌻`;
-
+  $('complete-stars').innerHTML = starsHtml(result.stars, 52);
+  $('complete-coins').innerHTML = `${icon('coin', 26)}<b>+${result.coinsEarned}</b>`;
+  const nextBtn = $('btn-next-level');
   nextBtn.style.display = result.levelNum < MAX_LEVELS ? '' : 'none';
   nextBtn.onclick = () => startLevel(result.levelNum + 1);
 
-  document.getElementById('btn-retry').onclick = () => startLevel(result.levelNum);
-  document.getElementById('btn-to-levels').onclick = () => showScreen('levels');
+  $('btn-retry').onclick = () => startLevel(result.levelNum);
+  $('btn-to-levels').onclick = () => { stopGame(); showScreen('levels'); };
 
   showScreen('complete');
 }
@@ -156,35 +188,33 @@ function openShop() {
   shop.open();
 }
 
-// ── HUD controls ──────────────────────────────────────────────────────────────
-btnPause.addEventListener('click', () => {
-  if (!currentGame) return;
-  if (currentGame.paused) {
-    currentGame.resume();
-    btnPause.textContent = '⏸';
-  } else {
-    currentGame.pause();
-    btnPause.textContent = '▶';
-  }
-});
+// ── HUD controls + pause menu ─────────────────────────────────────────────────
+function setPaused(paused) {
+  if (!currentGame || currentScreen !== 'game') return;
+  if (paused) currentGame.pause(); else currentGame.resume();
+  scrPause.classList.toggle('active', paused);
+  setPauseIcon(paused);
+}
+
+btnPause.addEventListener('click', () => { if (currentGame) setPaused(!currentGame.paused); });
+$('btn-resume').addEventListener('click', () => setPaused(false));
+$('btn-pause-retry').addEventListener('click', () => startLevel(currentLevel));
+$('btn-pause-levels').addEventListener('click', () => { stopGame(); showScreen('levels'); });
+$('btn-pause-home').addEventListener('click', () => { stopGame(); showScreen('title'); });
 
 btnMute.addEventListener('click', () => {
   const m = toggleMute();
-  btnMute.textContent = m ? '🔇' : '🔊';
+  btnMute.innerHTML = icon(m ? 'soundOff' : 'soundOn', 26);
+  btnMute.setAttribute('aria-label', m ? 'Zapnout zvuk' : 'Vypnout zvuk');
+});
+
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && currentGame && !currentGame.paused && !currentGame.won) setPaused(true);
 });
 
 // ── Resize ────────────────────────────────────────────────────────────────────
 window.addEventListener('resize', () => {
-  if (currentGame && currentScreen === 'game') {
-    currentGame._resize();
-    currentGame.home       = currentGame._computeHome();
-    currentGame.structures = currentGame._initStructures();
-    // Reposition hamsters that are out-of-bounds
-    for (const h of currentGame.hamsters) {
-      h.cW = currentGame.W; h.cH = currentGame.H;
-      h._clamp();
-    }
-  }
+  if (currentGame) currentGame.relayout();
 });
 
 // ── Test hook ─────────────────────────────────────────────────────────────────
@@ -195,6 +225,7 @@ window.__krecek = {
     if (currentGame) _state.game = currentGame.getState();
     return _state;
   },
+  get game() { return currentGame; },
   startLevel(n) { startLevel(n); },
   forceWin()    { if (currentGame) currentGame.forceWin(); },
   getProgress() { return progress; },
