@@ -812,13 +812,12 @@ const ICONS = {
   goal: { area: [0.04, -0.66, 0.96, 0.18] },
 };
 
-export function paintIcon(canvas, type) {
-  const size = 128;
+export function paintIcon(canvas, type, size = 128) {
   canvas.width = canvas.height = size;
   const ctx = canvas.getContext('2d');
   const { area, ...pose } = ICONS[type];
   const [left, top, right, bottom] = area;
-  const px = Math.min(size / (right - left), size / (bottom - top)) * 0.9;
+  const px = Math.min(size / (right - left), size / (bottom - top)) * 0.95;
   const margin = 0.12;
   const wide = [left - margin, top - margin, right + margin, bottom + margin];
   const tile = { type, x: 0, y: 0, flip: false };
@@ -1122,7 +1121,6 @@ function bracket(ctx, x, y, w, h) {
 
 // options: { run, tick, time (seconds, for the idle hamster), selected, mini }
 export function paintBoard(canvas, tiles, options = {}) {
-  // Use the canvas layout size before the portrait board is rotated.
   const style = getComputedStyle(canvas);
   const rect = { width: parseFloat(style.width) || 0, height: parseFloat(style.height) || 0 };
   const ctx = canvasContext(canvas, rect, COLS);

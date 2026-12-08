@@ -11,6 +11,28 @@ const TIPS = [
   [['goal'], 'Semínko a výzvy', 'Když dojde k cíli, sní semínko. Ve výzvách je domeček i semínko na pevném místě. Čím méně dílů použiješ, tím víc hvězd získáš.'],
 ];
 
+// One line about each part for the preview next to the palette.
+export const PART_HINTS = {
+  plank: 'Rovná cesta pro křečka.',
+  ramp: 'Vede o jednu řadu výš nebo níž.',
+  steep: 'O dvě řady. Nahoru jen s rozjezdem z kopce.',
+  stairs: 'Schůdky o jednu řadu výš nebo níž.',
+  block: 'Bedna stojí v cestě. Tudy křeček neprojde.',
+  gap: 'Díra v cestě. Jedno prázdné pole křeček přeskočí.',
+  ladder: 'O dvě řady výš. Leze se jen nahoru.',
+  tunnel: 'Papírový tunel. Křeček jím proleze.',
+  bend: 'Proutěný můstek. Křeček ho přeběhne.',
+  bridge: 'Provazová lávka se pod tlapkami prohne.',
+  seesaw: 'Křeček na ni vleze shora, převáží ji a seběhne o řadu níž.',
+  wheel: 'Když stojí těsně před výtahem, roztočí ho.',
+  lift: 'Vyveze o dvě řady výš. Potřebuje kolečko před sebou.',
+  slide: 'Sjede o řadu níž a přeskočí i dvě pole.',
+  pipe: 'Průhledná trubka. Křeček jí rychle proběhne.',
+  spring: 'Vyhodí křečka dál a třeba i o řadu výš.',
+  start: 'Tady Semínko bydlí. Šipka ukazuje, kam vyběhne.',
+  goal: 'Cíl cesty. Tady čeká slunečnicové semínko.',
+};
+
 export function fillHelp(dialog) {
   dialog.setAttribute('aria-labelledby', 'draha-help-title');
   dialog.innerHTML = `

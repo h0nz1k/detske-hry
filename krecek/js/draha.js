@@ -4,13 +4,15 @@ import { COLS, ROWS, PARTS, FREE_BUDGET, inside, emptyCourse, placementProblem,
 import { paintBoard, paintIcon, hamsterPose } from './draha-art.js';
 import { CHALLENGES, challengeCourse, starsFor } from './draha-challenges.js';
 import { createCourseLibrary, challengeBest, saveChallengeBest } from './draha-library.js';
-import { fillHelp } from './draha-help.js';
+import { fillHelp, PART_HINTS } from './draha-help.js';
 
 const sameTile = (a, b) => a && b && a.x === b.x && a.y === b.y;
 const coord = cell => ({ x: Number(cell.dataset.x), y: Number(cell.dataset.y) });
 const arrow = () => icon('back', 22);
 const stars = n => Array.from({ length: 3 }, (_, i) => icon(i < n ? 'star' : 'starEmpty', 18)).join('');
 const DRAG_SLOP = 8;
+// parts with a feminine name, for the hints
+const FEMININE = new Set(['plank', 'block', 'gap', 'bridge', 'pipe', 'spring']);
 
 export function createCourseBuilder(root, back) {
   root.innerHTML = `
@@ -45,8 +47,11 @@ export function createCourseBuilder(root, back) {
             <p></p>
             <div class="draha-rating"></div>
           </div>
-          <div class="draha-palette-head"><h3>Díly</h3><span class="draha-count"></span></div>
+          <div class="draha-palette-head"><h3>Díly</h3><span class="draha-turn">Otoč telefon: větší dráha</span><span class="draha-count"></span></div>
           <div class="draha-palette"></div>
+          <div class="draha-preview" aria-hidden="true">
+            <div class="draha-preview-card"><canvas width="64" height="64"></canvas><p><b></b><span></span></p></div>
+          </div>
         </aside>
       </main>
     </div>
@@ -76,6 +81,7 @@ export function createCourseBuilder(root, back) {
   const grid = find('.draha-cells');
   const status = find('.draha-status');
   const palette = find('.draha-palette');
+  const preview = find('.draha-preview');
   const dialog = find('.draha-clear');
   const challengeDialog = find('.draha-challenges');
   const libraryDialog = find('.draha-library');
@@ -151,7 +157,18 @@ export function createCourseBuilder(root, back) {
     if (active) paintBoard(scene, tiles, { run, tick, time: performance.now() / 1000, selected: highlighted });
   }
 
+  // The big picture of the chosen part and what it does.
+  function showPreview() {
+    const type = selected && selected !== 'trash' ? selected : highlighted?.type || '';
+    if (preview.dataset.shows === type) return;
+    preview.dataset.shows = type;
+    paintIcon(preview.querySelector('canvas'), type || 'goal', 224);
+    preview.querySelector('b').textContent = type ? PARTS[type].name : 'Vyber díl';
+    preview.querySelector('span').textContent = type ? PART_HINTS[type] : 'Tady uvidíš, co který díl umí.';
+  }
+
   function refresh() {
+    showPreview();
     const budget = challenge?.limit || FREE_BUDGET;
     find('.draha-count').textContent = `${budget - partsUsed(tiles)} / ${budget} zbývá`;
     for (const [type, button] of paletteButtons) {
@@ -242,7 +259,8 @@ export function createCourseBuilder(root, back) {
       const part = PARTS[tile.type];
       if (!part.flip) {
         highlighted = tile;
-        say(`${part.name} se neotáčí. Můžeš jej přesunout.`);
+        say(`${part.name} se neotáčí. Můžeš ${FEMININE.has(tile.type) ? 'ji' : 'ho'} přesunout.`);
+        showPreview();
         draw();
         return;
       }
@@ -415,8 +433,7 @@ export function createCourseBuilder(root, back) {
     if (!cell || !delta) return;
     event.preventDefault();
     const { x, y } = coord(cell);
-    const [dx, dy] = matchMedia('(max-width: 699px) and (orientation: portrait)').matches
-      ? [delta[1], -delta[0]] : delta;
+    const [dx, dy] = delta;
     if (inside(x + dx, y + dy)) cells[(y + dy) * COLS + x + dx].focus();
   });
 

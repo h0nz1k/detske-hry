@@ -86,15 +86,18 @@
   gap: 7px;
   min-height: 0;
   max-height: 100%;
+  align-self: stretch;
 }
 .draha-palette-head { display: flex; align-items: center; justify-content: space-between; gap: 5px; }
 .draha-palette-head h3 { font-size: 16px; }
-.draha-count { font-size: 13px; font-variant-numeric: tabular-nums; font-weight: 750; }
+.draha-count { font-size: 13px; font-variant-numeric: tabular-nums; font-weight: 750; white-space: nowrap; }
+.draha-turn { display: none; flex: 1; min-width: 0; font-size: 12px; font-weight: 650; text-align: center; color: #80634d; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .draha-palette {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(70px, 1fr));
   grid-auto-rows: max-content;
   gap: 6px;
+  flex: 0 1 auto;
   min-height: 0;
   overflow: auto;
   overscroll-behavior: contain;
@@ -111,9 +114,31 @@
   min-width: 60px;
   position: relative;
 }
+/* what the chosen part does: fills the room under the palette */
+.draha-preview { flex: 1 1 0; min-height: 0; overflow: hidden; container-type: size; }
+.draha-preview-card {
+  height: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 8px;
+  border-radius: 11px;
+  background: #fffaef;
+  border: 1px dashed #dcb591;
+}
+.draha-preview canvas { flex: none; height: min(100%, 132px); width: auto; aspect-ratio: 1; }
+.draha-preview p { min-width: 0; font-size: 13px; line-height: 1.25; font-weight: 650; }
+.draha-preview b { display: block; font-size: 15px; font-weight: 800; }
+@container (max-height: 40px) { .draha-preview-card { visibility: hidden; } }
+@container (min-height: 190px) {
+  .draha-preview-card { flex-direction: column; justify-content: center; text-align: center; }
+  .draha-preview canvas { height: min(60%, 150px); }
+  .draha-preview p { font-size: 14px; }
+  .draha-preview b { font-size: 17px; }
+}
 #screen-draha [hidden], #screen-draha .draha-palette button[hidden] { display: none; }
 #screen-draha .draha-palette button[aria-pressed="true"] { box-shadow: inset 0 0 0 2px #a25e31; }
-.draha-palette canvas { width: 58px; height: 58px; }
+.draha-palette canvas { width: 66px; height: 66px; }
 .draha-palette b {
   position: absolute;
   top: 3px;
@@ -204,6 +229,7 @@
 
 @media (min-width: 700px) and (max-width: 1100px) and (min-height: 516px) {
   .draha-run [data-action="undo"] .ic { display: none; }
+  .draha-palette canvas { width: 54px; height: 54px; }
 }
 @media (orientation: landscape) and (max-height: 515px) {
   .draha-workspace {
@@ -212,7 +238,9 @@
     gap: 5px 12px;
   }
   .draha-tools { height: 100%; }
-  .draha-palette canvas { width: 46px; height: 46px; }
+  .draha-preview { display: none; }
+  .draha-palette { flex: 1 1 auto; }
+  .draha-palette canvas { width: 60px; height: 60px; }
   .draha-header { gap: 5px; }
   .draha-header h2 { font-size: clamp(16px, 2.7vw, 22px); }
   .draha-challenge h3 { font-size: 15px; }
@@ -225,32 +253,31 @@
     grid-template-rows: auto auto auto auto minmax(0, 1fr);
     gap: 6px;
   }
-  .draha-board {
-    width: min(100%, max(240px, calc((var(--draha-height) - 255px) * 6.53 / 8)));
-    justify-self: center;
-    aspect-ratio: 6.53 / 8;
-    container-type: inline-size;
-  }
-  .draha-cage {
-    inset: 0 auto auto 100%;
-    width: calc(100cqw * 8 / 6.53);
-    height: 100cqw;
-    transform: rotate(90deg);
-    transform-origin: top left;
-  }
-  .draha-tools { padding-block: 6px; gap: 5px; }
+  /* The cage stays upright at full width; the height left over goes to two rows of big parts. */
+  .draha-tools { padding-block: 6px; gap: 5px; position: relative; }
+  .draha-turn { display: block; }
   .draha-challenge { min-height: 0; overflow: auto; overscroll-behavior: contain; }
+  .draha-challenge:not([hidden]) ~ .draha-preview { display: none; }
+  .draha-preview { flex: 1 1 50px; min-height: 50px; }
   .draha-palette {
-    flex: none;
+    flex: 100 1 0;
+    max-height: 262px;
+    container-type: size;
     grid-template-columns: none;
+    grid-template-rows: repeat(2, minmax(0, 1fr));
     grid-auto-flow: column;
-    grid-auto-columns: 72px;
+    grid-auto-columns: max-content;
+    overflow: auto hidden;
     touch-action: pan-x;
   }
-  #screen-draha .draha-palette button { min-height: 60px; }
-  .draha-palette canvas { width: 46px; height: 46px; }
-  /* more parts wait to the side: the row fades out and an arrow points there */
-  .draha-tools { position: relative; }
+  #screen-draha .draha-palette button {
+    --tile: clamp(40px, calc(50cqh - 36px), 104px);
+    width: calc(var(--tile) + 14px);
+    min-height: 0;
+    font-size: 13px;
+  }
+  .draha-palette canvas { width: var(--tile); height: var(--tile); }
+  /* more parts wait to the side: the rows fade out and an arrow points there */
   .draha-tools[data-more="end"] .draha-palette { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 46px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 46px), transparent); }
   .draha-tools[data-more="start"] .draha-palette { -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 46px), transparent); mask-image: linear-gradient(to left, #000 calc(100% - 46px), transparent); }
   .draha-tools[data-more="both"] .draha-palette { -webkit-mask-image: linear-gradient(to right, transparent, #000 46px, #000 calc(100% - 46px), transparent); mask-image: linear-gradient(to right, transparent, #000 46px, #000 calc(100% - 46px), transparent); }
@@ -258,7 +285,7 @@
   .draha-tools[data-more="start"]::before, .draha-tools[data-more="both"]::before {
     content: "";
     position: absolute;
-    bottom: 34px;
+    top: 50%;
     width: 11px;
     height: 11px;
     border: solid #a53d52;
