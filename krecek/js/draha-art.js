@@ -369,7 +369,7 @@ function elevator(ctx, dy, f, connected, layer) {
   const beam = top - 0.72;
   const hub = [0.5, top - 0.6];
   board(ctx, 0.004, bottom, 0.996, bottom, 0.15, { seed: 85, knot: false });
-  board(ctx, 0.9, top, 0.996, top, 0.1, { seed: 83, knot: false });   // doorstep at the top
+  board(ctx, 0.872, top, 0.996, top, 0.1, { seed: 83, knot: false });   // doorstep at the top
   for (const x of [0.11, 0.89]) steel(ctx, [[x, beam + 0.06], [x, bottom]], 0.032);
   // the winch: a belt from the wheel next door, a rope up the rail and over the pulley
   if (connected) {
@@ -916,7 +916,7 @@ const ICONS = {
   bridge: { area: [0, -0.42, 1, 0.34] },
   seesaw: { area: [0, 0.2, 1, 1.18], dy: 1, f: 0.3 },
   wheel: { area: [0, -0.88, 1, 0.18] },
-  lift: { area: [0, -1.33, 1, 0.17], dy: -0.56, f: 0.3 },
+  lift: { area: [0, -1.08, 1, 0.17], dy: -0.32, f: 0.5 },
   slide: { area: [0, -0.12, 1, 1.18] },
   pipe: { area: [0, -0.72, 1, 0.1] },
   spring: { area: [0, -0.06, 1, 0.47] },
@@ -968,7 +968,7 @@ function shaving(ctx, x, y, size, angle, rand) {
   const tones = [['#fdf0d2', '#dcb783'], ['#f6dfb6', '#cfa26c'], ['#ecca98', '#bf8e5a'], ['#fff7e2', '#e3c290'], ['#f1d3a2', '#c59760']];
   const [light, dark] = tones[Math.floor(rand() * tones.length)];
   const radius = size * (0.3 + rand() * 0.16);
-  const sweep = 3.3 + rand() * 5.2;
+  const sweep = 2.4 + rand() * 3.6;
   const width = size * (0.15 + rand() * 0.07);
   ctx.save();
   ctx.translate(x, y);
@@ -1124,7 +1124,7 @@ function paintHamster(ctx, tiles, run, tick, time, cellSize) {
   let sawTilt = 0;
   if (saw) {
     const fromLeft = rightRow(saw) > saw.y;
-    const u = fromLeft ? frame.x - saw.x : saw.x + 1 - frame.x;
+    const u = clamp(fromLeft ? x - saw.x : saw.x + 1 - x, 0, 1);
     const angle = seesawAngle(progress(run.effects[tileId(saw)], tick));
     const on = clamp(u / 0.24, 0, 1);
     const ease = on * on * (3 - 2 * on);
@@ -1135,7 +1135,7 @@ function paintHamster(ctx, tiles, run, tick, time, cellSize) {
   let turn = 0;
   let feet = 0.68;
   let flip = dir;
-  let shadow = true;
+  let shadow = !saw;
   switch (pose) {
     case 'idle': {
       const beat = time % 9.4;
@@ -1203,7 +1203,7 @@ function paintHamster(ctx, tiles, run, tick, time, cellSize) {
       shadow = false;
       break;
     case 'ride':   // the plank tips under its paws, or the cabin carries it up
-      o.pose = 'freeze';
+      o.pose = saw ? 'idle' : 'freeze';   // all four paws on the plank
       turn = sawTilt;
       o.eyes = saw ? 'wide' : 'open';
       shadow = false;
