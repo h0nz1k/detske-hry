@@ -1100,6 +1100,11 @@ function paintHamster(ctx, tiles, run, tick, time, cellSize) {
   const segment = run ? segmentAt(run, tick) : null;
   let x = exitDir > 0 ? Math.max(door.x, frame.x) : Math.min(door.x, frame.x);
   let { y } = frame;
+  if (run && x !== frame.x) {   // waiting on the doorstep: stand where the path will pass
+    let ahead = tick;
+    while (ahead < run.ticks && (sampleRun(run, ahead).x - door.x) * exitDir < 0) ahead++;
+    y = sampleRun(run, ahead).y;
+  }
   const { tilt, phase } = frame;
   const pose = hamsterPose(run, tick, tiles);
   const radius = cellSize * HAMSTER_RADIUS;
@@ -1193,8 +1198,8 @@ function paintHamster(ctx, tiles, run, tick, time, cellSize) {
       o.pose = 'slide';
       o.k = t * 5;
       o.eyes = 'happy';
-      turn = heading * 0.75 - 0.3;
-      feet = 0.64;
+      turn = heading * 0.94 - 0.08;   // sits on the chute, leaning back a little
+      feet = 0.6;
       shadow = false;
       break;
     case 'ride':   // the plank tips under its paws, or the cabin carries it up
