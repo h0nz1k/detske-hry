@@ -5,8 +5,11 @@
     linear-gradient(150deg, #f8e5cb, #f2cfac);
 }
 .draha-shell {
+  --draha-top: max(8px, env(safe-area-inset-top));
+  --draha-bottom: max(8px, env(safe-area-inset-bottom));
+  --draha-height: calc(100dvh - var(--draha-top) - var(--draha-bottom));
   width: min(100%, 1280px);
-  padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+  padding: var(--draha-top) max(8px, env(safe-area-inset-right)) var(--draha-bottom) max(8px, env(safe-area-inset-left));
 }
 #screen-draha button {
   min-height: 44px;
@@ -32,8 +35,10 @@
 .draha-back { display: grid; place-items: center; }
 .draha-workspace {
   display: grid;
-  grid-template-columns: min(832px, calc(100% - 274px), calc((100dvh - 172px) * 8 / 6.53)) minmax(260px, 1fr);
-  grid-template-areas: "header header" "board tools" "run tools" "status tools";
+  grid-template-columns: min(864px, calc(100% - 260px), calc((var(--draha-height) - 52px) * 8 / 6.53)) minmax(246px, 1fr);
+  grid-template-areas: "header header" "board run" "board status" "board tools";
+  grid-template-rows: auto auto auto minmax(0, 1fr);
+  height: var(--draha-height);
   gap: 8px 14px;
   align-items: start;
 }
@@ -61,13 +66,13 @@
 }
 #screen-draha .draha-cells button { border: 0; border-radius: 0; min-width: 0; min-height: 0; background: transparent; padding: 0; touch-action: none; }
 #screen-draha .draha-cells button.draha-drop { background: #c4824759; box-shadow: inset 0 0 0 2px #a6653e; }
-.draha-run { grid-area: run; display: flex; gap: 7px; }
-.draha-run .draha-primary { flex: 1; min-width: 80px; }
-.draha-run button { display: flex; align-items: center; justify-content: center; gap: 5px; padding: 0 9px; }
+.draha-run { grid-area: run; display: flex; gap: 5px; }
+#screen-draha .draha-run .draha-primary { flex: 1; min-width: 80px; }
+.draha-run button { display: flex; align-items: center; justify-content: center; gap: 5px; padding: 0 6px; }
 #screen-draha [data-action="trash"][aria-pressed="true"] { background: #913d42; border-color: #773138; color: #fff; box-shadow: none; }
 .draha-feedback { grid-area: status; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-#screen-draha .draha-feedback button { padding-inline: 9px; background: transparent; }
-.draha-status { font-size: 15px; font-weight: 690; min-height: 34px; padding: 5px 8px; border-left: 3px solid #c3966a; }
+#screen-draha .draha-feedback button { flex: none; padding-inline: 9px; background: transparent; }
+.draha-status { font-size: 15px; font-weight: 690; min-width: 0; min-height: 34px; overflow-wrap: anywhere; padding: 5px 8px; border-left: 3px solid #c3966a; }
 .draha-status[data-tone="good"] { color: #305635; background: #e7efd2; border-color: #689460; }
 .draha-status[data-tone="warn"] { color: #803e33; background: #fff2d6; border-color: #bb7551; }
 .draha-tools {
@@ -80,13 +85,14 @@
   flex-direction: column;
   gap: 7px;
   min-height: 0;
+  max-height: 100%;
 }
 .draha-palette-head { display: flex; align-items: center; justify-content: space-between; gap: 5px; }
 .draha-palette-head h3 { font-size: 16px; }
 .draha-count { font-size: 13px; font-variant-numeric: tabular-nums; font-weight: 750; }
 .draha-palette {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(74px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(70px, 1fr));
   gap: 6px;
   min-height: 0;
   overflow: auto;
@@ -195,29 +201,31 @@
   .draha-library-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 
+@media (min-width: 700px) and (max-width: 1100px) and (min-height: 516px) {
+  .draha-run [data-action="undo"] .ic { display: none; }
+}
 @media (orientation: landscape) and (max-height: 515px) {
   .draha-workspace {
-    grid-template-columns: min(calc((100dvh - 16px) * 8 / 6.53), 58%) minmax(0, 1fr);
+    grid-template-columns: min(calc(var(--draha-height) * 8 / 6.53), 58%) minmax(0, 1fr);
     grid-template-areas: "board header" "board run" "board status" "board tools";
-    grid-template-rows: auto auto auto minmax(0, 1fr);
-    height: calc(100dvh - 16px);
     gap: 5px 12px;
   }
   .draha-tools { height: 100%; }
   .draha-header { gap: 5px; }
   .draha-header h2 { font-size: clamp(16px, 2.7vw, 22px); }
   .draha-challenge h3 { font-size: 15px; }
-  .draha-run { gap: 5px; }
-  #screen-draha .draha-run button { padding-inline: 5px; }
 }
 @media (max-width: 699px) and (orientation: portrait) {
   .draha-shell { padding-inline: max(4px, env(safe-area-inset-left)) max(4px, env(safe-area-inset-right)); }
   .draha-workspace {
     grid-template-columns: minmax(0, 1fr);
     grid-template-areas: "header" "board" "run" "status" "tools";
+    grid-template-rows: auto auto auto auto minmax(0, 1fr);
     gap: 6px;
   }
   .draha-board {
+    width: min(100%, max(240px, calc((var(--draha-height) - 255px) * 6.53 / 8)));
+    justify-self: center;
     aspect-ratio: 6.53 / 8;
     container-type: inline-size;
   }
@@ -228,8 +236,10 @@
     transform: rotate(90deg);
     transform-origin: top left;
   }
-  .draha-tools { max-height: 180px; }
+  .draha-tools { padding-block: 6px; gap: 5px; }
+  .draha-challenge { min-height: 0; overflow: auto; overscroll-behavior: contain; }
   .draha-palette {
+    flex: none;
     grid-template-columns: none;
     grid-auto-flow: column;
     grid-auto-columns: 72px;
@@ -237,6 +247,4 @@
   }
   #screen-draha .draha-palette button { min-height: 60px; }
   .draha-palette canvas { width: 42px; height: 42px; }
-  .draha-run { gap: 5px; }
-  #screen-draha .draha-run button { padding-inline: 6px; }
 }
