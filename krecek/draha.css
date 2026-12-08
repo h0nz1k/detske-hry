@@ -5,7 +5,7 @@
     linear-gradient(150deg, #f8e5cb, #f2cfac);
 }
 .draha-shell {
-  width: min(100%, 1176px);
+  width: min(100%, 1280px);
   padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
 }
 #screen-draha button {
@@ -24,7 +24,7 @@
 #screen-draha button:focus-visible { outline: 3px solid #9a3952; outline-offset: -3px; }
 #screen-draha button[aria-pressed="true"] { background: #ffe2aa; border-color: #9c603a; box-shadow: inset 0 0 0 1px #b4764e; }
 #screen-draha .draha-primary { background: #a53d52; color: #fff; border-color: #853045; }
-.draha-header { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+.draha-header { grid-area: header; display: flex; align-items: center; gap: 8px; }
 .draha-header h2 { font-size: clamp(18px, 3.2vw, 33px); line-height: 1.03; margin-right: auto; }
 .draha-header > button { padding: 0 9px; }
 .draha-header > button[data-action="library"] { display: grid; place-items: center; }
@@ -32,8 +32,8 @@
 .draha-back { display: grid; place-items: center; }
 .draha-workspace {
   display: grid;
-  grid-template-columns: minmax(352px, 2fr) minmax(238px, 1fr);
-  grid-template-areas: "board tools" "run tools" "status tools";
+  grid-template-columns: min(832px, calc(100% - 274px), calc((100dvh - 162px) * 8 / 6.53)) minmax(260px, 1fr);
+  grid-template-areas: "header header" "board tools" "run tools" "status tools";
   gap: 8px 14px;
   align-items: start;
 }
@@ -48,6 +48,7 @@
   overflow: hidden;
   background: #f3ddbc;
 }
+.draha-cage { position: absolute; inset: 0; }
 .draha-scene { display: block; width: 100%; height: 100%; }
 .draha-cells {
   position: absolute;
@@ -58,7 +59,7 @@
   aspect-ratio: 8 / 6;
   touch-action: none;
 }
-#screen-draha .draha-cells button { border: 0; border-radius: 0; background: transparent; padding: 0; touch-action: none; }
+#screen-draha .draha-cells button { border: 0; border-radius: 0; min-width: 0; min-height: 0; background: transparent; padding: 0; touch-action: none; }
 #screen-draha .draha-cells button.draha-drop { background: #c4824759; box-shadow: inset 0 0 0 2px #a6653e; }
 .draha-run { grid-area: run; display: flex; gap: 7px; }
 .draha-run .draha-primary { flex: 1; min-width: 80px; }
@@ -183,40 +184,43 @@
 }
 
 @media (min-width: 700px) {
-  .draha-workspace {
-    grid-template-columns: minmax(352px, min(68%, max(352px, calc((100dvh - 153px) * 1.225)))) minmax(0, 1fr);
-  }
   .draha-palette { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
-@media (min-width: 700px) and (max-height: 515px) {
+@media (orientation: landscape) and (max-height: 515px) {
   .draha-workspace {
-    grid-template-columns: minmax(352px, min(63%, max(352px, calc((100dvh - 68px) * 1.225)))) minmax(0, 1fr);
-    grid-template-areas: "board run" "board status" "board tools";
-    grid-template-rows: auto auto minmax(0, 1fr);
-    height: calc(100dvh - 70px);
+    grid-template-columns: min(calc((100dvh - 16px) * 8 / 6.53), 58%) minmax(0, 1fr);
+    grid-template-areas: "board header" "board run" "board status" "board tools";
+    grid-template-rows: auto auto auto minmax(0, 1fr);
+    height: calc(100dvh - 16px);
     gap: 5px 12px;
   }
   .draha-tools { height: 100%; }
-  .draha-header { margin-bottom: 6px; }
+  .draha-header { gap: 5px; }
+  .draha-header h2 { font-size: clamp(16px, 2.7vw, 22px); }
   .draha-challenge h3 { font-size: 15px; }
-  .draha-palette { grid-template-columns: repeat(6, minmax(0, 1fr)); }
-  #screen-draha .draha-palette button { min-height: 48px; font-size: 11px; }
-  .draha-palette canvas { width: 26px; height: 26px; }
   .draha-run { gap: 5px; }
   #screen-draha .draha-run button { padding-inline: 5px; }
 }
-@media (max-width: 699px) {
+@media (max-width: 699px) and (orientation: portrait) {
+  .draha-shell { padding-inline: max(4px, env(safe-area-inset-left)) max(4px, env(safe-area-inset-right)); }
   .draha-workspace {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-areas: "board" "run" "status" "tools";
+    grid-template-areas: "header" "board" "run" "status" "tools";
     gap: 6px;
   }
+  .draha-board {
+    aspect-ratio: 6.53 / 8;
+    container-type: inline-size;
+  }
+  .draha-cage {
+    inset: 0 auto auto 100%;
+    width: calc(100cqw * 8 / 6.53);
+    height: 100cqw;
+    transform: rotate(90deg);
+    transform-origin: top left;
+  }
+  .draha-tools { max-height: 180px; }
   .draha-palette { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .draha-run { gap: 5px; }
   #screen-draha .draha-run button { padding-inline: 6px; }
-}
-@media (max-width: 367px) {
-  .draha-shell { padding-inline: 5px; }
-  .draha-board, .draha-cells { min-width: 352px; }
-  .draha-workspace { overflow-x: auto; }
 }

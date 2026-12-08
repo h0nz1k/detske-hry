@@ -15,17 +15,19 @@ const DRAG_SLOP = 8;
 export function createCourseBuilder(root, back) {
   root.innerHTML = `
     <div class="draha-shell">
-      <header class="draha-header">
-        <button data-action="back" class="draha-back" aria-label="Hlavní menu">${arrow()}</button>
-        <h2>Postav dráhu</h2>
-        <button data-action="challenges">Výzvy</button>
-        <button data-action="library" aria-label="Moje dráhy" title="Moje dráhy">${icon('album', 22)}</button>
-        <button data-action="help" aria-label="Jak to funguje" title="Jak to funguje">?</button>
-      </header>
       <main class="draha-workspace">
+        <header class="draha-header">
+          <button data-action="back" class="draha-back" aria-label="Hlavní menu">${arrow()}</button>
+          <h2>Postav dráhu</h2>
+          <button data-action="challenges">Výzvy</button>
+          <button data-action="library" aria-label="Moje dráhy" title="Moje dráhy">${icon('album', 22)}</button>
+          <button data-action="help" aria-label="Jak to funguje" title="Jak to funguje">?</button>
+        </header>
         <div class="draha-board">
-          <canvas class="draha-scene" aria-hidden="true"></canvas>
-          <div class="draha-cells" role="group" aria-label="Stavba dráhy"></div>
+          <div class="draha-cage">
+            <canvas class="draha-scene" aria-hidden="true"></canvas>
+            <div class="draha-cells" role="group" aria-label="Stavba dráhy"></div>
+          </div>
         </div>
         <div class="draha-run">
           <button data-action="run" class="draha-primary">${icon('play', 18)}<span>Zkusit</span></button>
@@ -401,7 +403,9 @@ export function createCourseBuilder(root, back) {
     if (!cell || !delta) return;
     event.preventDefault();
     const { x, y } = coord(cell);
-    if (inside(x + delta[0], y + delta[1])) cells[(y + delta[1]) * COLS + x + delta[0]].focus();
+    const [dx, dy] = matchMedia('(max-width: 699px) and (orientation: portrait)').matches
+      ? [delta[1], -delta[0]] : delta;
+    if (inside(x + dx, y + dy)) cells[(y + dy) * COLS + x + dx].focus();
   });
 
   palette.addEventListener('click', event => {

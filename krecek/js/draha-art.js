@@ -340,7 +340,9 @@ function paintCage(canvas, ctx) {
 }
 
 export function paintBoard(canvas, tiles, options = {}) {
-  const rect = canvas.getBoundingClientRect();
+  // Use the canvas layout size before the portrait board is rotated.
+  const style = getComputedStyle(canvas);
+  const rect = { width: parseFloat(style.width) || 0, height: parseFloat(style.height) || 0 };
   const ctx = canvasContext(canvas, rect, COLS);
   if (!ctx) return;
   const { run, tick = 0, selected, mini = false } = options;
