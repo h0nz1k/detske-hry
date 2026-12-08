@@ -1093,11 +1093,11 @@ function paintHamster(ctx, tiles, run, tick, time, cellSize) {
   if (pose === 'eat' && phase > 0.12) {   // husks fall as it nibbles
     for (let i = 0; i < 5; i++) {
       const f = (phase * 5 + i / 5) % 1;
-      if (f < 0.6) oval(ctx, x + dir * (0.2 + (i - 2) * 0.035 + f * 0.05), y - 0.3 + f * f * 0.82, 0.016, 0.009, i % 2 ? '#4a3b36' : '#e8d9bd', i + f * 6);
+      if (f < 0.6) oval(ctx, x + dir * (0.3 + (i - 2) * 0.03 + f * 0.06), y - 0.42 + f * f * 1.15, 0.016, 0.009, i % 2 ? '#4a3b36' : '#e8d9bd', i + f * 6);
     }
   }
   if (pose === 'sit' || (pose === 'eat' && phase > 0.5)) {
-    for (const [dx, a] of [[0.28, 0.4], [0.36, -0.7], [0.19, 1.9]]) oval(ctx, x + dir * dx, y - 0.012, 0.02, 0.01, '#4a3b36', a);
+    for (const [dx, a] of [[0.40, 0.4], [0.46, -0.7], [-0.32, 1.9]]) oval(ctx, x + dir * dx, y - 0.012, 0.02, 0.01, '#4a3b36', a);
   }
   if (run?.outcome === 'fell' && pose === 'shake') {   // shavings fly up where it lands
     const rand = rng(77);
