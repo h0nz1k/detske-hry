@@ -291,7 +291,8 @@ function earFlap(ctx, P, x, y, rx, ry, rot, far) {
 
 function sideSpec(v, p) {
   const P = pal(v);
-  const c = p.cheeks || 0, hu = p.headUp || 0, yawn = p.yawn || 0, mouth = Math.max(p.mouth || 0, yawn);
+  // the pouches are always there (a hamster, not a mouse); stuffed ones bulge further
+  const c = 0.7 + 0.5 * (p.cheeks || 0), hu = p.headUp || 0, yawn = p.yawn || 0, mouth = Math.max(p.mouth || 0, yawn);
   const gal = p.gallop === undefined ? null : p.gallop, s = gal === null ? 0 : Math.cos(gal);
   const walk = p.leg === undefined || p.leg === null ? null : p.leg;
   const scr = p.scratch === undefined ? null : p.scratch;
@@ -314,8 +315,9 @@ function sideSpec(v, p) {
   const pts = [
     hp(0.935, 0.0), hp(0.865, -0.22), hp(0.70, -0.45), hpn(0.42, -0.61),
     ...back.map(([x, y]) => B(x, y)), B(-0.95, 0.32 + ry * 0.3),
-    B(-0.72, 0.62), B(-0.15, 0.655), B(0.32, 0.63 - 0.12 * hu),
-    hp(0.57 - 0.10 * c, 0.56 + 0.10 * c), hp(0.80, 0.46 + 0.08 * c + 0.05 * mouth), hp(0.925, 0.30 + 0.03 * mouth), hp(0.96, 0.14),
+    B(-0.72, 0.62), B(-0.15, 0.655), B(0.22, 0.635 - 0.10 * hu), B(0.37, 0.575 - 0.12 * hu),
+    ...[hp(0.53 - 0.06 * c, 0.60 + 0.07 * c), hp(0.76, 0.56 + 0.06 * c + 0.04 * mouth)].map(([x, y]) => [x, Math.min(y, 0.69)]),   // the jowl rests on the floor, never under it
+    hp(0.915, 0.36 + 0.03 * c + 0.03 * mouth), hp(0.96, 0.14),
   ];
   const outline = loop(pts, 7);
   const nose = hp(0.96, 0.09);
@@ -378,6 +380,12 @@ function sideSpec(v, p) {
     blob(g, 0.58 - 0.07 * c, 0.50 + 0.07 * c, 0.27 + 0.08 * c, 0.085, 0.12, [70, 46, 36], 1, 0.20 + 0.10 * c);
     blob(g, 0.37 - 0.12 * c, 0.34 + 0.03 * c, 0.08, 0.17, 0.1, [70, 46, 36], 1, 0.12 + 0.08 * c);
     blob(g, 0.63 - 0.06 * c, 0.20 + 0.03 * c, 0.20 + 0.08 * c, 0.15 + 0.06 * c, 0, [255, 255, 255], 1, 0.30 + 0.2 * c);
+    // …and a soft crease where the round pouch meets the neck
+    g.lineCap = 'round';
+    for (const [w, al] of [[0.15, 0.07], [0.07, 0.09]]) {
+      g.beginPath(); g.ellipse(0.61 - 0.05 * c, 0.31 + 0.04 * c, 0.30 + 0.06 * c, 0.28 + 0.05 * c, 0, Math.PI * 0.42, Math.PI * 1.08);
+      g.strokeStyle = `rgba(70,46,36,${al})`; g.lineWidth = w; g.stroke();
+    }
     blob(g, 0.66, -0.12, 0.17, 0.17, 0, [255, 255, 255], 1, 0.16);       // pale ring around the eye
     g.restore();
   };
@@ -472,7 +480,7 @@ function sideSpec(v, p) {
 function frontSpec(v, p) {
   const P = pal(v);
   const rs = p.rise || 0, look = p.look || 0, mouth = p.mouth || 0, bow = p.bow || 0, chew = p.chew || 0;
-  const c = Math.max(p.cheeks || 0, p.puff || 0);
+  const c = 0.6 + 0.5 * Math.max(p.cheeks || 0, p.puff || 0);   // chubby pouches even when empty
   const arms = p.arms || 'tuck', legs = p.legs || 'sit', armK = p.armK || 0, legK = p.legK || 0;
   const up = -0.58 * rs + (arms === 'wash' ? 0.03 * armK : 0), bup = up * 0.5;
   const hup = up + 0.06 * bow;                       // head outline
@@ -481,8 +489,9 @@ function frontSpec(v, p) {
   const fy = hup + 0.07 * bow - 0.04 * rs;           // face: down to the paws, or nose in the air
   const half = (d) => {
     const w = 1 - 0.13 * d * look, cc = c + (chew * d > 0 ? 0.14 : 0);
-    return [[hx, -1.0 + hup], [hx + d * 0.40 * w, -0.95 + hup], [hx + d * 0.70 * w, -0.72 + hup], [hx + d * 0.85 * w, -0.38 + hup],
-      [hx + d * (0.90 + 0.30 * cc - 0.05 * rs) * w, -0.03 + hup + 0.04 * cc], [hx * 0.6 + d * (0.89 + 0.12 * cc - 0.15 * rs), 0.30 + up * 0.62 + 0.03 * cc],
+    return [[hx, -1.0 + hup], [hx + d * 0.40 * w, -0.95 + hup], [hx + d * 0.70 * w, -0.72 + hup], [hx + d * 0.84 * w, -0.42 + hup],
+      [hx + d * (0.86 + 0.30 * cc - 0.04 * rs) * w, -0.17 + hup + 0.02 * cc], [hx + d * (0.88 + 0.32 * cc - 0.05 * rs) * w, 0.07 + hup + 0.05 * cc],
+      [hx * 0.6 + d * (0.83 + 0.10 * cc - 0.12 * rs), 0.31 + up * 0.62 + 0.04 * cc],
       [hx * 0.3 + d * (0.95 - 0.10 * rs), 0.50 + up * 0.30], [d * (0.82 + 0.20 * rs), 0.90 - 0.18 * rs], [d * (0.62 + 0.20 * rs), 0.98], [d * 0.26, 1.0]];
   };
   const outline = loop([...half(1), ...half(-1).slice(1).reverse()], 7);
@@ -533,7 +542,8 @@ function frontSpec(v, p) {
     // round cheek pouches; the thighs it sits on
     g.lineCap = 'round';
     for (const d of [-1, 1]) {
-      blob(g, dx + d * (0.50 + 0.16 * c), -0.02 + fy, 0.22 + 0.12 * c, 0.16 + 0.05 * c, 0, [255, 255, 255], 1, 0.16 + 0.2 * c);
+      blob(g, dx + d * (0.50 + 0.16 * c), -0.04 + fy, 0.22 + 0.12 * c, 0.16 + 0.05 * c, 0, [255, 255, 255], 1, 0.16 + 0.2 * c);
+      blob(g, hx + d * (0.66 + 0.16 * c), 0.25 + hup + 0.04 * c, 0.30, 0.075, d * 0.5, [70, 46, 36], 1, 0.20);
       g.beginPath(); g.ellipse(d * 0.58 * hipW, 0.84 - 0.08 * rs, 0.30 + 0.05 * rs, 0.26 + 0.10 * rs, 0, d > 0 ? Math.PI * 0.95 : Math.PI * 1.45, d > 0 ? Math.PI * 1.55 : Math.PI * 2.05);
       g.strokeStyle = `rgba(70,46,36,${0.05 + 0.02 * rs})`; g.lineWidth = 0.13; g.stroke();
       g.strokeStyle = `rgba(70,46,36,${0.05 + 0.02 * rs})`; g.lineWidth = 0.05; g.stroke();
