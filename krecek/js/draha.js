@@ -29,6 +29,9 @@ export function createCourseBuilder(root, back) {
         <div class="draha-run">
           <button data-action="run" class="draha-primary">${icon('play', 18)}<span>Zkusit</span></button>
           <button data-action="speed" aria-label="Rychlost ×1">×1</button>
+          <button data-action="undo">${icon('retry', 17)}<span>Zpět</span></button>
+          <button data-action="trash" aria-pressed="false">Koš</button>
+          <button data-action="clear">Vyčistit</button>
         </div>
         <p class="draha-status" role="status"></p>
         <aside class="draha-tools" aria-label="Stavění">
@@ -39,11 +42,6 @@ export function createCourseBuilder(root, back) {
           </div>
           <div class="draha-palette-head"><h3>Díly</h3><span class="draha-count"></span></div>
           <div class="draha-palette"></div>
-          <div class="draha-edit">
-            <button data-action="undo">${icon('retry', 17)} Zpět</button>
-            <button data-action="trash" aria-pressed="false">Koš</button>
-            <button data-action="clear">Vyčistit</button>
-          </div>
         </aside>
       </main>
     </div>
@@ -127,6 +125,7 @@ export function createCourseBuilder(root, back) {
   }
 
   function say(message, tone = '') {
+    if (status.dataset.tone === tone && status.textContent === message) return;
     status.dataset.tone = tone;
     status.textContent = message;
   }
@@ -208,7 +207,7 @@ export function createCourseBuilder(root, back) {
     const existing = tileAt(tiles, x, y);
     const previous = PARTS[type].end ? tiles.find(tile => tile.type === type) : null;
     if (existing && existing !== previous) { say('Tady už je jiný díl.', 'warn'); return false; }
-    const tile = { type, x, y, flip: Boolean(flip) };
+    const tile = { type, x, y, flip: Boolean(flip && PARTS[type].flip) };
     if (flip === undefined && PARTS[type].flip && !inside(x, rightRow(tile))) tile.flip = true;
     return add(tile, previous);
   }
@@ -261,6 +260,7 @@ export function createCourseBuilder(root, back) {
       say(outcomeText(run), run.outcome === 'success' ? 'good' : 'warn');
       refresh();
     } else {
+      if (run.events.some(event => event.type === 'seed' && tick >= event.tick)) say('Mňam! Křeček chroupe semínko.', 'good');
       draw();
     }
   }
@@ -295,10 +295,11 @@ export function createCourseBuilder(root, back) {
 
   grid.addEventListener('pointerdown', event => {
     const cell = targetCell(event);
-    if (!cell || playing || selected === 'trash' || event.button !== 0 || drag) return;
+    if (!cell || playing || event.button !== 0 || drag) return;
+    ignoreClick = false;
+    if (selected === 'trash') return;
     const { x, y } = coord(cell);
     const tile = tileAt(tiles, x, y);
-    ignoreClick = false;
     if (!tile || tile.fixed) return;
     drag = { cell, tile, x: event.clientX, y: event.clientY, id: event.pointerId, moved: false };
     cell.setPointerCapture(event.pointerId);

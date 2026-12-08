@@ -61,8 +61,8 @@
 #screen-draha .draha-cells button { border: 0; border-radius: 0; background: transparent; padding: 0; touch-action: none; }
 #screen-draha .draha-cells button.draha-drop { background: #c4824759; box-shadow: inset 0 0 0 2px #a6653e; }
 .draha-run { grid-area: run; display: flex; gap: 7px; }
-.draha-run .draha-primary { flex: 1; }
-.draha-run button, .draha-edit button { display: flex; align-items: center; justify-content: center; gap: 5px; padding: 0 9px; }
+.draha-run .draha-primary { flex: 1; min-width: 80px; }
+.draha-run button { display: flex; align-items: center; justify-content: center; gap: 5px; padding: 0 9px; }
 .draha-status { grid-area: status; font-size: 15px; font-weight: 690; min-height: 34px; padding: 5px 8px; border-left: 3px solid #c3966a; }
 .draha-status[data-tone="good"] { color: #305635; background: #e7efd2; border-color: #689460; }
 .draha-status[data-tone="warn"] { color: #803e33; background: #fff2d6; border-color: #bb7551; }
@@ -111,7 +111,6 @@
 .draha-challenge-list { display: grid; gap: 6px; }
 .draha-challenge-list button { display: flex; gap: 8px; align-items: center; justify-content: space-between; text-align: left; }
 .draha-challenge-list small { display: block; font-size: 12px; font-weight: 650; }
-.draha-edit { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
 .draha-dialog {
   position: fixed;
   inset: 0;
@@ -200,6 +199,11 @@
   .draha-tools { height: 100%; }
   .draha-header { margin-bottom: 6px; }
   .draha-challenge h3 { font-size: 15px; }
+  .draha-palette { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  #screen-draha .draha-palette button { min-height: 48px; font-size: 11px; }
+  .draha-palette canvas { width: 26px; height: 26px; }
+  .draha-run { gap: 5px; }
+  #screen-draha .draha-run button { padding-inline: 5px; }
 }
 @media (max-width: 699px) {
   .draha-workspace {
@@ -208,6 +212,8 @@
     gap: 6px;
   }
   .draha-palette { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .draha-run { gap: 5px; }
+  #screen-draha .draha-run button { padding-inline: 6px; }
 }
 @media (max-width: 367px) {
   .draha-shell { padding-inline: 5px; }

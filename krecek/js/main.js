@@ -39,9 +39,13 @@ let currentGame   = null;
 let currentScreen = 'title';
 let currentLevel  = 1;
 let shop          = null;
+let draha         = null;
 let mood          = {};          // face of the mascot on the popups
 const daily       = hamsterOfTheDay();
-const draha = createCourseBuilder(screens.draha, () => showScreen('title'));
+
+function courseBuilder() {
+  return draha ??= createCourseBuilder(screens.draha, () => showScreen('title'));
+}
 
 hydrateIcons();
 mountTitleScene($('title-mascot'),
@@ -67,7 +71,7 @@ function showScreen(name) {
   if (name === 'levels') buildLevelSelect();
   if (name === 'shop')   openShop();
   if (name === 'album')  buildAlbum();
-  if (name === 'draha')  draha.show();
+  if (name === 'draha')  courseBuilder().show();
   // popups lie over the level, which keeps rendering behind them
   if (name === 'game' || name === 'complete' || name === 'fail') { hud.classList.remove('hidden'); canvas.classList.add('game-active'); }
 }
@@ -440,7 +444,7 @@ window.addEventListener('resize', () => {
 // ── Test hook ─────────────────────────────────────────────────────────────────
 const _state = { screen: 'title', game: null };
 window.__krecek = {
-  draha: draha.hook,
+  get draha() { return courseBuilder().hook; },
   get state() {
     _state.screen = currentScreen;
     if (currentGame) _state.game = currentGame.getState();

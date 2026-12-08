@@ -118,7 +118,8 @@ export function planCourse(tiles) {
       event('fell', { x: landX, y: BEDDING });
       move(landX, BEDDING, 46, 'shake');
     } else {
-      move(x - dir * 0.16, y, 10, 'walk');
+      const stepBack = Math.max(0.32, Math.min(COLS - 0.32, x - dir * 0.16));
+      move(stepBack, y, 10, 'walk');
       move(x, y, 50, 'sniff');
     }
     return { dir, segments, effects, events, ticks: tick, outcome: falling ? 'fell' : 'stuck', reason, marker };
@@ -136,7 +137,8 @@ export function planCourse(tiles) {
     if (next?.type === 'block') return fail('block');
 
     if (!next) {
-      const higher = column.find(tile => solid(tile) && entry(tile, dir) === row - 1);
+      const above = column.filter(tile => solid(tile) && entry(tile, dir) < row);
+      const higher = above.find(tile => entry(tile, dir) === row - 1);
       const below = column.filter(tile => solid(tile) && entry(tile, dir) > row)
         .sort((a, b) => entry(a, dir) - entry(b, dir))[0];
       if (spring && higher) {
@@ -161,7 +163,7 @@ export function planCourse(tiles) {
           move(leftEdge(next) + dir * 0.12, entry(next, dir) + FLOOR, 26, 'fall');
         }
         if (!next && below) return fail('drop', true, x + dir * 0.48);
-        if (!next && higher && !column.some(tile => tile.type === 'gap')) return fail('step');
+        if (!next && above.length && !column.some(tile => tile.type === 'gap')) return fail('step');
         if (!next) return fail('gap', true, x + dir * 0.64);
       }
     }
@@ -179,6 +181,7 @@ export function planCourse(tiles) {
       move(x, y, 23, 'stand');
       move(x, y, 104, 'nibble');
       event('ate', next);
+      move(x, y, 25, 'sit');
       return { dir, segments, effects, events, ticks: tick, outcome: 'success' };
     }
 
@@ -191,7 +194,10 @@ export function planCourse(tiles) {
         move(center, y, 15);
         const lift = next.type === 'lift';
         const ticks = lift ? 85 : 79;
-        if (lift) effects[id] = { start: tick, duration: ticks };
+        if (lift) {
+          effects[id] = { start: tick, duration: ticks };
+          effects[tileId(current)].release = effects[id];
+        }
         move(center, toY, ticks, lift ? 'ride' : 'climb');
         if (lift) event('lifted', next);
         move(rightEdge(next), toY, 17);
@@ -220,7 +226,7 @@ export function planCourse(tiles) {
       case 'tunnel':
       case 'bend':
       case 'pipe':
-        move(rightEdge(next), toY, 33, 'tunnel', { arc: next.type === 'bend' ? 0.23 : 0 });
+        move(rightEdge(next), toY, next.type === 'pipe' ? 18 : 33, 'tunnel', { arc: next.type === 'bend' ? 0.23 : 0 });
         event('through', next);
         break;
       case 'spring':
@@ -247,12 +253,15 @@ export function planCourse(tiles) {
 export function sampleRun(run, tick) {
   const segment = run.segments.find(part => tick < part.tick + part.ticks) || run.segments.at(-1);
   const f = Math.max(0, Math.min(1, (tick - segment.tick) / segment.ticks));
-  const vertical = segment.pose === 'fall' ? f * f : segment.pose === 'stairs'
-    ? (f === 1 ? 1 : (Math.floor(f * 4) + (f * 4 % 1) ** 3) / 4) : f;
+  let vertical = f;
+  if (segment.pose === 'fall') vertical = f * f;
+  if (segment.pose === 'stairs') vertical = (Math.floor(f * 4) + (f * 4 % 1) ** 3) / 4;
+  if (segment.pose === 'slide') vertical = f * f * (3 - 2 * f);
+  const sag = Math.sin(Math.PI * f);
   return {
     x: segment.x + (segment.toX - segment.x) * f,
-    y: segment.y + (segment.toY - segment.y) * vertical - (segment.arc || 0) * 4 * f * (1 - f)
-      + (segment.pose === 'bridge' ? Math.sin(Math.PI * f) * 0.12 : 0),
+    y: Math.max(0.58, segment.y + (segment.toY - segment.y) * vertical - (segment.arc || 0) * 4 * f * (1 - f)
+      + (segment.pose === 'bridge' ? sag * (0.09 + sag * 0.16) : 0)),
     pose: segment.pose,
     tilt: ['walk', 'run', 'slide'].includes(segment.pose)
       ? Math.atan2(segment.toY - segment.y, Math.abs(segment.toX - segment.x)) : 0,

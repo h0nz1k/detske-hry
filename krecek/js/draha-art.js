@@ -5,6 +5,7 @@ export const BOARD_HEIGHT = ROWS + 0.53;
 const wood = '#a86e40';
 const darkWood = '#6e4632';
 const honey = '#efc687';
+const cageTextures = new WeakMap();
 
 function round(ctx, x, y, w, h, radius, fill, stroke) {
   ctx.beginPath();
@@ -77,6 +78,7 @@ function house(ctx, flip) {
   ctx.save();
   if (flip) { ctx.translate(1, 0); ctx.scale(-1, 1); }
   line(ctx, [[0.76, -0.2], [0.92, -0.2], [0.86, -0.25]], '#fff1c8', 0.032);
+  line(ctx, [[0.92, -0.2], [0.86, -0.15]], '#fff1c8', 0.032);
   ctx.restore();
   plank(ctx, 0, 0, 1, 0);
 }
@@ -107,7 +109,7 @@ function gear(ctx, x, y, radius, angle) {
   oval(ctx, x, y, radius * 0.36, radius * 0.36, '#f1cc8b');
 }
 
-function wheel(ctx, turn) {
+function wheel(ctx, turn, leftGear) {
   plank(ctx, 0, 0, 1, 0);
   oval(ctx, 0.50, -0.36, 0.41, 0.37, '#a76f51');
   oval(ctx, 0.50, -0.36, 0.353, 0.315, shade(ctx, -0.69, 0.65, '#ffe8b7', '#d2a16f'));
@@ -116,7 +118,7 @@ function wheel(ctx, turn) {
     line(ctx, [[0.50 + Math.cos(a) * 0.313, -0.36 + Math.sin(a) * 0.28],
       [0.50 + Math.cos(a) * 0.365, -0.36 + Math.sin(a) * 0.327]], '#906248', 0.027);
   }
-  gear(ctx, 0.88, -0.14, 0.10, -turn * 2);
+  gear(ctx, leftGear ? 0.12 : 0.88, -0.14, 0.10, -turn * 2);
 }
 
 function elevator(ctx, dy, f, connected) {
@@ -145,7 +147,7 @@ function tunnelShape(ctx, bend, pipe) {
   ctx.beginPath();
   ctx.moveTo(0.06, 0.07);
   ctx.lineTo(0.06, -0.46);
-  ctx.quadraticCurveTo(0.50, -0.67 + base, 0.94, -0.46);
+  ctx.quadraticCurveTo(0.50, -0.76 + base, 0.94, -0.46);
   ctx.lineTo(0.94, 0.07);
   ctx.quadraticCurveTo(0.50, 0.04 + base, 0.06, 0.07);
   ctx.fillStyle = shade(ctx, -0.65, 0.73, pipe ? '#daaea1' : '#f5cb91', pipe ? '#a86d65' : '#b78551');
@@ -238,7 +240,7 @@ function drawPart(ctx, tile, options = {}) {
       break;
     }
     case 'wheel':
-      wheel(ctx, f * Math.PI * 8);
+      wheel(ctx, (f * 8 - progress(options.effect?.release, options.tick) * 4) * Math.PI, options.leftGear);
       break;
     case 'lift':
       elevator(ctx, dy, f, options.connected);
@@ -293,7 +295,7 @@ export function paintIcon(canvas, type) {
   const dy = rightRow(tile);
   const top = FLOOR + Math.min(0, dy) - (dy && type !== 'lift' && type !== 'ladder' ? 0.2 : 0.79);
   const bottom = FLOOR + Math.max(0, dy) + (type === 'spring' ? 0.42 : 0.2);
-  ctx.setTransform(48, 0, 0, 48 / (bottom - top), 8, 8);
+  ctx.setTransform(type === 'steep' ? 30 : 48, 0, 0, 48 / (bottom - top), type === 'steep' ? 17 : 8, 8);
   ctx.translate(0, -top);
   drawPart(ctx, tile, { tick: 1, effect: type === 'seesaw' ? { start: 0, duration: 1 } : null });
 }
@@ -323,12 +325,26 @@ function cage(ctx) {
   ctx.fillRect(0, BOARD_HEIGHT - 0.06, COLS, 0.065);
 }
 
+function paintCage(canvas, ctx) {
+  let texture = cageTextures.get(canvas);
+  if (!texture || texture.width !== canvas.width || texture.height !== canvas.height) {
+    texture = document.createElement('canvas');
+    texture.width = canvas.width;
+    texture.height = canvas.height;
+    const backdrop = texture.getContext('2d');
+    backdrop.scale(texture.width / COLS, texture.width / COLS);
+    cage(backdrop);
+    cageTextures.set(canvas, texture);
+  }
+  ctx.drawImage(texture, 0, 0, COLS, texture.height * COLS / texture.width);
+}
+
 export function paintBoard(canvas, tiles, options = {}) {
   const rect = canvas.getBoundingClientRect();
   const ctx = canvasContext(canvas, rect, COLS);
   if (!ctx) return;
   const { run, tick = 0, selected, mini = false } = options;
-  cage(ctx);
+  paintCage(canvas, ctx);
   if (selected) {
     const y = Math.min(selected.y, rightRow(selected));
     round(ctx, selected.x + 0.025, y + 0.025, 0.95, Math.abs(rightRow(selected) - selected.y) + 0.95,
@@ -338,8 +354,10 @@ export function paintBoard(canvas, tiles, options = {}) {
     const liftDirection = tile.flip ? -1 : 1;
     const connected = tile.type === 'lift' && tiles.some(other => other.type === 'wheel'
       && other.x === tile.x - liftDirection && other.y === Math.max(tile.y, rightRow(tile)));
+    const leftGear = tile.type === 'wheel' && tiles.some(other => other.type === 'lift' && other.flip
+      && other.x === tile.x - 1 && rightRow(other) === tile.y);
     drawPart(ctx, tile, { claimed: run?.events.some(event => event.type === 'seed' && tick >= event.tick),
-      effect: run?.effects[tileId(tile)], tick, connected });
+      effect: run?.effects[tileId(tile)], tick, connected, leftGear });
     if (tile.fixed) {
       const top = Math.min(tile.y, rightRow(tile));
       round(ctx, tile.x + 0.045, top + 0.06, 0.20, 0.13, 0.035, '#a26545');
@@ -354,6 +372,7 @@ export function paintBoard(canvas, tiles, options = {}) {
   if (mini || !start) return;
   const frame = run ? sampleRun(run, tick) : { x: start.x + 0.49, y: start.y + FLOOR, pose: 'idle', tilt: 0 };
   const dir = run?.dir || (start.flip ? -1 : 1);
+  const cellSize = rect.width / COLS;
   const t = tick / 60;
   const r = 0.32;
   const { x, y, pose, tilt, phase } = frame;
@@ -366,12 +385,17 @@ export function paintBoard(canvas, tiles, options = {}) {
   oval(ctx, x, y + 0.013, r * 0.66, r * 0.12, 'rgba(102,63,38,.22)');
   ctx.save();
   ctx.translate(x, y);
-  if (['nibble', 'stand', 'shake', 'ride'].includes(pose)) {
+  if (['nibble', 'stand', 'shake', 'ride', 'sit'].includes(pose)) {
     if (pose === 'shake') ctx.rotate(Math.sin(phase * 33) * (1 - phase) * 0.16);
     ctx.translate(0, -r * 0.92);
     const frontPose = { shake: 'wash', ride: 'sit' }[pose] || pose;
-    drawHamsterFront(ctx, VARIANTS[0], r, t, { pose: frontPose, k: pose === 'nibble' ? t * 1.65 : phase,
+    // The hamster API measures strokes in CSS pixels. Keep the cage in tiles
+    // but pass the hamster's radius in pixels at the same device resolution.
+    ctx.save();
+    ctx.scale(1 / cellSize, 1 / cellSize);
+    drawHamsterFront(ctx, VARIANTS[0], r * cellSize, t, { pose: frontPose, k: pose === 'nibble' ? t * 1.65 : phase,
       seed: pose === 'nibble', shadow: false });
+    ctx.restore();
     if (pose === 'nibble' && phase > 0.18) {
       for (let i = 0; i < 4; i++) {
         const f = (phase * 3 + i / 4) % 1;
@@ -383,7 +407,8 @@ export function paintBoard(canvas, tiles, options = {}) {
     ctx.rotate(pose === 'climb' ? -Math.PI * 0.48 : tilt || (pose === 'fall' ? phase * 0.55 : 0));
     if (pose === 'tunnel') ctx.globalAlpha = 1 - 0.56 * Math.sin(phase * Math.PI);
     ctx.translate(0, -r * 0.68);
-    drawHamster(ctx, VARIANTS[0], r, { t, k: t * (pose === 'run' ? 3.6 : 2.45),
+    ctx.scale(1 / cellSize, 1 / cellSize);
+    drawHamster(ctx, VARIANTS[0], r * cellSize, { t, k: t * (pose === 'run' ? 3.6 : 2.45),
       pose: pose === 'slide' ? 'idle' : ['sniff', 'run', 'idle'].includes(pose) ? pose : 'walk' });
   }
   ctx.restore();
