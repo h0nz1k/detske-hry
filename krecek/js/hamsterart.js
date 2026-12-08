@@ -86,7 +86,7 @@ function sideTorso(ctx, r) {
   ctx.closePath();
 }
 function sideHead(ctx, r, puff = 0) {
-  const c = puff * 0.20;
+  const c = puff * 0.34;
   ctx.moveTo(0.40*r, -0.74*r);
   ctx.bezierCurveTo(0.74*r, -0.74*r, 0.98*r, -0.50*r, 1.01*r, -0.16*r);
   ctx.bezierCurveTo((1.05 + c)*r, 0.20*r, (0.90 + c)*r, (0.52 + c * 0.6)*r, 0.48*r, (0.53 + c * 0.5)*r);
@@ -169,7 +169,7 @@ export function drawHamster(ctx, v, r, o = {}) {
   ctx.fillStyle = hg; ctx.fill();
   ctx.save();
   ctx.beginPath(); sideHead(ctx, r, cheeks); ctx.clip();
-  const pc = cheeks * 0.2;
+  const pc = cheeks * 0.32;
   for (const [grow, col] of [[0.05, v.band], [0, v.belly]]) {
     ctx.fillStyle = col;
     oval(ctx, (0.10 - pc)*r, 0.16*r, (0.38 + pc + grow)*r, (0.32 + pc * 0.6 + grow)*r, -0.15); ctx.fill();   // near cheek

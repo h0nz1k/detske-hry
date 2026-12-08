@@ -371,12 +371,17 @@ export function drawBanner(ctx, title, u, k, region) {
 }
 
 // ───── Combo meter in the corner ─────
-export function drawCombo(ctx, combo, frac, x, y, u) {
+// pop: seconds since the streak grew (the pill bounces)
+export function drawCombo(ctx, combo, frac, x, y, u, pop = 9) {
   if (combo < 2 || frac <= 0) return;
-  const fs = Math.max(16, Math.round(17 * u));
+  const fs = Math.max(16, Math.round((17 + Math.min(combo, 6)) * u));
   ctx.save();
+  if (pop < 0.45) {
+    const k = 1 + Math.sin(Math.PI * pop / 0.45) * 0.38;
+    ctx.translate(x, y); ctx.scale(k, k); ctx.rotate(-0.06 * Math.sin(Math.PI * pop / 0.45)); ctx.translate(-x, -y);
+  }
   ctx.font = `900 ${fs}px ${FONT}`;
-  const str = `${combo}× série`;
+  const str = `${combo}× série!`;
   const tw = ctx.measureText(str).width, bw = tw + fs * 1.4, bh = fs * 1.9;
   roundRect(ctx, x - bw, y, bw, bh, bh / 2);
   ctx.fillStyle = 'rgba(255,253,248,0.95)'; ctx.fill();

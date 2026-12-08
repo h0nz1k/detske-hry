@@ -381,7 +381,7 @@ export class Game {
     this.fx.sparkle(h.x, h.y, 12, u); this.fx.ring(h.x, h.y, u, 'rgba(255,215,94,0.9)');
     if (this.combo >= 2) {
       this.sfx('combo', this.combo);
-      this.fx.text(hx, this.home.y - 16 * u, `${this.combo}× série!`, { col: '#E0742B', size: Math.min(34, 22 + this.combo * 3) * u, life: 1.4 });
+      this.comboPop = this.time;
       this.fx.icons('star', hx, hy, Math.min(8, this.combo + 1), u);
       if (this.combo >= 3) { this.fx.shake(3 * u, 0.25); this.discover('m_serie'); }
     }
@@ -411,7 +411,10 @@ export class Game {
     if (this.sim || !this.callbacks.onDiscover) return;
     if (this.callbacks.onDiscover(id)) {
       this.newCards.push(id);
-      this.fx.text(this.W / 2, HUD_H + 46 * this.u, 'Nová kartička do alba!', { col: '#7A4FC0', size: 19 * this.u, life: 2.2, icon: 'star' });
+      // several cards at once share one announcement
+      if (this.time - (this._noteT || -9) < 2.2) return;
+      this._noteT = this.time;
+      this.fx.text(this.W / 2, this.H - 96 * this.u, 'Nová kartička do alba!', { col: '#7A4FC0', size: 19 * this.u, life: 2.2, icon: 'star' });
       sfx('fanfare');
     }
   }
@@ -495,7 +498,13 @@ export class Game {
     const u = this.u;
     this.sayGap -= dt;
     if (this.banner) this.bannerT += dt;
-    if (this.card) { this.card.t += dt; if (this.card.t > this.card.dur && this.grabbedHamster !== this.card.h) this.card = null; }
+    if (this.card) {
+      // the card stays while the hamster is carried and slides away soon after
+      const c = this.card, held = this.grabbedHamster === c.h;
+      c.t += dt;
+      if (!held && c.t > 1.2) c.t = Math.max(c.t, c.dur - 0.33);
+      if (c.t > c.dur && !held) this.card = null;
+    }
     if (this.pointer.hover > 0) this.pointer.hover -= dt;
     this.pointer.active = this.pointer.down || this.pointer.hover > 0;
 
@@ -1103,13 +1112,19 @@ export class Game {
       }
     }
 
-    if (lv.hint && !this.intro) {
-      const t0 = this.banner ? 2.2 : 0;
-      drawHint(ctx, lv.hint, W, H, u, clamp(Math.min((this.levelTime - t0) * 3, t0 + 7 - this.levelTime), 0, 1));
-    }
+    // Hint: on the wall after the banner; it makes room for the hamster's card
+    if (lv.hint && !this.intro && !this.card) {
+      const t0 = lv.title || this.banner ? 2.7 : 0;
+      this.hintBox = drawHint(ctx, lv.hint, u, clamp(Math.min((this.levelTime - t0) * 3, t0 + 7.5 - this.levelTime), 0, 1), this._bannerRegion());
+    } else this.hintBox = null;
 
     // The hamster being carried is always on top
     if (grabbed) grabbed.draw(ctx, outfit);
+
+    if (this.card) {
+      const c = this.card;
+      drawCard(ctx, c.h, 10 * u, HUD_H + 10 * u, u, Math.min(1, c.t * 3, Math.max(0, (c.dur - c.t) * 3) + (grabbed === c.h ? 1 : 0)), W);
+    }
 
     // Speech bubbles
     for (const b of this.bubbles) {
@@ -1125,11 +1140,7 @@ export class Game {
     this.fx.drawTexts(ctx, FONT, W);
     ctx.translate(-sh.x, -sh.y);
 
-    if (this.card) {
-      const c = this.card;
-      drawCard(ctx, c.h, 10 * u, HUD_H + 10 * u, u, Math.min(1, c.t * 3, Math.max(0, (c.dur - c.t) * 3) + (grabbed === c.h ? 1 : 0)), W);
-    }
-    drawCombo(ctx, this.combo, this.comboT / COMBO_TIME, W - 10 * u, this.home.y + this.home.h + 50 * u, u);
+    drawCombo(ctx, this.combo, this.comboT / COMBO_TIME, W - 10 * u, this.home.y + this.home.h + 54 * u, u, t - (this.comboPop || -9));
     this.bannerBox = this.banner ? drawBanner(ctx, this.banner, u, this.bannerT / 2.6, this._bannerRegion()) : null;
 
     ctx.restore();
@@ -1164,6 +1175,7 @@ export class Game {
       floorY: this.floorY,
       combo: this.combo,
       banner: this.bannerBox || null,
+      hint: this.hintBox || null,
       won: this.won, failed: this.failed,
       structures: [...this.structures.map(s => ({ type: s.type, ...s.bbox })), ...extra],
     };

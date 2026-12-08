@@ -689,25 +689,39 @@ export function drawTutorialArrow(ctx, hx, hy, tx, ty, u) {
 }
 
 // ───── Hint bubble at the bottom of the play area ─────
-export function drawHint(ctx, text, w, h, u, alpha) {
-  if (alpha <= 0) return;
-  const fs = Math.round(Math.min(17 * u, w / 22));
+// Hint pill on the wall strip (where it cannot cover a hamster); long hints
+// wrap to two lines. region: { cx, cy, maxW, maxH }. Returns the box it covers.
+export function drawHint(ctx, text, u, alpha, region) {
+  if (alpha <= 0) return null;
+  let fs = Math.max(16, Math.round(17 * u));
   ctx.save();
   ctx.globalAlpha = alpha;
   ctx.font = `800 ${fs}px ${FONT}`;
-  const tw = ctx.measureText(text).width;
-  const bw = tw + fs * 3.4, bh = fs * 2.5;
-  const x = (w - bw) / 2, y = h - bh - 18 * u;
-  roundRect(ctx, x, y, bw, bh, bh / 2);
+  let lines = [text];
+  if (ctx.measureText(text).width > region.maxW - fs * 3.6) {
+    const words = text.split(' '); let best = 1, bd = 1e9;
+    for (let i = 1; i < words.length; i++) {
+      const d = Math.abs(ctx.measureText(words.slice(0, i).join(' ')).width - ctx.measureText(words.slice(i).join(' ')).width);
+      if (d < bd) { bd = d; best = i; }
+    }
+    lines = [words.slice(0, best).join(' '), words.slice(best).join(' ')];
+    const widest = Math.max(...lines.map(l => ctx.measureText(l).width));
+    fs = Math.floor(Math.min(fs, region.maxH / 3.7, fs * (region.maxW - fs * 3.6) / widest));
+    ctx.font = `800 ${fs}px ${FONT}`;
+  }
+  const tw = Math.max(...lines.map(l => ctx.measureText(l).width));
+  const bw = tw + fs * 3.4, bh = fs * (1.3 + lines.length * 1.2);
+  const x = region.cx - bw / 2, y = region.cy - bh / 2;
+  roundRect(ctx, x, y, bw, bh, Math.min(bh / 2, fs * 1.5));
   ctx.fillStyle = 'rgba(255,253,248,0.96)'; ctx.fill();
   ctx.strokeStyle = '#F27BA5'; ctx.lineWidth = 2.5; ctx.stroke();
   drawIcon(ctx, 'hamster', x + fs * 1.5, y + bh / 2, fs * 1.7);
   ctx.fillStyle = '#6B3A1E'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-  ctx.fillText(text, x + fs * 2.6, y + bh / 2 + 1);
+  lines.forEach((l, i) => ctx.fillText(l, x + fs * 2.6, y + bh / 2 + 1 + (i - (lines.length - 1) / 2) * fs * 1.2));
   ctx.restore();
+  return { x, y, w: bw, h: bh };
 }
 
-// ───── Power-up tint overlay ─────
 export function drawPowerUpGlow(ctx, type, w, h) {
   const cols = { slowmo:'rgba(150,120,230,0.08)', freeze:'rgba(120,200,255,0.14)', bait:'rgba(255,200,80,0.07)', magnet:'rgba(255,100,160,0.07)' };
   if (cols[type]) {
