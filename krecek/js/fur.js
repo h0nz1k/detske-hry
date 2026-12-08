@@ -621,9 +621,9 @@ const SEEDS = {};
 const seedOf = (s) => { if (!(s in SEEDS)) { let h = 7; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; SEEDS[s] = h; } return SEEDS[s]; };
 
 // Sprite resolution in device px per unit, bucketed so a few sizes serve all
-export function bucket(Rdev) {
-  return clamp(Math.round(Math.pow(1.16, Math.round(Math.log(Math.max(8, Rdev)) / Math.log(1.16)))), 12, 230);
-}
+const STEP = Math.log(1.16);
+const bucketIndex = (Rdev) => clamp(Math.round(Math.log(Math.max(8, Rdev)) / STEP), 17, 37);
+const bucketR = (b) => Math.round(Math.exp(b * STEP));
 
 function render(spec, R, seed) {
   const [x0, y0, x1, y1] = spec.box;
@@ -644,18 +644,19 @@ export function getSprite(view, v, pose, k, o, Rdev) {
   const def = (view === 'side' ? SIDE_POSES : FRONT_POSES)[pose] || (view === 'side' ? SIDE_POSES.idle : FRONT_POSES.sit);
   const f = def.n === 1 ? 0 : def.loop ? ((Math.floor(k * def.n) % def.n) + def.n) % def.n : clamp(Math.floor(k * def.n), 0, def.n - 1);
   const ch = o.cheeks > 0.6 ? 1 : o.cheeks > 0.1 ? 0.5 : 0;
-  const mo = o.mouth || 0, R = bucket(Rdev);
-  const key = `${view}|${v.id}|${pose}|${f}|${ch}|${mo}|${o.tongue ? 1 : 0}|${R}`;
-  let s = cache.get(key);
+  const mo = o.mouth || 0, b = bucketIndex(Rdev);
+  const key = `${view}|${v.id}|${pose}|${f}|${ch}|${mo}|${o.tongue ? 1 : 0}|`;
+  // a sprite one size step away is good enough (it is scaled by at most 16 %)
+  let s = cache.get(key + b) || cache.get(key + (b + 1)) || cache.get(key + (b - 1));
   if (s) return s;
   const p = def.p(def.n === 1 ? 0 : f / def.n, f);
   p.cheeks = ch;
   if (mo) p.mouth = Math.max(p.mouth || 0, mo);
   if (o.tongue) p.tongue = true;
   const spec = def.curl ? curlSpec(v) : view === 'side' ? sideSpec(v, p) : frontSpec(v, p);
-  s = render(spec, R, seedOf(view + (def.curl ? 'curl' : '')) + seedOf(v.id));
+  s = render(spec, bucketR(b), seedOf(view + (def.curl ? 'curl' : '')) + seedOf(v.id));
   if (cache.size >= MAX_SPRITES) { let n = 0; for (const k2 of cache.keys()) { cache.delete(k2); if (++n > MAX_SPRITES / 3) break; } }
-  cache.set(key, s);
+  cache.set(key + b, s);
   return s;
 }
 
@@ -670,24 +671,26 @@ export function devScale(ctx) {
   return Math.sqrt(Math.abs(m.a * m.d - m.b * m.c));
 }
 
-// Pre-render the sprites a level will need. Returns a list of jobs (functions)
+// Pre-render the sprites a level will need. Returns lists of jobs (functions)
 // so the caller can run the urgent ones now and spread the rest over frames.
-export function warmJobs(variants, Rdev, cheeks = [0]) {
+// R: device px per unit for { side, front, home }.
+const WARM = [['side', 'idle'], ['side', 'walk'], ['front', 'sit', 'home'], ['front', 'held'], ['side', 'run'],
+  ['front', 'sit'], ['side', 'sniff'], ['side', 'freeze'], ['front', 'stand'], ['front', 'nibble'], ['front', 'wash'], ['front', 'fist'],
+  ['side', 'scratch'], ['side', 'yawn'], ['front', 'curl'], ['side', 'pant'], ['side', 'sneeze'], ['front', 'wash', 'home'], ['front', 'stand', 'home']];
+export function warmJobs(variants, R, cheeks = [0]) {
   const now = [], later = [];
-  for (const v of variants) {
-    for (const [view, table] of [['side', SIDE_POSES], ['front', FRONT_POSES]]) {
-      for (const pose in table) {
-        const def = table[pose], urgent = pose === 'idle' || pose === 'walk' || pose === 'sit';
-        for (const ch of cheeks) {
-          if (ch && !urgent && pose !== 'run' && pose !== 'nibble' && pose !== 'held') continue;
-          for (let f = 0; f < def.n; f++) {
-            (urgent && !ch ? now : later).push(() => getSprite(view, v, pose, (f + 0.5) / def.n, { cheeks: ch }, Rdev));
-          }
-        }
+  WARM.forEach(([view, pose, where], i) => {
+    const def = (view === 'side' ? SIDE_POSES : FRONT_POSES)[pose], Rdev = where ? R[where] : R[view];
+    for (const ch of where ? [0] : cheeks) {
+      if (ch && i > 5 && pose !== 'nibble') continue;
+      for (let f = 0; f < def.n; f++) for (const v of variants) {
+        const o = { cheeks: ch, mouth: pose === 'held' || pose === 'fist' ? 0.5 : 0 };
+        (i < 3 && !ch ? now : later).push(() => getSprite(view, v, pose, (f + 0.5) / def.n, o, Rdev));
       }
     }
-  }
+  });
   return { now, later };
 }
 
 export const spriteCount = () => cache.size;
+export const spriteKeys = () => [...cache.keys()];

@@ -1,6 +1,6 @@
 // Hamster entity: personalities, AI states, drawing in the scene
 import { drawHamster, drawHamsterFront, VARIANTS } from './hamsterart.js';
-export { VARIANTS, drawHamster, drawHamsterFront, mountMascot, mountTitleScene } from './hamsterart.js';
+export { VARIANTS, drawHamster, drawHamsterFront, mountMascot, mountTitleScene, warmJobs, spriteCount } from './hamsterart.js';
 export { HAMSTER_NAMES } from './texts.js';
 
 const BASE_SPEED = 68; // px/s at scale 1
@@ -807,14 +807,14 @@ export class Hamster {
     if (st === 'home' || (st === 'sleep' && !(this.yawnT > 0)) || st === 'eat' || st === 'dizzy' || st === 'disguise' || st === 'riding' || st === 'fly' || (act && ACTS[act][1] === 'front' && !this.frozen)) {
       // facing us
       let hop = 0, fo = { ...o, shadow: false, seed: false };
-      const fr = r * 0.86;
+      const fr = st === 'fly' ? r * 0.98 : r * 0.86;
       if (st === 'home') {
         if (this.cheer > 0) {   // popcorn jumps of joy
           hop = Math.abs(Math.sin(this.cheer * 9)) * r * 0.75 * Math.min(1, this.cheer);
           fo.eyes = 'happy'; fo.mouth = 'grin';
         } else {
           // life at home: now and then a wash or a look around
-          const c = (this.bouncePhase * 0.045 + this.id * 0.37) % 1;
+          const c = g.time < 4 ? 0.3 : (this.bouncePhase * 0.045 + this.id * 0.37) % 1;
           if (c < 0.12) { fo.pose = 'wash'; fo.k = c / 0.12 * 3; }
           else if (c > 0.5 && c < 0.64) { fo.pose = 'stand'; fo.k = (c - 0.5) / 0.14; }
           else hop = Math.max(0, Math.sin(this.bouncePhase * 0.7 + this.id)) ** 6 * r * 0.12;

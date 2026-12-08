@@ -277,7 +277,7 @@ function updateHud() {
     hudTimerWrap.title = `Zbývající čas · 3 hvězdy do ${mmss(st.s3)}, 2 hvězdy do ${mmss(st.s2)}`;
   } else {
     // no limit: a calm stopwatch counting up (the stars still depend on the time)
-    hudTimer.textContent = mmss(Math.floor(st.levelTime));
+    hudTimer.textContent = mmss(Math.max(0, Math.floor(st.levelTime)));
     hudTimerWrap.title = `Čas · 3 hvězdy do ${mmss(st.s3)}, 2 hvězdy do ${mmss(st.s2)}`;
   }
   // the stars still to be won; a missed one quietly turns grey

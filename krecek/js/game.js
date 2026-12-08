@@ -1,6 +1,6 @@
 // Game loop — manages one level from start to completion
 import { getLevel } from './levels.js';
-import { Hamster, VARIANTS } from './hamster.js';
+import { Hamster, VARIANTS, warmJobs } from './hamster.js';
 import { outfitFrom } from './items.js';
 import {
   drawRug, drawHomeBack, drawHomeFront, homeSlotPos,
@@ -43,6 +43,7 @@ export class Game {
     this.outfit   = outfitFrom(progress.equipped);
     this.costume  = this.outfit && this.outfit.costume ? this.outfit.costume.id : null;
     this.fx = new Fx(); this.fx.quiet = !!this.sim;
+    this.frameMs = []; this.warmQueue = [];   // CPU time of the last frames (ms); sprites still to pre-render
 
     this.dpr = this.sim ? 1 : (window.devicePixelRatio || 1);
     this._resize();
@@ -444,7 +445,20 @@ export class Game {
     this.canvas.addEventListener('pointermove',  this._boundMove,   { passive: false });
     this.canvas.addEventListener('pointerup',    this._boundUp,     { passive: false });
     this.canvas.addEventListener('pointercancel',this._boundUp,     { passive: false });
+    this._warm();
+    this.lastTime = performance.now();
     this.rafId = requestAnimationFrame(this._loop.bind(this));
+  }
+
+  // Furry sprites: the ones every level needs right away are rendered now,
+  // the rest (standing up, washing, stuffed cheeks…) a few per frame.
+  _warm() {
+    const seen = new Set(), vars = [];
+    for (const h of this.hamsters) if (!seen.has(h.variant.id)) { seen.add(h.variant.id); vars.push(h.variant); }
+    const R = this.hamR * this.dpr;
+    const jobs = warmJobs(vars, { side: R, front: R * 0.86, home: R * 0.86 * HOME_SCALE }, this.hamsters.some(h => h.type === 'jedlik') ? [0, 0.5, 1] : [0, 0.5]);
+    for (const job of jobs.now) job();
+    this.warmQueue = jobs.later;
   }
 
   stop() {
@@ -475,14 +489,23 @@ export class Game {
 
   _loop(now) {
     if (!this.rafId) return;
+    const t0 = performance.now();
     if (!this.paused) {
-      const dt = Math.min((now - this.lastTime) / 1000, 0.1);
+      const dt = Math.max(0, Math.min((now - this.lastTime) / 1000, 0.1));
       this.lastTime = now;
       this.update(dt);
     } else {
       this.lastTime = now;
     }
     this.render();
+    const t1 = performance.now();
+    this.frameMs.push(t1 - t0); if (this.frameMs.length > 600) this.frameMs.shift();
+    // spare time in this frame: pre-render a few more sprites
+    if (this.warmQueue.length && t1 - t0 < 7) {
+      const s = this.warmQueue.shift()();
+      // touch it once so its first real appearance costs nothing (the browser prepares its texture now)
+      this.ctx.save(); this.ctx.setTransform(1, 0, 0, 1, 0, 0); this.ctx.globalAlpha = 0.02; this.ctx.drawImage(s.c, 0, 0, 2, 2); this.ctx.restore();
+    }
     this.rafId = requestAnimationFrame(this._loop.bind(this));
   }
 
