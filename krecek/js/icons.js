@@ -160,6 +160,15 @@ export function icon(name, size = 24, cls = '') {
   return `<svg class="ic${cls ? ' ' + cls : ''}" width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${body}</svg>`;
 }
 
+// HUD star that empties from the top: grey base, gold fill behind a clip
+// rect (move its y from 0 to 24), dark outline on top.
+export function drainStar(size, id) {
+  return `<svg class="ic" width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true" focusable="false">` +
+    `<clipPath id="${id}"><rect x="0" y="0" width="24" height="24"/></clipPath>` +
+    `<path class="star-base" d="${STAR_D}"/><path class="star-fill" d="${STAR_D}" clip-path="url(#${id})"/>` +
+    `<path class="star-line" d="${STAR_D}" fill="none" stroke-linejoin="round"/></svg>`;
+}
+
 // Replace <i data-icon="name" data-size="24"></i> placeholders with inline SVG.
 export function hydrateIcons(root = document) {
   for (const el of root.querySelectorAll('[data-icon]')) {

@@ -206,10 +206,7 @@ export function drawHomeFront(ctx, home, homeType, lidAngle, u, glow) {
   }
 
   // Label
-  const fs = Math.round(14 * u), pH = fs * 1.75;
-  ctx.font = `800 ${fs}px ${FONT}`;
-  const pw = pH * 1.2 + ctx.measureText('Domov').width + fs * 0.8;
-  const px = x + w / 2 - pw / 2, py = y + h - 3 * u;
+  const { x: px, y: py, w: pw, h: pH, fs } = homeLabelBox(ctx, home, u);
   roundRect(ctx, px, py, pw, pH, pH / 2);
   ctx.fillStyle = '#FFFDF8'; ctx.fill();
   ctx.strokeStyle = '#F27BA5'; ctx.lineWidth = 2; ctx.stroke();
@@ -217,6 +214,14 @@ export function drawHomeFront(ctx, home, homeType, lidAngle, u, glow) {
   ctx.fillStyle = '#A61E4D';
   ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
   ctx.fillText('Domov', px + pH * 1.2, py + pH / 2 + 1);
+}
+
+// The "Domov" pill under the home (also sets the label font)
+export function homeLabelBox(ctx, home, u) {
+  const fs = Math.round(14 * u), h = fs * 1.75;
+  ctx.font = `800 ${fs}px ${FONT}`;
+  const w = h * 1.2 + ctx.measureText('Domov').width + fs * 0.8;
+  return { x: home.x + home.w / 2 - w / 2, y: home.y + home.h - 3 * u, w, h, fs };
 }
 
 // Feet position of the n-th hamster living in the home
@@ -658,7 +663,8 @@ export function drawPowerUpBadge(ctx, type, frac, x, y, u) {
 }
 
 // ───── Tutorial arrow ─────
-export function drawTutorialArrow(ctx, hx, hy, tx, ty, u) {
+// keep: a box the arrow must not paint over (the "Domov" label)
+export function drawTutorialArrow(ctx, hx, hy, tx, ty, u, keep) {
   const dx = tx - hx, dy = ty - hy;
   const len = Math.sqrt(dx*dx + dy*dy);
   if (len < 30) return;
@@ -667,6 +673,11 @@ export function drawTutorialArrow(ctx, hx, hy, tx, ty, u) {
   const mx = hx + ux * len * prog, my = hy + uy * len * prog;
 
   ctx.save();
+  if (keep) {
+    const m = 3 * u;
+    roundRect(ctx, keep.x - m, keep.y - m, keep.w + 2 * m, keep.h + 2 * m, keep.h / 2 + m);
+    ctx.rect(-1e4, -1e4, 2e4, 2e4); ctx.clip('evenodd');
+  }
   ctx.lineCap = 'round';
   ctx.strokeStyle = 'rgba(255,255,255,0.9)'; ctx.lineWidth = 9 * u;
   ctx.setLineDash([14 * u, 12 * u]);

@@ -2,8 +2,8 @@
 // the live eyes and everything the hamster wears. Side view (profile: running,
 // sniffing…), front view (sitting, standing up, nibbling, held, plush toy).
 import { drawIcon } from './icons.js';
-import { getSprite, blit, devScale, trace, SIDE_POSES, FRONT_POSES } from './fur.js';
-export { warmJobs, spriteCount, frameBudget } from './fur.js';
+import { getSprite, spriteSteps, frameBudget, dropUrgent, blit, devScale, trace, SIDE_POSES, FRONT_POSES } from './fur.js';
+export { warmJobs, spriteCount, frameBudget, takeUrgent, pumpSprites } from './fur.js';
 
 // Dzungarian coats: grey-brown back, thin dark dorsal stripe, lighter flank
 // band, white belly and cheeks
@@ -101,6 +101,10 @@ function wear(ctx, v, r, s, o, eyes, t) {
   ctx.lineJoin = 'round'; ctx.lineCap = 'round';
   if (costume && dressed) costumeBehind(ctx, costume, r, m, t);
   blit(ctx, s, r);
+  if (dressed && SUITS[costume] && m.ears) {   // a hood has pockets for the ears
+    ctx.fillStyle = SUITS[costume].col; ctx.strokeStyle = SUITS[costume].dark; ctx.lineWidth = Math.max(1, 0.04*r);
+    for (const [x, y, rx, ry, rot] of m.ears) { oval(ctx, x*r, y*r, rx*r*1.12, ry*r*1.12, rot); ctx.fill(); ctx.stroke(); }
+  }
   if (dressed && (costume || (outfit && outfit.scarf))) {
     ctx.save();
     trace(ctx, m.outline, r); ctx.clip();
@@ -673,11 +677,11 @@ export function mountMascot(canvas, variant = VARIANTS[0], getOpts = null) {
 // up on the hind legs, nibbling a seed, washing, scratching, yawning. Tap it
 // and it hops. getInfo() → { variant, outfit }.
 const SHOW = [   // [view, pose, seconds, speed (cycles per second for looping poses)]
-  ['side', 'idle', 1.8], ['side', 'sniff', 2.2, 1.6], ['front', 'stand', 3.0], ['front', 'nibble', 3.2, 1.5],
-  ['side', 'idle', 1.2], ['front', 'wash', 2.6, 1.7], ['side', 'scratch', 1.5, 3], ['side', 'idle', 1.0], ['side', 'yawn', 1.6],
+  ['side', 'rest', 2.2, 1.1], ['side', 'sniff', 2.2, 1.6], ['front', 'stand', 3.0], ['front', 'nibble', 3.2, 1.5],
+  ['side', 'rest', 1.6, 1.1], ['front', 'wash', 2.6, 1.7], ['side', 'scratch', 1.5, 3], ['side', 'rest', 1.4, 1.1], ['side', 'yawn', 1.6],
 ];
 export function mountTitleScene(canvas, getInfo = null, onTap = null) {
-  let raf = 0, hopT = -9, seg = 0, segT0 = null, todo = null, todoKey = '';
+  let raf = 0, hopT = -9, seg = 0, segT0 = null, todo = [], job = null, todoKey = '';
   const ctx = canvas.getContext('2d');
   canvas.addEventListener('pointerdown', () => {
     const now = performance.now() / 1000;
@@ -696,11 +700,11 @@ export function mountTitleScene(canvas, getInfo = null, onTap = null) {
     const v = info.variant || VARIANTS[0], outfit = info.outfit || null;
     const big = outfit && (outfit.costume || outfit.hat);
     // room for the whiskers at the side and for the hamster standing tall
-    const r = Math.min(w / (big ? 3.5 : 3.3), h / (big ? 3.1 : 2.75));
+    const r = Math.min(w / (big ? 3.3 : 2.75), h / (big ? 3.05 : 2.7));
     const fr = r * 0.9;
     const k = Math.min(1, (t - hopT) / 0.55);            // 0..1 during a jump
     const jump = k < 1 ? Math.sin(Math.PI * k) * r * 0.42 : 0;
-    const sq = k < 1 ? Math.sin(Math.PI * 2 * k) * 0.07 : Math.sin(t * 2.6) * 0.012;
+    const sq = k < 1 ? Math.sin(Math.PI * 2 * k) * 0.07 : Math.sin(t * 2.4) * 0.02;   // jumping; breathing
     const cx = w / 2 - r * 0.12, gy = h - Math.max(8, r * 0.22);
 
     // what is it doing right now
@@ -711,16 +715,21 @@ export function mountTitleScene(canvas, getInfo = null, onTap = null) {
     const pk = speed ? el * speed : Math.min(0.999, el / dur);
     const pop = Math.max(0, 1 - el / 0.18) * 0.05;       // a little squash when the pose changes
 
-    // while it just sits there, prepare the frames of the tricks to come (one per frame)
+    // the frames of the tricks to come are prepared in small steps between the
+    // frames; until one is ready, a neighbouring frame or the resting pose stands in
     const R = dpr * r, key = v.id + '|' + Math.round(R);
     if (key !== todoKey) {
-      todoKey = key; todo = [];
-      for (const [vw, ps] of SHOW) {
+      todoKey = key; todo = []; job = null;
+      const seen = new Set();
+      getSprite('side', v, 'idle', 0, {}, R);
+      for (const [vw, ps] of [...SHOW, ['side', 'run']]) {
+        if (seen.has(vw + ps)) continue;
+        seen.add(vw + ps);
         const n = (vw === 'side' ? SIDE_POSES : FRONT_POSES)[ps].n;
-        for (let f = 0; f < n; f++) todo.push([vw, ps, (f + 0.5) / n]);
+        for (let f = 0; f < n; f++) todo.push(() => spriteSteps(vw, v, ps, (f + 0.5) / n, {}, vw === 'side' ? R : R * 0.9));
       }
     }
-    if (todo.length && k >= 1) { const [vw, ps, f] = todo.shift(); getSprite(vw, v, ps, f, {}, vw === 'side' ? R : R * 0.9); }
+    frameBudget(0);
 
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, w, h);
@@ -741,6 +750,13 @@ export function mountTitleScene(canvas, getInfo = null, onTap = null) {
     } else {
       ctx.translate(r * 0.12, -fr);
       drawHamsterFront(ctx, v, fr, t, { outfit, pose, k: pk, shadow: false, seed: false });
+    }
+    frameBudget(Infinity);
+    dropUrgent();   // (the list above covers them)
+    const t0 = performance.now();
+    while ((job || todo.length) && performance.now() - t0 < 7) {
+      job = job || todo.shift()();
+      if (job.next().done) job = null;
     }
   };
   raf = requestAnimationFrame(frame);

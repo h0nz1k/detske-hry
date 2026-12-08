@@ -5,9 +5,10 @@ import { createCourseBuilder } from './draha.js';
 import { Game } from './game.js';
 import { Shop } from './shop.js';
 import { toggleMute, isMuted, unlockAudio, playSqueek, sfx } from './audio.js';
-import { icon, hydrateIcons } from './icons.js';
+import { icon, hydrateIcons, drainStar } from './icons.js';
 import { mountMascot, mountTitleScene, drawHamster, drawHamsterFront, VARIANTS } from './hamster.js';
-import { drawRoomBackground } from './rooms.js';
+import { drawRoomBackground, flushRooms } from './rooms.js';
+import { flushSprites } from './fur.js';
 import { SHOP_ITEMS, outfitFrom } from './items.js';
 import {
   TYPES, MOMENTS, COAT_FACTS, ALBUM_HINTS, FACTS, WIN_TITLES, WIN_LINES, FAIL_TITLE, FAIL_LINES,
@@ -17,12 +18,22 @@ import {
 // ── DOM refs ──────────────────────────────────────────────────────────────────
 const $ = (id) => document.getElementById(id);
 const canvas        = $('gameCanvas');
+// GPU reset (the screen blinks): every cached canvas comes back empty, so the
+// hamsters would be drawn as eyes only. Throw the caches away and render anew.
+const flushArt = () => { flushSprites(); flushRooms(); };
+for (const c of document.querySelectorAll('canvas')) {
+  c.addEventListener('contextlost', flushArt);
+  c.addEventListener('contextrestored', flushArt);
+}
 const hud           = $('hud');
 const hudLevel      = $('hud-level');
 const hudHamsters   = $('hud-hamsters');
 const hudTimerWrap  = $('hud-timer-wrap');
 const hudTimer      = $('hud-timer');
 const hudTimerStars = [...$('hud-timer-stars').children];
+const hudTimerNext  = $('hud-timer-next');
+hudTimerStars.forEach((el, i) => { el.innerHTML = drainStar(16, 'hud-star-clip-' + i); });
+const hudStarClips  = hudTimerStars.map(el => el.querySelector('rect'));
 const hudCoins      = $('hud-coins');
 const btnPause      = $('btn-pause');
 const btnMute       = $('btn-mute');
@@ -289,8 +300,15 @@ function updateHud() {
     hudTimer.textContent = mmss(Math.max(0, Math.floor(st.levelTime)));
     hudTimerWrap.title = `Čas · 3 hvězdy do ${mmss(st.s3)}, 2 hvězdy do ${mmss(st.s2)}`;
   }
-  // the stars still to be won; a missed one quietly turns grey
-  hudTimerStars.forEach((el, i) => el.classList.toggle('gone', i >= st.starsNow));
+  // the stars still to be won: the last one empties as its target time comes
+  // closer, a missed one turns grey; next to them the time it lasts until
+  const from = st.starsNow === 3 ? 0 : st.s3, to = st.starsNow === 3 ? st.s3 : st.s2;
+  const drain = st.starsNow > 1 ? Math.min(1, Math.max(0, (st.levelTime - from) / (to - from))) : 0;
+  hudTimerStars.forEach((el, i) => {
+    el.classList.toggle('gone', i >= st.starsNow);
+    hudStarClips[i].setAttribute('y', i === st.starsNow - 1 && i > 0 ? (2.5 + drain * 19.5).toFixed(1) : 0);
+  });
+  hudTimerNext.textContent = st.starsNow > 1 ? `do ${st.timeLimit ? st.timeLimit - to : mmss(to)}` : '';
   _state.game = st;
 }
 

@@ -1,6 +1,6 @@
 // Shop screen — HTML-based, with a big preview hamster drawn on a canvas
 import { SHOP_ITEMS, SLOTS, SLOT_LABELS, outfitFrom } from './items.js';
-import { drawHamster, drawHamsterFront, VARIANTS } from './hamster.js';
+import { drawHamster, drawHamsterFront, VARIANTS, frameBudget, pumpSprites } from './hamster.js';
 import { saveProgress, resetProgress } from './storage.js';
 import { icon } from './icons.js';
 
@@ -12,10 +12,12 @@ export class Shop {
     this.onClose = onClose;
     this._animRaf = null;
     this._list = null;
+    this._sel = null;        // id of an item being tried on (not bought yet)
     this._onResize = () => this._updateCue();
   }
 
   open() {
+    this._sel = null;
     this._build();
     this._startPreviewLoop();
     window.addEventListener('resize', this._onResize);
@@ -50,6 +52,10 @@ export class Shop {
     cap.className = 'shop-preview-caption';
     this._cap = cap;
     preview.appendChild(cap);
+    // Try on first, buy on purpose: the buy bar shows up under the preview
+    const bar = this._bar = document.createElement('div');
+    bar.className = 'shop-buy-bar';
+    preview.appendChild(bar);
     body.appendChild(preview);
 
     // Scrollable list
@@ -91,9 +97,10 @@ export class Shop {
         const owned = p.owned.includes(item.id);
         const equipped = p.equipped[slot] === item.id;
         const poor = !owned && p.coins < item.price;
+        const picked = this._sel === item.id;
 
         const btn = document.createElement('button');
-        btn.className = 'shop-item' + (owned ? ' owned' : '') + (equipped ? ' equipped' : '') + (poor ? ' too-expensive' : '');
+        btn.className = 'shop-item' + (owned ? ' owned' : '') + (equipped ? ' equipped' : '') + (poor ? ' too-expensive' : '') + (picked ? ' selected' : '');
         btn.dataset.id = item.id;
 
         let status, action;
@@ -101,17 +108,19 @@ export class Shop {
           status = `<span class="badge badge-on">${icon('check', 16)}Nasazeno</span>`;
           action = '<span class="item-action ghost">Sundat</span>';
         } else if (owned) {
-          status = '<span class="item-owned">Koupeno</span>';
+          status = '<span class="badge badge-own">Vlastněno</span>';
           action = '<span class="item-action">Nasadit</span>';
+        } else if (picked) {
+          status = `<span class="item-price">${icon('coin', 20)}${item.price}</span>`;
+          action = '<span class="item-action picked">Zkouším</span>';
         } else if (poor) {
           status = `<span class="item-price">${icon('coin', 20)}${item.price}</span>`;
           action = `<span class="item-action none">Chybí ${item.price - p.coins}</span>`;
         } else {
           status = `<span class="item-price">${icon('coin', 20)}${item.price}</span>`;
-          action = '<span class="item-action buy">Koupit</span>';
+          action = '<span class="item-action try">Vyzkoušet</span>';
         }
         btn.innerHTML = `<canvas class="item-thumb"></canvas><span class="item-name">${item.name}</span>${status}${action}`;
-        if (poor) btn.disabled = true;
         btn.addEventListener('click', () => this._onItemClick(item));
         sec.appendChild(btn);
         this._drawThumb(btn.querySelector('canvas'), item);
@@ -132,8 +141,11 @@ export class Shop {
     list.appendChild(footer);
 
     // what the costume does
+    const sel = SHOP_ITEMS.find(i => i.id === this._sel);
     const worn = SHOP_ITEMS.find(i => i.id === p.equipped.costume);
-    this._cap.textContent = worn ? `${worn.name}: ${worn.perk}` : 'Tvůj křeček';
+    const shown = sel || worn;
+    this._cap.textContent = shown ? (shown.perk ? `${shown.name}: ${shown.perk}` : shown.name) : 'Tvůj křeček';
+    this._renderBuyBar(sel);
 
     list.scrollTop = scroll;
     const coins = this.el.querySelector('#shop-coins');
@@ -149,15 +161,53 @@ export class Shop {
     this._cue.parentElement.classList.toggle('has-more', more);
   }
 
+  _renderBuyBar(sel) {
+    const bar = this._bar;
+    if (!bar) return;
+    bar.innerHTML = '';
+    bar.classList.toggle('on', !!sel);
+    if (!sel) return;
+    const p = this.progress;
+    const buy = document.createElement('button');
+    buy.id = 'btn-shop-buy';
+    if (p.coins >= sel.price) {
+      buy.className = 'shop-buy';
+      buy.innerHTML = `Koupit za ${icon('coin', 20)}<b>${sel.price}</b>`;
+      buy.addEventListener('click', () => this._buy(sel));
+    } else {
+      buy.className = 'shop-buy poor';
+      buy.disabled = true;
+      buy.innerHTML = `Chybí ${icon('coin', 20)}<b>${sel.price - p.coins}</b>`;
+    }
+    const cancel = document.createElement('button');
+    cancel.id = 'btn-shop-cancel';
+    cancel.className = 'shop-cancel';
+    cancel.textContent = 'Zpět';
+    cancel.addEventListener('click', () => { this._sel = null; this._renderList(); });
+    bar.append(buy, cancel);
+  }
+
+  _buy(item) {
+    const p = this.progress;
+    if (p.owned.includes(item.id) || p.coins < item.price) return;
+    p.coins -= item.price;
+    p.owned.push(item.id);
+    p.equipped[item.slot] = item.id;
+    this._sel = null;
+    saveProgress(p);
+    this._renderList();
+  }
+
   _onItemClick(item) {
     const p = this.progress;
     if (!p.owned.includes(item.id)) {
-      // Buy
-      if (p.coins < item.price) return;
-      p.coins -= item.price;
-      p.owned.push(item.id);
-      p.equipped[item.slot] = item.id;
-    } else if (p.equipped[item.slot] === item.id) {
+      // Not bought yet: only try it on (tap again to put it back)
+      this._sel = this._sel === item.id ? null : item.id;
+      this._renderList();
+      return;
+    }
+    this._sel = null;
+    if (p.equipped[item.slot] === item.id) {
       delete p.equipped[item.slot];
     } else {
       p.equipped[item.slot] = item.id;
@@ -205,8 +255,11 @@ export class Shop {
     ctx.clearRect(0, 0, W, H);
 
     // Hamster 3–4× the in-game size; leave head-room for tall hats and wings
-    const r = Math.min(W / 2.7, H / 2.75, 160);
-    const cx = W / 2, cy = H * 0.5 + r * 0.42;
+    // while trying something on, keep the hamster above the buy bar
+    const barH = this._sel && this._bar ? this._bar.offsetHeight + 16 : 0;
+    const Hs = H - barH;
+    const r = Math.min(W / 2.7, Hs / 2.75, 160);
+    const cx = W / 2, cy = Hs * 0.5 + r * 0.42;
 
     // Spotlight + little podium
     const g = ctx.createRadialGradient(cx, cy - r * 0.2, r * 0.2, cx, cy - r * 0.2, r * 1.7);
@@ -223,9 +276,12 @@ export class Shop {
     ctx.translate(cx, cy - hop + r * 0.68);
     ctx.scale(1 / sq, sq);
     ctx.translate(0, -r * 0.68);
-    const outfit = outfitFrom(this.progress.equipped);
+    const sel = this._sel && SHOP_ITEMS.find(i => i.id === this._sel);
+    const outfit = outfitFrom(sel ? { ...this.progress.equipped, [sel.slot]: sel.id } : this.progress.equipped);
     // shows the outfit from the side, then turns to face us (and has a look around)
+    // (big sprites: a pose not painted yet is stood in for by the resting one for a moment)
     const turn = t % 9;
+    frameBudget(0);
     if (turn < 5) {
       drawHamster(ctx, VARIANTS[0], r, { outfit, t, blink: (t % 3.6) < 0.13, pose: turn > 3.2 ? 'sniff' : 'idle', k: t * 1.6 });
     } else {
@@ -233,5 +289,7 @@ export class Shop {
       ctx.translate(0, r * 0.68 - fr);
       drawHamsterFront(ctx, VARIANTS[0], fr, t, { outfit, seed: false, shadow: false, pose: turn > 6.4 && turn < 8.4 ? 'wash' : 'sit' });
     }
+    frameBudget(Infinity);
+    pumpSprites();
   }
 }
