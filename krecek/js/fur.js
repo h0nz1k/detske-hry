@@ -227,12 +227,17 @@ function whisker(ctx, R, x, y, a, len, bend) {
 }
 
 function earFlap(ctx, P, x, y, rx, ry, rot, far) {
-  // thin, rounded, grey-pink inside, darker towards the rim; no outline
-  const rim = mixc(P.top, [84, 66, 62], 0.35);
+  // small rounded flap: darker furry rim, grey-pink inside with a soft shadow; no outline
+  const rim = mixc(P.top, [84, 66, 62], 0.3);
   ctx.save(); ctx.translate(x, y); ctx.rotate(rot);
-  const g = ctx.createRadialGradient(0, ry * 0.3, 0, 0, 0, ry);
-  g.addColorStop(0, rgba(mixc(P.ear, [110, 76, 80], 0.4))); g.addColorStop(0.62, rgba(P.ear)); g.addColorStop(0.86, rgba(mixc(P.ear, rim, 0.7))); g.addColorStop(1, rgba(rim));
-  oval(ctx, 0, 0, rx, ry); ctx.fillStyle = far ? rgba(rim) : g; ctx.fill();
+  oval(ctx, 0, 0, rx, ry); ctx.fillStyle = rgba(rim); ctx.fill();
+  if (!far) {
+    const g = ctx.createLinearGradient(0, -ry, 0, ry);
+    g.addColorStop(0, rgba(mixc(P.ear, [255, 240, 236], 0.25))); g.addColorStop(0.55, rgba(P.ear)); g.addColorStop(1, rgba(mixc(P.ear, [96, 66, 70], 0.45)));
+    oval(ctx, rx * 0.04, ry * 0.10, rx * 0.70, ry * 0.76); ctx.fillStyle = g; ctx.fill();
+    ctx.beginPath(); ctx.ellipse(0, 0, rx * 0.93, ry * 0.93, 0, Math.PI * 1.05, Math.PI * 1.75);     // light catching the rim
+    ctx.strokeStyle = 'rgba(255,255,255,0.28)'; ctx.lineWidth = rx * 0.10; ctx.lineCap = 'round'; ctx.stroke();
+  }
   ctx.restore();
 }
 
@@ -259,8 +264,8 @@ function sideSpec(v, p) {
   const pts = [
     hp(1.01, 0.01), hp(0.91, -0.22), hp(0.67, -0.49), hp(0.36, -0.67),
     B(0.00, -0.78 + top), B(-0.38, -0.80 + top + ry * 0.4), B(-0.72, -0.62 + top * 0.6 + ry), B(-0.95, -0.22 + ry), B(-0.94, 0.28 + ry * 0.5),
-    B(-0.70, 0.62), B(-0.15, 0.655), B(0.36, 0.62 - 0.12 * hu),
-    hp(0.66 - 0.10 * c, 0.54 + 0.15 * c), hp(0.90, 0.41 + 0.07 * c + 0.05 * mouth), hp(1.00, 0.23 + 0.03 * mouth),
+    B(-0.70, 0.62), B(-0.15, 0.655), B(0.34, 0.63 - 0.12 * hu),
+    hp(0.64 - 0.10 * c, 0.50 + 0.17 * c), hp(0.89, 0.38 + 0.09 * c + 0.05 * mouth), hp(1.00, 0.21 + 0.03 * mouth),
   ];
   const outline = loop(pts, 7);
   const nose = hp(1.02, 0.10);
@@ -350,7 +355,7 @@ function sideSpec(v, p) {
     over(g, R, rand) {
       g.save(); H(g);
       // near ear, its base sunk in the fur
-      earFlap(g, P, 0.255, -0.555, 0.115, 0.165, -0.5, false);
+      earFlap(g, P, 0.255, -0.565, 0.125, 0.175, -0.5, false);
       furPatch(g, R, rand, 0.33, -0.43, 0.13, 0.09, mixc(P.fur, P.top, 0.5), Math.PI + 0.9, Math.round(clamp(R * 0.3, 8, 40)), 0.9);
       // pink nose at the tip, small split lip
       oval(g, 1.012, 0.085, 0.048, 0.058, 0.1); g.fillStyle = rgba(NOSE); g.fill();

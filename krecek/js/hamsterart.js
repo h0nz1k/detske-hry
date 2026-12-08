@@ -11,7 +11,7 @@ export const VARIANTS = [
   { id:'classic',  name:'Šedohnědý',    fur:'#958472', furTop:'#6C5D50', band:'#CFC5B6', stripe:'#2B231E', line:'#5E5148', belly:'#F8F4EC', ear:'#E3AFAE', blush:'rgba(244,130,150,0.55)' },
   { id:'sapphire', name:'Safírový',     fur:'#9BA2AB', furTop:'#7C858F', band:'#D4D8DC', stripe:'#454C57', line:'#666E78', belly:'#FAFAF8', ear:'#E2B4B8', blush:'rgba(244,130,160,0.5)' },
   { id:'pearl',    name:'Perleťový',    fur:'#E9E6E1', furTop:'#D2CEC9', band:'#F4F2EE', stripe:'#8D8781', line:'#A39B94', belly:'#FFFFFF', ear:'#EDBFC2', blush:'rgba(246,140,160,0.5)' },
-  { id:'mandarin', name:'Mandarinkový', fur:'#E2C39C', furTop:'#CFA979', band:'#F3E4CD', stripe:'#96693F', line:'#A98B66', belly:'#FFF9EF', ear:'#EBB5B0', blush:'rgba(244,125,140,0.5)' },
+  { id:'mandarin', name:'Mandarinkový', fur:'#E7CBA4', furTop:'#D6B286', band:'#F5E8D4', stripe:'#A2754A', line:'#A98B66', belly:'#FFF9EF', ear:'#EBB5B0', blush:'rgba(244,125,140,0.5)' },
 ];
 
 const EYE = '#17100E';
@@ -288,7 +288,7 @@ function drawBow(ctx, item, r, m) {
 
 // Lenses: [x, y, radius] in the head frame. In profile the near lens sits on
 // the eye, the far one peeks over the bridge of the nose.
-const LENS = { side: [[0.70, -0.115, 0.175], [0.955, -0.21, 0.085]], front: [[-0.42, -0.36, 0.19], [0.42, -0.36, 0.19]] };
+const LENS = { side: [[0.70, -0.115, 0.15], [0.94, -0.20, 0.075]], front: [[-0.42, -0.36, 0.19], [0.42, -0.36, 0.19]] };
 const lenses = (m) => LENS[m.view === 'side' ? 'side' : 'front'];
 
 function drawGlasses(ctx, item, r, m) {
@@ -309,8 +309,8 @@ function drawGlasses(ctx, item, r, m) {
       ctx.moveTo(x2 + R2, y2); ctx.lineTo(x2 + R2 + 0.18*r, y2 - 0.10*r);
     }
   };
-  shape(); ctx.strokeStyle = 'rgba(255,255,255,0.95)'; ctx.lineWidth = 0.105*r; ctx.stroke();
-  shape(); ctx.strokeStyle = item.color; ctx.lineWidth = 0.055*r; ctx.stroke();
+  shape(); ctx.strokeStyle = 'rgba(255,255,255,0.95)'; ctx.lineWidth = (side ? 0.085 : 0.105)*r; ctx.stroke();
+  shape(); ctx.strokeStyle = item.color; ctx.lineWidth = (side ? 0.045 : 0.055)*r; ctx.stroke();
   ctx.beginPath(); ctx.arc(x1, y1, R1 * 0.74, Math.PI * 1.05, Math.PI * 1.35);
   ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = 0.035*r; ctx.stroke();
   ctx.restore();
