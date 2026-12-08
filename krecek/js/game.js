@@ -220,9 +220,9 @@ export class Game {
         this.cat = { x: cx, y: cy, r, zone: r * 2.25, mode: lv.cat, state: 'sleep', timer: 6 + rng() * 2, purr: 0,
           bbox: { x: cx - r * 1.2, y: cy - r * 0.9, w: r * 2.4, h: r * 1.7 } };
       } else if (type === 'toys') {
-        const r = this.hamR, n = lv.toys + 1;
-        const perRow = Math.max(2, Math.min(n, Math.floor((cell.w - 10 * u) / (r * 1.9))));
-        const rows = Math.ceil(n / perRow);
+        // the plush toys are as big as a hamster where the cell allows, smaller where it does not
+        const n = lv.toys + 1, perRow = Math.min(n, 3), rows = Math.ceil(n / perRow);
+        const r = Math.min(this.hamR, (cell.w - 10 * u) / (1.9 * (perRow - 1) + 2), (cell.h - 8 * u) / (1.75 * (rows - 1) + 1.8));
         const pts = [];
         for (let i = 0; i < n; i++) {
           const row = Math.floor(i / perRow), inRow = Math.min(perRow, n - row * perRow), k = i - row * perRow;
@@ -1059,6 +1059,7 @@ export class Game {
     h.state = 'wander';
     h.drop(tap ? 0 : hold.vx, tap ? 0 : hold.vy);
     if (!tap) { this.drops++; if (!this.sim) playRelease(); }
+    else { this.say(h, 'pet', true); this.fx.icons('heart', h.x, h.y - h.radius * 0.9, 2, u, 40); }   // a tap is a stroke
   }
 
   // ------------------------------------------------------------------ render
@@ -1124,7 +1125,8 @@ export class Game {
       const st = h.state;
       if (st === 'in_ball') items.push({ y: h.y + h.radius * 0.68, draw: () => drawBall(ctx, h, u, outfit) });
       else if (st !== 'home' && st !== 'hiding' && st !== 'in_tube' && st !== 'in_wheel' && st !== 'riding') {
-        items.push({ y: h.y + h.radius * 0.68 + (st === 'fly' ? 400 : 0), draw: () => h.draw(ctx, outfit) });
+        // (the one in disguise is exactly as big as the toys around it)
+        items.push({ y: h.y + h.radius * 0.68 + (st === 'fly' ? 400 : 0), draw: () => h.draw(ctx, outfit, st === 'disguise' && this.toys ? this.toys.r / h.radius : 1) });
       }
     }
     items.sort((a, b) => a.y - b.y);

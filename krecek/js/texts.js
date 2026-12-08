@@ -28,8 +28,9 @@ export const LINES = {
   grab: [
     'Pusť mě, jsem ninja!', 'Já jen na chvilku!', 'Tohle není útěk, to je výlet!', 'Hele, vysoko!',
     'Já nic, já křeček.', 'Lechtá to!', 'Jééé, letím!', 'Ještě jsem nedoběhal!', 'Máte tu semínka?',
-    'A sakra.', 'Tak jo, vyhrálas.', 'Jsem jen velká myš. Ne, počkat…',
+    'A sakra.', 'Tak jo, vyhrálas.', 'Jsem jen velká myš. Ne, počkat…', 'Kdopak mě chytil?', 'Jé, to jsi ty!',
   ],
+  pet:        ['To lechtá!', 'Ještě podrbat!', 'Mňam, pohlazení!', 'Tady jsem!', 'Hihi, za ouškem!', 'Kdopak mě hladí?'],
   grabSpac:   ['Chrrr… pšššt…', 'Ještě pět minut!', 'Zzz… semínko… zzz…'],
   wake:       ['Co? Kde to jsem?', 'Já nespal! Jen jsem mrkal dlouho.', 'Už je ráno?'],
   grabJedlik: ['Mmmf! Mmmf mmf!', 'Moje tvářičky jsou plné, nemůžu mluvit… mmmf!', 'To nejsou tváře, to je batoh.'],
@@ -80,7 +81,7 @@ export const LINES = {
   actNibble:  ['Mňam, semínko!', 'Jedno do zásoby.', 'Chroup, chroup.'],
   actWash:    ['Musím být krásný.', 'Čistý čumáček, základ úspěchu.', 'Ještě za ušima.'],
   actYawn:    ['Uááá…', 'To byl ale běh.'],
-  idle:       ['Nuda… jdu utéct.', 'Kde jsem to nechal?', 'Tralala.', 'Tady to voní!'],
+  idle:       ['Nuda… jdu utéct.', 'Kde jsem to nechal?', 'Tralala.', 'Tady to voní!', 'Tady jsem!', 'Chyť mě, jestli to dokážeš!', 'Mňam, kde je semínko?'],
 };
 
 export function pick(arr, rnd = Math.random) {

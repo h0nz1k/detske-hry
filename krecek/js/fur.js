@@ -344,10 +344,16 @@ function sideSpec(v, p) {
     // diffuse dark crown, thin dorsal stripe from the forehead to the rump
     const fh = hp(0.55, -0.40);
     blob(g, fh[0], fh[1], 0.24, 0.13, ha + 0.55, P.stripe, 0.9, 0.5);
-    const sp = [hp(0.72, -0.30), hpn(0.46, -0.485), ...back.map(([x, y], i) => B(x + (i > 2 ? 0.11 * (i - 2) : 0), y + (i > 3 ? 0.04 : 0.125)))];
+    // (it runs straight along the spine and melts away over the hips: no hook down the rump)
+    const sp = [hp(0.72, -0.30), hpn(0.46, -0.485), ...back.slice(0, 3).map(([x, y]) => B(x, y + 0.125)), B(-0.80, -0.615 + ry - wig)];
+    const fade = (al) => {
+      const lg2 = g.createLinearGradient(sp[0][0], 0, sp[sp.length - 1][0], 0);
+      lg2.addColorStop(0, rgba(P.stripe, 0)); lg2.addColorStop(0.12, rgba(P.stripe, al)); lg2.addColorStop(0.70, rgba(P.stripe, al)); lg2.addColorStop(1, rgba(P.stripe, 0));
+      return lg2;
+    };
     g.lineCap = 'round'; g.lineJoin = 'round';
-    curve(g, sp); g.strokeStyle = rgba(P.stripe, 0.22); g.lineWidth = 0.17; g.stroke();
-    curve(g, sp); g.strokeStyle = rgba(P.stripe, 0.95); g.lineWidth = 0.068; g.stroke();
+    curve(g, sp); g.strokeStyle = fade(0.24); g.lineWidth = 0.19; g.stroke();
+    curve(g, sp); g.strokeStyle = fade(0.95); g.lineWidth = 0.066; g.stroke();
   };
 
   const flow = (x, y) => {
