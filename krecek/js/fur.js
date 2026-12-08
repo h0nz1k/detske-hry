@@ -172,11 +172,12 @@ function furLayer(ctx, L, R, box, rand) {
 }
 
 // A few loose hairs over an ellipse (ear base, paws sunk in fur…)
-function furPatch(ctx, R, rand, cx, cy, rx, ry, col, ang, n, lenK = 1) {
-  const { len, w } = hairSizes(R);
+function furPatch(ctx, R, rand, cx, cy, rx, ry, col, ang, n, lenK = 1, rot = 0) {
+  const { len, w } = hairSizes(R), cr = Math.cos(rot), sr = Math.sin(rot);
   for (let i = 0; i < n; i++) {
     const a = rand() * TAU, d = Math.sqrt(rand());
-    const x = cx + Math.cos(a) * rx * d, y = cy + Math.sin(a) * ry * d;
+    const ex = Math.cos(a) * rx * d, ey = Math.sin(a) * ry * d;
+    const x = cx + ex * cr - ey * sr, y = cy + ex * sr + ey * cr;
     const u = rand(), k = u < 0.3 ? -0.14 : u < 0.6 ? 0.12 : 0;
     const c = k < 0 ? col.map(v => v * (1 + k)) : col.map(v => v + (255 - v) * k);
     const an = ang + (rand() - 0.5) * 0.6, l = len * lenK * (0.6 + 0.7 * rand());
@@ -199,8 +200,9 @@ function furLimb(ctx, R, rand, ax, ay, ar, bx, by, br, col, line) {
   };
   if (line) { shape(); ctx.strokeStyle = line; ctx.lineWidth = 0.06; ctx.stroke(); }
   shape(); ctx.fillStyle = rgba(col); ctx.fill();
-  const L = Math.hypot(bx - ax, by - ay), n = Math.round(clamp(L * (ar + br) * 260, 8, 60));
-  furPatch(ctx, R, rand, (ax + bx) / 2, (ay + by) / 2, L / 2 + br * 0.6, (ar + br) / 2, col, a, n, 0.8);
+  const L = Math.hypot(bx - ax, by - ay), hs = hairSizes(R);
+  const n = Math.round(clamp(1.6 * (L + br) * (ar + br) / (hs.len * hs.w * 0.5), 8, 500));
+  furPatch(ctx, R, rand, (ax + bx) / 2, (ay + by) / 2, L / 2 + br * 0.6, (ar + br) / 2, col, a, n, 0.8, a);
 }
 
 // Tiny pink paw with fingers
@@ -252,17 +254,19 @@ function sideSpec(v, p) {
   const gal = p.gallop === undefined ? null : p.gallop, s = gal === null ? 0 : gal;
   const scr = p.scratch === undefined ? null : p.scratch;
   const lift = (gal === null ? 0 : 0.06 + 0.06 * Math.max(0, s)) + (p.bob || 0);
-  const ha = -0.62 * hu + 0.20 * yawn + (scr !== null ? 0.30 : 0) - 0.10 * s;
-  const hdx = 0.12 * yawn + 0.05 * s - 0.03 * hu, hdy = 0.13 * yawn - 0.10 * hu - lift + (scr !== null ? 0.04 : 0);
-  const px = 0.30, py = 0.05, ca = Math.cos(ha), sa = Math.sin(ha);
+  const ha = -0.46 * hu + 0.20 * yawn + (scr !== null ? 0.26 : 0) - 0.10 * s;
+  const hdx = 0.10 * yawn + 0.05 * s, hdy = 0.16 * yawn - 0.03 * hu - lift + (scr !== null ? 0.05 : 0);
+  const px = 0.25, py = -0.25, ca = Math.cos(ha), sa = Math.sin(ha);
   const hk = 1 + 0.10 * c;   // stuffed pouches make the whole head wider
   const hp = (x, y) => { x = px + (x - px) * hk; return [px + (x - px) * ca - (y - py) * sa + hdx, py + (x - px) * sa + (y - py) * ca + hdy]; };
+  // the back of the head turns only half as much, so the nape never folds
+  const hpn = (x, y) => { const a = ha * 0.5, c2 = Math.cos(a), s2 = Math.sin(a); x = px + (x - px) * hk; return [px + (x - px) * c2 - (y - py) * s2 + hdx, py + (x - px) * s2 + (y - py) * c2 + hdy]; };
   const H = (g) => { g.translate(px + hdx, py + hdy); g.rotate(ha); g.scale(hk, 1); g.translate(-px, -py); };
   const sx = 1 + 0.09 * s, top = 0.08 * s, ry = -0.24 * yawn;
   const B = (x, y) => [x * sx, y - lift];
 
   const pts = [
-    hp(1.01, 0.01), hp(0.91, -0.22), hp(0.67, -0.49), hp(0.36, -0.67),
+    hp(1.01, 0.01), hp(0.91, -0.22), hp(0.67, -0.49), hpn(0.36, -0.67),
     B(0.00, -0.78 + top), B(-0.38, -0.80 + top + ry * 0.4), B(-0.72, -0.62 + top * 0.6 + ry), B(-0.95, -0.22 + ry), B(-0.94, 0.28 + ry * 0.5),
     B(-0.70, 0.62), B(-0.15, 0.655), B(0.34, 0.63 - 0.12 * hu),
     hp(0.64 - 0.10 * c, 0.50 + 0.17 * c), hp(0.89, 0.38 + 0.09 * c + 0.05 * mouth), hp(1.00, 0.21 + 0.03 * mouth),
@@ -292,7 +296,7 @@ function sideSpec(v, p) {
     // diffuse dark crown, thin dorsal stripe from the forehead to the rump
     const fh = hp(0.52, -0.43);
     blob(g, fh[0], fh[1], 0.24, 0.13, ha + 0.55, P.stripe, 0.9, 0.5);
-    const sp = [hp(0.74, -0.29), hp(0.42, -0.53), B(0.0, -0.655 + top), B(-0.38, -0.675 + top + ry * 0.4), B(-0.70, -0.505 + top * 0.6 + ry), B(-0.85, -0.17 + ry)];
+    const sp = [hp(0.74, -0.29), hpn(0.42, -0.53), B(0.0, -0.655 + top), B(-0.38, -0.675 + top + ry * 0.4), B(-0.70, -0.505 + top * 0.6 + ry), B(-0.85, -0.17 + ry)];
     g.lineCap = 'round'; g.lineJoin = 'round';
     curve(g, sp); g.strokeStyle = rgba(P.stripe, 0.22); g.lineWidth = 0.17; g.stroke();
     curve(g, sp); g.strokeStyle = rgba(P.stripe, 0.95); g.lineWidth = 0.068; g.stroke();
@@ -600,7 +604,7 @@ export const SIDE_POSES = {
   walk:    { n: 8, loop: true, p: (k) => ({ leg: k * TAU, bob: Math.abs(S(k * TAU)) * 0.03 }) },
   run:     { n: 6, loop: true, p: (k) => ({ gallop: Math.cos(k * TAU) }) },
   freeze:  { n: 1, p: () => ({ headUp: 0.35, paw: 1 }) },
-  sniff:   { n: 6, loop: true, p: (k, f) => ({ headUp: 0.75 + 0.25 * S(k * TAU), nose: f % 2, whisk: (f % 2 ? 0.12 : -0.10), paw: 0.6 }) },
+  sniff:   { n: 6, loop: true, p: (k, f) => ({ headUp: 0.72 + 0.28 * S(k * TAU), nose: f % 2, whisk: (f % 2 ? 0.12 : -0.10), paw: 0.5 }) },
   scratch: { n: 4, loop: true, p: (k) => ({ scratch: k }) },
   yawn:    { n: 7, p: (k) => ({ yawn: S(Math.PI * k) ** 0.8 }) },
   pant:    { n: 2, loop: true, p: (k, f) => ({ mouth: 0.4, tongue: true, headUp: f ? 0.1 : 0 }) },
