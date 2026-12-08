@@ -731,7 +731,7 @@ function render(spec, R, seed) {
   g.lineJoin = 'round'; g.lineCap = 'round';
   const rand = mulberry(seed);
   if (spec.under) spec.under(g, R, rand);
-  for (const L of spec.layers) furLayer(g, L, R, spec.box, rand);
+  for (const L of spec.layers) for (const _ of furLayer(g, L, R, spec.box, rand)) { /* in one go */ }
   if (spec.over) spec.over(g, R, rand);
   return { c, R, box: spec.box, meta: spec.meta };
 }
