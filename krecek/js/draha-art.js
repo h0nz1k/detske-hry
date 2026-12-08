@@ -929,9 +929,21 @@ const activeWheel = (run, tick, tiles) => tiles.find(tile => {
 
 // What Semínko is doing, as the picture shows it:
 // idle, walk, run, hop, climb, fall, slide, wheel, ride, look, eat, sit, shake, sniff
+// Where Semínko waits in front of its door. A house facing out of the cage
+// still has a visible hamster on its inner side.
+function doorstep(tiles, run) {
+  const start = tiles.find(tile => tile.type === 'start');
+  const dir = run?.dir || (start.flip ? -1 : 1);
+  const exitDir = start.x + dir < 0 || start.x + dir >= COLS ? -dir : dir;
+  return { x: start.x + 0.5 + exitDir * HOUSE_EXIT_OFFSET, y: start.y + FLOOR, dir, exitDir };
+}
+
 export function hamsterPose(run, tick, tiles) {
-  if (!run) return 'idle';
+  if (!run || !tiles.some(tile => tile.type === 'start')) return 'idle';
   const segment = segmentAt(run, tick);
+  const door = doorstep(tiles, run);
+  // it stays on the doorstep until the run has caught up with it
+  if (segment.pose === 'walk' && (sampleRun(run, tick).x - door.x) * door.exitDir < 0) return 'idle';
   switch (segment.pose) {
     case 'run': return activeWheel(run, tick, tiles) ? 'wheel' : 'run';
     case 'stairs': return 'climb';
@@ -944,18 +956,14 @@ export function hamsterPose(run, tick, tiles) {
 }
 
 function paintHamster(ctx, tiles, run, tick, time, cellSize) {
-  const start = tiles.find(tile => tile.type === 'start');
-  const frame = run ? sampleRun(run, tick) : { x: start.x + 0.5, y: start.y + FLOOR, pose: 'idle', tilt: 0, phase: 0 };
+  const door = doorstep(tiles, run);
+  const { dir, exitDir } = door;
+  const frame = run ? sampleRun(run, tick) : { x: door.x, y: door.y, pose: 'idle', tilt: 0, phase: 0 };
   const segment = run ? segmentAt(run, tick) : null;
-  const dir = run?.dir || (start.flip ? -1 : 1);
-  // A house facing out of the cage still has a visible hamster on its inner side.
-  const exitDir = start.x + dir < 0 || start.x + dir >= COLS ? -dir : dir;
-  const frontOfDoor = start.x + 0.5 + exitDir * HOUSE_EXIT_OFFSET;
-  let x = exitDir > 0 ? Math.max(frontOfDoor, frame.x) : Math.min(frontOfDoor, frame.x);
+  let x = exitDir > 0 ? Math.max(door.x, frame.x) : Math.min(door.x, frame.x);
   let { y } = frame;
   const { tilt, phase } = frame;
-  let pose = hamsterPose(run, tick, tiles);
-  if (pose === 'walk' && x !== frame.x) pose = 'idle';
+  const pose = hamsterPose(run, tick, tiles);
   const radius = cellSize * HAMSTER_RADIUS;
   const t = tick / 60;
   // heading of the path, nose down positive
