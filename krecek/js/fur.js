@@ -726,6 +726,7 @@ export const FRONT_POSES = {
 // ───────────────────────────────────────────────────────────── sprite cache
 
 const cache = new Map();
+let gen = 0;               // bumped by flushSprites
 const MAX_PIXELS = 18e6;   // about 72 MB of sprites; the oldest go first
 let pixels = 0;
 const SEEDS = {};
@@ -739,15 +740,16 @@ const bucketR = (b) => Math.round(Math.exp(b * STEP));
 function* renderSteps(spec, R, seed) {
   const [x0, y0, x1, y1] = spec.box;
   const c = document.createElement('canvas');
+  c.addEventListener('contextlost', flushSprites);
   c.width = Math.ceil((x1 - x0) * R); c.height = Math.ceil((y1 - y0) * R);
   const g = c.getContext('2d');
   g.setTransform(R, 0, 0, R, -x0 * R, -y0 * R);
   g.lineJoin = 'round'; g.lineCap = 'round';
-  const rand = mulberry(seed);
+  const rand = mulberry(seed), born = gen;
   if (spec.under) spec.under(g, R, rand);
   for (const L of spec.layers) yield* furLayer(g, L, R, spec.box, rand);
   if (spec.over) spec.over(g, R, rand);
-  return { c, R, box: spec.box, meta: spec.meta };
+  return { c, R, box: spec.box, meta: spec.meta, born };
 }
 const finish = (it) => { for (;;) { const r = it.next(); if (r.done) return r.value; } };
 
@@ -790,6 +792,7 @@ function plan(view, v, pose, k, o, Rdev) {
   return { def, f, ch, b, head, tail, key: head + f + tail, steps };
 }
 function store(key, s) {
+  if (s.born !== gen) return s;   // begun before a GPU reset: may be blank, do not keep
   pixels += s.c.width * s.c.height;
   if (pixels > MAX_PIXELS) for (const [k2, old] of cache) { cache.delete(k2); pixels -= old.c.width * old.c.height; if (pixels < MAX_PIXELS * 0.7) break; }
   cache.set(key, s);
@@ -854,6 +857,14 @@ export function warmJobs(variants, R, cheeks = [0]) {
     }
   });
   return { now, later };
+}
+
+// A GPU reset (the screen blinks) wipes every cached canvas: the sprites stay in
+// the cache but are empty, and only what is drawn straight onto the game canvas
+// (eyes, shadows) is left. Forget them all; they are rendered again on demand.
+export function flushSprites() {
+  cache.clear(); pixels = 0; gen++;
+  dropUrgent(); pumpQ.length = 0; _pool.length = 0;
 }
 
 export const spriteCount = () => cache.size;

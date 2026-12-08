@@ -868,6 +868,9 @@ function cachedScene(id, w, h, hudH, floorY, u, sx, sy) {
   return e.cv;
 }
 
+// After a GPU reset the cached rooms are blank: drop them (see flushSprites)
+export function flushRooms() { CACHE.length = 0; }
+
 const quant = (s) => Math.min(4, Math.max(1, Math.ceil(s * 2 - 0.01) / 2));
 
 export function drawRoomBackground(ctx, roomId, w, h, hudH, floorY, u, t) {

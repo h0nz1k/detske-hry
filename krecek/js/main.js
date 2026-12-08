@@ -6,7 +6,8 @@ import { Shop } from './shop.js';
 import { toggleMute, isMuted, unlockAudio, playSqueek, sfx } from './audio.js';
 import { icon, hydrateIcons, drainStar } from './icons.js';
 import { mountMascot, mountTitleScene, drawHamster, drawHamsterFront, VARIANTS } from './hamster.js';
-import { drawRoomBackground } from './rooms.js';
+import { drawRoomBackground, flushRooms } from './rooms.js';
+import { flushSprites } from './fur.js';
 import { SHOP_ITEMS, outfitFrom } from './items.js';
 import {
   TYPES, MOMENTS, COAT_FACTS, ALBUM_HINTS, FACTS, WIN_TITLES, WIN_LINES, FAIL_TITLE, FAIL_LINES,
@@ -16,6 +17,13 @@ import {
 // ── DOM refs ──────────────────────────────────────────────────────────────────
 const $ = (id) => document.getElementById(id);
 const canvas        = $('gameCanvas');
+// GPU reset (the screen blinks): every cached canvas comes back empty, so the
+// hamsters would be drawn as eyes only. Throw the caches away and render anew.
+const flushArt = () => { flushSprites(); flushRooms(); };
+for (const c of document.querySelectorAll('canvas')) {
+  c.addEventListener('contextlost', flushArt);
+  c.addEventListener('contextrestored', flushArt);
+}
 const hud           = $('hud');
 const hudLevel      = $('hud-level');
 const hudHamsters   = $('hud-hamsters');
