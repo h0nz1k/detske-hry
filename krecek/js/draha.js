@@ -11,6 +11,14 @@ const coord = cell => ({ x: Number(cell.dataset.x), y: Number(cell.dataset.y) })
 const arrow = () => icon('back', 22);
 const stars = n => Array.from({ length: 3 }, (_, i) => icon(i < n ? 'star' : 'starEmpty', 18)).join('');
 const DRAG_SLOP = 8;
+const glyph = paths => `<svg class="ic" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
+const GLYPHS = {
+  undo: glyph('<path d="M9.5 5.5L4.5 10.5L9.5 15.5"/><path d="M5 10.5h9a5 5 0 0 1 0 10h-3.5"/>'),
+  trash: glyph('<path d="M4.5 7h15M9.5 3.8h5M6.6 7l1 13h8.8l1-13M10.2 10.8v5.6M13.8 10.8v5.6"/>'),
+  clear: glyph('<rect x="3.5" y="3.5" width="17" height="17" rx="4.5"/><path d="M8.6 8.6l6.8 6.8M15.4 8.6l-6.8 6.8"/>'),
+};
+// the narrow upright phone: status and part preview hang on the cage wall
+const PHONE = '(max-width: 699px) and (orientation: portrait)';
 // parts with a feminine name, for the hints
 const FEMININE = new Set(['plank', 'block', 'gap', 'bridge', 'pipe', 'spring']);
 
@@ -31,15 +39,19 @@ export function createCourseBuilder(root, back) {
             <div class="draha-cells" role="group" aria-label="Stavba dráhy"></div>
           </div>
         </div>
-        <div class="draha-run">
-          <button data-action="run" class="draha-primary">${icon('play', 18)}<span>Zkusit</span></button>
-          <button data-action="speed" aria-label="Rychlost ×1">×1</button>
-          <button data-action="undo">${icon('retry', 17)}<span>Zpět</span></button>
-          <button data-action="trash" aria-pressed="false">Koš</button>
+        <div class="draha-actions">
+          <div class="draha-run">
+            <button data-action="run" class="draha-primary">${icon('play', 18)}<span>Zkusit</span></button>
+            <button data-action="speed" aria-label="Rychlost ×1">×1</button>
+          </div>
+          <div class="draha-edit" role="group" aria-label="Úpravy dráhy">
+            <button data-action="undo" title="Vrátit poslední změnu">${GLYPHS.undo}<span>Zpět</span></button>
+            <button data-action="trash" aria-pressed="false" title="Ťukni sem a pak na díl, nebo sem díl přetáhni">${GLYPHS.trash}<span>Smazat díl</span></button>
+            <button data-action="clear" class="draha-danger" title="Smazat celou dráhu">${GLYPHS.clear}<span>Smazat vše</span></button>
+          </div>
         </div>
         <div class="draha-feedback">
           <p class="draha-status" role="status"></p>
-          <button data-action="clear">Vyčistit</button>
         </div>
         <aside class="draha-tools" aria-label="Stavění">
           <div class="draha-challenge" hidden>
@@ -47,7 +59,7 @@ export function createCourseBuilder(root, back) {
             <p></p>
             <div class="draha-rating"></div>
           </div>
-          <div class="draha-palette-head"><h3>Díly</h3><span class="draha-turn">Otoč telefon: větší dráha</span><span class="draha-count"></span></div>
+          <div class="draha-palette-head"><h3>Díly</h3><span class="draha-count"></span></div>
           <div class="draha-palette"></div>
           <div class="draha-preview" aria-hidden="true">
             <div class="draha-preview-card"><canvas width="64" height="64"></canvas><p><b></b><span></span></p></div>
@@ -69,7 +81,7 @@ export function createCourseBuilder(root, back) {
         <h3 id="draha-clear-title">Opravdu smazat celou dráhu?</h3>
         <div class="draha-dialog-actions">
           <button value="cancel" autofocus>Ne</button>
-          <button value="clear" class="draha-primary">Ano</button>
+          <button value="clear" class="draha-danger">Ano</button>
         </div>
       </form>
     </dialog>`;
@@ -82,6 +94,8 @@ export function createCourseBuilder(root, back) {
   const status = find('.draha-status');
   const palette = find('.draha-palette');
   const preview = find('.draha-preview');
+  const feedback = find('.draha-feedback');
+  const count = find('.draha-count');
   const dialog = find('.draha-clear');
   const challengeDialog = find('.draha-challenges');
   const libraryDialog = find('.draha-library');
@@ -138,14 +152,23 @@ export function createCourseBuilder(root, back) {
     }
   }
 
-  // Tell the stylesheet on which side the palette row continues.
-  function scrollHint() {
-    const before = palette.scrollLeft > 4;
-    const after = palette.scrollLeft + palette.clientWidth < palette.scrollWidth - 4;
-    palette.parentElement.dataset.more = before && after ? 'both' : after ? 'end' : before ? 'start' : '';
+  // On the upright phone the status, the part counter and the preview move
+  // onto the cage wall above the course, so the palette keeps the whole bottom.
+  const phone = window.matchMedia(PHONE);
+  function arrange() {
+    if (phone.matches) {
+      find('.draha-board').prepend(feedback);
+      feedback.append(count, preview);
+    } else {
+      find('.draha-actions').after(feedback);
+      find('.draha-palette-head').append(count);
+      find('.draha-tools').append(preview);
+    }
   }
-  palette.addEventListener('scroll', scrollHint, { passive: true });
-  new ResizeObserver(scrollHint).observe(palette);
+  phone.addEventListener('change', () => { arrange(); draw(); });
+  arrange();
+  // the preview joins the note only where the wall above the course is high enough
+  new ResizeObserver(() => feedback.classList.toggle('draha-roomy', phone.matches && feedback.clientHeight >= 112)).observe(feedback);
 
   function say(message, tone = '') {
     if (status.dataset.tone === tone && status.textContent === message) return;
@@ -170,7 +193,7 @@ export function createCourseBuilder(root, back) {
   function refresh() {
     showPreview();
     const budget = challenge?.limit || FREE_BUDGET;
-    find('.draha-count').textContent = `${budget - partsUsed(tiles)} / ${budget} zbývá`;
+    count.textContent = `${budget - partsUsed(tiles)} / ${budget} zbývá`;
     for (const [type, button] of paletteButtons) {
       button.hidden = Boolean(challenge && !challenge.stock[type]);
       button.setAttribute('aria-pressed', String(selected === type));
@@ -199,7 +222,6 @@ export function createCourseBuilder(root, back) {
     action('speed').textContent = `×${speed}`;
     action('speed').setAttribute('aria-label', `Rychlost ×${speed}`);
     challengePanel.hidden = !challenge;
-    scrollHint();
     if (challenge) {
       challengePanel.querySelector('h3').textContent = challenge.name;
       challengePanel.querySelector('p').textContent = challenge.hint;
@@ -251,8 +273,8 @@ export function createCourseBuilder(root, back) {
     const tile = tileAt(tiles, x, y);
     if (tile?.fixed) { say('Tenhle díl je pevný.', 'warn'); return; }
     if (selected === 'trash') {
-      if (tile) update(tiles.filter(other => other !== tile), 'Díl je v koši.');
-      else say('Ťukni na díl, který chceš odstranit.');
+      if (tile) update(tiles.filter(other => other !== tile), 'Díl je pryč. Ťukni na další, nebo vyber nový díl.');
+      else say('Ťukni na díl, který chceš smazat.');
       return;
     }
     if (tile) {
@@ -275,9 +297,9 @@ export function createCourseBuilder(root, back) {
   function choose(type) {
     selected = selected === type ? null : type;
     highlighted = null;
-    if (selected) say(selected === 'trash' ? 'Ťukni na díl, který chceš odstranit.'
+    if (selected) say(selected === 'trash' ? 'Ťukni na díl, který chceš smazat.'
       : `${PARTS[selected].name}. Ťukni na volné pole.`);
-    else say('Vyber díl nebo jej přesuň tahem.');
+    else say('Vyber díl nebo ho přesuň tahem.');
     refresh();
   }
 
@@ -386,6 +408,7 @@ export function createCourseBuilder(root, back) {
     if (!drag || drag.id !== event.pointerId) return;
     if (!drag.moved && Math.hypot(event.clientX - drag.x, event.clientY - drag.y) < DRAG_SLOP) return;
     drag.moved = true;
+    shell.classList.add('draha-dragging');
     drag.over?.classList.remove('draha-drop');
     drag.over = dropTarget(event);
     drag.over?.classList.add('draha-drop');
@@ -396,6 +419,7 @@ export function createCourseBuilder(root, back) {
     const { cell, tile, moved, over } = drag;
     const target = dropTarget(event);
     over?.classList.remove('draha-drop');
+    shell.classList.remove('draha-dragging');
     drag = null;
     if (!moved || event.type === 'pointercancel') return;
     ignoreClick = true;
@@ -404,9 +428,9 @@ export function createCourseBuilder(root, back) {
       const end = coord(target);
       add({ ...tile, x: end.x, y: tile.y + end.y - origin.y }, tile);
     } else if (!target && document.elementFromPoint(event.clientX, event.clientY)?.closest('[data-action="trash"]')) {
-      update(tiles.filter(other => other !== tile), 'Díl je v koši.');
+      update(tiles.filter(other => other !== tile), 'Díl je pryč.');
     } else if (!target) {
-      say('Přesuň díl na pole nebo do koše.', 'warn');
+      say('Přesuň díl na jiné pole nebo na tlačítko Smazat díl.', 'warn');
     }
   }
 
@@ -467,7 +491,7 @@ export function createCourseBuilder(root, back) {
     dialog.showModal();
   });
   dialog.addEventListener('close', () => {
-    if (dialog.returnValue === 'clear') update(challenge ? challengeCourse(challenge) : emptyCourse(), 'Dráha je čistá.');
+    if (dialog.returnValue === 'clear') update(challenge ? challengeCourse(challenge) : emptyCourse(), 'Dráha je prázdná. Tlačítkem Zpět ji vrátíš.');
   });
 
   function selectChallenge(index) {

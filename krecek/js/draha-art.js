@@ -997,10 +997,19 @@ function shaving(ctx, x, y, size, angle, rand) {
   ctx.restore();
 }
 
-function cage(ctx) {
+// head: free wall above the building grid (the upright phone), in cells
+function cage(ctx, head = 0) {
   // back wall: warm paper-pale wood, lit from the top left
   ctx.fillStyle = grad(ctx, 0, 0, 0, BOARD_HEIGHT, [[0, '#fbf0dc'], [0.7, '#f4e0c2'], [1, '#e9cfa8']]);
-  ctx.fillRect(0, 0, COLS, BOARD_HEIGHT);
+  ctx.fillRect(0, -head, COLS, BOARD_HEIGHT + head);
+  if (head) {
+    const more = rng(977);
+    for (let i = 0; i < 12 * head; i++) {
+      const y = -more() * head;
+      const x = more() * COLS;
+      line(ctx, [[x, y], [x + 0.5 + more() * 1.4, y + (more() - 0.5) * 0.03]], `rgba(190,150,104,${0.05 + more() * 0.07})`, 0.012);
+    }
+  }
   const rand = rng(401);
   for (let i = 0; i < 70; i++) {   // faint grain of the wall panel
     const y = rand() * ROWS;
@@ -1011,16 +1020,17 @@ function cage(ctx) {
   light.addColorStop(0, 'rgba(255,253,240,.6)');
   light.addColorStop(1, 'rgba(255,253,240,0)');
   ctx.fillStyle = light;
-  ctx.fillRect(0, 0, COLS, BOARD_HEIGHT);
+  ctx.fillRect(0, -head, COLS, BOARD_HEIGHT + head);
   // building grid: fine pencil lines with a dot on every corner
   for (let x = 1; x < COLS; x++) line(ctx, [[x, 0], [x, ROWS]], 'rgba(176,134,92,.26)', 0.012);
   for (let y = 1; y < ROWS; y++) line(ctx, [[0, y], [COLS, y]], 'rgba(176,134,92,.26)', 0.012);
-  for (let x = 1; x < COLS; x++) for (let y = 1; y < ROWS; y++) oval(ctx, x, y, 0.024, 0.024, 'rgba(160,116,76,.42)');
+  for (let x = 1; x < COLS; x++) for (let y = head ? 0 : 1; y < ROWS; y++) oval(ctx, x, y, 0.024, 0.024, 'rgba(160,116,76,.42)');
+  if (head) line(ctx, [[0, 0], [COLS, 0]], 'rgba(176,134,92,.26)', 0.012);
   // shadow the walls cast into the cage
-  ctx.fillStyle = grad(ctx, 0, 0, 0, 0.5, [[0, 'rgba(120,80,44,.16)'], [1, 'rgba(120,80,44,0)']]);
-  ctx.fillRect(0, 0, COLS, 0.5);
+  ctx.fillStyle = grad(ctx, 0, -head, 0, 0.5 - head, [[0, 'rgba(120,80,44,.16)'], [1, 'rgba(120,80,44,0)']]);
+  ctx.fillRect(0, -head, COLS, 0.5);
   ctx.fillStyle = grad(ctx, COLS - 0.4, 0, COLS, 0, [[0, 'rgba(120,80,44,0)'], [1, 'rgba(120,80,44,.14)']]);
-  ctx.fillRect(COLS - 0.4, 0, 0.4, BOARD_HEIGHT);
+  ctx.fillRect(COLS - 0.4, -head, 0.4, BOARD_HEIGHT + head);
   // bedding: a deep layer of wood shavings
   ctx.fillStyle = grad(ctx, 0, ROWS - 0.12, 0, ROWS + 0.14, [[0, 'rgba(120,80,44,0)'], [1, 'rgba(120,80,44,.2)']]);
   ctx.fillRect(0, ROWS - 0.12, COLS, 0.26);
@@ -1043,6 +1053,11 @@ function cage(ctx) {
 }
 
 const cageTextures = new WeakMap();
+// A canvas taller than the board shows more wall above the course.
+function headRoom(canvas) {
+  const head = Math.round(canvas.height - canvas.width * BOARD_HEIGHT / COLS) * COLS / canvas.width;
+  return head > 0.05 ? head : 0;
+}
 
 function paintCage(canvas, ctx) {
   let texture = cageTextures.get(canvas);
@@ -1052,7 +1067,9 @@ function paintCage(canvas, ctx) {
     texture.height = canvas.height;
     const backdrop = texture.getContext('2d');
     backdrop.scale(texture.width / COLS, texture.width / COLS);
-    cage(backdrop);
+    const head = headRoom(canvas);
+    backdrop.translate(0, head);
+    cage(backdrop, head);
     cageTextures.set(canvas, texture);
   }
   ctx.drawImage(texture, 0, 0, COLS, texture.height * COLS / texture.width);
@@ -1283,6 +1300,7 @@ export function paintBoard(canvas, tiles, options = {}) {
   const { run, tick = 0, time = 0, selected, mini = false } = options;
   const px = canvas.width / COLS;
   paintCage(canvas, ctx);
+  ctx.translate(0, headRoom(canvas));
   const seedEvent = run?.events.find(event => event.type === 'seed');
   const layers = tiles.map(tile => {
     const liftDirection = tile.flip ? -1 : 1;

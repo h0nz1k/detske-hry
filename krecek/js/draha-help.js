@@ -1,7 +1,7 @@
 import { paintIcon } from './draha-art.js';
 
 const TIPS = [
-  [['plank', 'start', 'goal'], 'Stavba', 'Vyber díl a ťukni na volné pole. Táhni za díl, když ho chceš přemístit. Ťuknutím otočíš domeček, rampu nebo jiný šikmý díl. Koš díl odebere.'],
+  [['plank', 'start', 'goal'], 'Stavba', 'Vyber díl a ťukni na volné pole. Táhni za díl, když ho chceš přemístit. Ťuknutím otočíš domeček, rampu nebo jiný šikmý díl. Tlačítkem Smazat díl ho odebereš.'],
   [['ramp', 'steep', 'stairs'], 'Do kopce', 'Mírná rampa a schody vedou o řadu výš nebo níž. Na strmou rampu potřebuje křeček rozjezd z kopce těsně před ní.'],
   [['gap', 'plank'], 'Mezery a pády', 'Křeček přeskočí jedno prázdné pole. Na díl až o dvě řady níž umí seskočit. Při delším pádu nebo bez místa na doskok ho chytí podestýlka.'],
   [['spring', 'slide'], 'Delší skok', 'Po pružině nebo skluzavce přeskočí dvě prázdná pole. Pružina ho dostane i o řadu výš. Po skluzavce to jde jen dolů.'],
