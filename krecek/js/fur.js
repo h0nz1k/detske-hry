@@ -622,9 +622,9 @@ export function sunSeed(g, size) {
   g.fillStyle = lg; g.fill();
   g.save(); shape(); g.clip();
   g.lineCap = 'round';
-  for (const [x, w, a] of [[-0.20, 0.042, 0.8], [-0.03, 0.03, 0.6], [0.14, 0.046, 0.75], [0.29, 0.026, 0.5]]) {
+  for (const [x, w, a] of [[-0.20, 0.052, 0.85], [-0.03, 0.036, 0.65], [0.14, 0.056, 0.8], [0.29, 0.03, 0.55]]) {
     g.beginPath(); g.moveTo(x * 0.25, -0.46); g.quadraticCurveTo(x * 1.75, 0.02, x * 0.7, 0.47);
-    g.strokeStyle = `rgba(226,214,194,${a})`; g.lineWidth = w; g.stroke();
+    g.strokeStyle = `rgba(236,228,212,${a})`; g.lineWidth = w; g.stroke();
   }
   const sh = g.createLinearGradient(-0.3, 0, 0.42, 0.1);
   sh.addColorStop(0.45, 'rgba(30,18,16,0)'); sh.addColorStop(1, 'rgba(30,18,16,0.5)');
@@ -644,8 +644,8 @@ function upSpec(v, p) {
   const hp = (x, y) => { x = 0.25 + (x - 0.25) * hk + tx; y += ty; return [px + (x - px) * ca - (y - py) * sa, py + (x - px) * sa + (y - py) * ca]; };
   const H = (g) => { g.translate(px, py); g.rotate(nod); g.translate(tx - px, ty - py); g.translate(0.25, 0); g.scale(hk, 1); g.translate(-0.25, 0); };
   const pts = [
-    hp(1.01, 0.01), hp(0.91, -0.22), hp(0.67, -0.49), hp(0.34, -0.66), hp(0.00, -0.56),
-    [-0.46, -0.76], [-0.74, -0.30], [-0.86, 0.20], [-0.70, 0.57], [-0.26, 0.665], [0.26 + 0.10 * ft, 0.655],
+    hp(1.01, 0.01), hp(0.91, -0.22), hp(0.67, -0.49), hp(0.36, -0.635), hp(0.03, -0.52),
+    [-0.49, -0.72], [-0.74, -0.30], [-0.86, 0.20], [-0.70, 0.57], [-0.26, 0.665], [0.26 + 0.10 * ft, 0.655],
     [0.54, 0.42], [0.52, 0.12],
     hp(0.64 - 0.10 * c, 0.50 + 0.17 * c), hp(0.89, 0.38 + 0.09 * c + 0.05 * mouth), hp(1.00, 0.21 + 0.03 * mouth),
   ];
@@ -700,7 +700,7 @@ function upSpec(v, p) {
     if (c > 0.2) { blob(g, 0.66 - 0.08 * c, 0.30 + 0.06 * c, 0.24, 0.20, 0, [255, 255, 255], 1, 0.35 * c); blob(g, 0.62 - 0.08 * c, 0.66 + 0.06 * c, 0.34, 0.10, 0, [70, 46, 36], 1, 0.16 * c); }
     g.restore();
   };
-  const arm = p.arm || [0.56, 0.16], seedAt = [arm[0] + 0.13, arm[1] - 0.10];
+  const arm = p.arm || [0.56, 0.16], seedAt = [arm[0] + 0.175, arm[1] - 0.135];
   const armCol = mixc(P.belly, P.band, 0.85);
   return {
     box: [-1.5, -1.35, 1.8, 0.95],
@@ -733,9 +733,9 @@ function upSpec(v, p) {
       g.restore();
       // big hind foot flat on the ground, then the near arm (and the seed in the paws)
       paw(g, R, 0.34 + 0.26 * ft, 0.66 - 0.06 * ft, 0.175, 0.05, -0.5 * ft, false);
-      if (p.seed) { g.save(); g.translate(seedAt[0], seedAt[1]); g.rotate(0.5 + (p.seedRot || 0)); sunSeed(g, 0.46); g.restore(); }
       furLimb(g, R, rand, 0.26, 0.20, 0.115, arm[0], arm[1], 0.062, armCol, rgba(INK, 0.13));
-      paw(g, R, arm[0] + 0.06, arm[1] - 0.02, 0.085, 0.052, p.seed ? -0.9 : 0.5, false);
+      if (p.seed) { g.save(); g.translate(seedAt[0], seedAt[1]); g.rotate(0.42 + (p.seedRot || 0)); sunSeed(g, 0.54); g.restore(); }
+      paw(g, R, arm[0] + (p.seed ? 0.09 : 0.06), arm[1] - (p.seed ? 0.0 : 0.02), 0.085, 0.052, p.seed ? -0.75 : 0.5, false);
     },
     meta: { view: 'side', H: { px: 0.25, py: -0.25, a: nod, dx: tx, dy: ty }, eyes: [[...hp(0.70, -0.115), 0.092, 1]], outline, lift: 0, sx: 1 },
   };

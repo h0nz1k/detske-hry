@@ -334,8 +334,9 @@ function elevator(ctx, dy, f, connected) {
   board(ctx, 0.14, top - 0.53, 0.86, top - 0.53, 0.075, { seed: 81, tone: DARKWOOD, knot: false });
   board(ctx, dy < 0 ? 0.5 : 0.004, top, dy < 0 ? 0.996 : 0.5, top, 0.13, { seed: 83, knot: false });
   board(ctx, dy < 0 ? 0.004 : 0.5, bottom, dy < 0 ? 0.5 : 0.996, bottom, 0.13, { seed: 85, knot: false });
-  rope(ctx, [[0.5, height - 0.5], [0.5, top - 0.36]], 0.024);
-  rope(ctx, [[0.3, height + 0.03], [0.3, height - 0.3], [0.5, height - 0.5], [0.7, height - 0.3], [0.7, height + 0.03]], 0.02);
+  rope(ctx, [[0.5, height - 0.56], [0.5, top - 0.36]], 0.024);
+  for (const x of [0.3, 0.7]) rope(ctx, [[x, height + 0.03], [x, height - 0.55]], 0.02);
+  board(ctx, 0.25, height - 0.6, 0.75, height - 0.6, 0.055, { seed: 89, tone: DARKWOOD, knot: false });
   cog(ctx, 0.5, top - 0.36, 0.105, f * 13);
   board(ctx, 0.22, height, 0.78, height, 0.11, { seed: 87, tone: PALEWOOD, knot: false });
   for (const x of [0.22, 0.735]) box(ctx, x, height - 0.085, 0.045, 0.12, 0.015, PALEWOOD.mid);
@@ -451,16 +452,16 @@ const archY = x => -0.23 * 4 * x * (1 - x);
 
 // Bendy bridge of willow sticks, seen end-on along a low arch
 function arch(ctx) {
-  const n = 9;
+  const n = 8;
+  const r = 0.064;
   const centres = Array.from({ length: n }, (_, i) => {
-    const x = 0.055 + i * 0.89 / (n - 1);
-    return [x, archY(x) + 0.058];
+    const x = 0.064 + i * 0.872 / (n - 1);
+    return [x, archY(x) + r + 0.004];
   });
   line(ctx, centres, '#8a8f93', 0.02);
   for (const side of [0, n - 1]) pole(ctx, centres[side][0], centres[side][1], 0.15, 0.05, DARKWOOD, 5 + side);
   centres.forEach(([x, y], i) => {
     const rand = rng(131 + i * 17);
-    const r = 0.056;
     oval(ctx, x, y, r, r, '#8f6a47');
     const face = ctx.createRadialGradient(x - r * 0.3, y - r * 0.35, r * 0.1, x, y, r);
     face.addColorStop(0, '#fbe6bd');
@@ -508,8 +509,14 @@ function seesaw(ctx, dy, f) {
   const hingeX = dy > 0 ? 0.035 : 0.965;
   // post under the hinge and a padded stop where the plank lands
   pole(ctx, dy > 0 ? 0.07 : 0.93, high + 0.05, low + 0.15, 0.085, DARKWOOD, 17);
+  // a wedge braces the post
   fill(ctx, dy > 0 ? [[0.11, high + 0.2], [0.11, low + 0.13], [0.5, low + 0.13]] : [[0.89, high + 0.2], [0.89, low + 0.13], [0.5, low + 0.13]],
-    grad(ctx, 0, high, 0, low, [[0, DARKWOOD.light], [1, DARKWOOD.dark]]));
+    grad(ctx, 0, high, 0, low + 0.13, [[0, WOOD.light], [1, WOOD.dark]]));
+  ctx.save();
+  ctx.clip();
+  ctx.translate(0, high + 0.2);
+  grain(ctx, 1, low - high, rng(173), WOOD, 9);
+  ctx.restore();
   ctx.strokeStyle = INK;
   ctx.lineWidth = 0.013;
   ctx.stroke();
@@ -597,14 +604,14 @@ function crate(ctx) {
 function brokenEnd(ctx, mirror) {
   ctx.save();
   if (mirror) { ctx.translate(1, 0); ctx.scale(-1, 1); }
-  const shape = [[0.004, 0], [0.17, 0], [0.215, 0.035], [0.16, 0.07], [0.2, 0.105], [0.15, 0.15], [0.004, 0.15]];
+  const shape = [[0.004, 0], [0.22, 0], [0.265, 0.035], [0.21, 0.07], [0.25, 0.105], [0.2, 0.15], [0.004, 0.15]];
   fill(ctx, shape, grad(ctx, 0, 0, 0, 0.15, [[0, WOOD.hi], [0.2, WOOD.light], [0.68, WOOD.mid], [1, WOOD.dark]]));
   ctx.save();
   ctx.clip();
-  grain(ctx, 0.2, 0.15, rng(mirror ? 251 : 257), WOOD);
+  grain(ctx, 0.25, 0.15, rng(mirror ? 251 : 257), WOOD);
   ctx.restore();
   line(ctx, shape, INK, 0.014, true);
-  line(ctx, [[0.17, 0.005], [0.215, 0.035], [0.16, 0.07], [0.2, 0.105], [0.15, 0.145]], 'rgba(255,246,220,.7)', 0.01);
+  line(ctx, [[0.22, 0.005], [0.265, 0.035], [0.21, 0.07], [0.25, 0.105], [0.2, 0.145]], 'rgba(255,246,220,.7)', 0.01);
   ctx.restore();
 }
 
@@ -661,12 +668,12 @@ function drawPart(ctx, tile, o, layer) {
     case 'gap':
       brokenEnd(ctx, false);
       brokenEnd(ctx, true);
-      ctx.setLineDash([0.001, 0.085]);
+      ctx.setLineDash([0.001, 0.1]);
       ctx.beginPath();
-      ctx.moveTo(0.2, -0.06);
-      ctx.quadraticCurveTo(0.5, -0.56, 0.8, -0.06);
-      ctx.strokeStyle = 'rgba(150,64,70,.8)';
-      ctx.lineWidth = 0.042 * (o.bold || 1);
+      ctx.moveTo(0.2, -0.07);
+      ctx.quadraticCurveTo(0.5, -0.6, 0.8, -0.07);
+      ctx.strokeStyle = 'rgba(165,61,82,.85)';
+      ctx.lineWidth = 0.05 * (o.bold || 1);
       ctx.lineCap = 'round';
       ctx.stroke();
       ctx.setLineDash([]);
@@ -787,17 +794,17 @@ function canvasContext(canvas, rect, units) {
 const ICONS = {
   plank: { area: [0, -0.3, 1, 0.5], bold: 1.7 },
   ramp: { area: [0, -0.86, 1, 0.24], dy: -0.72, bold: 1.2 },
-  steep: { area: [-0.08, -1.5, 1.08, 0.3], dy: -1.36, bold: 1.6 },
+  steep: { area: [-0.08, -1.5, 1.08, 0.3], dy: -1.36, bold: 1.8 },
   stairs: { area: [0, -1.02, 1, 0.37] },
   block: { area: [0.06, -0.64, 0.94, 0.19] },
   gap: { area: [0, -0.46, 1, 0.24], bold: 1.5 },
   ladder: { area: [0, -1.36, 1, 0.2], dy: -1.2 },
   tunnel: { area: [0, -0.7, 1, 0.1] },
-  bend: { area: [0, -0.42, 1, 0.22] },
+  bend: { area: [0, -0.4, 1, 0.2] },
   bridge: { area: [0, -0.42, 1, 0.34] },
   seesaw: { area: [0, -0.1, 1, 0.82], dy: 0.62, f: 0.62 },
   wheel: { area: [0, -0.88, 1, 0.18] },
-  lift: { area: [0, -1.68, 1, 0.2], dy: -1.1, f: 0.42 },
+  lift: { area: [0, -1.38, 1, 0.2], dy: -0.8, f: 0.3 },
   slide: { area: [0, -0.12, 1, 1.18] },
   pipe: { area: [0, -0.7, 1, 0.1] },
   spring: { area: [0, -0.06, 1, 0.47] },
