@@ -10,6 +10,7 @@ const sameTile = (a, b) => a && b && a.x === b.x && a.y === b.y;
 const coord = cell => ({ x: Number(cell.dataset.x), y: Number(cell.dataset.y) });
 const arrow = () => icon('back', 22);
 const stars = n => Array.from({ length: 3 }, (_, i) => icon(i < n ? 'star' : 'starEmpty', 18)).join('');
+const DRAG_SLOP = 8;
 
 export function createCourseBuilder(root, back) {
   root.innerHTML = `
@@ -68,6 +69,7 @@ export function createCourseBuilder(root, back) {
   const find = selector => root.querySelector(selector);
   const action = name => find(`[data-action="${name}"]`);
   const scene = find('.draha-scene');
+  const shell = find('.draha-shell');
   const grid = find('.draha-cells');
   const status = find('.draha-status');
   const palette = find('.draha-palette');
@@ -89,6 +91,8 @@ export function createCourseBuilder(root, back) {
   let highlighted = null;
   let drag = null;
   let ignoreClick = false;
+  let touchTap = null;
+  let handledTouch = null;
   let active = false;
   let run = null;
   let tick = 0;
@@ -293,9 +297,46 @@ export function createCourseBuilder(root, back) {
     return event.target.closest('.draha-cells button');
   }
 
+  // Chromium can suppress the click immediately after a touch drag. A fresh
+  // touch on the board or toolbar still counts if it ends on the same button.
+  root.addEventListener('pointerdown', () => { handledTouch = null; }, { capture: true });
+  shell.addEventListener('pointerdown', event => {
+    const button = event.target.closest('button');
+    if (event.pointerType === 'touch' && event.isPrimary && button && !button.disabled) {
+      touchTap = { button, id: event.pointerId, x: event.clientX, y: event.clientY };
+    }
+  });
+  shell.addEventListener('pointermove', event => {
+    if (touchTap?.id === event.pointerId
+      && Math.hypot(event.clientX - touchTap.x, event.clientY - touchTap.y) >= DRAG_SLOP) touchTap = null;
+  });
+  shell.addEventListener('pointercancel', event => {
+    if (touchTap?.id === event.pointerId) touchTap = null;
+  });
+  shell.addEventListener('pointerup', event => {
+    if (touchTap?.id !== event.pointerId) return;
+    const { button, x, y } = touchTap;
+    touchTap = null;
+    if (Math.hypot(event.clientX - x, event.clientY - y) >= DRAG_SLOP) return;
+    if (document.elementFromPoint(event.clientX, event.clientY)?.closest('button') !== button) return;
+    handledTouch = { id: event.pointerId, button };
+    button.click();
+  });
+  root.addEventListener('click', event => {
+    if (!handledTouch || !event.isTrusted || !event.detail) return;
+    const sameTouch = event.pointerType
+      ? event.pointerType === 'touch' && event.pointerId === handledTouch.id
+      : event.target.closest('button') === handledTouch.button;
+    if (sameTouch) {
+      handledTouch = null;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    }
+  }, { capture: true });
+
   grid.addEventListener('pointerdown', event => {
     const cell = targetCell(event);
-    if (!cell || playing || event.button !== 0 || drag) return;
+    if (!cell || playing || !event.isPrimary || event.button !== 0 || drag) return;
     ignoreClick = false;
     if (selected === 'trash') return;
     const { x, y } = coord(cell);
@@ -311,7 +352,7 @@ export function createCourseBuilder(root, back) {
 
   grid.addEventListener('pointermove', event => {
     if (!drag || drag.id !== event.pointerId) return;
-    if (!drag.moved && Math.hypot(event.clientX - drag.x, event.clientY - drag.y) < 8) return;
+    if (!drag.moved && Math.hypot(event.clientX - drag.x, event.clientY - drag.y) < DRAG_SLOP) return;
     drag.moved = true;
     drag.over?.classList.remove('draha-drop');
     drag.over = dropTarget(event);

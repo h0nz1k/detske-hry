@@ -25,7 +25,7 @@
 #screen-draha button[aria-pressed="true"] { background: #ffe2aa; border-color: #9c603a; box-shadow: inset 0 0 0 1px #b4764e; }
 #screen-draha .draha-primary { background: #a53d52; color: #fff; border-color: #853045; }
 .draha-header { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
-.draha-header h2 { font-size: clamp(20px, 3.2vw, 33px); line-height: 1.03; margin-right: auto; }
+.draha-header h2 { font-size: clamp(18px, 3.2vw, 33px); line-height: 1.03; margin-right: auto; }
 .draha-header > button { padding: 0 9px; }
 .draha-header > button[data-action="library"] { display: grid; place-items: center; }
 #screen-draha [data-action="help"] { font-size: 21px; }
