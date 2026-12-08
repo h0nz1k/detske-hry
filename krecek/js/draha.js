@@ -1,7 +1,7 @@
 import { icon } from './icons.js';
 import { COLS, ROWS, PARTS, FREE_BUDGET, inside, emptyCourse, placementProblem,
   tileAt, tileId, partsUsed, rightRow, normalizeCourse, planCourse, sampleRun, outcomeText, TICK_MS } from './draha-physics.js';
-import { paintBoard, paintIcon } from './draha-art.js';
+import { paintBoard, paintIcon, hamsterPose } from './draha-art.js';
 import { CHALLENGES, challengeCourse, starsFor } from './draha-challenges.js';
 import { createCourseLibrary, challengeBest, saveChallengeBest } from './draha-library.js';
 import { fillHelp } from './draha-help.js';
@@ -105,6 +105,7 @@ export function createCourseBuilder(root, back) {
   let lastTime = 0;
   let elapsed = 0;
   let registeringOffline = false;
+  let idleTimer = 0;
   const library = createCourseLibrary(libraryDialog, () => tiles, (course, name) => setCourse(course, `Otevřená dráha „${name}“.`));
   fillHelp(helpDialog);
 
@@ -131,6 +132,15 @@ export function createCourseBuilder(root, back) {
     }
   }
 
+  // Tell the stylesheet on which side the palette row continues.
+  function scrollHint() {
+    const before = palette.scrollLeft > 4;
+    const after = palette.scrollLeft + palette.clientWidth < palette.scrollWidth - 4;
+    palette.parentElement.dataset.more = before && after ? 'both' : after ? 'end' : before ? 'start' : '';
+  }
+  palette.addEventListener('scroll', scrollHint, { passive: true });
+  new ResizeObserver(scrollHint).observe(palette);
+
   function say(message, tone = '') {
     if (status.dataset.tone === tone && status.textContent === message) return;
     status.dataset.tone = tone;
@@ -138,7 +148,7 @@ export function createCourseBuilder(root, back) {
   }
 
   function draw() {
-    if (active) paintBoard(scene, tiles, { run, tick, selected: highlighted });
+    if (active) paintBoard(scene, tiles, { run, tick, time: performance.now() / 1000, selected: highlighted });
   }
 
   function refresh() {
@@ -172,6 +182,7 @@ export function createCourseBuilder(root, back) {
     action('speed').textContent = `×${speed}`;
     action('speed').setAttribute('aria-label', `Rychlost ×${speed}`);
     challengePanel.hidden = !challenge;
+    scrollHint();
     if (challenge) {
       challengePanel.querySelector('h3').textContent = challenge.name;
       challengePanel.querySelector('p').textContent = challenge.hint;
@@ -267,7 +278,7 @@ export function createCourseBuilder(root, back) {
       say(outcomeText(run), run.outcome === 'success' ? 'good' : 'warn');
       refresh();
     } else {
-      if (run.events.some(event => event.type === 'seed' && tick >= event.tick)) say('Mňam! Křeček chroupe semínko.', 'good');
+      if (run.events.some(event => event.type === 'seed' && tick >= event.tick)) say('Mňam! Semínko si pochutnává.', 'good');
       draw();
     }
   }
@@ -290,7 +301,7 @@ export function createCourseBuilder(root, back) {
     highlighted = null;
     elapsed = 0;
     lastTime = 0;
-    say('Křeček zkouší dráhu.');
+    say('Semínko zkouší dráhu.');
     refresh();
     raf = requestAnimationFrame(animate);
     return true;
@@ -492,6 +503,9 @@ export function createCourseBuilder(root, back) {
     show() {
       active = true;
       refresh();
+      // Semínko blinks and twitches its whiskers while it waits.
+      clearInterval(idleTimer);
+      idleTimer = setInterval(() => { if (!playing) draw(); }, 110);
       if (!registeringOffline && 'serviceWorker' in navigator) {
         registeringOffline = true;
         navigator.serviceWorker.register(new URL('../draha-offline.js', import.meta.url))
@@ -500,6 +514,7 @@ export function createCourseBuilder(root, back) {
     },
     hide() {
       active = false;
+      clearInterval(idleTimer);
       stop();
       for (const modal of [dialog, challengeDialog, libraryDialog, helpDialog]) if (modal.open) modal.close();
     },
@@ -517,6 +532,7 @@ export function createCourseBuilder(root, back) {
         return {
           tiles: tiles.map(tile => ({ ...tile })), playing, tick, speed, challenge: challengeIndex, stars: earned,
           phase: run ? sampleRun(run, tick).pose : 'edit',
+          pose: hamsterPose(run, tick, tiles),
           outcome: !playing ? run?.outcome : null,
           reason: !playing ? run?.reason : null,
           trace: run ? run.events.filter(event => event.tick <= tick).map(event => ({ ...event })) : [],

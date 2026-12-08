@@ -251,7 +251,7 @@ function earFlap(ctx, P, x, y, rx, ry, rot, far) {
 function sideSpec(v, p) {
   const P = pal(v);
   const c = p.cheeks || 0, hu = p.headUp || 0, yawn = p.yawn || 0, mouth = Math.max(p.mouth || 0, yawn);
-  const gal = p.gallop === undefined ? null : p.gallop, s = gal === null ? 0 : gal;
+  const gal = p.gallop === undefined ? null : p.gallop, s = gal === null ? (p.stretch || 0) : gal;
   const scr = p.scratch === undefined ? null : p.scratch;
   const lift = (gal === null ? 0 : 0.06 + 0.06 * Math.max(0, s)) + (p.bob || 0);
   const ha = -0.46 * hu + 0.20 * yawn + (scr !== null ? 0.26 : 0) - 0.10 * s;
@@ -332,8 +332,10 @@ function sideSpec(v, p) {
   if (gal !== null) {
     const f = 0.48 + 0.36 * s, h = -0.50 - 0.34 * s, y = 0.66 - 0.05 * Math.max(0, s);
     feet.push([f + 0.10, y - 0.02, 0.085, true], [h + 0.12, y - 0.02, 0.12, true], [f, y, 0.085, false], [h, y, 0.12, false]);
+  } else if (p.splay !== undefined) {
+    // legs flung out in a fall, drawn in under()
   } else if (p.leg !== undefined && p.leg !== null) {
-    const a = p.leg, st = (ph) => [Math.cos(ph) * 0.20, -Math.max(0, Math.sin(ph)) * 0.10];
+    const a = p.leg, st = (ph) => [Math.cos(ph) * (p.stride || 0.20), -Math.max(0, Math.sin(ph)) * (p.step || 0.10)];
     const A1 = st(a), A2 = st(a + Math.PI);
     feet.push([0.62 + A2[0], 0.65 + A2[1], 0.09, true], [-0.36 + A1[0], 0.65 + A1[1], 0.125, true],
               [0.46 + A1[0], 0.668 + A1[1], 0.09, false], [-0.54 + A2[0], 0.668 + A2[1], 0.125, false]);
@@ -346,7 +348,15 @@ function sideSpec(v, p) {
   return {
     box: [-1.5, -1.35, 1.8, 0.95],
     under(g, R, rand) {
-      
+      if (p.splay !== undefined) {
+        const w = Math.sin(p.splay * TAU) * 0.06;
+        for (const [hx, hy, tx, ty, far] of [[0.52, 0.36, 1.00 + w, 0.70, true], [-0.48, 0.40, -1.00 - w, 0.70, true],
+          [0.40, 0.44, 0.80 - w, 0.84, false], [-0.60, 0.44, -0.84 + w, 0.84, false]]) {
+          const a = Math.atan2(ty - hy, tx - hx);
+          furLimb(g, R, rand, hx * sx, hy - lift, 0.14, tx, ty, 0.062, far ? mixc(P.band, P.fur, 0.45) : P.belly, far ? null : rgba(INK, 0.2));
+          paw(g, R, tx + Math.cos(a) * 0.09, ty + Math.sin(a) * 0.09, 0.11, 0.05, a, far);
+        }
+      }
       for (const [x, y, l, far] of feet) {
         if (gal !== null || p.leg !== undefined || p.paw) {   // short furry legs show while it moves
           const hx = x > 0 ? 0.44 : -0.52;
@@ -595,6 +605,206 @@ function curlSpec(v) {
   };
 }
 
+
+// ───────────────────────────────────────────────── side view, sitting up
+// Profile on the haunches (the course builder): the head of the side view on
+// a pear-shaped body, feet on y = 0.68, nose at +x.
+// p: arm [x, y] (wrist), seed (held at the mouth), seedRot, nod, cheeks, mouth,
+//    feet (0 tucked … 1 pushed forward), whisk
+
+// Striped sunflower seed, pointed end up, about `size` long
+export function sunSeed(g, size) {
+  g.save(); g.scale(size, size);
+  const shape = () => { g.beginPath(); g.moveTo(0, -0.5); g.bezierCurveTo(0.50, -0.16, 0.40, 0.48, 0, 0.5); g.bezierCurveTo(-0.40, 0.48, -0.50, -0.16, 0, -0.5); g.closePath(); };
+  shape();
+  const lg = g.createLinearGradient(-0.35, -0.3, 0.38, 0.35);
+  lg.addColorStop(0, '#6f5a50'); lg.addColorStop(0.45, '#3f3230'); lg.addColorStop(1, '#221a1b');
+  g.fillStyle = lg; g.fill();
+  g.save(); shape(); g.clip();
+  g.lineCap = 'round';
+  for (const [x, w, a] of [[-0.20, 0.042, 0.8], [-0.03, 0.03, 0.6], [0.14, 0.046, 0.75], [0.29, 0.026, 0.5]]) {
+    g.beginPath(); g.moveTo(x * 0.25, -0.46); g.quadraticCurveTo(x * 1.75, 0.02, x * 0.7, 0.47);
+    g.strokeStyle = `rgba(226,214,194,${a})`; g.lineWidth = w; g.stroke();
+  }
+  const sh = g.createLinearGradient(-0.3, 0, 0.42, 0.1);
+  sh.addColorStop(0.45, 'rgba(30,18,16,0)'); sh.addColorStop(1, 'rgba(30,18,16,0.5)');
+  g.fillStyle = sh; g.fillRect(-1, -1, 2, 2);
+  g.restore();
+  g.beginPath(); g.ellipse(-0.14, -0.20, 0.05, 0.15, 0.35, 0, TAU); g.fillStyle = 'rgba(255,255,255,0.32)'; g.fill();
+  shape(); g.strokeStyle = 'rgba(34,22,20,0.55)'; g.lineWidth = 0.035; g.stroke();
+  g.restore();
+}
+
+function upSpec(v, p) {
+  const P = pal(v);
+  const c = p.cheeks || 0, nod = p.nod || 0, mouth = p.mouth || 0, ft = p.feet || 0;
+  const tx = -0.25, ty = -0.55, px = 0.10, py = -0.42, ca = Math.cos(nod), sa = Math.sin(nod);
+  const hk = 1 + 0.10 * c;
+  // head points are given in the frame of the side view's head
+  const hp = (x, y) => { x = 0.25 + (x - 0.25) * hk + tx; y += ty; return [px + (x - px) * ca - (y - py) * sa, py + (x - px) * sa + (y - py) * ca]; };
+  const H = (g) => { g.translate(px, py); g.rotate(nod); g.translate(tx - px, ty - py); g.translate(0.25, 0); g.scale(hk, 1); g.translate(-0.25, 0); };
+  const pts = [
+    hp(1.01, 0.01), hp(0.91, -0.22), hp(0.67, -0.49), hp(0.34, -0.66), hp(0.00, -0.56),
+    [-0.46, -0.76], [-0.74, -0.30], [-0.86, 0.20], [-0.70, 0.57], [-0.26, 0.665], [0.26 + 0.10 * ft, 0.655],
+    [0.54, 0.42], [0.52, 0.12],
+    hp(0.64 - 0.10 * c, 0.50 + 0.17 * c), hp(0.89, 0.38 + 0.09 * c + 0.05 * mouth), hp(1.00, 0.21 + 0.03 * mouth),
+  ];
+  const outline = loop(pts, 7);
+  const nose = hp(1.02, 0.10);
+
+  const coat = (g) => {
+    g.fillStyle = rgba(P.fur); g.fillRect(-2, -2, 4, 4);
+    const lg = g.createLinearGradient(-0.86, -0.1, -0.06, 0.12);
+    lg.addColorStop(0, rgba(P.top, 1)); lg.addColorStop(1, rgba(P.top, 0));
+    g.fillStyle = lg; g.fillRect(-2, -2, 4, 4);
+    const cr = hp(0.36, -0.52);
+    blob(g, cr[0], cr[1], 0.52, 0.26, nod - 0.25, P.top, 0.9, 0.9);
+    for (const [grow, col] of [[0.085, P.band], [0, P.belly]]) {
+      blob(g, 0.62, 0.34, 0.44 + grow, 0.62 + grow, 0.08, col, 0.35);                 // chest and belly
+      blob(g, 0.14, -0.02, 0.20 + grow, 0.20 + grow, 0, col, 0.6);                    // the arches on the flank
+      blob(g, 0.06, 0.30, 0.20 + grow, 0.20 + grow, 0, col, 0.6);
+      blob(g, 0.00, 0.62, 0.36 + grow, 0.18 + grow, 0, col, 0.6);
+      g.save(); H(g);
+      blob(g, 0.71 - 0.08 * c, 0.37 + 0.07 * c, 0.37 + grow + 0.10 * c, 0.27 + grow + 0.12 * c, -0.12, col, 0.45);
+      blob(g, 0.93, 0.20, 0.16 + grow * 0.5, 0.17 + grow * 0.5, 0, col, 0.55);
+      g.restore();
+    }
+    const fh = hp(0.52, -0.43);
+    blob(g, fh[0], fh[1], 0.24, 0.13, nod + 0.55, P.stripe, 0.9, 0.5);
+    const sp = [hp(0.74, -0.29), hp(0.40, -0.53), hp(0.06, -0.46), [-0.40, -0.62], [-0.60, -0.22], [-0.69, 0.20], [-0.60, 0.46]];
+    g.lineCap = 'round'; g.lineJoin = 'round';
+    curve(g, sp); g.strokeStyle = rgba(P.stripe, 0.22); g.lineWidth = 0.17; g.stroke();
+    curve(g, sp); g.strokeStyle = rgba(P.stripe, 0.95); g.lineWidth = 0.068; g.stroke();
+  };
+  const flow = (x, y) => {
+    const w = sstep(-0.22, -0.52, y) * sstep(-0.45, -0.1, x);
+    let hx = x - nose[0], hy = y - nose[1]; const hl = Math.hypot(hx, hy) || 1; hx /= hl; hy /= hl;
+    const d = 0.55 * clamp(x + 0.2, -0.6, 0.7);           // down the back, forward over the belly
+    const bx = Math.sin(d) - 0.12, by = Math.cos(d);
+    return Math.atan2(hy * w + by * (1 - w), hx * w + bx * (1 - w));
+  };
+  const len = (x, y) => {
+    const dn = Math.hypot(x - nose[0], y - nose[1]);
+    return dn < 0.30 ? 0.5 : dn < 0.5 ? 0.75 : (y > 0.25 || x > 0.25) ? 1.25 : 1;
+  };
+  const shade = (g) => {
+    const sh = g.createLinearGradient(0, 0.10, 0, 0.72);
+    sh.addColorStop(0, 'rgba(70,46,36,0)'); sh.addColorStop(1, 'rgba(70,46,36,0.24)');
+    g.fillStyle = sh; g.fillRect(-2, -2, 4, 4);
+    blob(g, -0.42, -0.50, 0.30, 0.42, 0.5, [255, 255, 255], 1, 0.12);
+    blob(g, 0.20, 0.30, 0.09, 0.34, -0.25, [70, 46, 36], 1, 0.11);        // the thigh
+    blob(g, 0.36, -0.03, 0.30, 0.08, 0.1, [70, 46, 36], 1, 0.16);         // under the chin
+    g.save(); H(g);
+    blob(g, 0.36 - 0.14 * c, 0.36, 0.10, 0.30 + 0.06 * c, 0.1, [70, 46, 36], 1, 0.08 + 0.16 * c);
+    blob(g, 0.70, -0.10, 0.17, 0.17, 0, [255, 255, 255], 1, 0.16);
+    if (c > 0.2) { blob(g, 0.66 - 0.08 * c, 0.30 + 0.06 * c, 0.24, 0.20, 0, [255, 255, 255], 1, 0.35 * c); blob(g, 0.62 - 0.08 * c, 0.66 + 0.06 * c, 0.34, 0.10, 0, [70, 46, 36], 1, 0.16 * c); }
+    g.restore();
+  };
+  const arm = p.arm || [0.56, 0.16], seedAt = [arm[0] + 0.13, arm[1] - 0.10];
+  const armCol = mixc(P.belly, P.band, 0.85);
+  return {
+    box: [-1.5, -1.35, 1.8, 0.95],
+    under(g, R, rand) {
+      furLimb(g, R, rand, -0.70, 0.40, 0.085, -0.86, 0.47, 0.045, P.fur, null);   // stubby tail
+      furLimb(g, R, rand, 0.36, 0.14, 0.13, arm[0] + 0.07, arm[1] - 0.045, 0.06, mixc(P.band, P.fur, 0.4), null);
+      paw(g, R, arm[0] + 0.12, arm[1] - 0.06, 0.08, 0.05, -0.5, true);
+      paw(g, R, 0.42 + 0.26 * ft, 0.648 - 0.07 * ft, 0.16, 0.046, -0.5 * ft, true);
+    },
+    layers: [{ outline, coat, flow, len, shade, contour: rgba(mixc(P.line, INK, 0.35), 0.55) }],
+    over(g, R, rand) {
+      g.save(); H(g);
+      earFlap(g, P, 0.255, -0.565, 0.125, 0.175, -0.5, false);
+      furPatch(g, R, rand, 0.33, -0.43, 0.13, 0.09, mixc(P.fur, P.top, 0.5), Math.PI + 0.9, Math.round(clamp(R * 0.3, 8, 40)), 0.9);
+      oval(g, 1.012, 0.085, 0.048, 0.058, 0.1); g.fillStyle = rgba(NOSE); g.fill();
+      oval(g, 1.022, 0.062, 0.016, 0.016); g.fillStyle = 'rgba(255,255,255,0.55)'; g.fill();
+      if (mouth > 0.05) {
+        g.beginPath(); g.moveTo(0.995, 0.16); g.lineTo(0.84, 0.28); g.quadraticCurveTo(0.90, 0.33 + 0.16 * mouth, 0.965, 0.27 + 0.10 * mouth); g.closePath();
+        g.fillStyle = '#6E3340'; g.fill();
+        g.fillStyle = '#FFFDF4'; g.fillRect(0.955, 0.18, 0.028, 0.05);
+      } else {
+        g.beginPath(); g.moveTo(1.0, 0.145); g.quadraticCurveTo(0.965, 0.21, 0.94, 0.27); g.quadraticCurveTo(0.90, 0.31, 0.85, 0.30);
+        g.strokeStyle = rgba(INK, 0.7); g.lineWidth = Math.max(0.02, 0.9 / R); g.lineCap = 'round'; g.stroke();
+      }
+      const wq = p.whisk || 0;
+      for (const [a, l, b] of [[-0.95, 0.40, 0.05], [-0.55, 0.50, 0.04], [-0.18, 0.54, 0.02], [0.22, 0.48, -0.03], [1.15, 0.34, -0.05], [1.85, 0.38, -0.06], [2.45, 0.42, -0.06]]) {
+        if (R < 64 && (a === -0.55 || a === 0.22 || a === 1.85)) continue;
+        whisker(g, R, 0.92, 0.18, a + wq * (a < 1 ? 1 : -0.6), l * (R < 64 ? 0.85 : 1), b);
+      }
+      g.restore();
+      // big hind foot flat on the ground, then the near arm (and the seed in the paws)
+      paw(g, R, 0.34 + 0.26 * ft, 0.66 - 0.06 * ft, 0.175, 0.05, -0.5 * ft, false);
+      if (p.seed) { g.save(); g.translate(seedAt[0], seedAt[1]); g.rotate(0.5 + (p.seedRot || 0)); sunSeed(g, 0.46); g.restore(); }
+      furLimb(g, R, rand, 0.26, 0.20, 0.115, arm[0], arm[1], 0.062, armCol, rgba(INK, 0.13));
+      paw(g, R, arm[0] + 0.06, arm[1] - 0.02, 0.085, 0.052, p.seed ? -0.9 : 0.5, false);
+    },
+    meta: { view: 'side', H: { px: 0.25, py: -0.25, a: nod, dx: tx, dy: ty }, eyes: [[...hp(0.70, -0.115), 0.092, 1]], outline, lift: 0, sx: 1 },
+  };
+}
+
+// ───────────────────────────────────────────────── seen from behind, climbing
+// Back view for ladders: nose up at y = -1, rump at y = 1; p: climb (phase)
+
+function backSpec(v, p) {
+  const P = pal(v);
+  const k = (p.climb || 0) * TAU, sw = Math.sin(k) * 0.035;
+  const half = [[0, -1.0], [0.20, -0.93], [0.36, -0.70], [0.50, -0.38], [0.62, 0.05], [0.68, 0.48], [0.58, 0.84], [0.28, 0.99]];
+  const outline = loop([...half, [0, 1.0], ...half.slice(1).reverse().map(([x, y]) => [-x, y])].map(([x, y]) => [x + sw * (1 - y) * 0.5, y]), 7);
+  const coat = (g) => {
+    g.fillStyle = rgba(P.fur); g.fillRect(-2, -2, 4, 4);
+    for (const d of [-1, 1]) {
+      const lg = g.createLinearGradient(0, 0, d * 0.62, 0);
+      lg.addColorStop(0, rgba(P.top, 0.95)); lg.addColorStop(1, rgba(P.top, 0));
+      g.fillStyle = lg; g.fillRect(d < 0 ? -2 : 0, -2, 2, 4);
+      for (const [grow, col] of [[0.07, P.band], [0, P.belly]]) {
+        blob(g, d * 0.80, 0.10, 0.16 + grow, 0.22 + grow, 0, col, 0.6);
+        blob(g, d * 0.84, 0.58, 0.18 + grow, 0.24 + grow, 0, col, 0.6);
+        blob(g, d * 0.60, -0.46, 0.12 + grow, 0.16 + grow, 0, col, 0.6);
+      }
+    }
+    blob(g, sw, -0.62, 0.22, 0.16, 0, P.stripe, 0.9, 0.45);
+    const sp = [[sw, -0.74], [sw * 0.6, -0.2], [0, 0.4], [0, 0.90]];
+    g.lineCap = 'round';
+    curve(g, sp); g.strokeStyle = rgba(P.stripe, 0.22); g.lineWidth = 0.19; g.stroke();
+    curve(g, sp); g.strokeStyle = rgba(P.stripe, 0.95); g.lineWidth = 0.075; g.stroke();
+  };
+  const flow = (x, y) => Math.atan2(1, x * 0.75);
+  const len = (x, y) => (y < -0.6 ? 0.6 : y > 0.5 ? 1.25 : 1);
+  const shade = (g) => {
+    for (const d of [-1, 1]) blob(g, d * 0.78, 0.2, 0.22, 1.0, 0, [70, 46, 36], 1, d > 0 ? 0.22 : 0.12);
+    blob(g, -0.16, -0.1, 0.22, 0.7, 0, [255, 255, 255], 1, 0.12);
+    const sh = g.createLinearGradient(0, 0.5, 0, 1.02);
+    sh.addColorStop(0, 'rgba(70,46,36,0)'); sh.addColorStop(1, 'rgba(70,46,36,0.2)');
+    g.fillStyle = sh; g.fillRect(-2, -2, 4, 4);
+  };
+  // limbs: [shoulder x, y, paw x, y]; opposite corners reach together
+  const r1 = Math.sin(k) * 0.16, r2 = -r1;
+  const limbs = [[-0.40, -0.40, -0.64, -0.70 + r1, 0.10], [0.40, -0.40, 0.64, -0.70 + r2, 0.10],
+    [-0.52, 0.62, -0.74, 0.84 + r2 * 0.8, 0.13], [0.52, 0.62, 0.74, 0.84 + r1 * 0.8, 0.13]];
+  return {
+    box: [-1.5, -1.35, 1.8, 1.35],
+    under(g, R, rand) {
+      for (const [ax, ay, bx, by, l] of limbs) {
+        furLimb(g, R, rand, ax, ay, 0.15, bx, by, 0.07, mixc(P.fur, P.band, 0.45), rgba(INK, 0.22));
+        paw(g, R, bx + (bx > 0 ? 0.05 : -0.05), by - 0.05, l, 0.055, bx > 0 ? -1.0 : -2.14);
+      }
+      furLimb(g, R, rand, 0, 0.94, 0.07, 0.02, 1.09, 0.04, P.fur, null);
+      for (const d of [-1, 1]) for (const [a, l] of [[-0.5, 0.34], [-0.15, 0.40]]) whisker(g, R, sw + d * 0.12, -0.90, d > 0 ? a : Math.PI - a, l, d * 0.03);
+    },
+    layers: [{ outline, coat, flow, len, shade, contour: rgba(mixc(P.line, INK, 0.35), 0.55) }],
+    over(g, R, rand) {
+      for (const d of [-1, 1]) {
+        const rim = mixc(P.top, [84, 66, 62], 0.3);
+        g.save(); g.translate(sw + d * 0.33, -0.60); g.rotate(d * 0.45);
+        oval(g, 0, 0, 0.13, 0.17); g.fillStyle = rgba(rim); g.fill();
+        oval(g, 0, 0.02, 0.09, 0.12); g.fillStyle = rgba(mixc(rim, P.fur, 0.45)); g.fill();
+        g.restore();
+        furPatch(g, R, rand, sw + d * 0.30, -0.50, 0.13, 0.08, mixc(P.fur, P.top, 0.6), Math.PI / 2, Math.round(clamp(R * 0.25, 6, 30)), 0.9);
+      }
+    },
+    meta: { view: 'side', H: { px: 0, py: 0, a: 0, dx: 0, dy: 0 }, eyes: [], outline, lift: 0, sx: 1 },
+  };
+}
+
 // ───────────────────────────────────────────────────────────── poses
 // name → { n: frames, loop, p(k, f): rig parameters }
 
@@ -609,6 +819,16 @@ export const SIDE_POSES = {
   yawn:    { n: 7, p: (k) => ({ yawn: S(Math.PI * k) ** 0.8 }) },
   pant:    { n: 2, loop: true, p: (k, f) => ({ mouth: 0.4, tongue: true, headUp: f ? 0.1 : 0 }) },
   sneeze:  { n: 4, p: (k) => ({ headUp: k, mouth: 0.4 * k }) },
+  // the course builder ("Postav dráhu")
+  trot:    { n: 8, loop: true, p: (k) => ({ leg: k * TAU, stride: 0.27, step: 0.15, bob: 0.085 + Math.abs(S(k * TAU)) * 0.04, headUp: 0.08 + 0.06 * S(k * TAU * 2) }) },
+  twitch:  { n: 4, loop: true, p: (k, f) => ({ whisk: [0.14, -0.10, 0.10, 0][f], headUp: 0.12 }) },
+  fall:    { n: 4, loop: true, p: (k) => ({ splay: k, stretch: 0.5, headUp: 0.35, mouth: 0.5 }) },
+  climb:   { n: 8, loop: true, back: true, p: (k) => ({ climb: k }) },
+  sitUp:   { n: 1, up: true, p: () => ({}) },
+  reach:   { n: 1, up: true, p: () => ({ arm: [0.74, 0.20], nod: 0.16 }) },
+  eat:     { n: 8, loop: true, up: true, p: (k, f) => ({ arm: [0.60, -0.04 + (f % 2) * 0.015], seed: true, seedRot: (f >> 1) * 0.22 - 0.3, mouth: f % 2 ? 0.3 : 0, nod: 0.05 + (f % 2) * 0.03 }) },
+  slide:   { n: 2, loop: true, up: true, p: (k, f) => ({ arm: [0.74, -0.06 - f * 0.05], feet: 1, mouth: 0.4, nod: -0.12 }) },
+  look:    { n: 2, loop: true, up: true, p: (k, f) => ({ nod: -0.22, whisk: f ? 0.1 : -0.08 }) },
 };
 const lookAt = (k) => (k < 0.22 || k > 0.84 ? 0 : S((k - 0.22) / 0.62 * TAU));
 export const FRONT_POSES = {
@@ -680,8 +900,8 @@ export function getSprite(view, v, pose, k, o, Rdev) {
   p.cheeks = ch;
   if (mo) p.mouth = Math.max(p.mouth || 0, mo);
   if (o.tongue) p.tongue = true;
-  const spec = def.curl ? curlSpec(v) : view === 'side' ? sideSpec(v, p) : frontSpec(v, p);
-  s = render(spec, bucketR(b), seedOf(view + (def.curl ? 'curl' : '')) + seedOf(v.id));
+  const spec = def.curl ? curlSpec(v) : def.up ? upSpec(v, p) : def.back ? backSpec(v, p) : view === 'side' ? sideSpec(v, p) : frontSpec(v, p);
+  s = render(spec, bucketR(b), seedOf(view + (def.curl ? 'curl' : def.up ? 'up' : def.back ? 'back' : '')) + seedOf(v.id));
   pixels += s.c.width * s.c.height;
   if (pixels > MAX_PIXELS) for (const [k2, old] of cache) { cache.delete(k2); pixels -= old.c.width * old.c.height; if (pixels < MAX_PIXELS * 0.7) break; }
   cache.set(key + b, s);

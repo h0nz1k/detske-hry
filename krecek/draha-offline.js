@@ -1,6 +1,6 @@
 // Service worker scoped to the hamster game. Precache the complete static game
 // so both the title and the course builder can be opened without a connection.
-const CACHE = 'krecek-offline-v1';
+const CACHE = 'krecek-offline-v2';
 const PAGES = ['index.html', 'style.css', 'draha.css'];
 const MODULES = [
   'audio', 'draha', 'draha-art', 'draha-challenges', 'draha-help', 'draha-library', 'draha-physics',

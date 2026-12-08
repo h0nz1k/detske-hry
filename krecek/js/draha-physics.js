@@ -269,5 +269,5 @@ export function sampleRun(run, tick) {
   };
 }
 
-export const outcomeText = run => run.outcome === 'success' ? 'Mňam! Křeček snědl semínko.'
-  : `${REASONS[run.reason]} Tudy to nejde, zkus to jinak.`;
+export const outcomeText = run => run.outcome === 'success' ? 'Mňam! Semínko došlo k semínku!'
+  : `${run.outcome === 'fell' ? 'Semínko spadlo do hoblin. ' : ''}${REASONS[run.reason]} Tudy to nejde, zkus to jinak.`;

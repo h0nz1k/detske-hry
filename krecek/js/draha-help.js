@@ -7,7 +7,7 @@ const TIPS = [
   [['spring', 'slide'], 'Delší skok', 'Po pružině nebo skluzavce přeskočí dvě prázdná pole. Pružina ho dostane i o řadu výš. Po skluzavce to jde jen dolů.'],
   [['bridge', 'seesaw'], 'Lávka a houpačka', 'Lávka se pod tlapkami prohne. Na houpačku křeček vleze shora. Uprostřed ji sklopí k dolní řadě.'],
   [['ladder', 'wheel', 'lift'], 'O dvě řady výš', 'Po žebříku leze jen nahoru. Kolečko dej těsně před výtah k jeho spodní plošině. Křeček roztočí kolečko a výtah ho pak vyveze.'],
-  [['tunnel', 'bend', 'pipe'], 'Skrz tunel', 'Tunelem, obloukem i trubkou projde křeček z obou stran. Směr určuje šipka na domečku.'],
+  [['tunnel', 'bend', 'pipe'], 'Tunel, oblouk a trubka', 'Papírovým tunelem i průhlednou trubkou křeček proleze z obou stran, proutěný oblouk přeběhne. Směr určuje šipka na domečku.'],
   [['goal'], 'Semínko a výzvy', 'Když dojde k cíli, sní semínko. Ve výzvách je domeček i semínko na pevném místě. Čím méně dílů použiješ, tím víc hvězd získáš.'],
 ];
 

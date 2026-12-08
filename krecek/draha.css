@@ -112,7 +112,7 @@
 }
 #screen-draha [hidden], #screen-draha .draha-palette button[hidden] { display: none; }
 #screen-draha .draha-palette button[aria-pressed="true"] { box-shadow: inset 0 0 0 2px #a25e31; }
-.draha-palette canvas { width: 48px; height: 48px; }
+.draha-palette canvas { width: 58px; height: 58px; }
 .draha-palette b {
   position: absolute;
   top: 3px;
@@ -246,5 +246,24 @@
     touch-action: pan-x;
   }
   #screen-draha .draha-palette button { min-height: 60px; }
-  .draha-palette canvas { width: 42px; height: 42px; }
+  .draha-palette canvas { width: 46px; height: 46px; }
+  /* more parts wait to the side: the row fades out and an arrow points there */
+  .draha-tools { position: relative; }
+  .draha-tools[data-more="end"] .draha-palette { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 46px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 46px), transparent); }
+  .draha-tools[data-more="start"] .draha-palette { -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 46px), transparent); mask-image: linear-gradient(to left, #000 calc(100% - 46px), transparent); }
+  .draha-tools[data-more="both"] .draha-palette { -webkit-mask-image: linear-gradient(to right, transparent, #000 46px, #000 calc(100% - 46px), transparent); mask-image: linear-gradient(to right, transparent, #000 46px, #000 calc(100% - 46px), transparent); }
+  .draha-tools[data-more="end"]::after, .draha-tools[data-more="both"]::after,
+  .draha-tools[data-more="start"]::before, .draha-tools[data-more="both"]::before {
+    content: "";
+    position: absolute;
+    bottom: 34px;
+    width: 11px;
+    height: 11px;
+    border: solid #a53d52;
+    border-width: 3px 3px 0 0;
+    border-radius: 2px;
+    pointer-events: none;
+  }
+  .draha-tools[data-more="end"]::after, .draha-tools[data-more="both"]::after { right: 12px; transform: rotate(45deg); }
+  .draha-tools[data-more="start"]::before, .draha-tools[data-more="both"]::before { left: 12px; transform: rotate(-135deg); }
 }
