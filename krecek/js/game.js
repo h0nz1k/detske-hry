@@ -1,6 +1,6 @@
 // Game loop — manages one level from start to completion
 import { getLevel } from './levels.js';
-import { Hamster, VARIANTS, warmJobs } from './hamster.js';
+import { Hamster, VARIANTS, warmJobs, frameBudget } from './hamster.js';
 import { outfitFrom } from './items.js';
 import {
   drawRug, drawHomeBack, drawHomeFront, homeSlotPos,
@@ -497,7 +497,9 @@ export class Game {
     } else {
       this.lastTime = now;
     }
+    frameBudget(2);            // at most two new furry sprites per frame
     this.render();
+    frameBudget(Infinity);
     const t1 = performance.now();
     this.frameMs.push(t1 - t0); if (this.frameMs.length > 600) this.frameMs.shift();
     // spare time in this frame: pre-render a few more sprites

@@ -1,6 +1,6 @@
 // Hamster entity: personalities, AI states, drawing in the scene
 import { drawHamster, drawHamsterFront, VARIANTS } from './hamsterart.js';
-export { VARIANTS, drawHamster, drawHamsterFront, mountMascot, mountTitleScene, warmJobs, spriteCount } from './hamsterart.js';
+export { VARIANTS, drawHamster, drawHamsterFront, mountMascot, mountTitleScene, warmJobs, spriteCount, frameBudget } from './hamsterart.js';
 export { HAMSTER_NAMES } from './texts.js';
 
 const BASE_SPEED = 68; // px/s at scale 1
@@ -307,7 +307,7 @@ export class Hamster {
     } else if (this.state === 'sniff') {
       this._steer(dt, 0, 0);
       if (this.act === 'nibble' && this.fxCd <= 0 && this.stateTimer < this.actT - 0.4) {   // bits of shell fall
-        this.fxCd = 0.3; g.fx.dust(this.x, this.y + this.radius * 0.1, 1, u * 0.6, 'rgba(96,78,62,0.7)');
+        this.fxCd = 0.28; g.fx.crumbs(this.x, this.y + this.radius * 0.05, 2, u);
       }
       if (this.stateTimer <= 0) {
         if (Math.random() < 0.25) { this._go('run', 2 + Math.random() * 1.5); this._pick(true); }
@@ -381,7 +381,7 @@ export class Hamster {
       if (this.fxCd <= 0) { this.fxCd = 0.8; g.fx.zzz(this.x + r * 0.7, this.y - r * 0.9, u); }
       if (this.stateTimer <= 0) { this.sleepCd = 6 + Math.random() * 5; this.sqv = 5; this._wander(); }
     } else if (this.state === 'eat') {
-      if (this.fxCd <= 0) { this.fxCd = 0.5; g.sfx('nibble'); g.fx.dust(this.x, this.y + r * 0.1, 1, u * 0.6, 'rgba(96,78,62,0.7)'); }
+      if (this.fxCd <= 0) { this.fxCd = 0.5; g.sfx('nibble'); g.fx.crumbs(this.x, this.y + r * 0.05, 3, u); }
       if (this.stateTimer <= 0) {
         const f = this.food; this.food = null;
         if (f && f.amount > 0) f.amount--;

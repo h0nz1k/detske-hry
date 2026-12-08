@@ -3,7 +3,7 @@
 // sniffing…), front view (sitting, standing up, nibbling, held, plush toy).
 import { drawIcon } from './icons.js';
 import { getSprite, blit, devScale, trace, SIDE_POSES, FRONT_POSES } from './fur.js';
-export { warmJobs, spriteCount } from './fur.js';
+export { warmJobs, spriteCount, frameBudget } from './fur.js';
 
 // Dzungarian coats: grey-brown back, thin dark dorsal stripe, lighter flank
 // band, white belly and cheeks

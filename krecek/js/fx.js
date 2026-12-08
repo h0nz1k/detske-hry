@@ -70,6 +70,13 @@ export class Fx {
 
   shake(amp = 6, t = 0.3) { if (!this.quiet) { this.shakeAmp = Math.max(this.shakeAmp, amp); this.shakeT = Math.max(this.shakeT, t); } }
 
+  // tiny bits of seed shell falling from a nibbling hamster
+  crumbs(x, y, n = 2, u = 1) {
+    for (let i = 0; i < n; i++) {
+      this._add({ kind: 'conf', x: x + (Math.random() - 0.5) * 10 * u, y, vx: (Math.random() - 0.5) * 50 * u, vy: -(10 + Math.random() * 30) * u, g: 380 * u,
+        life: 0.45 + Math.random() * 0.2, age: 0, size: (2.2 + Math.random() * 1.6) * u, col: i % 2 ? '#4A3B33' : '#E9DCC6', rot: Math.random() * TAU, vr: (Math.random() - 0.5) * 16 });
+    }
+  }
   update(dt) {
     for (const p of this.parts) {
       p.age += dt;
