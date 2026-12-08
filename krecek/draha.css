@@ -92,7 +92,7 @@
   min-height: 52px;
   position: relative;
 }
-#screen-draha [hidden] { display: none; }
+#screen-draha [hidden], #screen-draha .draha-palette button[hidden] { display: none; }
 .draha-palette canvas { width: 33px; height: 33px; }
 .draha-palette b {
   position: absolute;
