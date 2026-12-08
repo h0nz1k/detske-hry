@@ -1,6 +1,6 @@
 // Game loop — manages one level from start to completion
 import { getLevel } from './levels.js';
-import { Hamster, VARIANTS, warmJobs, frameBudget, takeUrgent } from './hamster.js';
+import { Hamster, VARIANTS, HAM_BASE, warmJobs, frameBudget, takeUrgent } from './hamster.js';
 import { outfitFrom } from './items.js';
 import {
   drawRug, drawHomeBack, drawHomeFront, homeSlotPos,
@@ -14,7 +14,7 @@ import { LINES, HAMSTER_NAMES, GREY_NAME, GREY_VARIANT, pick } from './texts.js'
 import { playSqueek, playCoin, playHome, playRelease, playWin, unlockAudio, sfx } from './audio.js';
 
 export const HUD_H = 64;
-const HOME_SCALE = 0.62;   // hamsters inside the home are drawn smaller (further away)
+const HOME_SCALE = 0.46;   // hamsters inside the home are drawn smaller (further away)
 const POWERUP_TIME = 8;
 const COMBO_TIME = 7;      // seconds to bring the next one home and keep the streak
 
@@ -111,7 +111,7 @@ export class Game {
     const playH = H - HUD_H;
     const wallH = clamp(playH * 0.26, 96, 215);
     const floorY = this.floorY = HUD_H + wallH;
-    this.hamR = 26 * u;
+    this.hamR = HAM_BASE * u;   // big enough for the fur, the pouches and the paws to read at play size
 
     // Home
     // (on low screens it stands further into the room so it can stay big)
@@ -195,7 +195,7 @@ export class Game {
         const [a, b] = pickBest(pairs, ([p, q]) => Math.min(gap(mid(p)), gap(mid(q))));
         a.used = b.used = true;
         taken.push(mid(a), mid(b));
-        const tr = 25 * u, pad = 56 * u;
+        const tr = 31 * u, pad = 58 * u;
         const px1 = a.x + pad, px2 = b.x + b.w - pad;
         const py1 = a.y + a.h / 2 + jit(14 * u), py2 = b.y + b.h / 2 + jit(14 * u);
         const dx = px2 - px1, dy = py2 - py1;
@@ -216,7 +216,7 @@ export class Game {
       taken.push(mid(cell));
       const cx = cell.x + cell.w / 2, cy = cell.y + cell.h / 2;
       if (type === 'cat') {
-        const r = Math.min(40 * u, cell.w * 0.26, cell.h * 0.36);
+        const r = Math.min(46 * u, cell.w * 0.26, cell.h * 0.36);
         this.cat = { x: cx, y: cy, r, zone: r * 2.25, mode: lv.cat, state: 'sleep', timer: 6 + rng() * 2, purr: 0,
           bbox: { x: cx - r * 1.2, y: cy - r * 0.9, w: r * 2.4, h: r * 1.7 } };
       } else if (type === 'toys') {
@@ -242,7 +242,7 @@ export class Game {
           bbox: { x: px - w / 2, y: py - h, w, h },
         });
       } else if (type === 'wheel') {
-        const R = Math.min(44 * u, (cell.h - 14 * u) / 2, (cell.w - 16 * u) / 2);
+        const R = Math.min(52 * u, (cell.h - 14 * u) / 2, (cell.w - 16 * u) / 2);
         const px = cx + jit(Math.max(0, cell.w / 2 - R - 10 * u)), py = cy + R + 3 * u;
         out.push({
           type, px, py, R, cy: py - R - 6 * u, sortY: py, spin: 0, spinVel: 0, occupied: false,
@@ -266,9 +266,9 @@ export class Game {
     }
     // Robot vacuum
     if (lv.vacuum && !this.vacuum) {
-      this.vacuum = { x: this.area.minX + 30 * u, y: this.area.maxY - 30 * u, r: 27 * u, tx: 0, ty: 0, retarget: 0, off: 0, rider: null, mode: lv.vacuum };
+      this.vacuum = { x: this.area.minX + 30 * u, y: this.area.maxY - 30 * u, r: 33 * u, tx: 0, ty: 0, retarget: 0, off: 0, rider: null, mode: lv.vacuum };
     }
-    if (this.vacuum) this.vacuum.r = 27 * u;
+    if (this.vacuum) this.vacuum.r = 33 * u;
     return out;
   }
 

@@ -3,6 +3,7 @@ import { drawHamster, drawHamsterFront, VARIANTS } from './hamsterart.js';
 export { VARIANTS, drawHamster, drawHamsterFront, mountMascot, mountTitleScene, warmJobs, spriteCount, frameBudget, takeUrgent, pumpSprites } from './hamsterart.js';
 export { HAMSTER_NAMES } from './texts.js';
 
+export const HAM_BASE = 37; // hamster radius at scale 1 (speeds and ranges are tuned to it)
 const BASE_SPEED = 68; // px/s at scale 1
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const FREE = new Set(['wander', 'run', 'sniff']);
@@ -37,7 +38,7 @@ const ACT_SAY = { stand: 'actStand', nibble: 'actNibble', wash: 'actWash', yawn:
 
 export class Hamster {
   // g: the Game (area, structures, fx, say(), sfx(), pointer, foods, cat, vacuum…)
-  constructor(g, id, x, y, { type = 'obyc', variant, name, radius = 26, speedMult = 1 }) {
+  constructor(g, id, x, y, { type = 'obyc', variant, name, radius = HAM_BASE, speedMult = 1 }) {
     this.g = g;
     this.id = id;
     this.type = type;
@@ -51,7 +52,7 @@ export class Hamster {
     this.targetX = x; this.targetY = y;
     this.nextTarget = null;
     this.radius = radius;
-    this.speed = BASE_SPEED * speedMult * (radius / 26) * (type === 'kral' ? 0.8 : 1);
+    this.speed = BASE_SPEED * speedMult * (radius / HAM_BASE) * (type === 'kral' ? 0.8 : 1);
     this.t = Math.random() * 10;
     this.bouncePhase = Math.random() * Math.PI * 2;
     this.footPhase = Math.random() * Math.PI * 2;
@@ -136,7 +137,7 @@ export class Hamster {
       tx = a.minX + Math.random() * (a.maxX - a.minX);
       ty = a.minY + Math.random() * (a.maxY - a.minY);
     } else {
-      const range = 150 * (this.radius / 26);
+      const range = 150 * (this.radius / HAM_BASE);
       tx = this.x + (Math.random() - 0.5) * range * 2;
       ty = this.y + (Math.random() - 0.5) * range * 2;
     }
@@ -173,7 +174,7 @@ export class Hamster {
   launch(x1, y1, { T = 0.6, H = 60, next = 'wander', spin = 0, nextT = 1.5 } = {}) {
     const p = this._fit(x1, y1);
     this.inHouse = this.inWheel = this.tunnelData = null; this.ball = null;
-    this.fly = { x0: this.x, y0: this.y, x1: p.x, y1: p.y, t: 0, T, H: H * (this.radius / 26), next, spin, nextT };
+    this.fly = { x0: this.x, y0: this.y, x1: p.x, y1: p.y, t: 0, T, H: H * (this.radius / HAM_BASE), next, spin, nextT };
     this.state = 'fly';
     if (Math.abs(p.x - this.x) > 2) this.facingRight = p.x > this.x;
   }
