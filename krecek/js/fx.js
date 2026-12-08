@@ -14,7 +14,7 @@ export class Fx {
   _add(p) { if (!this.quiet && this.parts.length < 260) this.parts.push(p); }
 
   // little dust clouds on the floor
-  dust(x, y, n = 5, u = 1, col = 'rgba(190,160,130,0.55)') {
+  dust(x, y, n = 5, u = 1, col = 'rgba(255,247,232,0.5)') {
     for (let i = 0; i < n; i++) {
       const a = Math.PI + Math.random() * Math.PI;
       this._add({ kind: 'puff', x: x + (Math.random() - 0.5) * 16 * u, y, vx: Math.cos(a) * 46 * u, vy: Math.sin(a) * 22 * u - 10 * u,

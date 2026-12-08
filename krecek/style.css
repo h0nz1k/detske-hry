@@ -133,7 +133,7 @@ button { font-family: inherit; color: inherit; }
 /* the stars that can still be won in this time: the last one empties towards
    its target time, a missed one stays grey */
 .timer-stars { display: inline-flex; align-items: center; gap: 1px; margin-left: 2px; }
-.timer-stars .ic { width: 22px; height: 22px; display: block; }
+.timer-stars .ic { width: 24px; height: 24px; display: block; }
 .timer-stars .ic-wrap { display: flex; }
 .timer-stars .hurry { animation: starHurry 0.45s ease-in-out infinite; }
 @keyframes starHurry { 0%, 100% { transform: rotate(-14deg) scale(1.15); } 50% { transform: rotate(14deg) scale(0.95); } }
@@ -144,7 +144,7 @@ button { font-family: inherit; color: inherit; }
 .timer-stars .gone .star-line { stroke: #A39488; }
 .timer-next { font-size: 14px; font-weight: 800; color: var(--ink-soft); margin-left: 3px; }
 .timer-next:empty { display: none; }
-@media (max-width: 599px) { .timer-next { display: none; } }
+@media (max-width: 599px) { .timer-next .tn-long { display: none; } }
 .hud-buttons { display: flex; align-items: center; gap: 6px; }
 
 /* ===== Shared button styles ===== */
@@ -581,7 +581,9 @@ button { font-family: inherit; color: inherit; }
   .stat-timer > .ic-wrap .ic { width: 15px; height: 15px; }
   .stat-timer > b { font-size: 15px; line-height: 1.05; }
   .timer-stars { grid-column: 1 / -1; margin: 0; justify-content: center; }
-  .timer-stars .ic { width: 19px; height: 19px; }
+  .timer-stars .ic { width: 21px; height: 21px; margin: -1px -1.5px; }
+  .timer-next { grid-column: 1 / -1; margin: 0; text-align: center; font-size: 11px; line-height: 1; }
+  .timer-next .tn-long { display: none; }
 }
 @media (max-width: 360px) {
   .btn { font-size: 17px; padding: 12px 18px; }

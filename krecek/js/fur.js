@@ -313,11 +313,11 @@ function sideSpec(v, p) {
 
   const back = [[0.10, -0.655 + wig], [-0.28, -0.775 + ry * 0.4], [-0.60, -0.80 + ry - wig], [-0.87, -0.57 + ry - wig], [-1.0, -0.13 + ry * 0.6]];
   const pts = [
-    hp(0.935, 0.0), hp(0.865, -0.22), hp(0.70, -0.45), hpn(0.42, -0.61),
+    hp(0.95, -0.01), hp(0.895, -0.21), hp(0.72, -0.45), hpn(0.42, -0.61),   // blunt, domed muzzle: no mouse taper
     ...back.map(([x, y]) => B(x, y)), B(-0.95, 0.32 + ry * 0.3),
     B(-0.72, 0.62), B(-0.15, 0.655), B(0.22, 0.635 - 0.10 * hu), B(0.37, 0.575 - 0.12 * hu),
     ...[hp(0.53 - 0.06 * c, 0.60 + 0.07 * c), hp(0.76, 0.56 + 0.06 * c + 0.04 * mouth)].map(([x, y]) => [x, Math.min(y, 0.69)]),   // the jowl rests on the floor, never under it
-    hp(0.915, 0.36 + 0.03 * c + 0.03 * mouth), hp(0.96, 0.14),
+    hp(0.925, 0.36 + 0.03 * c + 0.03 * mouth), hp(0.965, 0.15),
   ];
   const outline = loop(pts, 7);
   const nose = hp(0.96, 0.09);
@@ -386,12 +386,8 @@ function sideSpec(v, p) {
     blob(g, 0.58 - 0.07 * c, 0.50 + 0.07 * c, 0.27 + 0.08 * c, 0.085, 0.12, [70, 46, 36], 1, 0.20 + 0.10 * c);
     blob(g, 0.37 - 0.12 * c, 0.34 + 0.03 * c, 0.08, 0.17, 0.1, [70, 46, 36], 1, 0.12 + 0.08 * c);
     blob(g, 0.63 - 0.06 * c, 0.20 + 0.03 * c, 0.20 + 0.08 * c, 0.15 + 0.06 * c, 0, [255, 255, 255], 1, 0.30 + 0.2 * c);
-    // …and a soft crease where the round pouch meets the neck
-    g.lineCap = 'round';
-    for (const [w, al] of [[0.15, 0.07], [0.07, 0.09]]) {
-      g.beginPath(); g.ellipse(0.61 - 0.05 * c, 0.31 + 0.04 * c, 0.30 + 0.06 * c, 0.28 + 0.05 * c, 0, Math.PI * 0.42, Math.PI * 1.08);
-      g.strokeStyle = `rgba(70,46,36,${al})`; g.lineWidth = w; g.stroke();
-    }
+    // …and a soft shadow where the round pouch meets the neck (blobs only: a stroke here reads as a collar)
+    blob(g, 0.33 - 0.05 * c, 0.42 + 0.03 * c, 0.085, 0.20, 0.25, [70, 46, 36], 1, 0.16);
     blob(g, 0.66, -0.12, 0.17, 0.17, 0, [255, 255, 255], 1, 0.16);       // pale ring around the eye
     g.restore();
   };
@@ -496,7 +492,7 @@ function frontSpec(v, p) {
   const half = (d) => {
     const w = 1 - 0.13 * d * look, cc = c + (chew * d > 0 ? 0.14 : 0);
     return [[hx, -1.0 + hup], [hx + d * 0.40 * w, -0.95 + hup], [hx + d * 0.70 * w, -0.72 + hup], [hx + d * 0.84 * w, -0.42 + hup],
-      [hx + d * (0.86 + 0.30 * cc - 0.04 * rs) * w, -0.17 + hup + 0.02 * cc], [hx + d * (0.88 + 0.32 * cc - 0.05 * rs) * w, 0.07 + hup + 0.05 * cc],
+      [hx + d * (0.84 + 0.30 * cc - 0.04 * rs) * w, -0.17 + hup + 0.02 * cc], [hx + d * (0.85 + 0.32 * cc - 0.05 * rs) * w, 0.07 + hup + 0.05 * cc],
       [hx * 0.6 + d * (0.83 + 0.10 * cc - 0.12 * rs), 0.31 + up * 0.62 + 0.04 * cc],
       [hx * 0.3 + d * (0.95 - 0.10 * rs), 0.50 + up * 0.30], [d * (0.82 + 0.20 * rs), 0.90 - 0.18 * rs], [d * (0.62 + 0.20 * rs), 0.98], [d * 0.26, 1.0]];
   };
@@ -651,7 +647,7 @@ function frontSpec(v, p) {
     meta: {
       view: 'front', up: fy, dx, bup, nar: 1 - 0.10 * rs, outline,
       ears: [-1, 1].map(d => [hx + d * 0.60 - look * 0.06, -0.775 + hup + 0.05 * bow, 0.155 * (1 - 0.3 * Math.max(0, d * look)), 0.195 - 0.03 * bow, d * 0.55]),
-      eyes: [[-0.42 + dx, -0.36 + fy, 0.095, 1 - 0.28 * Math.max(0, -look)], [0.42 + dx, -0.36 + fy, 0.095, 1 - 0.28 * Math.max(0, look)]],
+      eyes: [[-0.46 + dx, -0.37 + fy, 0.118, 1 - 0.28 * Math.max(0, -look)], [0.46 + dx, -0.37 + fy, 0.118, 1 - 0.28 * Math.max(0, look)]],
     },
   };
 }

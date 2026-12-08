@@ -31,7 +31,7 @@ const hudTimerWrap  = $('hud-timer-wrap');
 const hudTimer      = $('hud-timer');
 const hudTimerStars = [...$('hud-timer-stars').children];
 const hudTimerNext  = $('hud-timer-next');
-hudTimerStars.forEach((el, i) => { el.innerHTML = drainStar(22, 'hud-star-clip-' + i); });
+hudTimerStars.forEach((el, i) => { el.innerHTML = drainStar(24, 'hud-star-clip-' + i); });
 const hudStarClips  = hudTimerStars.map(el => el.querySelector('rect'));
 const hudCoins      = $('hud-coins');
 const btnPause      = $('btn-pause');
@@ -290,16 +290,16 @@ function updateHud() {
   const mmss = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
   if (st.timeLimit) {
     const remaining = Math.max(0, st.timeLimit - Math.floor(st.levelTime));
-    hudTimer.textContent = remaining;
+    hudTimer.textContent = mmss(remaining);   // always m:ss, counting down here and up in the stopwatch levels
     // calm colours until the last 10 seconds
     hudTimerWrap.classList.toggle('low', remaining <= 10);
     // …but it warms up before that, so a hard level feels like a race
     hudTimerWrap.classList.toggle('warn', remaining > 10 && remaining <= Math.max(20, st.timeLimit * 0.3));
-    hudTimerWrap.title = `Zbývající čas · 3 hvězdy do ${mmss(st.s3)}, 2 hvězdy do ${mmss(st.s2)}`;
+    hudTimerWrap.title = `Zbývající čas · 3 hvězdy za méně než ${mmss(st.s3)}, 2 hvězdy za méně než ${mmss(st.s2)}`;
   } else {
     // no limit: a calm stopwatch counting up (the stars still depend on the time)
     hudTimer.textContent = mmss(Math.max(0, Math.floor(st.levelTime)));
-    hudTimerWrap.title = `Čas · 3 hvězdy do ${mmss(st.s3)}, 2 hvězdy do ${mmss(st.s2)}`;
+    hudTimerWrap.title = `Čas · 3 hvězdy za méně než ${mmss(st.s3)}, 2 hvězdy za méně než ${mmss(st.s2)}`;
   }
   // the stars still to be won: the last one empties as its target time comes
   // closer, a missed one turns grey; next to them the time it lasts until
@@ -312,7 +312,7 @@ function updateHud() {
   });
   // in plain words: how long this many stars can still be won
   const secs = Math.max(1, Math.ceil(to - st.levelTime));
-  hudTimerNext.textContent = st.starsNow > 1 && !st.won ? `${st.starsNow} hvězdy: ještě ${secs} s` : '';
+  hudTimerNext.innerHTML = st.starsNow > 1 && !st.won ? `<span class="tn-long">${st.starsNow} hvězdy: </span>ještě ${secs} s` : '';
   _state.game = st;
 }
 

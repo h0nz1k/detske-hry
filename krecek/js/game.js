@@ -111,7 +111,9 @@ export class Game {
     const playH = H - HUD_H;
     const wallH = clamp(playH * 0.26, 96, 215);
     const floorY = this.floorY = HUD_H + wallH;
-    this.hamR = HAM_BASE * u;   // big enough for the fur, the pouches and the paws to read at play size
+    // big enough for the fur, the pouches and the paws to read at play size;
+    // an upright phone has a long floor, so there they can be bigger still
+    this.hamR = HAM_BASE * u * (H > W * 1.3 ? 1.16 : 1);
 
     // Home
     // (on low screens it stands further into the room so it can stay big)
@@ -333,10 +335,11 @@ export class Game {
 
   // Called after the window size changes
   relayout() {
+    const u0 = this.u;
     this._resize();
     this._layout();
     for (const h of this.hamsters) {
-      h.speed *= this.hamR / h.radius;
+      h.speed *= this.u / u0;
       h.radius = this.hamR;
       if (h.state === 'home') { this._seatAtHome(h, h.homeSlot, true); continue; }
       if (['hiding', 'in_tube', 'in_wheel', 'riding', 'disguise', 'fly', 'eat'].includes(h.state)) {
@@ -1130,6 +1133,11 @@ export class Game {
       }
     }
     items.sort((a, b) => a.y - b.y);
+    // "Catch me!" auras first, so none of them lies over a neighbour's fur
+    for (const h of this.hamsters) {
+      const st = h.state;
+      if (h !== grabbed && st !== 'hiding' && st !== 'in_tube' && st !== 'riding' && h.catchable) h.drawGlow(ctx);
+    }
     for (const it of items) it.draw();
 
     for (const c of this.coins) drawCoin(ctx, c, u);

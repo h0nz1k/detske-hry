@@ -52,7 +52,7 @@ export class Hamster {
     this.targetX = x; this.targetY = y;
     this.nextTarget = null;
     this.radius = radius;
-    this.speed = BASE_SPEED * speedMult * (radius / HAM_BASE) * (type === 'kral' ? 0.8 : 1);
+    this.speed = BASE_SPEED * speedMult * g.u * (type === 'kral' ? 0.8 : 1);
     this.t = Math.random() * 10;
     this.bouncePhase = Math.random() * Math.PI * 2;
     this.footPhase = Math.random() * Math.PI * 2;
@@ -137,7 +137,7 @@ export class Hamster {
       tx = a.minX + Math.random() * (a.maxX - a.minX);
       ty = a.minY + Math.random() * (a.maxY - a.minY);
     } else {
-      const range = 150 * (this.radius / HAM_BASE);
+      const range = 150 * this.g.u;
       tx = this.x + (Math.random() - 0.5) * range * 2;
       ty = this.y + (Math.random() - 0.5) * range * 2;
     }
@@ -174,7 +174,7 @@ export class Hamster {
   launch(x1, y1, { T = 0.6, H = 60, next = 'wander', spin = 0, nextT = 1.5 } = {}) {
     const p = this._fit(x1, y1);
     this.inHouse = this.inWheel = this.tunnelData = null; this.ball = null;
-    this.fly = { x0: this.x, y0: this.y, x1: p.x, y1: p.y, t: 0, T, H: H * (this.radius / HAM_BASE), next, spin, nextT };
+    this.fly = { x0: this.x, y0: this.y, x1: p.x, y1: p.y, t: 0, T, H: H * this.g.u, next, spin, nextT };
     this.state = 'fly';
     if (Math.abs(p.x - this.x) > 2) this.facingRight = p.x > this.x;
   }
@@ -746,6 +746,17 @@ export class Hamster {
     return true;
   }
 
+  // Can be picked up right now and should say so (the glow is drawn by the game, under everything on the floor)
+  get catchable() {
+    const g = this.g;
+    return this.state !== 'disguise' && !g.won && !g.failed && !g.intro && this.isGrabbable();
+  }
+  drawGlow(ctx) {
+    ctx.save(); ctx.translate(this.x, this.y - this.lift);
+    drawCatchGlow(ctx, this.radius, this.t + this.id * 1.9);
+    ctx.restore();
+  }
+
   isGrabbable() {
     return this.isVisible() && this.state !== 'home' && this.state !== 'in_ball' && this.state !== 'fly' && this.state !== 'grabbed';
   }
@@ -794,8 +805,7 @@ export class Hamster {
 
     // "Catch me!": every hamster that can be picked up right now glows warmly,
     // breathes a little and wears a ring of twinkling sparkles
-    if (scale === 1 && st !== 'disguise' && !g.won && !g.failed && !g.intro && this.isGrabbable()) {
-      drawCatchGlow(ctx, r, this.t + this.id * 1.9);
+    if (scale === 1 && this.catchable) {
       const pulse = 1.04 + 0.04 * Math.sin((this.t + this.id * 1.9) * 3.4);   // 1.0 → 1.08 → 1.0
       ctx.translate(0, r * 0.68); ctx.scale(pulse, pulse); ctx.translate(0, -r * 0.68);
     }
@@ -909,8 +919,9 @@ export class Hamster {
 export function drawCatchGlow(ctx, r, t) {
   const k = 0.5 + 0.5 * Math.sin(t * 3.4), R = r * (1.62 + 0.12 * k);
   const gr = ctx.createRadialGradient(0, 0, r * 0.3, 0, 0, R);
-  gr.addColorStop(0, `rgba(255,236,150,${0.80 + 0.15 * k})`);
-  gr.addColorStop(0.55, `rgba(255,196,60,${0.42 + 0.16 * k})`);
+  gr.addColorStop(0, `rgba(255,240,170,${0.62 + 0.14 * k})`);
+  gr.addColorStop(0.5, `rgba(255,208,84,${0.40 + 0.14 * k})`);
+  gr.addColorStop(0.8, `rgba(255,186,48,${0.16 + 0.08 * k})`);
   gr.addColorStop(1, 'rgba(255,170,30,0)');
   ctx.save();
   ctx.translate(0, r * 0.08); ctx.scale(1, 0.84);
