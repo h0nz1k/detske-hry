@@ -736,26 +736,27 @@ export function sunSeed(g, size) {
 
 function upSpec(v, p) {
   const P = pal(v);
-  const c = (p.cheeks || 0) + (p.chew || 0), nod = p.nod || 0, mouth = p.mouth || 0, ft = p.feet || 0;
+  // pouch: cheeks already stuffed (it eats); the head is the blunt, round head of the side view
+  const c = Math.min(1.25, (p.cheeks || 0) * (p.pouch ? 0.45 : 1) + (p.chew || 0) + (p.pouch || 0)), nod = p.nod || 0, mouth = p.mouth || 0, ft = p.feet || 0;
   // low: leaning back on the slide; otherwise standing tall on the hind legs
   const tall = !p.low;
   const tx = tall ? -0.35 : -0.25, ty = tall ? -0.80 : -0.55, px = tall ? 0.02 : 0.10, py = tall ? -0.66 : -0.42;
   const ca = Math.cos(nod), sa = Math.sin(nod);
-  const hk = 1 + 0.10 * c;
+  const hk = 1 + 0.13 * c;
   // head points are given in the frame of the side view's head
   const hp = (x, y) => { x = 0.25 + (x - 0.25) * hk + tx; y += ty; return [px + (x - px) * ca - (y - py) * sa, py + (x - px) * sa + (y - py) * ca]; };
   const H = (g) => { g.translate(px, py); g.rotate(nod); g.translate(tx - px, ty - py); g.translate(0.25, 0); g.scale(hk, 1); g.translate(-0.25, 0); };
   const body = tall
-    ? [[-0.50, -1.02], [-0.60, -0.56], [-0.66, -0.08], [-0.76, 0.30], [-0.62, 0.59], [-0.22, 0.672], [0.28, 0.664],
-      [0.53, 0.50], [0.50, 0.22], [0.40, -0.04], [0.34, -0.22]]
+    ? [[-0.56, -1.00], [-0.76, -0.60], [-0.88, -0.12], [-0.90, 0.28], [-0.70, 0.60], [-0.24, 0.672], [0.30, 0.664],
+      [0.60, 0.48], [0.58, 0.18], [0.47, -0.08], [0.36, -0.22]]
     : [[-0.49, -0.72], [-0.74, -0.30], [-0.86, 0.20], [-0.70, 0.57], [-0.26, 0.665], [0.26 + 0.10 * ft, 0.655], [0.54, 0.42], [0.52, 0.12]];
   const pts = [
-    hp(1.01, 0.01), hp(0.91, -0.22), hp(0.67, -0.49), hp(0.36, -0.635), hp(0.03, -0.52),
+    hp(0.935, 0.0), hp(0.865, -0.22), hp(0.69, -0.46), hp(0.38, -0.63), hp(0.03, -0.52),
     ...body,
-    hp(0.64 - 0.10 * c, 0.50 + 0.17 * c), hp(0.89, 0.38 + 0.09 * c + 0.05 * mouth), hp(1.00, 0.21 + 0.03 * mouth),
+    hp(0.55 - 0.10 * c, 0.57 + 0.15 * c), hp(0.80, 0.47 + 0.10 * c + 0.05 * mouth), hp(0.925, 0.30 + 0.03 * mouth), hp(0.96, 0.14),
   ];
   const outline = loop(pts, 7);
-  const nose = hp(1.02, 0.10);
+  const nose = hp(0.96, 0.09);
 
   const coat = (g) => {
     g.fillStyle = rgba(P.fur); g.fillRect(-2, -2, 4, 4);
@@ -777,14 +778,14 @@ function upSpec(v, p) {
         blob(g, 0.00, 0.62, 0.36 + grow, 0.18 + grow, 0, col, 0.6);
       }
       g.save(); H(g);
-      blob(g, 0.71 - 0.08 * c, 0.37 + 0.07 * c, 0.37 + grow + 0.10 * c, 0.27 + grow + 0.12 * c, -0.12, col, 0.45);
-      blob(g, 0.93, 0.20, 0.16 + grow * 0.5, 0.17 + grow * 0.5, 0, col, 0.55);
+      blob(g, 0.65 - 0.08 * c, 0.38 + 0.07 * c, 0.36 + grow + 0.10 * c, 0.28 + grow + 0.12 * c, -0.12, col, 0.45);   // cheek pouch + chin
+      blob(g, 0.88, 0.21, 0.15 + grow * 0.5, 0.18 + grow * 0.5, 0, col, 0.55);                                       // muzzle
       g.restore();
     }
     const fh = hp(0.52, -0.43);
     blob(g, fh[0], fh[1], 0.24, 0.13, nod + 0.55, P.stripe, 0.9, 0.5);
-    const sp = [hp(0.74, -0.29), hp(0.40, -0.53), hp(0.06, -0.46),
-      ...(tall ? [[-0.42, -0.98], [-0.51, -0.52], [-0.57, -0.06], [-0.65, 0.30], [-0.58, 0.50]] : [[-0.40, -0.62], [-0.60, -0.22], [-0.69, 0.20], [-0.60, 0.46]])];
+    const sp = [hp(0.72, -0.30), hp(0.42, -0.52), hp(0.06, -0.46),
+      ...(tall ? [[-0.46, -0.98], [-0.63, -0.56], [-0.74, -0.10], [-0.76, 0.28], [-0.62, 0.50]] : [[-0.40, -0.62], [-0.60, -0.22], [-0.69, 0.20], [-0.60, 0.46]])];
     g.lineCap = 'round'; g.lineJoin = 'round';
     curve(g, sp); g.strokeStyle = rgba(P.stripe, 0.22); g.lineWidth = 0.17; g.stroke();
     curve(g, sp); g.strokeStyle = rgba(P.stripe, 0.95); g.lineWidth = 0.068; g.stroke();
@@ -821,9 +822,18 @@ function upSpec(v, p) {
       blob(g, 0.36, -0.03, 0.30, 0.08, 0.1, [70, 46, 36], 1, 0.16);         // under the chin
     }
     g.save(); H(g);
-    blob(g, 0.36 - 0.14 * c, 0.36, 0.10, 0.30 + 0.06 * c, 0.1, [70, 46, 36], 1, 0.08 + 0.16 * c);
-    blob(g, 0.70, -0.10, 0.17, 0.17, 0, [255, 255, 255], 1, 0.16);
-    if (c > 0.2) { blob(g, 0.66 - 0.08 * c, 0.30 + 0.06 * c, 0.24, 0.20, 0, [255, 255, 255], 1, 0.35 * c); blob(g, 0.62 - 0.08 * c, 0.66 + 0.06 * c, 0.34, 0.10, 0, [70, 46, 36], 1, 0.16 * c); }
+    // the cheek pouch of the side view: a little bag under the eye, lit from above, shadowed below
+    blob(g, 0.56 - 0.07 * c, 0.52 + 0.10 * c, 0.27 + 0.08 * c, 0.085, 0.12, [70, 46, 36], 1, 0.20 + 0.10 * c);
+    blob(g, 0.35 - 0.12 * c, 0.36 + 0.03 * c, 0.08, 0.19 + 0.05 * c, 0.1, [70, 46, 36], 1, 0.12 + 0.10 * c);
+    blob(g, 0.62 - 0.06 * c, 0.22 + 0.04 * c, 0.20 + 0.08 * c, 0.15 + 0.07 * c, 0, [255, 255, 255], 1, 0.30 + 0.2 * c);
+    blob(g, 0.66, -0.12, 0.17, 0.17, 0, [255, 255, 255], 1, 0.16);       // pale ring around the eye
+    if (c > 0.3) {   // a stuffed pouch is a round ball on the side of the face
+      for (const [w, a] of [[0.15, 0.08], [0.06, 0.15]]) {
+        g.beginPath(); g.ellipse(0.50 - 0.07 * c, 0.22 + 0.03 * c, 0.28 + 0.07 * c, 0.26 + 0.07 * c, 0, 0.5, 3.3);
+        g.strokeStyle = `rgba(70,46,36,${a * (0.5 + 0.6 * c)})`; g.lineWidth = w; g.lineCap = 'round'; g.stroke();
+      }
+      blob(g, 0.46 - 0.07 * c, 0.14, 0.15 + 0.05 * c, 0.12 + 0.04 * c, -0.3, [255, 255, 255], 1, 0.22 * c);
+    }
     g.restore();
   };
   // wrists are given for the low pose; standing tall the shoulders sit higher
@@ -849,9 +859,11 @@ function upSpec(v, p) {
         g.save(); g.globalCompositeOperation = 'destination-out'; g.fillRect(-2, 0.692, 4, 1); g.restore();
       }
       g.save(); H(g);
-      earFlap(g, P, 0.255, -0.565, 0.125, 0.175, -0.5, false);
-      furPatch(g, R, rand, 0.33, -0.43, 0.13, 0.09, mixc(P.fur, P.top, 0.5), Math.PI + 0.9, Math.round(clamp(R * 0.3, 8, 40)), 0.9);
-      oval(g, 1.012, 0.085, 0.048, 0.058, 0.1); g.fillStyle = rgba(NOSE); g.fill();
+      // near ear close behind the eye, as in the side view
+      earFlap(g, P, 0.345, -0.535, 0.13, 0.18, -0.45, false);
+      furPatch(g, R, rand, 0.415, -0.40, 0.13, 0.085, mixc(P.fur, P.top, 0.5), Math.PI + 0.9, Math.round(clamp(R * 0.3, 8, 40)), 0.9);
+      g.translate(-0.062, 0.0);   // the blunt muzzle
+      oval(g, 1.012, 0.085, 0.05, 0.06, 0.1); g.fillStyle = rgba(NOSE); g.fill();
       oval(g, 1.022, 0.062, 0.016, 0.016); g.fillStyle = 'rgba(255,255,255,0.55)'; g.fill();
       if (mouth > 0.05) {
         g.beginPath(); g.moveTo(0.995, 0.16); g.lineTo(0.84, 0.28); g.quadraticCurveTo(0.90, 0.33 + 0.16 * mouth, 0.965, 0.27 + 0.10 * mouth); g.closePath();
@@ -876,7 +888,7 @@ function upSpec(v, p) {
       if (p.seed && tall) paw(g, R, seedAt[0] - 0.075, seedAt[1] + 0.075, 0.082, 0.05, -0.62, false);
       else paw(g, R, arm[0] + (p.seed ? 0.09 : 0.06), arm[1] - (p.seed ? 0.0 : 0.02), 0.085, 0.052, p.seed ? -0.75 : 0.5, false);
     },
-    meta: { view: 'side', H: { px: 0.25, py: -0.25, a: nod, dx: tx, dy: ty }, eyes: [[...hp(0.70, -0.115), 0.092, 1]], outline, lift: 0, sx: 1 },
+    meta: { view: 'side', H: { px: 0.25, py: -0.25, a: nod, dx: tx, dy: ty }, eyes: [[...hp(0.665, -0.125), 0.092, 1]], outline, lift: 0, sx: 1 },
   };
 }
 
@@ -966,7 +978,7 @@ export const SIDE_POSES = {
   climb:   { n: 8, loop: true, back: true, p: (k) => ({ climb: k }) },
   sitUp:   { n: 1, up: true, p: () => ({}) },
   reach:   { n: 1, up: true, p: () => ({ arm: [0.74, 0.20], nod: 0.16 }) },
-  eat:     { n: 8, loop: true, up: true, p: (k, f) => ({ arm: [0.60, -0.04 + (f % 2) * 0.015], seed: true, seedRot: (f >> 1) * 0.16 - 0.5, mouth: f % 2 ? 0.3 : 0, chew: f % 2 ? 0.3 : 0, nod: 0.07 + (f % 2) * 0.03 }) },
+  eat:     { n: 8, loop: true, up: true, p: (k, f) => ({ pouch: 0.6, arm: [0.56, -0.02 + (f % 2) * 0.015], seed: true, seedRot: (f >> 1) * 0.16 - 0.5, mouth: f % 2 ? 0.3 : 0, chew: f % 2 ? 0.3 : 0, nod: 0.07 + (f % 2) * 0.03 }) },
   slide:   { n: 2, loop: true, up: true, p: (k, f) => ({ low: true, arm: [0.74, -0.06 - f * 0.05], feet: 1, mouth: 0.4, nod: -0.12 }) },
   look:    { n: 2, loop: true, up: true, p: (k, f) => ({ nod: -0.22, whisk: f ? 0.1 : -0.08 }) },
 };

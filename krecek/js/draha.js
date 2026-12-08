@@ -1,7 +1,8 @@
 import { icon } from './icons.js';
 import { COLS, ROWS, PARTS, FREE_BUDGET, inside, emptyCourse, placementProblem,
   tileAt, tileId, partsUsed, rightRow, normalizeCourse, planCourse, sampleRun, outcomeText, TICK_MS } from './draha-physics.js';
-import { paintBoard, paintIcon, hamsterPose } from './draha-art.js';
+import { paintBoard, paintIcon, hamsterPose, flushCourseArt } from './draha-art.js';
+import { flushSprites } from './fur.js';
 import { CHALLENGES, challengeCourse, starsFor } from './draha-challenges.js';
 import { createCourseLibrary, challengeBest, saveChallengeBest } from './draha-library.js';
 import { fillHelp, PART_HINTS } from './draha-help.js';
@@ -529,6 +530,16 @@ export function createCourseBuilder(root, back) {
   });
 
   new ResizeObserver(draw).observe(scene);
+  // GPU reset: the cached parts and fur come back blank, paint everything anew
+  for (const type of ['contextlost', 'contextrestored']) {
+    scene.addEventListener(type, () => {
+      flushSprites();
+      flushCourseArt();
+      for (const [part, button] of paletteButtons) paintIcon(button.firstElementChild, part);
+      preview.dataset.shows = '?';
+      refresh();
+    });
+  }
   say('Vyber díl a ťukni na volné pole.');
   refresh();
 

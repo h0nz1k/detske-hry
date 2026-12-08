@@ -1052,7 +1052,12 @@ function cage(ctx, head = 0) {
   ctx.fillRect(0, BOARD_HEIGHT - 0.2, COLS, 0.2);
 }
 
-const cageTextures = new WeakMap();
+let cageTextures = new WeakMap();
+// After a GPU reset the cached canvases are blank (see flushSprites in fur.js).
+export function flushCourseArt() {
+  sprites.clear();
+  cageTextures = new WeakMap();
+}
 // A canvas taller than the board shows more wall above the course.
 function headRoom(canvas) {
   const head = Math.round(canvas.height - canvas.width * BOARD_HEIGHT / COLS) * COLS / canvas.width;
@@ -1108,6 +1113,64 @@ export function hamsterPose(run, tick, tiles) {
     case 'bridge': case 'tunnel': return 'walk';
     default: return segment.pose;
   }
+}
+
+// Semínko is painted on a layer of its own first. Then it gets what the wooden
+// parts have: the warm lamp from the top left, a brown shade on the far side and
+// a soft shadow on the back wall, so the fur and the props sit in one light.
+let furLayer = null;
+let furCut = null;
+function litHamster(ctx, radius, o, flip) {
+  const m = ctx.getTransform();
+  const dpr = Math.hypot(m.a, m.b);
+  const size = Math.ceil(radius * 4.6 * dpr);
+  if (!furLayer) {
+    furLayer = document.createElement('canvas');
+    furCut = document.createElement('canvas');
+    const art = furLayer.getContext('2d');
+    art.drawImage = function (image, ...args) {   // remember where the fur sprite landed
+      if (args.length === 4) {
+        const t = this.getTransform();
+        const xs = [args[0], args[0] + args[2]].map(x => t.a * x + t.e);
+        const ys = [args[1], args[1] + args[3]].map(y => t.d * y + t.f);
+        this.furBox = t.b || t.c ? null : [Math.min(...xs), Math.min(...ys), Math.abs(xs[1] - xs[0]), Math.abs(ys[1] - ys[0])];
+      }
+      return CanvasRenderingContext2D.prototype.drawImage.call(this, image, ...args);
+    };
+  }
+  if (furLayer.width !== size) furLayer.width = furLayer.height = size;
+  const art = furLayer.getContext('2d');
+  const cx = Math.round(size / 2);
+  const cy = Math.round(size * 0.6);
+  art.setTransform(1, 0, 0, 1, 0, 0);
+  art.clearRect(0, 0, size, size);
+  art.setTransform(dpr, 0, 0, dpr, cx, cy);
+  art.furBox = null;
+  drawHamster(art, SEMINKO, radius, o);
+  const box = art.furBox;
+  if (!box) { drawHamster(ctx, SEMINKO, radius, o); return; }
+  const x = Math.max(0, Math.floor(box[0]));
+  const y = Math.max(0, Math.floor(box[1]));
+  const w = Math.min(size, Math.ceil(box[0] + box[2])) - x;
+  const h = Math.min(size, Math.ceil(box[1] + box[3])) - y;
+  if (furCut.width !== w || furCut.height !== h) { furCut.width = w; furCut.height = h; }
+  const cut = furCut.getContext('2d');
+  cut.globalCompositeOperation = 'copy';
+  cut.drawImage(furLayer, x, y, w, h, 0, 0, w, h);
+  cut.globalCompositeOperation = 'source-atop';
+  const lamp = flip > 0 ? 0 : w;   // the lamp stays on the left of the cage when it turns round
+  cut.fillStyle = grad(cut, lamp, h * 0.18, w - lamp, h * 0.92,
+    [[0, 'rgba(255,230,180,.30)'], [0.42, 'rgba(255,230,180,.05)'], [0.6, 'rgba(112,72,44,.04)'], [1, 'rgba(112,72,44,.30)']]);
+  cut.fillRect(0, 0, w, h);
+  cut.fillStyle = grad(cut, 0, h * 0.72, 0, h, [[0, 'rgba(112,72,44,0)'], [1, 'rgba(112,72,44,.16)']]);   // light bounced off the wood
+  cut.fillRect(0, 0, w, h);
+  const px = ctx.canvas.width / COLS;
+  ctx.shadowColor = 'rgba(96,60,34,.3)';
+  ctx.shadowBlur = px * 0.07;
+  ctx.shadowOffsetX = px * 0.03;
+  ctx.shadowOffsetY = px * 0.05;
+  // The four-argument form marks the hamster for the tests.
+  ctx.drawImage(furCut, (x - cx) / dpr, (y - cy) / dpr, w / dpr, h / dpr);
 }
 
 function paintHamster(ctx, tiles, run, tick, time, cellSize) {
@@ -1252,7 +1315,10 @@ function paintHamster(ctx, tiles, run, tick, time, cellSize) {
       o.k = t * 1.5;
       break;
   }
-  if (shadow) oval(ctx, x, y + 0.012, HAMSTER_RADIUS * 0.82, HAMSTER_RADIUS * 0.1, 'rgba(92,58,34,.26)');
+  if (shadow) {   // where it touches the plank
+    oval(ctx, x, y + 0.014, HAMSTER_RADIUS * 0.9, HAMSTER_RADIUS * 0.11, 'rgba(92,58,34,.2)');
+    oval(ctx, x, y + 0.008, HAMSTER_RADIUS * 0.62, HAMSTER_RADIUS * 0.07, 'rgba(92,58,34,.3)');
+  }
   ctx.save();
   ctx.translate(x, y);
   // The hamster API measures strokes in CSS pixels.
@@ -1260,7 +1326,7 @@ function paintHamster(ctx, tiles, run, tick, time, cellSize) {
   ctx.rotate(turn);
   if (o.squeeze) ctx.scale(o.squeeze, 1);
   ctx.translate(0, -radius * feet);
-  drawHamster(ctx, SEMINKO, radius, o);
+  litHamster(ctx, radius, o, flip);
   ctx.restore();
   if (pose === 'eat' && phase > 0.12) {   // husks fall as it nibbles
     for (let i = 0; i < 5; i++) {
