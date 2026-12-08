@@ -10,7 +10,7 @@ import {
 import { drawCat, drawVacuum, drawBall, drawToy, drawPepper, drawFood, drawBubble, drawCard, drawBanner, drawCombo } from './scene.js';
 import { drawRoomBackground } from './rooms.js';
 import { Fx } from './fx.js';
-import { LINES, HAMSTER_NAMES, pick } from './texts.js';
+import { LINES, HAMSTER_NAMES, GREY_NAME, GREY_VARIANT, pick } from './texts.js';
 import { playSqueek, playCoin, playHome, playRelease, playWin, unlockAudio, sfx } from './audio.js';
 
 export const HUD_H = 64;
@@ -285,10 +285,13 @@ export class Game {
         if (d > bestD) { bestD = d; x = p.x; y = p.y; }
         if (d > this.hamR * 4) break;
       }
+      const variant = VARIANTS[(i + this.levelNum) % VARIANTS.length];
+      // the grey hamster is always Semínko (the first grey one in a level; extras keep a normal name)
+      const isSeminko = variant.id === GREY_VARIANT && !hamsters.some(o => o.name === GREY_NAME);
       const h = new Hamster(this, i, x, y, {
         type, speedMult: lv.hamsterSpeed,
-        variant: VARIANTS[(i + this.levelNum) % VARIANTS.length],
-        name: type === 'kral' ? 'Jeho Chlupatost' : HAMSTER_NAMES[(i + off) % HAMSTER_NAMES.length],
+        variant,
+        name: isSeminko ? GREY_NAME : type === 'kral' ? 'Jeho Chlupatost' : HAMSTER_NAMES[(i + off) % HAMSTER_NAMES.length],
         radius: this.hamR,
       });
       h._clamp();

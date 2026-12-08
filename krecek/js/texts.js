@@ -7,6 +7,10 @@ export const HAMSTER_NAMES = [
   'Mrousek','Oříšek',
 ];
 
+// The grey (sapphire) hamster always has this name; the other names never use it.
+export const GREY_NAME = 'Semínko';
+export const GREY_VARIANT = 'sapphire';
+
 // Personalities. `tip` is shown on the card, `fact` in the album.
 export const TYPES = {
   obyc:     { name: 'Kliďas',         tip: 'Nikam nespěchá. Většinou.',                 fact: 'Jeho životní motto: „Kdo si počká, ten se dočká semínka.“' },
@@ -123,7 +127,7 @@ export const HINT_NEED_STARS = (n) => `Ještě ${n} ${n === 1 ? 'hvězdička' : 
 // Coat colours (album)
 export const COAT_FACTS = {
   classic:  'Klasický džungarák. Tmavý proužek na zádech nosí jako závodní pruh.',
-  sapphire: 'Modrošedý kožíšek jako zimní obloha. Sám si říká „modrý blesk“.',
+  sapphire: 'Šedý kožíšek jako zimní obloha. Jmenuje se Semínko a sám si říká „modrý blesk“.',
   pearl:    'Skoro celý bílý. Džungarští křečci v zimě opravdu zbělají!',
   mandarin: 'Krémový jako vanilkový pudink. Jíst se ale nedá. Prý.',
 };
@@ -151,5 +155,7 @@ export const ALBUM_HINTS = {
 export function hamsterOfTheDay(date = new Date()) {
   const d = Math.floor((date.getTime() - date.getTimezoneOffset() * 60000) / 86400000);
   const types = Object.keys(TYPES);
-  return { day: d, name: HAMSTER_NAMES[d % HAMSTER_NAMES.length], type: types[(d * 3) % types.length], variantIndex: d % 4, fact: FACTS[d % FACTS.length] };
+  const variantIndex = d % 4;
+  const name = variantIndex === 1 ? GREY_NAME : HAMSTER_NAMES[d % HAMSTER_NAMES.length];
+  return { day: d, name, type: types[(d * 3) % types.length], variantIndex, fact: FACTS[d % FACTS.length] };
 }
