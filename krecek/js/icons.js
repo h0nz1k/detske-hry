@@ -21,24 +21,28 @@ function starPath(cx, cy, R, r) {
 }
 
 const INK    = '#6B4A3A';
-const FUR    = '#A6947F';
+const FUR    = '#958472';
 const PINK   = '#F08CA8';
 const STAR_D = starPath(12, 12.6, 9.6, 4.5);
 const SEED_D = 'M12 2.5C16.5 7 18.5 12 17.5 16.5C16.8 20 14.6 21.5 12 21.5C9.4 21.5 7.2 20 6.5 16.5C5.5 12 7.5 7 12 2.5Z';
 
 // shape: { d, f: fill, s: stroke, w: strokeWidth }
 export const ICONS = {
+  // Dzungarian hamster face: small ears set to the side, dark crown and thin
+  // stripe, bead eyes, white cheeks and muzzle, pink nose
   hamster: [
-    { d: circ(6, 6.6, 3.1), f: FUR }, { d: circ(18, 6.6, 3.1), f: FUR },
-    { d: circ(6, 6.6, 1.6), f: '#F2B8C6' }, { d: circ(18, 6.6, 1.6), f: '#F2B8C6' },
-    { d: ell(12, 13.3, 9.4, 8.3), f: FUR },
-    { d: 'M12 5.2V8.6', s: '#5A4A40', w: 1.5 },
-    { d: ell(12, 16.7, 7.4, 4.9), f: '#FFF9F0' },
-    { d: circ(6.3, 15.4, 1.5), f: 'rgba(240,140,168,0.6)' }, { d: circ(17.7, 15.4, 1.5), f: 'rgba(240,140,168,0.6)' },
-    { d: circ(8.4, 11.9, 1.55), f: '#2B2320' }, { d: circ(15.6, 11.9, 1.55), f: '#2B2320' },
-    { d: circ(8.9, 11.4, 0.55), f: '#fff' }, { d: circ(16.1, 11.4, 0.55), f: '#fff' },
-    { d: ell(12, 14.5, 1.05, 0.8), f: PINK },
-    { d: 'M10.8 16.6Q12 17.6 13.2 16.6', s: INK, w: 0.8 },
+    { d: ell(4.3, 7.9, 2.2, 2.5), f: '#7C6B5D' }, { d: ell(19.7, 7.9, 2.2, 2.5), f: '#7C6B5D' },
+    { d: ell(4.4, 8.1, 1.2, 1.5), f: '#D9AAA6' }, { d: ell(19.6, 8.1, 1.2, 1.5), f: '#D9AAA6' },
+    { d: ell(12, 13.4, 9.7, 8.6), f: FUR },
+    { d: 'M5.6 7.6C8 4.3 16 4.3 18.4 7.6C16.5 9.2 7.5 9.2 5.6 7.6Z', f: '#7C6B5D' },
+    { d: 'M12 5V10', s: '#2B231E', w: 1.2 },
+    { d: ell(12, 18.2, 8.6, 3.8), f: '#F8F4EC' },
+    { d: ell(7.0, 15.6, 3.9, 2.9), f: '#F8F4EC' }, { d: ell(17.0, 15.6, 3.9, 2.9), f: '#F8F4EC' },
+    { d: circ(12, 14.6, 2.7), f: '#F8F4EC' },
+    { d: circ(7.7, 11.8, 1.45), f: '#17100E' }, { d: circ(16.3, 11.8, 1.45), f: '#17100E' },
+    { d: circ(7.25, 11.3, 0.5), f: '#fff' }, { d: circ(15.85, 11.3, 0.5), f: '#fff' },
+    { d: ell(12, 13.9, 1.0, 0.75), f: '#E2848F' },
+    { d: 'M12 14.7V15.6M10.8 16.4Q11.7 16.5 12 15.6Q12.3 16.5 13.2 16.4', s: INK, w: 0.7 },
   ],
   seed: [
     { d: SEED_D, f: '#4A3B33' },

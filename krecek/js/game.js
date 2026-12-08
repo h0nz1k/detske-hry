@@ -501,7 +501,9 @@ export class Game {
     const t1 = performance.now();
     this.frameMs.push(t1 - t0); if (this.frameMs.length > 600) this.frameMs.shift();
     // spare time in this frame: pre-render a few more sprites
-    if (this.warmQueue.length && t1 - t0 < 7) {
+    // (more of them during the opening seconds, when nobody is chasing anybody yet)
+    const budget = this.time < 3.5 ? 13 : 7;
+    while (this.warmQueue.length && performance.now() - t0 < budget) {
       const s = this.warmQueue.shift()();
       // touch it once so its first real appearance costs nothing (the browser prepares its texture now)
       this.ctx.save(); this.ctx.setTransform(1, 0, 0, 1, 0, 0); this.ctx.globalAlpha = 0.02; this.ctx.drawImage(s.c, 0, 0, 2, 2); this.ctx.restore();

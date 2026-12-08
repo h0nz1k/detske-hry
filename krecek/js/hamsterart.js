@@ -2,13 +2,13 @@
 // the live eyes and everything the hamster wears. Side view (profile: running,
 // sniffing…), front view (sitting, standing up, nibbling, held, plush toy).
 import { drawIcon } from './icons.js';
-import { getSprite, blit, devScale, trace } from './fur.js';
+import { getSprite, blit, devScale, trace, SIDE_POSES, FRONT_POSES } from './fur.js';
 export { warmJobs, spriteCount } from './fur.js';
 
 // Dzungarian coats: grey-brown back, thin dark dorsal stripe, lighter flank
 // band, white belly and cheeks
 export const VARIANTS = [
-  { id:'classic',  name:'Šedohnědý',    fur:'#8F8275', furTop:'#6A5F56', band:'#CFC5B6', stripe:'#2B231E', line:'#5E5148', belly:'#F8F4EC', ear:'#E3AFAE', blush:'rgba(244,130,150,0.55)' },
+  { id:'classic',  name:'Šedohnědý',    fur:'#958472', furTop:'#6C5D50', band:'#CFC5B6', stripe:'#2B231E', line:'#5E5148', belly:'#F8F4EC', ear:'#E3AFAE', blush:'rgba(244,130,150,0.55)' },
   { id:'sapphire', name:'Safírový',     fur:'#9BA2AB', furTop:'#7C858F', band:'#D4D8DC', stripe:'#454C57', line:'#666E78', belly:'#FAFAF8', ear:'#E2B4B8', blush:'rgba(244,130,160,0.5)' },
   { id:'pearl',    name:'Perleťový',    fur:'#E9E6E1', furTop:'#D2CEC9', band:'#F4F2EE', stripe:'#8D8781', line:'#A39B94', belly:'#FFFFFF', ear:'#EDBFC2', blush:'rgba(246,140,160,0.5)' },
   { id:'mandarin', name:'Mandarinkový', fur:'#E2C39C', furTop:'#CFA979', band:'#F3E4CD', stripe:'#96693F', line:'#A98B66', belly:'#FFF9EF', ear:'#EBB5B0', blush:'rgba(244,125,140,0.5)' },
@@ -88,7 +88,7 @@ function inBody(ctx, m, r) {
 }
 
 // [x, y, rx, ry, rot] of the face opening of a hood; hat [x, y, rot, scale]; bow [x, y, rot]
-const SIDE  = { face: [0.77, 0.04, 0.33, 0.44, 0.12], hat: [0.50, -0.545, 0.52, 0.80], bow: [0.20, -0.66, -0.5] };
+const SIDE  = { face: [0.77, 0.03, 0.33, 0.45, 0.12], hat: [0.50, -0.585, 0.52, 0.80], bow: [0.20, -0.72, -0.5] };
 const FRONT = { face: [0, -0.20, 0.70, 0.56, 0], hat: [0, -0.97, 0, 1.1], bow: [0.50, -0.86, 0.35] };
 const CURL  = { face: [0.7, 0.5, 0.3, 0.3, 0], hat: [0.44, 0.0, 0.9, 0.75], bow: [0.2, -0.1, 0] };
 const anchors = (m) => (m.view === 'side' ? SIDE : m.view === 'curl' ? CURL : FRONT);
@@ -288,7 +288,7 @@ function drawBow(ctx, item, r, m) {
 
 // Lenses: [x, y, radius] in the head frame. In profile the near lens sits on
 // the eye, the far one peeks over the bridge of the nose.
-const LENS = { side: [[0.70, -0.115, 0.175], [0.955, -0.20, 0.085]], front: [[-0.40, -0.37, 0.19], [0.40, -0.37, 0.19]] };
+const LENS = { side: [[0.70, -0.115, 0.175], [0.955, -0.21, 0.085]], front: [[-0.42, -0.36, 0.19], [0.42, -0.36, 0.19]] };
 const lenses = (m) => LENS[m.view === 'side' ? 'side' : 'front'];
 
 function drawGlasses(ctx, item, r, m) {
@@ -321,7 +321,7 @@ function drawGlasses(ctx, item, r, m) {
 function scarfCurve(ctx, r, m) {
   ctx.beginPath();
   if (m.view === 'side') {
-    ctx.moveTo(0.06*r, -0.80*r);
+    ctx.moveTo(0.06*r, -0.90*r);
     ctx.bezierCurveTo(0.26*r, -0.40*r, 0.20*r, 0.25*r, 0.36*r, 0.76*r);
   } else {
     ctx.moveTo(-0.98*r, 0.10*r);
@@ -669,10 +669,15 @@ export function mountMascot(canvas, variant = VARIANTS[0], getOpts = null) {
   return () => cancelAnimationFrame(raf);
 }
 
-// Title screen: a big hamster seen from the side (dorsal stripe and all),
-// hopping on the spot. Tap it and it jumps. getInfo() → { variant, outfit }.
+// Title screen: a big hamster living its little life — sniffing, standing
+// up on the hind legs, nibbling a seed, washing, scratching, yawning. Tap it
+// and it hops. getInfo() → { variant, outfit }.
+const SHOW = [   // [view, pose, seconds, speed (cycles per second for looping poses)]
+  ['side', 'idle', 1.8], ['side', 'sniff', 2.2, 1.6], ['front', 'stand', 3.0], ['front', 'nibble', 3.2, 1.5],
+  ['side', 'idle', 1.2], ['front', 'wash', 2.6, 1.7], ['side', 'scratch', 1.5, 3], ['side', 'idle', 1.0], ['side', 'yawn', 1.6],
+];
 export function mountTitleScene(canvas, getInfo = null, onTap = null) {
-  let raf = 0, hopT = -9;
+  let raf = 0, hopT = -9, seg = 0, segT0 = null, todo = null, todoKey = '';
   const ctx = canvas.getContext('2d');
   canvas.addEventListener('pointerdown', () => {
     const now = performance.now() / 1000;
@@ -688,29 +693,55 @@ export function mountTitleScene(canvas, getInfo = null, onTap = null) {
     }
     const t = now / 1000;
     const info = getInfo ? getInfo() : {};
-    const big = info.outfit && (info.outfit.costume || info.outfit.hat);
-    const r = Math.min(w / (big ? 3.1 : 2.5), h / (big ? 2.6 : 1.95));
+    const v = info.variant || VARIANTS[0], outfit = info.outfit || null;
+    const big = outfit && (outfit.costume || outfit.hat);
+    // room for the whiskers at the side and for the hamster standing tall
+    const r = Math.min(w / (big ? 3.5 : 3.3), h / (big ? 3.1 : 2.75));
+    const fr = r * 0.9;
     const k = Math.min(1, (t - hopT) / 0.55);            // 0..1 during a jump
     const jump = k < 1 ? Math.sin(Math.PI * k) * r * 0.42 : 0;
-    const idle = k < 1 ? 0 : Math.abs(Math.sin(t * 2.4)) * r * 0.035;
-    const sq = k < 1 ? Math.sin(Math.PI * 2 * k) * 0.07 : Math.sin(t * 4.8) * 0.012;
-    const cx = w / 2 - r * 0.05, gy = h / 2 + r * (big ? 0.88 : 0.74);
+    const sq = k < 1 ? Math.sin(Math.PI * 2 * k) * 0.07 : Math.sin(t * 2.6) * 0.012;
+    const cx = w / 2 - r * 0.12, gy = h - Math.max(8, r * 0.22);
+
+    // what is it doing right now
+    if (segT0 === null) segT0 = t;
+    if (k < 1) { seg = 0; segT0 = t; }
+    else if (t - segT0 > SHOW[seg][2]) { seg = (seg + 1) % SHOW.length; segT0 = t; }
+    const [view, pose, dur, speed] = SHOW[seg], el = t - segT0;
+    const pk = speed ? el * speed : Math.min(0.999, el / dur);
+    const pop = Math.max(0, 1 - el / 0.18) * 0.05;       // a little squash when the pose changes
+
+    // while it just sits there, prepare the frames of the tricks to come (one per frame)
+    const R = dpr * r, key = v.id + '|' + Math.round(R);
+    if (key !== todoKey) {
+      todoKey = key; todo = [];
+      for (const [vw, ps] of SHOW) {
+        const n = (vw === 'side' ? SIDE_POSES : FRONT_POSES)[ps].n;
+        for (let f = 0; f < n; f++) todo.push([vw, ps, (f + 0.5) / n]);
+      }
+    }
+    if (todo.length && k >= 1) { const [vw, ps, f] = todo.shift(); getSprite(vw, v, ps, f, {}, vw === 'side' ? R : R * 0.9); }
+
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, w, h);
     // soft floor shadow + a few seeds
     const sk = 1 - jump / (r * 1.4);
     oval(ctx, cx, gy, r * 1.0 * sk, r * 0.10 * sk); ctx.fillStyle = 'rgba(150,90,80,0.16)'; ctx.fill();
-    ctx.save(); ctx.translate(cx + r * 1.12, gy - r * 0.02); ctx.rotate(0.5); drawIcon(ctx, 'seed', 0, 0, r * 0.26); ctx.restore();
-    ctx.save(); ctx.translate(cx - r * 1.14, gy + r * 0.03); ctx.rotate(-0.9); drawIcon(ctx, 'seed', 0, 0, r * 0.22); ctx.restore();
-    ctx.translate(cx, gy - jump - idle);
-    ctx.scale(1 - sq, 1 + sq);
-    ctx.translate(0, -r * 0.68);
-    drawHamster(ctx, info.variant || VARIANTS[0], r, {
-      outfit: info.outfit || null, t,
-      footPhase: k < 1 ? t * 22 : null,
-      eyes: k < 1 ? 'happy' : null, mouth: k < 1 ? 'grin' : 'smile',
-      blink: (t % 3.6) < 0.13,
-    });
+    ctx.save(); ctx.translate(cx + r * 1.30, gy - r * 0.02); ctx.rotate(0.5); drawIcon(ctx, 'seed', 0, 0, r * 0.26); ctx.restore();
+    ctx.save(); ctx.translate(cx - r * 1.22, gy + r * 0.03); ctx.rotate(-0.9); drawIcon(ctx, 'seed', 0, 0, r * 0.22); ctx.restore();
+    ctx.translate(cx, gy - jump);
+    ctx.scale(1 - sq + pop, 1 + sq - pop);
+    if (k < 1) {
+      ctx.translate(0, -r * 0.68);
+      drawHamster(ctx, v, r, { outfit, t, pose: 'run', k: t * 3.2, eyes: 'happy', mouth: 'grin' });
+    } else if (view === 'side') {
+      ctx.translate(0, -r * 0.68);
+      drawHamster(ctx, v, r, { outfit, t, pose, k: pk, blink: (t % 3.6) < 0.13,
+        eyes: pose === 'scratch' || (pose === 'yawn' && pk > 0.2 && pk < 0.8) ? 'closed' : null });
+    } else {
+      ctx.translate(r * 0.12, -fr);
+      drawHamsterFront(ctx, v, fr, t, { outfit, pose, k: pk, shadow: false, seed: false });
+    }
   };
   raf = requestAnimationFrame(frame);
   return () => cancelAnimationFrame(raf);
