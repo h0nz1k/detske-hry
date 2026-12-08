@@ -289,7 +289,7 @@ function wheel(ctx, turn, leftGear, layer) {
   for (const side of [-1, 1]) {   // the stand behind the wheel
     board(ctx, x + side * 0.035, y - 0.02, x + side * 0.31, 0.02, 0.07, { seed: 63 + side, tone: DARKWOOD, knot: false });
   }
-  cog(ctx, leftGear ? 0.115 : 0.885, -0.135, 0.092, -turn * 2);
+  cog(ctx, leftGear ? 0.13 : 0.87, -0.135, 0.076, -turn * 2);
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(turn);
@@ -322,24 +322,71 @@ function wheel(ctx, turn, leftGear, layer) {
   nail(ctx, x, y, 0.024);
 }
 
-function elevator(ctx, dy, f, connected) {
+function pulley(ctx, x, y, r, angle) {
+  oval(ctx, x, y, r, r, DARKWOOD.dark);
+  oval(ctx, x, y, r * 0.8, r * 0.8, grad(ctx, x - r, y - r, x + r, y + r, [[0, PALEWOOD.hi], [1, WOOD.mid]]));
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, TAU);
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 0.013;
+  ctx.stroke();
+  for (let i = 0; i < 4; i++) {
+    const a = angle + i * TAU / 4;
+    line(ctx, [[x + Math.cos(a) * r * 0.25, y + Math.sin(a) * r * 0.25], [x + Math.cos(a) * r * 0.7, y + Math.sin(a) * r * 0.7]], 'rgba(110,68,38,.6)', r * 0.2);
+  }
+  nail(ctx, x, y, r * 0.2);
+}
+
+const CABIN = { left: 0.15, right: 0.85, wall: 0.28 };
+const CABIN_PAINT = { hi: '#a9cbe2', mid: '#7fa9c9', dark: '#5682a6', ink: 'rgba(44,72,104,.8)' };
+
+function arrowMark(ctx, x, y, size, up) {
+  const k = up ? -1 : 1;
+  const shape = [[x, y + k * size * 0.55], [x - size * 0.5, y - k * size * 0.3], [x + size * 0.5, y - k * size * 0.3]];
+  fill(ctx, shape, '#fff8e4');
+  line(ctx, shape, 'rgba(44,72,104,.7)', 0.01, true);
+}
+
+// A little cabin on ropes between two rails; a wheel next door winds it up.
+// Drawn for a lift rising to the right and mirrored for the other one.
+function elevator(ctx, dy, f, connected, layer) {
   const top = Math.min(0, dy);
   const bottom = Math.max(0, dy);
   const height = bottom + (top - bottom) * f;
-  if (connected) {   // drive belt from the wheel
-    const from = dy < 0 ? -0.115 : 1.115;
-    rope(ctx, [[from, bottom - 0.135], [0.5, bottom - 0.135], [0.5, top - 0.42]], 0.026, '#b9a48c');
+  const { left, right, wall } = CABIN;
+  ctx.save();
+  if (dy > 0) { ctx.translate(1, 0); ctx.scale(-1, 1); }
+  if (layer === 'front') {   // the near wall of the cabin: the hamster sits behind it
+    box(ctx, left, height - wall, right - left, wall + 0.05, 0.035,
+      grad(ctx, 0, height - wall, 0, height + 0.05, [[0, CABIN_PAINT.hi], [0.3, CABIN_PAINT.mid], [1, CABIN_PAINT.dark]]), CABIN_PAINT.ink, 0.016);
+    line(ctx, [[left + 0.04, height - wall + 0.035], [right - 0.04, height - wall + 0.035]], 'rgba(255,255,255,.55)', 0.016);
+    for (const x of [left + 0.05, right - 0.05]) nail(ctx, x, height - 0.02, 0.014);
+    arrowMark(ctx, 0.38, height - wall / 2 + 0.035, 0.17, true);
+    arrowMark(ctx, 0.62, height - wall / 2 + 0.035, 0.17, false);
+    ctx.restore();
+    return;
   }
-  for (const x of [0.2, 0.8]) pole(ctx, x, top - 0.5, bottom + 0.15, 0.075, DARKWOOD, x * 90);
-  board(ctx, 0.14, top - 0.53, 0.86, top - 0.53, 0.075, { seed: 81, tone: DARKWOOD, knot: false });
-  board(ctx, dy < 0 ? 0.5 : 0.004, top, dy < 0 ? 0.996 : 0.5, top, 0.13, { seed: 83, knot: false });
-  board(ctx, dy < 0 ? 0.004 : 0.5, bottom, dy < 0 ? 0.5 : 0.996, bottom, 0.13, { seed: 85, knot: false });
-  rope(ctx, [[0.5, height - 0.56], [0.5, top - 0.36]], 0.024);
-  for (const x of [0.3, 0.7]) rope(ctx, [[x, height + 0.03], [x, height - 0.55]], 0.02);
-  board(ctx, 0.25, height - 0.6, 0.75, height - 0.6, 0.055, { seed: 89, tone: DARKWOOD, knot: false });
-  cog(ctx, 0.5, top - 0.36, 0.105, f * 13);
-  board(ctx, 0.22, height, 0.78, height, 0.11, { seed: 87, tone: PALEWOOD, knot: false });
-  for (const x of [0.22, 0.735]) box(ctx, x, height - 0.085, 0.045, 0.12, 0.015, PALEWOOD.mid);
+  const beam = top - 0.72;
+  const hub = [0.5, top - 0.6];
+  board(ctx, 0.004, bottom, 0.996, bottom, 0.15, { seed: 85, knot: false });
+  board(ctx, 0.9, top, 0.996, top, 0.1, { seed: 83, knot: false });   // doorstep at the top
+  for (const x of [0.11, 0.89]) steel(ctx, [[x, beam + 0.06], [x, bottom]], 0.032);
+  // the winch: a belt from the wheel next door, a rope up the rail and over the pulley
+  if (connected) {
+    for (const y of [-0.048, 0.048]) rope(ctx, [[-0.13, bottom - 0.135 + y], [0.08, bottom - 0.135 + y * 0.8]], 0.02, '#b9a48c');
+  }
+  rope(ctx, [[0.06, bottom - 0.135], [0.06, beam + 0.1], [hub[0], hub[1] - 0.075]], 0.016, '#c09a66');
+  pulley(ctx, 0.08, bottom - 0.135, 0.058, f * 26);
+  board(ctx, 0.03, beam, 0.97, beam, 0.065, { seed: 81, tone: DARKWOOD, knot: false });
+  // back of the cabin and the two ropes it hangs on
+  for (const side of [-1, 1]) {
+    rope(ctx, [[0.5 + side * (right - left - 0.08) / 2, height - wall - 0.02], [hub[0] + side * 0.075, hub[1]]], 0.018);
+  }
+  box(ctx, left + 0.02, height - wall - 0.04, right - left - 0.04, wall + 0.04, 0.03,
+    grad(ctx, 0, height - wall, 0, height, [[0, '#6c93b4'], [1, '#476e92']]), CABIN_PAINT.ink, 0.012);
+  board(ctx, left, height, right, height, 0.06, { seed: 87, tone: PALEWOOD, knot: false });
+  pulley(ctx, hub[0], hub[1], 0.085, f * 13);
+  ctx.restore();
 }
 
 const TUBE = { left: 0.1, right: 0.9, top: -0.62, bottom: 0.02, rx: 0.07 };
@@ -354,9 +401,9 @@ function tubePath(ctx, inset = 0) {
   ctx.closePath();
 }
 
-// A tube lying along the course: the mouths and the inside go behind the
-// hamster, the wall in front of it.
-function tube(ctx, plastic, layer) {
+// A clear plastic pipe lying along the course: the mouths and the inside go
+// behind the hamster, the wall and its yellow connector rings in front of it.
+function pipe(ctx, layer) {
   const { left, right, top, bottom, rx } = TUBE;
   const cy = (top + bottom) / 2;
   const ry = (bottom - top) / 2;
@@ -364,123 +411,149 @@ function tube(ctx, plastic, layer) {
     for (const x of [left, right]) {
       ctx.beginPath();
       ctx.ellipse(x, cy, rx, ry, 0, 0, TAU);
-      ctx.fillStyle = plastic ? 'rgba(70,150,150,.55)' : '#6d4c36';
+      ctx.fillStyle = 'rgba(70,150,150,.55)';
       ctx.fill();
-      ctx.strokeStyle = plastic ? 'rgba(46,112,118,.8)' : INK;
+      ctx.strokeStyle = 'rgba(46,112,118,.8)';
       ctx.lineWidth = 0.014;
       ctx.stroke();
     }
-    ctx.beginPath();
-    ctx.rect(left, top + 0.02, right - left, bottom - top - 0.04);
-    ctx.fillStyle = plastic ? 'rgba(126,200,196,.32)'
-      : grad(ctx, 0, top, 0, bottom, [[0, '#4f372a'], [1, '#7a5840']]);
-    ctx.fill();
+    ctx.fillStyle = 'rgba(126,200,196,.32)';
+    ctx.fillRect(left, top + 0.02, right - left, bottom - top - 0.04);
     return;
   }
-  if (plastic) {
-    tubePath(ctx);
-    ctx.fillStyle = grad(ctx, 0, top, 0, bottom, [[0, 'rgba(150,226,220,.62)'], [0.22, 'rgba(200,244,238,.30)'],
-      [0.6, 'rgba(90,186,184,.26)'], [1, 'rgba(40,128,134,.62)']]);
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(38,108,116,.85)';
-    ctx.lineWidth = 0.016;
-    ctx.stroke();
-    for (const x of [0.3, 0.7]) {   // ribs where the pieces click together
-      ctx.beginPath();
-      ctx.roundRect(x - 0.04, top - 0.022, 0.08, bottom - top + 0.044, 0.03);
-      ctx.fillStyle = grad(ctx, 0, top, 0, bottom, [[0, 'rgba(120,214,208,.9)'], [0.3, 'rgba(78,176,176,.8)'], [1, 'rgba(34,116,124,.9)']]);
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(30,96,104,.8)';
-      ctx.lineWidth = 0.012;
-      ctx.stroke();
-    }
-    line(ctx, [[left + 0.1, top + 0.07], [0.24, top + 0.062]], 'rgba(255,255,255,.85)', 0.03);
-    line(ctx, [[0.37, top + 0.06], [0.63, top + 0.058]], 'rgba(255,255,255,.85)', 0.03);
-    line(ctx, [[0.76, top + 0.062], [right - 0.1, top + 0.07]], 'rgba(255,255,255,.7)', 0.026);
-    line(ctx, [[0.36, bottom - 0.07], [0.64, bottom - 0.07]], 'rgba(255,255,255,.3)', 0.02);
-    for (const x of [left, right]) {   // near half of the rims
-      ctx.beginPath();
-      ctx.ellipse(x, cy, rx, ry, 0, x === left ? -Math.PI / 2 : Math.PI / 2, x === left ? Math.PI / 2 : -Math.PI / 2, x !== left);
-      ctx.strokeStyle = 'rgba(214,248,244,.9)';
-      ctx.lineWidth = 0.02;
-      ctx.stroke();
-    }
-    return;
-  }
-  // cardboard roll with a spiral seam and a nibbled peephole
-  const rand = rng(97);
   tubePath(ctx);
-  ctx.fillStyle = grad(ctx, 0, top, 0, bottom, [[0, '#e4c59a'], [0.16, '#f0d7ae'], [0.5, '#d2ad7c'], [1, '#a78054']]);
+  ctx.fillStyle = grad(ctx, 0, top, 0, bottom, [[0, 'rgba(150,226,220,.62)'], [0.22, 'rgba(200,244,238,.30)'],
+    [0.6, 'rgba(90,186,184,.26)'], [1, 'rgba(40,128,134,.62)']]);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(38,108,116,.85)';
+  ctx.lineWidth = 0.016;
+  ctx.stroke();
+  line(ctx, [[0.32, top + 0.06], [0.68, top + 0.058]], 'rgba(255,255,255,.85)', 0.03);
+  line(ctx, [[0.34, bottom - 0.07], [0.66, bottom - 0.07]], 'rgba(255,255,255,.3)', 0.02);
+  for (const x of [left, right]) {   // near half of the rims
+    ctx.beginPath();
+    ctx.ellipse(x, cy, rx, ry, 0, x === left ? -Math.PI / 2 : Math.PI / 2, x === left ? Math.PI / 2 : -Math.PI / 2, x !== left);
+    ctx.strokeStyle = 'rgba(214,248,244,.9)';
+    ctx.lineWidth = 0.02;
+    ctx.stroke();
+  }
+  for (const x of [0.25, 0.75]) {   // chunky rings where the pieces click together
+    ctx.beginPath();
+    ctx.roundRect(x - 0.06, top - 0.05, 0.12, bottom - top + 0.085, 0.035);
+    ctx.fillStyle = grad(ctx, 0, top - 0.05, 0, bottom + 0.035, [[0, '#ffe9a6'], [0.25, '#f7c655'], [0.7, '#e6a436'], [1, '#bf7f24']]);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(128,80,22,.85)';
+    ctx.lineWidth = 0.014;
+    ctx.stroke();
+    line(ctx, [[x - 0.03, top - 0.02], [x - 0.03, bottom]], 'rgba(255,255,255,.5)', 0.016);
+    for (const y of [top + 0.14, cy, bottom - 0.14]) line(ctx, [[x + 0.015, y - 0.03], [x + 0.015, y + 0.03]], 'rgba(128,80,22,.5)', 0.014);
+  }
+}
+
+const TUNNEL = { left: 0.2, right: 0.83, top: -0.66, bottom: 0.02, rx: 0.165 };
+
+// A tunnel of corrugated cardboard seen a little from its mouth: the big dark
+// opening and the inside go behind the hamster, the ribbed wall in front.
+function tunnel(ctx, layer) {
+  const { left, right, top, bottom, rx } = TUNNEL;
+  const cy = (top + bottom) / 2;
+  const ry = (bottom - top) / 2;
+  if (layer === 'back') {
+    ctx.fillStyle = grad(ctx, 0, top, 0, bottom, [[0, '#33221b'], [1, '#5f4331']]);
+    ctx.fillRect(left, top + 0.02, right - left, bottom - top - 0.04);
+    ctx.beginPath();
+    ctx.ellipse(left, cy, rx, ry, 0, 0, TAU);
+    ctx.fillStyle = grad(ctx, left - rx, 0, left + rx, 0, [[0, '#4a3226'], [1, '#2c1d18']]);
+    ctx.fill();
+    ctx.strokeStyle = '#f3deb8';   // the cut edge of the board
+    ctx.lineWidth = 0.036;
+    ctx.stroke();
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 0.01;
+    ctx.stroke();
+    return;
+  }
+  const wall = () => {
+    ctx.beginPath();
+    ctx.ellipse(left, cy, rx, ry, 0, -Math.PI / 2, Math.PI / 2);
+    ctx.ellipse(right, cy, rx * 0.5, ry, 0, Math.PI / 2, -Math.PI / 2, true);
+    ctx.closePath();
+  };
+  wall();
+  ctx.fillStyle = grad(ctx, 0, top, 0, bottom, [[0, '#d9b98a'], [0.14, '#ecd2a6'], [0.5, '#cfa876'], [1, '#a47c50']]);
   ctx.fill();
   ctx.save();
   ctx.clip();
-  for (let x = left - 0.3; x < right; x += 0.2) {
-    line(ctx, [[x, bottom], [x + 0.36, top]], 'rgba(120,84,48,.3)', 0.012);
-    line(ctx, [[x + 0.012, bottom], [x + 0.372, top]], 'rgba(255,244,214,.35)', 0.008);
-  }
-  for (let i = 0; i < 26; i++) {   // paper fibres
-    const x = left + rand() * (right - left);
-    const y = top + rand() * (bottom - top);
-    line(ctx, [[x, y], [x + 0.03 + rand() * 0.04, y + (rand() - 0.5) * 0.01]], `rgba(120,84,48,${0.12 + rand() * 0.14})`, 0.006);
+  for (let x = left + 0.03; x < right + 0.1; x += 0.058) {   // the flutes of the corrugated board
+    for (const [dx, color, width] of [[0, 'rgba(112,76,42,.36)', 0.016], [0.02, 'rgba(255,246,220,.5)', 0.012]]) {
+      ctx.beginPath();
+      ctx.ellipse(x + dx, cy, rx, ry, 0, -Math.PI / 2, Math.PI / 2);
+      ctx.strokeStyle = color;
+      ctx.lineWidth = width;
+      ctx.stroke();
+    }
   }
   ctx.restore();
+  const rand = rng(97);
   const hole = [];
-  for (let i = 0; i < 14; i++) {
-    const a = i * TAU / 14;
-    const k = 0.82 + rand() * 0.36;
-    hole.push([0.5 + Math.cos(a) * 0.135 * k, cy - 0.01 + Math.sin(a) * 0.15 * k]);
+  for (let i = 0; i < 12; i++) {   // a nibbled peephole
+    const a = i * TAU / 12;
+    const k = 0.8 + rand() * 0.4;
+    hole.push([0.7 + Math.cos(a) * 0.085 * k, cy - 0.02 + Math.sin(a) * 0.11 * k]);
   }
   ctx.globalCompositeOperation = 'destination-out';
   fill(ctx, hole, '#000');
   ctx.globalCompositeOperation = 'source-over';
-  line(ctx, hole, '#f6e3c2', 0.022, true);
+  line(ctx, hole, '#f6e3c2', 0.02, true);
   line(ctx, hole, INK, 0.008, true);
-  tubePath(ctx);
+  wall();
   ctx.strokeStyle = INK;
   ctx.lineWidth = 0.014;
   ctx.stroke();
-  for (const x of [left, right]) {   // the cut edge of the roll
-    ctx.beginPath();
-    ctx.ellipse(x, cy, rx, ry, 0, x === left ? -Math.PI / 2 : Math.PI / 2, x === left ? Math.PI / 2 : -Math.PI / 2, x !== left);
-    ctx.strokeStyle = '#f6e3c2';
-    ctx.lineWidth = 0.022;
-    ctx.stroke();
-  }
+  ctx.beginPath();   // the near half of the cut edge, with its little waves
+  ctx.ellipse(left, cy, rx, ry, 0, -Math.PI / 2, Math.PI / 2);
+  ctx.strokeStyle = '#f3deb8';
+  ctx.lineWidth = 0.036;
+  ctx.stroke();
+  ctx.setLineDash([0.012, 0.02]);
+  ctx.strokeStyle = 'rgba(132,92,52,.75)';
+  ctx.lineWidth = 0.02;
+  ctx.stroke();
+  ctx.setLineDash([]);
 }
 
 const archY = x => -0.23 * 4 * x * (1 - x);
 
-// Bendy bridge of willow sticks, seen end-on along a low arch
+// Humpback bridge woven of willow, standing on two wooden feet
 function arch(ctx) {
-  const n = 8;
-  const r = 0.064;
-  const centres = Array.from({ length: n }, (_, i) => {
-    const x = 0.064 + i * 0.872 / (n - 1);
-    return [x, archY(x) + r + 0.004];
-  });
-  line(ctx, centres, '#8a8f93', 0.02);
-  for (const side of [0, n - 1]) pole(ctx, centres[side][0], centres[side][1], 0.15, 0.05, DARKWOOD, 5 + side);
-  centres.forEach(([x, y], i) => {
-    const rand = rng(131 + i * 17);
-    oval(ctx, x, y, r, r, '#8f6a47');
-    const face = ctx.createRadialGradient(x - r * 0.3, y - r * 0.35, r * 0.1, x, y, r);
-    face.addColorStop(0, '#fbe6bd');
-    face.addColorStop(0.7, '#e6c18c');
-    face.addColorStop(1, '#c79a64');
-    oval(ctx, x, y, r * 0.82, r * 0.82, face);
-    ctx.strokeStyle = 'rgba(143,95,54,.5)';
-    ctx.lineWidth = 0.007;
-    for (const k of [0.3, 0.56]) {
-      ctx.beginPath();
-      ctx.ellipse(x + (rand() - 0.5) * 0.01, y + (rand() - 0.5) * 0.01, r * k, r * k * (0.85 + rand() * 0.2), rand() * 3, 0, TAU);
-      ctx.stroke();
-    }
-    ctx.beginPath();
-    ctx.arc(x, y, r, 0, TAU);
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = 0.012;
-    ctx.stroke();
-  });
+  const n = 24;
+  const under = u => 0.15 - 0.27 * 4 * u * (1 - u);
+  const shape = [];
+  for (let i = 0; i <= n; i++) { const x = 0.02 + 0.96 * i / n; shape.push([x, archY(x)]); }
+  shape.push([0.98, 0.15], [0.83, 0.15]);
+  for (let i = n; i >= 0; i--) shape.push([0.17 + 0.66 * i / n, under(i / n)]);
+  shape.push([0.02, 0.15]);
+  fill(ctx, shape, grad(ctx, 0, -0.23, 0, 0.15, [[0, '#f1d6a2'], [0.5, '#d9b077'], [1, '#b88a55']]));
+  ctx.save();
+  ctx.clip();
+  for (let x = 0.03, i = 0; x < 0.98; x += 0.034, i++) {   // upright willow rods
+    line(ctx, [[x, archY(x) - 0.01], [x, 0.16]], i % 2 ? 'rgba(126,84,44,.5)' : 'rgba(255,244,214,.55)', 0.012);
+  }
+  for (const [offset, width] of [[0.035, 0.03], [0.1, 0.026]]) {   // the plaits that hold them
+    const plait = shape.slice(0, n + 1).map(([x, y]) => [x, y + offset + 0.05 * Math.abs(x - 0.5)]);
+    line(ctx, plait, 'rgba(120,78,40,.8)', width + 0.01);
+    line(ctx, plait, '#e9c68d', width);
+    ctx.setLineDash([0.018, 0.03]);
+    line(ctx, plait, 'rgba(120,78,40,.7)', width * 0.8);
+    ctx.setLineDash([]);
+  }
+  ctx.restore();
+  line(ctx, shape, INK, 0.014, true);
+  line(ctx, shape.slice(1, n).map(([x, y]) => [x, y + 0.012]), 'rgba(255,250,230,.6)', 0.012);
+  for (const x of [0.004, 0.83]) {   // feet
+    box(ctx, x, 0.06, 0.166, 0.09, 0.02, grad(ctx, 0, 0.06, 0, 0.15, [[0, DARKWOOD.hi], [1, DARKWOOD.dark]]));
+    nail(ctx, x + 0.083, 0.105, 0.014);
+  }
 }
 
 function ropeBridge(ctx, f, layer) {
@@ -503,51 +576,71 @@ function ropeBridge(ctx, f, layer) {
   }
 }
 
+// The plank of the seesaw rests a little tipped and swings down to the lower row.
+const SEESAW = { rest: 0.27, tipped: Math.PI / 4, half: 0.53 };
+const seesawAngle = f => SEESAW.rest + (SEESAW.tipped - SEESAW.rest) * f;
+
+// A real seesaw: the plank turns on a stand under its middle. Drawn for the
+// upper row on the left and mirrored for the other one.
 function seesaw(ctx, dy, f) {
   const high = Math.min(0, dy);
-  const low = Math.max(0, dy);
-  const hingeX = dy > 0 ? 0.035 : 0.965;
-  // post under the hinge and a padded stop where the plank lands
-  pole(ctx, dy > 0 ? 0.07 : 0.93, high + 0.05, low + 0.15, 0.085, DARKWOOD, 17);
-  // a wedge braces the post
-  fill(ctx, dy > 0 ? [[0.11, high + 0.2], [0.11, low + 0.13], [0.5, low + 0.13]] : [[0.89, high + 0.2], [0.89, low + 0.13], [0.5, low + 0.13]],
-    grad(ctx, 0, high, 0, low + 0.13, [[0, WOOD.light], [1, WOOD.dark]]));
+  const low = high + Math.abs(dy);
+  const pivot = [0.5, high + 0.5];
+  const angle = seesawAngle(f);
+  ctx.save();
+  if (dy < 0) { ctx.translate(1, 0); ctx.scale(-1, 1); }
+  board(ctx, 0.2, low, 0.996, low, 0.15, { seed: 175, knot: false });
+  box(ctx, 0.8, low - 0.04, 0.17, 0.05, 0.02, '#9fb37d', 'rgba(70,90,50,.6)');   // soft pad where the plank lands
+  const stand = [[pivot[0], pivot[1] + 0.03], [0.69, low + 0.005], [0.31, low + 0.005]];
+  fill(ctx, stand, grad(ctx, 0.3, 0, 0.7, 0, [[0, DARKWOOD.hi], [0.45, DARKWOOD.light], [1, DARKWOOD.dark]]));
   ctx.save();
   ctx.clip();
-  ctx.translate(0, high + 0.2);
-  grain(ctx, 1, low - high, rng(173), WOOD, 9);
+  ctx.translate(0.3, pivot[1]);
+  grain(ctx, 0.4, low - pivot[1], rng(173), DARKWOOD, 7);
   ctx.restore();
-  ctx.strokeStyle = INK;
-  ctx.lineWidth = 0.013;
-  ctx.stroke();
-  box(ctx, dy > 0 ? 0.62 : 0.04, low + 0.1, 0.34, 0.06, 0.03, '#9fb37d', 'rgba(70,90,50,.6)');
-  if (f < 1) {
-    ctx.setLineDash([0.05, 0.06]);
-    line(ctx, [[dy > 0 ? 0.1 : 0, dy > 0 ? high + 0.14 : low + 0.04], [dy > 0 ? 1 : 0.9, dy > 0 ? low + 0.04 : high + 0.14]], 'rgba(150,100,60,.55)', 0.026);
-    ctx.setLineDash([]);
+  line(ctx, stand, INK, 0.014, true);
+  const dx = Math.cos(angle) * SEESAW.half;
+  const dz = Math.sin(angle) * SEESAW.half;
+  board(ctx, pivot[0] - dx, pivot[1] - dz, pivot[0] + dx, pivot[1] + dz, 0.1, { seed: 171 });
+  for (const k of [-0.86, 0.86]) {   // grips at both ends
+    ctx.save();
+    ctx.translate(pivot[0] + dx * k, pivot[1] + dz * k);
+    ctx.rotate(angle);
+    box(ctx, -0.025, -0.03, 0.05, 0.04, 0.012, PALEWOOD.mid, INK, 0.01);
+    ctx.restore();
   }
-  board(ctx, 0.004, dy < 0 ? high + f : high, 0.996, dy > 0 ? high + f : high, 0.11, { seed: 171 });
-  oval(ctx, hingeX + (dy > 0 ? 0.035 : -0.035), high + 0.06, 0.04, 0.04, '#6f7a82');
-  nail(ctx, hingeX + (dy > 0 ? 0.035 : -0.035), high + 0.06, 0.022);
+  oval(ctx, pivot[0], pivot[1] + 0.05, 0.05, 0.05, '#6f7a82');
+  nail(ctx, pivot[0], pivot[1] + 0.05, 0.026);
+  ctx.restore();
 }
 
 function slide(ctx, dy, layer) {
   const curve = offset => Array.from({ length: 21 }, (_, i) => {
     const t = i / 20;
-    return [t, dy * t * t * (3 - 2 * t) + offset];
+    return [0.012 + 0.976 * t, dy * t * t * (3 - 2 * t) + offset];
   });
+  // square ends: the chute must not poke into the neighbouring cells
+  const flat = (offset, color, width) => {
+    ctx.beginPath();
+    curve(offset).forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'butt';
+    ctx.stroke();
+  };
   if (layer === 'front') {   // near lip of the chute
-    line(ctx, curve(-0.03), '#b44a4d', 0.05);
-    line(ctx, curve(-0.042), '#f2a79c', 0.018);
+    flat(-0.03, '#b44a4d', 0.05);
+    flat(-0.042, '#f2a79c', 0.018);
     return;
   }
-  pole(ctx, dy > 0 ? 0.06 : 0.94, Math.min(0, dy) + 0.1, Math.max(0, dy) + 0.15, 0.07, DARKWOOD, 9);
-  line(ctx, curve(0.07), 'rgba(92,40,44,.75)', 0.19);
-  line(ctx, curve(0.07), '#a8404a', 0.17);
-  line(ctx, curve(0.052), '#cf6260', 0.125);
-  line(ctx, curve(0.035), '#e88a80', 0.06);
-  line(ctx, curve(0.02), 'rgba(255,255,255,.5)', 0.016);
-  line(ctx, curve(-0.045), '#933a44', 0.05);
+  pole(ctx, dy > 0 ? 0.075 : 0.925, Math.min(0, dy) + 0.12, Math.max(0, dy) + 0.15, 0.07, DARKWOOD, 9);
+  flat(0.07, 'rgba(92,40,44,.75)', 0.19);
+  flat(0.07, '#a8404a', 0.17);
+  flat(0.052, '#cf6260', 0.125);
+  flat(0.035, '#e88a80', 0.06);
+  flat(0.02, 'rgba(255,255,255,.5)', 0.016);
+  flat(-0.045, '#933a44', 0.05);
 }
 
 function spring(ctx, f) {
@@ -615,7 +708,24 @@ function brokenEnd(ctx, mirror) {
   ctx.restore();
 }
 
-const FRONT = new Set(['tunnel', 'pipe', 'wheel', 'bridge', 'slide']);
+// Two broken ends of the path and the dark pit between them
+function gap(ctx) {
+  const pit = [[0.17, 0.012], [0.83, 0.012], [0.74, 0.4], [0.26, 0.4]];
+  fill(ctx, pit, grad(ctx, 0, 0, 0, 0.4, [[0, 'rgba(52,33,26,.92)'], [0.45, 'rgba(60,38,30,.6)'], [1, 'rgba(60,38,30,0)']]));
+  fill(ctx, [[0.3, 0.012], [0.7, 0.012], [0.64, 0.3], [0.36, 0.3]],
+    grad(ctx, 0, 0, 0, 0.3, [[0, 'rgba(28,16,14,.7)'], [1, 'rgba(28,16,14,0)']]));
+  brokenEnd(ctx, false);
+  brokenEnd(ctx, true);
+  for (const [x, y, a] of [[0.33, 0.1, 0.5], [0.38, 0.2, -0.6], [0.66, 0.13, 2.1]]) {   // splinters falling in
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(a);
+    box(ctx, -0.022, -0.008, 0.044, 0.016, 0.004, WOOD.light, INK, 0.006);
+    ctx.restore();
+  }
+}
+
+const FRONT = new Set(['tunnel', 'pipe', 'wheel', 'bridge', 'slide', 'lift']);
 
 // o: { dy, f (progress of the moving part), turn, claimed, connected, leftGear, bold }
 function drawPart(ctx, tile, o, layer) {
@@ -637,6 +747,15 @@ function drawPart(ctx, tile, o, layer) {
       for (let i = 1; i < n; i++) {
         box(ctx, len * i / n - 0.03, -0.036 * (o.bold || 1), 0.06, 0.05 * (o.bold || 1), 0.016,
           grad(ctx, 0, -0.04, 0, 0.012, [[0, PALEWOOD.hi], [1, WOOD.dark]]), INK, 0.011);
+      }
+      const marks = tile.type === 'steep' ? [-0.045, 0.045] : [0];
+      const at = len * (tile.type === 'steep' ? 0.5625 : 0.5);
+      const up = dy < 0 ? 1 : -1;
+      for (const offset of marks) {
+        const x = at + offset;
+        const tip = [[x - up * 0.03, th * 0.2], [x + up * 0.03, th * 0.52], [x - up * 0.03, th * 0.84]];
+        line(ctx, tip, 'rgba(255,246,220,.75)', 0.036);
+        line(ctx, tip, '#a53d52', 0.022);
       }
       ctx.restore();
       break;
@@ -666,26 +785,19 @@ function drawPart(ctx, tile, o, layer) {
       crate(ctx);
       break;
     case 'gap':
-      brokenEnd(ctx, false);
-      brokenEnd(ctx, true);
-      ctx.setLineDash([0.001, 0.1]);
-      ctx.beginPath();
-      ctx.moveTo(0.2, -0.07);
-      ctx.quadraticCurveTo(0.5, -0.6, 0.8, -0.07);
-      ctx.strokeStyle = 'rgba(165,61,82,.85)';
-      ctx.lineWidth = 0.05 * (o.bold || 1);
-      ctx.lineCap = 'round';
-      ctx.stroke();
-      ctx.setLineDash([]);
+      ctx.save();
+      ctx.scale(1, o.bold || 1);
+      gap(ctx);
+      ctx.restore();
       break;
     case 'ladder':
       ladder(ctx, dy);
       break;
     case 'tunnel':
-      tube(ctx, false, layer);
+      tunnel(ctx, layer);
       break;
     case 'pipe':
-      tube(ctx, true, layer);
+      pipe(ctx, layer);
       break;
     case 'bend':
       arch(ctx);
@@ -700,7 +812,7 @@ function drawPart(ctx, tile, o, layer) {
       wheel(ctx, o.turn || 0, o.leftGear, layer);
       break;
     case 'lift':
-      elevator(ctx, dy, f, o.connected);
+      elevator(ctx, dy, f, o.connected, layer);
       break;
     case 'slide':
       slide(ctx, dy, layer);
@@ -797,27 +909,46 @@ const ICONS = {
   steep: { area: [-0.08, -1.5, 1.08, 0.3], dy: -1.36, bold: 1.8 },
   stairs: { area: [0, -1.02, 1, 0.37] },
   block: { area: [0.06, -0.64, 0.94, 0.19] },
-  gap: { area: [0, -0.46, 1, 0.24], bold: 1.5 },
+  gap: { area: [0, -0.1, 1, 0.56], bold: 1.6 },
   ladder: { area: [0, -1.36, 1, 0.2], dy: -1.2 },
-  tunnel: { area: [0, -0.7, 1, 0.1] },
-  bend: { area: [0, -0.4, 1, 0.2] },
+  tunnel: { area: [0, -0.7, 1, 0.06] },
+  bend: { area: [0, -0.3, 1, 0.2] },
   bridge: { area: [0, -0.42, 1, 0.34] },
-  seesaw: { area: [0, -0.1, 1, 0.82], dy: 0.62, f: 0.62 },
+  seesaw: { area: [0, 0.2, 1, 1.18], dy: 1, f: 0.3 },
   wheel: { area: [0, -0.88, 1, 0.18] },
-  lift: { area: [0, -1.38, 1, 0.2], dy: -0.8, f: 0.3 },
+  lift: { area: [0, -1.33, 1, 0.17], dy: -0.56, f: 0.3 },
   slide: { area: [0, -0.12, 1, 1.18] },
-  pipe: { area: [0, -0.7, 1, 0.1] },
+  pipe: { area: [0, -0.72, 1, 0.1] },
   spring: { area: [0, -0.06, 1, 0.47] },
   start: { area: [0, -0.8, 1, 0.18] },
   goal: { area: [0.04, -0.66, 0.96, 0.18] },
 };
+// how steep a ramp is, told without words: one chevron or two
+const BADGES = { ramp: 1, steep: 2 };
+
+function badge(ctx, size, count) {
+  const r = size * 0.15;
+  const x = r + size * 0.02;
+  const y = r + size * 0.02;
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, TAU);
+  ctx.fillStyle = '#fff8e4';
+  ctx.fill();
+  ctx.strokeStyle = '#a53d52';
+  ctx.lineWidth = size * 0.016;
+  ctx.stroke();
+  for (let i = 0; i < count; i++) {
+    const top = y + (i - (count - 1) / 2) * r * 0.62 - r * 0.2;
+    line(ctx, [[x - r * 0.48, top + r * 0.42], [x, top], [x + r * 0.48, top + r * 0.42]], '#a53d52', size * 0.028);
+  }
+}
 
 export function paintIcon(canvas, type, size = 128) {
   canvas.width = canvas.height = size;
   const ctx = canvas.getContext('2d');
   const { area, ...pose } = ICONS[type];
   const [left, top, right, bottom] = area;
-  const px = Math.min(size / (right - left), size / (bottom - top)) * 0.95;
+  const px = Math.min(size / (right - left + 0.13), size / (bottom - top + 0.13));
   const margin = 0.12;
   const wide = [left - margin, top - margin, right + margin, bottom + margin];
   const tile = { type, x: 0, y: 0, flip: false };
@@ -826,33 +957,42 @@ export function paintIcon(canvas, type, size = 128) {
     const sprite = renderPart(tile, pose, layer, px, wide, stage ||= document.createElement('canvas'));
     ctx.drawImage(sprite, 0, 0, sprite.width, sprite.height, 0, 0, sprite.width, sprite.height);
   }
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  if (BADGES[type]) badge(ctx, size, BADGES[type]);
 }
 
 // ───────────────────────────────────────────────────────────────── the cage
 
-// One curl of wood shaving: a thin crescent, lit from above
+// One wood shaving: a thin ribbon curled into a C or a little spiral
 function shaving(ctx, x, y, size, angle, rand) {
   const tones = [['#fdf0d2', '#dcb783'], ['#f6dfb6', '#cfa26c'], ['#ecca98', '#bf8e5a'], ['#fff7e2', '#e3c290'], ['#f1d3a2', '#c59760']];
   const [light, dark] = tones[Math.floor(rand() * tones.length)];
-  const bend = (rand() - 0.5) * size * 0.9;
-  const width = size * (0.2 + rand() * 0.2);
+  const radius = size * (0.3 + rand() * 0.16);
+  const sweep = 3.3 + rand() * 5.2;
+  const width = size * (0.15 + rand() * 0.07);
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(angle);
-  const flake = (dx, dy) => {
+  ctx.scale(1, 0.6 + rand() * 0.3);
+  const curl = shift => {
     ctx.beginPath();
-    ctx.moveTo(-size / 2 + dx, dy);
-    ctx.quadraticCurveTo(dx, bend - width + dy, size / 2 + dx, dy);
-    ctx.quadraticCurveTo(dx, bend + width + dy, -size / 2 + dx, dy);
+    for (let i = 0; i <= 16; i++) {
+      const t = i / 16;
+      const r = radius * (1 - 0.6 * t);
+      ctx.lineTo(Math.cos(t * sweep) * r + shift, Math.sin(t * sweep) * r + shift * 2);
+    }
   };
-  flake(0.008, 0.016);
-  ctx.fillStyle = 'rgba(110,72,40,.3)';
-  ctx.fill();
-  flake(0, 0);
-  ctx.fillStyle = grad(ctx, 0, bend / 2 - width / 2, 0, bend / 2 + width / 2, [[0, light], [1, dark]]);
-  ctx.fill();
-  ctx.strokeStyle = 'rgba(150,104,60,.35)';
-  ctx.lineWidth = 0.006;
+  ctx.lineCap = ctx.lineJoin = 'round';
+  curl(0.007);
+  ctx.strokeStyle = 'rgba(110,72,40,.3)';
+  ctx.lineWidth = width + 0.012;
+  ctx.stroke();
+  curl(0);
+  ctx.strokeStyle = dark;
+  ctx.lineWidth = width;
+  ctx.stroke();
+  ctx.strokeStyle = light;
+  ctx.lineWidth = width * 0.5;
   ctx.stroke();
   ctx.restore();
 }
@@ -896,7 +1036,7 @@ function cage(ctx) {
     const depth = i / 760;   // back rows first, the front ones bigger
     const x = rand() * (COLS + 0.2) - 0.1;
     const y = ROWS + 0.03 + depth * 0.48 + (rand() - 0.5) * 0.09;
-    shaving(ctx, x, y, 0.1 + depth * 0.08 + rand() * 0.1, rand() * Math.PI, rand);
+    shaving(ctx, x, y, 0.11 + depth * 0.08 + rand() * 0.1, rand() * TAU, rand);
   }
   ctx.fillStyle = grad(ctx, 0, BOARD_HEIGHT - 0.2, 0, BOARD_HEIGHT, [[0, 'rgba(110,70,40,0)'], [1, 'rgba(110,70,40,.3)']]);
   ctx.fillRect(0, BOARD_HEIGHT - 0.2, COLS, 0.2);
@@ -946,7 +1086,6 @@ export function hamsterPose(run, tick, tiles) {
   switch (segment.pose) {
     case 'run': return activeWheel(run, tick, tiles) ? 'wheel' : 'run';
     case 'stairs': return 'climb';
-    case 'ride': return Math.abs(segment.toY - segment.y) > 1 ? 'look' : 'ride';
     case 'stand': return 'look';
     case 'nibble': return 'eat';
     case 'bridge': case 'tunnel': return 'walk';
@@ -972,6 +1111,21 @@ function paintHamster(ctx, tiles, run, tick, time, cellSize) {
     const b = sampleRun(run, tick + 1);
     if (Math.abs(b.x - a.x) > 1e-4) heading = Math.atan2(b.y - a.y, Math.abs(b.x - a.x));
   }
+  // On the seesaw it steps down onto the plank and tips with it.
+  const saw = run && tiles.find(tile => {
+    const effect = tile.type === 'seesaw' && run.effects[tileId(tile)];
+    return effect && frame.x >= tile.x && frame.x <= tile.x + 1 && tick >= effect.start - 23 && tick < effect.start + effect.duration;
+  });
+  let sawTilt = 0;
+  if (saw) {
+    const fromLeft = rightRow(saw) > saw.y;
+    const u = fromLeft ? frame.x - saw.x : saw.x + 1 - frame.x;
+    const angle = seesawAngle(progress(run.effects[tileId(saw)], tick));
+    const on = clamp(u / 0.24, 0, 1);
+    const ease = on * on * (3 - 2 * on);
+    y = Math.min(saw.y, rightRow(saw)) + FLOOR + (0.5 + Math.tan(angle) * (u - 0.5)) * ease;
+    sawTilt = angle * ease;
+  }
   const o = { pose: 'idle', k: 0, t, eyes: 'open' };
   let turn = 0;
   let feet = 0.68;
@@ -989,7 +1143,7 @@ function paintHamster(ctx, tiles, run, tick, time, cellSize) {
       o.pose = 'trot';
       o.k = t * 3.2;
       const onPath = segment.pose !== 'walk';
-      turn = (onPath ? heading * 0.8 : tilt) + Math.sin(o.k * TAU * 2) * 0.022;
+      turn = (saw ? sawTilt : onPath ? heading * 0.8 : tilt) + Math.sin(o.k * TAU * 2) * 0.022;
       if (t % 3.1 < 0.12) o.eyes = 'blink';
       break;
     }
@@ -1043,19 +1197,15 @@ function paintHamster(ctx, tiles, run, tick, time, cellSize) {
       feet = 0.64;
       shadow = false;
       break;
-    case 'ride':   // the plank tips under its paws
+    case 'ride':   // the plank tips under its paws, or the cabin carries it up
       o.pose = 'freeze';
-      turn = Math.atan(phase * 0.9);
-      o.eyes = 'wide';
+      turn = sawTilt;
+      o.eyes = saw ? 'wide' : 'open';
+      shadow = false;
       break;
     case 'look':
-      if (segment.pose === 'stand') {   // spots the seed, sits up and takes it
-        o.pose = phase < 0.3 ? 'freeze' : phase < 0.62 ? 'reach' : 'eat';
-      } else {
-        o.pose = 'look';
-        o.k = t * 2;
-        shadow = false;
-      }
+      // spots the seed, sits up and takes it
+      o.pose = phase < 0.3 ? 'freeze' : phase < 0.62 ? 'reach' : 'eat';
       break;
     case 'eat':
       o.pose = 'eat';
