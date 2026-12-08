@@ -1,69 +1,89 @@
-// Hamster entity: AI, drawing, grab/release
-import { drawIcon } from './icons.js';
-
-export const HAMSTER_NAMES = [
-  'Pepiček','Šmíša','Bubli','Kulička','Chlupka','Močálek',
-  'Fuzík','Puntík','Mrněk','Flíček','Bambulka','Pampuška',
-  'Křupka','Šedivák','Zlatoušek','Bílásek','Mazlík','Chlupatec',
-  'Mrousek','Duňásek',
-];
-
-// Dzungarian coats: light coat, thin dark dorsal stripe, white belly
-export const VARIANTS = [
-  { id:'classic',  name:'Šedohnědý',    fur:'#A99783', furTop:'#8F7E6C', band:'#CDBFAE', stripe:'#4E4037', line:'#75655A', belly:'#FFFBF4', ear:'#F0B9C2', blush:'rgba(244,130,150,0.55)' },
-  { id:'sapphire', name:'Safírový',     fur:'#A9B8C8', furTop:'#93A3B5', band:'#CDD7E1', stripe:'#5A6A7E', line:'#73839A', belly:'#FBFDFF', ear:'#E9BCCB', blush:'rgba(244,130,160,0.5)' },
-  { id:'pearl',    name:'Perleťový',    fur:'#F1ECE6', furTop:'#E4DDD5', band:'#F8F4EF', stripe:'#BDB5AE', line:'#B9AEA3', belly:'#FFFFFF', ear:'#F5C6D0', blush:'rgba(246,140,160,0.5)' },
-  { id:'mandarin', name:'Mandarinkový', fur:'#EDC79C', furTop:'#E0B284', band:'#F6E0C3', stripe:'#B4835A', line:'#B98F68', belly:'#FFFBF2', ear:'#F3B7B7', blush:'rgba(244,120,130,0.5)' },
-];
+// Hamster entity: personalities, AI states, drawing in the scene
+import { drawHamster, drawHamsterFront, VARIANTS } from './hamsterart.js';
+export { VARIANTS, drawHamster, drawHamsterFront, mountMascot, mountTitleScene } from './hamsterart.js';
+export { HAMSTER_NAMES } from './texts.js';
 
 const BASE_SPEED = 68; // px/s at scale 1
-const EYE = '#2A1F1B';
-const NOSE = '#F08CA8';
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+const FREE = new Set(['wander', 'run', 'sniff']);
+// standing on the floor without walking
+const STILL = new Set(['sleep', 'eat', 'pant', 'sneeze', 'dizzy', 'disguise']);
 
 export class Hamster {
-  // area: { minX, maxX, minY, maxY, block: { x0, y1 } } — block is the corner
-  // taken by the home (x > x0 && y < y1 is off limits)
-  constructor(id, x, y, { speedMult = 1, variant, name, radius = 26, area }) {
+  // g: the Game (area, structures, fx, say(), sfx(), pointer, foods, cat, vacuum…)
+  constructor(g, id, x, y, { type = 'obyc', variant, name, radius = 26, speedMult = 1 }) {
+    this.g = g;
     this.id = id;
+    this.type = type;
     this.x = x; this.y = y;
     this.vx = 0; this.vy = 0;
-    this.variant  = variant || VARIANTS[id % VARIANTS.length];
-    this.name     = name   || HAMSTER_NAMES[id % HAMSTER_NAMES.length];
+    this.variant = variant || VARIANTS[id % VARIANTS.length];
+    this.name = name;
     this.facingRight = Math.random() < 0.5;
-    this.state    = 'wander';
+    this.state = 'wander';
     this.stateTimer = 1 + Math.random() * 2;
-    this.targetX  = x; this.targetY = y;
+    this.targetX = x; this.targetY = y;
     this.nextTarget = null;
-    this.radius   = radius;
-    this.speed    = BASE_SPEED * speedMult * (radius / 26);
+    this.radius = radius;
+    this.speed = BASE_SPEED * speedMult * (radius / 26) * (type === 'kral' ? 0.8 : 1);
+    this.t = Math.random() * 10;
     this.bouncePhase = Math.random() * Math.PI * 2;
-    this.footPhase   = Math.random() * Math.PI * 2;
-    this.lift     = 0;      // raised on a bridge
-    this.inHouse  = null;
-    this.inWheel  = null;
-    this.tunnelData = null;
-    this.peekTimer  = 0;
-    this.homeSlot   = null;
-    this.homeEscapeTimer = 0;
+    this.footPhase = Math.random() * Math.PI * 2;
+    this.lift = 0;          // raised on a bridge / in the air
+    this.rot = 0;           // tumbling
+    this.sq = 0; this.sqv = 0;   // squash & stretch spring
+    this.swing = 0; this.swingV = 0; this.px = x;
+    this.inHouse = null; this.inWheel = null; this.tunnelData = null;
+    this.peekTimer = 0;
+    this.homeSlot = null; this.cheer = 0;
     this.escapedCooldown = 0;
-    this.area = area;
+    this.cheeks = 0;        // 0..1 stuffed with seeds
+    this.asleep = 0;        // seconds of sleep left while carried
+    this.foamT = 0;
+    this.sleepCd = 4 + Math.random() * 4;
+    this.sprintCd = 1.5 + Math.random() * 2;
+    this.dodgeCd = 0; this.sneezeCd = 0; this.hopCd = 4 + Math.random() * 5; this.rideCd = 2 + Math.random() * 4;
+    this.curiousCd = 0; this.fxCd = 0; this.sayCd = 0; this.freeTime = 0;
+    this.flyT = 0;          // superhero hop
+    this.fly = null;        // { x0,y0,x1,y1,t,T,H,next,spin }
+    this.food = null;
+    this.ball = null;       // { vx, vy, ang, hits }
+    this.frozen = false;
     this._pick(false);
   }
 
+  get area() { return this.g.area; }
+  get free() { return FREE.has(this.state); }
+  get masked() { return this.type === 'prevlek'; }
+
   _fit(x, y) {
     const a = this.area;
-    x = Math.max(a.minX, Math.min(a.maxX, x));
-    y = Math.max(a.minY, Math.min(a.maxY, y));
-    if (a.block && x > a.block.x0 && y < a.block.y1) y = a.block.y1;
+    x = clamp(x, a.minX, a.maxX);
+    y = clamp(y, a.minY, a.maxY);
+    if (a.block && x > a.block.x0 && y < a.block.y1) {
+      // out of the home corner by the shorter way
+      if (a.block.y1 - y < x - a.block.x0) y = a.block.y1; else x = a.block.x0;
+    }
+    const c = this.g.cat;
+    if (c) {   // never walk through the cat
+      const dx = x - c.x, dy = y - c.y, d = Math.hypot(dx, dy * 1.4), R = c.r + this.radius * 0.8;
+      if (d < R) { const k = R / (d || 1); x = c.x + dx * k; y = c.y + dy * k; x = clamp(x, a.minX, a.maxX); y = clamp(y, a.minY, a.maxY); }
+    }
     return { x, y };
   }
 
-  _pick(fast, structures) {
-    const a = this.area;
+  _clamp() {
+    const p = this._fit(this.x, this.y);
+    this.x = p.x; this.y = p.y;
+  }
+
+  _pick(fast) {
+    const a = this.area, structures = this.g.structures || [];
     this.nextTarget = null;
     // Now and then head for one of the toys: over the bridge, into the
     // house, the wheel or a tube mouth
-    if (structures && structures.length && Math.random() < 0.3) {
+    const fond = this.type === 'utekar' ? 0.45 : 0.3;
+    if (structures.length && Math.random() < fond) {
       const st = structures[Math.floor(Math.random() * structures.length)];
       const r = this.radius;
       let p = null;
@@ -97,187 +117,425 @@ export class Hamster {
     this.targetX = p.x; this.targetY = p.y;
   }
 
-  _clamp() {
-    const p = this._fit(this.x, this.y);
-    this.x = p.x; this.y = p.y;
+  _go(state, timer) { this.state = state; this.stateTimer = timer; }
+
+  _wander(t = 1 + Math.random() * 2) {
+    this.state = 'wander'; this.stateTimer = t; this.rot = 0;
+    this._pick(false);
   }
 
-  update(dt, structures, activePowerUp, hasLid, lidOpen) {
+  // Jump through the air to (x1,y1); lands in state `next`
+  launch(x1, y1, { T = 0.6, H = 60, next = 'wander', spin = 0, nextT = 1.5 } = {}) {
+    const p = this._fit(x1, y1);
+    this.inHouse = this.inWheel = this.tunnelData = null; this.ball = null;
+    this.fly = { x0: this.x, y0: this.y, x1: p.x, y1: p.y, t: 0, T, H: H * (this.radius / 26), next, spin, nextT };
+    this.state = 'fly';
+    if (Math.abs(p.x - this.x) > 2) this.facingRight = p.x > this.x;
+  }
+
+  update(dt) {
+    const g = this.g, u = g.u;
+    this.t += dt;
     if (this.escapedCooldown > 0) this.escapedCooldown -= dt;
+    if (this.foamT > 0) this.foamT -= dt;
+    this.sayCd -= dt; this.fxCd -= dt; this.dodgeCd -= dt; this.sneezeCd -= dt; this.curiousCd -= dt; this.rideCd -= dt;
+    // squash & stretch spring
+    this.sqv += (-220 * this.sq - 14 * this.sqv) * dt; this.sq += this.sqv * dt;
 
     if (this.state === 'home') {
       this.bouncePhase += dt * 3;
-      if (hasLid && lidOpen) {
-        this.homeEscapeTimer += dt;
-        if (this.homeEscapeTimer > 2.6) {
-          this.homeEscapeTimer = 0;
-          this.homeSlot = null;
-          this.state = 'run';
-          this.escapedCooldown = 3;
-          const b = this.area.block;
-          if (b) this.y = b.y1;
-          this._clamp();
-          this._pick(true);
-          this.stateTimer = 2 + Math.random() * 2;
-        }
-      } else {
-        this.homeEscapeTimer = 0;
-      }
+      if (this.cheer > 0) this.cheer -= dt;
+      if (this.cheeks > 0) this.cheeks = Math.max(0, this.cheeks - dt * 0.8);
       return;
     }
     if (this.state === 'grabbed') {
       this.bouncePhase += dt * 10;
-      this.footPhase   += dt * 18;
+      this.footPhase += dt * (this.asleep > 0 ? 2 : 16);
+      // dangling: the body swings behind the hand
+      const vx = (this.x - this.px) / Math.max(dt, 0.001); this.px = this.x;
+      this.swingV += ((clamp(-vx * 0.0014, -0.7, 0.7) - this.swing) * 90 - this.swingV * 9) * dt;
+      this.swing += this.swingV * dt;
+      if (this.asleep > 0) {
+        this.asleep -= dt;
+        if (this.fxCd <= 0) { this.fxCd = 0.7; g.fx.zzz(this.x + this.radius * 0.6, this.y - this.radius, u); }
+        if (this.asleep <= 0) { g.say(this, 'wake', true); this.sqv = 5; }
+      }
       return;
     }
+    if (this.state === 'fly') { this._updateFly(dt); return; }
 
-    // Apply power-up overrides
+    // Power-ups
     let speedMult = 1.0;
-    if (activePowerUp) {
-      if (activePowerUp.type === 'slowmo')  speedMult = 0.3;
-      if (activePowerUp.type === 'freeze')  speedMult = 0;
-      const free = this.state === 'wander' || this.state === 'run' || this.state === 'sniff';
-      if (free && activePowerUp.type === 'bait' && activePowerUp.target) {
-        const p = this._fit(activePowerUp.target.x, activePowerUp.target.y);
+    const pu = g.activePowerUp;
+    if (pu) {
+      if (pu.type === 'slowmo') speedMult = 0.3;
+      if (pu.type === 'freeze') speedMult = 0;
+      if (this.free && pu.type === 'bait' && pu.target) {
+        const p = this._fit(pu.target.x, pu.target.y);
         this.targetX = p.x; this.targetY = p.y; this.nextTarget = null;
         this.state = 'wander';
       }
-      if (free && activePowerUp.type === 'magnet' && activePowerUp.nearestId === this.id) {
-        const p = this._fit(activePowerUp.cursorX, activePowerUp.cursorY);
+      if (this.free && pu.type === 'magnet' && pu.nearestId === this.id) {
+        const p = this._fit(pu.cursorX, pu.cursorY);
         this.targetX = p.x; this.targetY = p.y; this.nextTarget = null;
         this.state = 'wander';
       }
     }
+    if (speedMult === 0) return;
+    dt *= speedMult;
 
-    const moving = this.state === 'wander' || this.state === 'run' || this.state === 'in_tube' || this.state === 'in_wheel';
-    this.bouncePhase += dt * (this.state === 'run' || this.state === 'in_wheel' ? 16 : 10) * (moving ? speedMult : 1);
-    this.footPhase   += dt * (this.state === 'run' || this.state === 'in_wheel' ? 20 : 11) * speedMult;
-    this.stateTimer  -= dt * (speedMult === 0 ? 0 : 1);
+    if (this.state === 'in_ball') { this._updateBall(dt); return; }
+    if (this.state === 'riding') { this._updateRide(dt); return; }
 
-    // ----- State handling -----
-    if (this.state === 'in_tube') {
-      this._updateTube(dt * speedMult);
-      return;
-    }
+    const fast = this.state === 'run' || this.state === 'in_wheel';
+    const moving = this.state === 'wander' || fast || this.state === 'in_tube';
+    this.bouncePhase += dt * (fast ? 16 : 10) * (moving || this.state === 'sniff' ? 1 : 0.5);
+    this.footPhase += dt * (fast ? 20 : 11);
+    this.stateTimer -= dt;
+
+    if (this.state === 'in_tube') { this._updateTube(dt); return; }
 
     if (this.state === 'hiding') {
       if (this.peekTimer > 0) this.peekTimer -= dt;
       if (this.stateTimer <= 0) {
         const s = this.inHouse;
-        this.state = 'wander'; this.inHouse = null; this.peekTimer = 0;
-        if (s) { this.x = s.doorX; this.y = s.py + this.radius * 0.5; this._clamp(); }
-        this.escapedCooldown = 2;
-        this._pick(false, structures); this.stateTimer = 1 + Math.random() * 2;
+        this.inHouse = null; this.peekTimer = 0;
+        if (s) {
+          this.x = s.doorX; this.y = s.py + this.radius * 0.5; this._clamp();
+          if (s.skin === 'foam') { this.foamT = 9; g.fx.bubbles(this.x, this.y - this.radius, 6, u); if (Math.random() < 0.5) g.say(this, 'foam'); }
+        }
+        this.escapedCooldown = 3;
+        this._wander();
       }
       return;
     }
 
-    if (this.state === 'in_wheel') {
-      if (this.stateTimer <= 0) {
-        const s = this.inWheel;
-        this.state = 'wander'; this.inWheel = null;
-        if (s) { this.y = s.py + this.radius * 0.5; this._clamp(); }
-        this.escapedCooldown = 2.5;
-        this._pick(false, structures);
-        this.stateTimer = 1 + Math.random() * 2;
-      }
+    if (this.state === 'in_wheel') { this._updateWheel(dt); return; }
+
+    // On the floor: sliding, bridges
+    if (STILL.has(this.state)) {
+      this._steer(dt, 0, 0);
+      this._updateStill(dt);
+      return;
+    }
+    if (this.state === 'tumble') {
+      this.rot += dt * 10.5 * (this.facingRight ? 1 : -1);
+      this._steer(dt, (this.facingRight ? 1 : -1) * this.speed * 1.6, 0);
+      if (this.stateTimer <= 0) { this.rot = 0; this._go('dizzy', 0.9); this.sqv = -6; g.fx.dust(this.x, this.y + this.radius * 0.6, 4, u); }
       return;
     }
 
-    // Check structure interactions
-    if (this.escapedCooldown <= 0 && speedMult > 0) {
-      for (const s of structures) {
-        if (s.type === 'house') {
-          const dx = this.x - s.doorX, dy = this.y - (s.py + this.radius * 0.2);
-          const rr = s.w * 0.42;
-          if (dx*dx + dy*dy < rr*rr && Math.random() < dt * 0.4) {
-            this.state = 'hiding'; this.inHouse = s;
-            this.x = s.doorX; this.y = s.doorY; this.lift = 0;
-            this.facingRight = true;
-            this.stateTimer = 3.5 + Math.random() * 4; return;
-          }
-        }
-        if (s.type === 'tube') {
-          const out = this.radius * 0.6;
-          const ex1 = s.px1 - Math.cos(s.angle) * out, ey1 = s.py1 - Math.sin(s.angle) * out;
-          const ex2 = s.px2 + Math.cos(s.angle) * out, ey2 = s.py2 + Math.sin(s.angle) * out;
-          const rr = s.r * 1.15;
-          const d1 = (this.x - ex1) ** 2 + (this.y - ey1) ** 2;
-          const d2 = (this.x - ex2) ** 2 + (this.y - ey2) ** 2;
-          if ((d1 < rr*rr || d2 < rr*rr) && Math.random() < dt * 0.7) {
-            this.state = 'in_tube'; this.lift = 0;
-            this.tunnelData = { tube: s, fromEnd: d1 < d2 ? 1 : 2, dist: this.radius * 0.5, along: 0 };
-            this._updateTube(0);
-            return;
-          }
-        }
-        if (s.type === 'wheel' && this.state === 'wander' && !s.occupied) {
-          const dx = this.x - s.px, dy = this.y - s.py;
-          const rr = s.R * 1.2;
-          if (dx*dx + dy*dy < rr*rr && Math.random() < dt * 0.5) {
-            this.state = 'in_wheel'; this.inWheel = s; s.occupied = true;
-            this.x = s.px; this.y = s.cy + s.R * 0.84 - this.radius * 0.70; this.lift = 0;
-            this.facingRight = Math.random() < 0.5;
-            this.stateTimer = 2.5 + Math.random() * 3; return;
-          }
-        }
-      }
+    // The watching cat: everybody plays statue
+    const cat = g.cat;
+    this.frozen = !!(cat && cat.mode === 'watch' && cat.state === 'awake');
+    if (this.frozen) {
+      this._steer(dt, 0, 0);
+      if (this.sayCd <= 0 && Math.random() < dt * 0.25) g.say(this, 'freeze');
+      return;
     }
+    this.freeTime += dt;
+
+    if (this._interact(dt)) return;
+    this._personality(dt);
+    if (!this.free) return;
 
     // Bridge: walking over the planks lifts the hamster along the arch
     let lift = 0;
-    for (const s of structures) {
+    for (const s of g.structures) {
       if (s.type !== 'bridge') continue;
       const t = (this.x - s.px) / s.pw;
       if (t > 0 && t < 1 && Math.abs(this.y - (s.py - 2)) < this.radius * 0.75) {
         lift = Math.sin(Math.PI * t) * s.arch + this.radius * 0.42;
       }
     }
+    // Superhero: a short flying hop
+    if (this.flyT > 0) {
+      this.flyT -= dt;
+      lift += Math.sin(Math.PI * clamp(1 - this.flyT / 0.8, 0, 1)) * 42 * u;
+      if (this.flyT <= 0) { this.sqv = -5; g.fx.dust(this.x, this.y + this.radius * 0.6, 3, u); }
+    }
     this.lift += (lift - this.lift) * Math.min(1, dt * 14);
 
     if (this.state === 'wander' || this.state === 'run') {
-      this._updateMove(dt, speedMult * (this.state === 'run' ? 2.1 : 1.0), structures);
+      const k = this.state === 'run' ? (this.type === 'sprinter' ? 3.0 : 2.1) : 1.0;
+      this._updateMove(dt, k * (1 - 0.45 * this.cheeks) * (this.flyT > 0 ? 2.2 : 1));
     } else if (this.state === 'sniff') {
+      this._steer(dt, 0, 0);
       if (this.stateTimer <= 0) {
-        if (Math.random() < 0.25) {
-          this.state = 'run'; this._pick(true, structures);
-          this.stateTimer = 2.5 + Math.random() * 2;
-        } else {
-          this.state = 'wander'; this._pick(false, structures);
-          this.stateTimer = 1.5 + Math.random() * 2;
-        }
+        if (Math.random() < 0.25) { this._go('run', 2 + Math.random() * 1.5); this._pick(true); }
+        else this._wander(1.5 + Math.random() * 2);
       }
     }
   }
 
-  _updateMove(dt, speedMult, structures) {
+  // Velocity steering; on a slippery floor hamsters skate
+  _steer(dt, dvx, dvy) {
+    const k = this.g.level.slippery ? 1.7 : 16;
+    this.vx += (dvx - this.vx) * Math.min(1, dt * k);
+    this.vy += (dvy - this.vy) * Math.min(1, dt * k);
+    if (Math.abs(this.vx) + Math.abs(this.vy) < 0.5) return;
+    this.x += this.vx * dt; this.y += this.vy * dt;
+    const bx = this.x, by = this.y;
+    this._clamp();
+    if (this.g.level.slippery) {   // bounce softly off the walls
+      if (bx !== this.x) this.vx *= -0.5;
+      if (by !== this.y) this.vy *= -0.5;
+    }
+  }
+
+  _updateMove(dt, speedMult) {
+    const g = this.g;
     const dx = this.targetX - this.x, dy = this.targetY - this.y;
-    const dist = Math.sqrt(dx*dx + dy*dy);
-    if (dist < 8) {
+    const dist = Math.sqrt(dx * dx + dy * dy);
+    if (dist < 8 || (g.level.slippery && dist < 22)) {
       if (this.nextTarget) {
         this.targetX = this.nextTarget.x; this.targetY = this.nextTarget.y;
         this.nextTarget = null;
         return;
       }
-      this.vx = 0; this.vy = 0;
+      this._steer(dt, 0, 0);
       if (this.state === 'run') {
-        this.state = 'sniff'; this.stateTimer = 0.5 + Math.random();
+        if (this.type === 'sprinter' && this.burst) this._endBurst();
+        else this._go('sniff', 0.5 + Math.random());
       } else if (this.stateTimer <= 0) {
-        if (Math.random() < 0.4) {
-          this.state = 'sniff'; this.stateTimer = 0.5 + Math.random() * 1.5;
-        } else {
-          this._pick(false, structures); this.stateTimer = 1.5 + Math.random() * 2;
+        if (Math.random() < 0.4) this._go('sniff', 0.5 + Math.random() * 1.5);
+        else { this._pick(false); this.stateTimer = 1.5 + Math.random() * 2; }
+      }
+      return;
+    }
+    if (this.state === 'run' && this.stateTimer <= 0) {
+      if (this.type === 'sprinter' && this.burst) { this._endBurst(); return; }
+      this._wander(); return;
+    }
+    const spd = this.speed * speedMult;
+    let vx = (dx / dist) * spd, vy = (dy / dist) * spd;
+    if (g.costume === 'cmelak') {   // bumblebee zigzag
+      const z = Math.sin(this.t * 9) * spd * 0.55;
+      vx += (-dy / dist) * z; vy += (dx / dist) * z;
+    }
+    this._steer(dt, vx, vy);
+    if (Math.abs(dx) > 2) this.facingRight = dx >= 0;
+    if (g.costume === 'vily' && this.fxCd <= 0) { this.fxCd = 0.16; g.fx.sparkle(this.x, this.y, 1, g.u * 0.7, '#E9C4FF'); }
+    if (g.level.slippery && this.state === 'run' && this.fxCd <= 0) { this.fxCd = 0.25; g.fx.drops(this.x, this.y + this.radius * 0.6, 1, g.u); }
+  }
+
+  _endBurst() {
+    this.burst = false;
+    this._go('pant', 2.4); this.sprintCd = 1.2 + Math.random() * 1.6;
+    this.g.say(this, 'pant');
+  }
+
+  // Sleeping, eating, panting… Returns nothing; switches back to wander when done.
+  _updateStill(dt) {
+    const g = this.g, u = g.u, r = this.radius;
+    if (this.state === 'sleep') {
+      if (this.fxCd <= 0) { this.fxCd = 0.8; g.fx.zzz(this.x + r * 0.7, this.y - r * 0.9, u); }
+      if (this.stateTimer <= 0) { this.sleepCd = 6 + Math.random() * 5; this.sqv = 5; this._wander(); }
+    } else if (this.state === 'eat') {
+      if (this.fxCd <= 0) { this.fxCd = 0.5; g.sfx('nibble'); }
+      if (this.stateTimer <= 0) {
+        const f = this.food; this.food = null;
+        if (f && f.amount > 0) f.amount--;
+        const big = this.type === 'jedlik';
+        this.cheeks = Math.min(big ? 1 : 0.3, this.cheeks + (big ? 0.34 : 0.15));
+        this.sqv = 4;
+        if (big && this.cheeks >= 1) { g.say(this, 'full'); g.discover('m_tvare'); }
+        this._wander();
+      }
+    } else if (this.state === 'pant') {
+      if (this.fxCd <= 0) { this.fxCd = 0.35; g.fx.drops(this.x + (this.facingRight ? -1 : 1) * r * 0.2, this.y - r * 0.8, 1, u); }
+      if (this.stateTimer <= 0) this._wander();
+    } else if (this.state === 'sneeze') {
+      if (!this.sneezed && this.stateTimer <= 1.1) {
+        this.sneezed = true;
+        g.say(this, 'sneeze', true); g.sfx('sneeze'); g.discover('m_kychnuti');
+        const d = this.facingRight ? -1 : 1;
+        g.fx.dust(this.x - d * r, this.y, 7, u, 'rgba(120,100,90,0.45)');
+        this.launch(this.x + d * 70 * u, this.y, { T: 0.45, H: 46, next: 'dizzy', nextT: 1.2 });
+      }
+    } else if (this.state === 'dizzy') {
+      if (this.stateTimer <= 0) this._wander();
+    } else if (this.state === 'disguise') {
+      this.freeTime = 0;
+    }
+  }
+
+  // Things on the floor a free hamster can bump into. Returns true when the state changed.
+  _interact(dt) {
+    const g = this.g, u = g.u, r = this.radius;
+    if (!this.free) return false;
+
+    // Robot vacuum: run away… or hop on for a ride
+    const v = g.vacuum;
+    if (v && v.off <= 0) {
+      const dx = this.x - v.x, dy = this.y - v.y, d = Math.hypot(dx, dy);
+      if (v.mode === 2 && !v.rider && this.rideCd <= 0 && d < v.r + r * 0.9) {
+        v.rider = this; this._go('riding', 4 + Math.random() * 3); this.lift = 0;
+        g.say(this, 'ride'); g.discover('m_jezdec'); g.sfx('boing');
+        return true;
+      }
+      if (d < v.r + 62 * u && !(this.state === 'run' && this.fleeing)) {
+        const k = 1 / (d || 1);
+        const p = this._fit(this.x + dx * k * 170 * u, this.y + dy * k * 170 * u);
+        this.targetX = p.x; this.targetY = p.y; this.nextTarget = null;
+        this._go('run', 1.4); this.fleeing = true; this.burst = false;
+        g.say(this, 'vacuum');
+        return false;
+      }
+    }
+    if (this.state !== 'run') this.fleeing = false;
+
+    // Pepper: a-a-achoo!
+    const pp = g.pepper;
+    if (pp && this.sneezeCd <= 0 && (this.x - pp.x) ** 2 + ((this.y - pp.y) * 1.6) ** 2 < pp.r * pp.r) {
+      this.sneezeCd = 8; this.sneezed = false; this.burst = false;
+      this._go('sneeze', 1.6);
+      return true;
+    }
+
+    if (this.escapedCooldown > 0) return false;
+    for (const s of g.structures) {
+      if (s.type === 'house') {
+        const dx = this.x - s.doorX, dy = this.y - (s.py + r * 0.2);
+        const rr = s.w * 0.42;
+        if (dx * dx + dy * dy < rr * rr && Math.random() < dt * (this.type === 'utekar' ? 0.8 : 0.4)) {
+          this.state = 'hiding'; this.inHouse = s; this.burst = false;
+          this.x = s.doorX; this.y = s.doorY; this.lift = 0; this.vx = this.vy = 0;
+          this.facingRight = true;
+          this.stateTimer = 3.5 + Math.random() * 4;
+          if (Math.random() < 0.3) g.say(this, 'hide');
+          return true;
         }
       }
-    } else {
-      const spd = this.speed * speedMult;
-      this.vx = (dx / dist) * spd;
-      this.vy = (dy / dist) * spd;
-      this.x += this.vx * dt;
-      this.y += this.vy * dt;
-      if (Math.abs(dx) > 2) this.facingRight = dx >= 0;
-      this._clamp();
+      if (s.type === 'tube') {
+        const out = r * 0.6;
+        const ex1 = s.px1 - Math.cos(s.angle) * out, ey1 = s.py1 - Math.sin(s.angle) * out;
+        const ex2 = s.px2 + Math.cos(s.angle) * out, ey2 = s.py2 + Math.sin(s.angle) * out;
+        const rr = s.r * 1.15;
+        const d1 = (this.x - ex1) ** 2 + (this.y - ey1) ** 2;
+        const d2 = (this.x - ex2) ** 2 + (this.y - ey2) ** 2;
+        if ((d1 < rr * rr || d2 < rr * rr) && Math.random() < dt * 0.7) {
+          this.state = 'in_tube'; this.lift = 0; this.vx = this.vy = 0; this.burst = false;
+          this.tunnelData = { tube: s, fromEnd: d1 < d2 ? 1 : 2, dist: r * 0.5, along: 0 };
+          this._updateTube(0);
+          return true;
+        }
+      }
+      if (s.type === 'wheel' && this.state === 'wander' && !s.occupied) {
+        const dx = this.x - s.px, dy = this.y - s.py;
+        const rr = s.R * 1.2;
+        if (dx * dx + dy * dy < rr * rr && Math.random() < dt * 0.5) {
+          this.state = 'in_wheel'; this.inWheel = s; s.occupied = true;
+          this.x = s.px; this.y = s.cy + s.R * 0.84 - r * 0.70; this.lift = 0; this.vx = this.vy = 0;
+          this.facingRight = Math.random() < 0.5;
+          this.wheelMode = this.type === 'sprinter' ? 'turbo' : this.type === 'spac' ? 'sleep' : 'run';
+          this.stateTimer = this.wheelMode === 'turbo' ? 2.2 : this.wheelMode === 'sleep' ? 6 : 2.5 + Math.random() * 3;
+          return true;
+        }
+      }
     }
+    return false;
+  }
+
+  // What makes every hamster a bit different
+  _personality(dt) {
+    const g = this.g, u = g.u, r = this.radius, ptr = g.pointer;
+    const near = (x, y, d) => (this.x - x) ** 2 + (this.y - y) ** 2 < d * d;
+
+    if (this.type === 'spac') {
+      this.sleepCd -= dt;
+      if (this.sleepCd <= 0 && this.state !== 'run') { this._go('sleep', 5 + Math.random() * 2.5); g.say(this, 'sleep'); return; }
+    }
+    if (this.type === 'sprinter') {
+      this.sprintCd -= dt;
+      if (this.sprintCd <= 0 && this.state === 'wander') {
+        this._go('run', 1.5 + Math.random() * 0.8); this.burst = true; this._pick(true);
+        g.fx.dust(this.x, this.y + r * 0.6, 5, u);
+        if (g.costume === 'banan' && Math.random() < 0.35) { this._go('tumble', 0.6); g.say(this, 'banan'); }
+        return;
+      }
+    }
+    if (this.type === 'zvedavec' && ptr.active && !g.grabbedHamster && near(ptr.x, ptr.y, 250 * u) && !near(ptr.x, ptr.y, 30 * u)) {
+      const p = this._fit(ptr.x, ptr.y);
+      this.targetX = p.x; this.targetY = p.y; this.nextTarget = null;
+      if (this.state !== 'wander') this._go('wander', 1);
+      this.stateTimer = Math.max(this.stateTimer, 0.5);
+      if (this.curiousCd <= 0) { this.curiousCd = 7; g.say(this, 'curious'); }
+    }
+    if (this.type === 'utekar' && this.dodgeCd <= 0 && ptr.active && !g.grabbedHamster && near(ptr.x, ptr.y, 80 * u)) {
+      const dx = this.x - ptr.x, dy = this.y - ptr.y, d = Math.hypot(dx, dy) || 1;
+      const p = this._fit(this.x + dx / d * 150 * u, this.y + dy / d * 150 * u);
+      this.targetX = p.x; this.targetY = p.y; this.nextTarget = null;
+      this._go('run', 0.8); this.dodgeCd = 2.8;
+      g.fx.dust(this.x, this.y + r * 0.6, 4, u);
+      return;
+    }
+    if (this.type === 'prevlek' && g.toys && this.freeTime > 7) {
+      const s = g.toys.spot;
+      if (near(s.x, s.y, 10)) { this.x = s.x; this.y = s.y; this.vx = this.vy = 0; this._go('disguise', 0); this.lift = 0; return; }
+      this.targetX = s.x; this.targetY = s.y; this.nextTarget = null;
+      if (this.state !== 'wander') this._go('wander', 1);
+      this.stateTimer = Math.max(this.stateTimer, 0.5);
+    }
+
+    // Food: gluttons go for it from far away, the others only nibble when passing by
+    const glutton = this.type === 'jedlik' || g.costume === 'kuchar';
+    if (g.foods.length && this.cheeks < (this.type === 'jedlik' ? 1 : 0.3) && this.state !== 'run') {
+      let best = null, bd = (glutton ? 300 : 26) * u;
+      for (const f of g.foods) {
+        if (f.amount <= 0) continue;
+        const d = Math.hypot(f.x - this.x, f.y - this.y);
+        if (d < bd) { bd = d; best = f; }
+      }
+      if (best) {
+        if (bd < 14 * u) {
+          this.food = best; this._go('eat', this.type === 'jedlik' ? 1.8 : 1.2);
+          this.facingRight = best.x >= this.x;
+          if (Math.random() < 0.35) g.say(this, 'eat');
+          return;
+        }
+        if (glutton) {
+          const p = this._fit(best.x, best.y);
+          this.targetX = p.x; this.targetY = p.y; this.nextTarget = null;
+          this.stateTimer = Math.max(this.stateTimer, 0.5);
+        }
+      }
+    }
+    // stuffed cheeks get in the way
+    if (this.type === 'jedlik' && this.cheeks >= 1 && this.state === 'wander' && Math.random() < dt * 0.12) {
+      this._go('tumble', 0.6); g.say(this, 'tumble'); g.sfx('boing');
+      return;
+    }
+
+    // Costume antics
+    if (g.costume === 'super' || g.costume === 'astronaut') {
+      this.hopCd -= dt;
+      if (this.hopCd <= 0 && this.lift < 2) {
+        this.hopCd = (g.costume === 'super' ? 5 : 3) + Math.random() * 4; this.flyT = 0.8; this.sqv = 6;
+        if (g.costume === 'super' && Math.random() < 0.5) g.say(this, 'superhop');
+      }
+    }
+  }
+
+  _updateWheel(dt) {
+    const g = this.g, s = this.inWheel, u = g.u;
+    if (this.wheelMode === 'sleep') {
+      if (this.fxCd <= 0) { this.fxCd = 0.8; g.fx.zzz(this.x + this.radius * 0.5, this.y - this.radius * 0.6, u); g.discover('m_spackolo'); }
+    }
+    if (this.stateTimer > 0) return;
+    this.inWheel = null;
+    if (this.wheelMode === 'turbo' && s) {
+      // spun it so fast that he flies out
+      const d = this.facingRight ? 1 : -1;
+      g.say(this, 'wheelFly', true); g.sfx('whee'); g.discover('m_vylet');
+      this.y = s.py;
+      this.launch(this.x + d * 130 * u, s.py + this.radius * 0.6, { T: 0.75, H: 95, next: 'dizzy', spin: d * 12, nextT: 2.4 });
+      this.escapedCooldown = 5;
+      return;
+    }
+    if (s) { this.y = s.py + this.radius * 0.5; this._clamp(); }
+    this.escapedCooldown = 2.5;
+    this._wander();
   }
 
   // Travels from just outside one mouth to just outside the other
@@ -294,43 +552,138 @@ export class Hamster {
     this.y = tube.py1 + Math.sin(tube.angle) * td.along;
     this.facingRight = td.fromEnd === 1;
     if (td.dist >= total) {
-      this.state = 'wander'; this.tunnelData = null;
+      this.tunnelData = null;
       this.escapedCooldown = 2.5;
       this._clamp();
-      this._pick(false); this.stateTimer = 1;
+      this._wander(1);
     }
   }
 
+  _updateFly(dt) {
+    const f = this.fly, g = this.g;
+    f.t += dt;
+    const k = clamp(f.t / f.T, 0, 1);
+    this.x = f.x0 + (f.x1 - f.x0) * k; this.y = f.y0 + (f.y1 - f.y0) * k;
+    this.lift = Math.sin(Math.PI * k) * f.H;
+    this.rot = f.spin * k;
+    this.footPhase += dt * 18;
+    if (k >= 1) {
+      this.fly = null; this.lift = 0; this.rot = 0; this.vx = this.vy = 0;
+      this.sqv = -8;
+      g.fx.dust(this.x, this.y + this.radius * 0.6, 6, g.u);
+      g.sfx('land');
+      if (f.next === 'dizzy') this._go('dizzy', f.nextT);
+      else if (f.next === 'run') { this._go('run', f.nextT); this._pick(true); }
+      else this._wander();
+    }
+  }
+
+  // Rolling around in a hamster ball until somebody taps it
+  enterBall() {
+    const a = Math.random() * Math.PI * 2, sp = 95 * this.g.u * (0.8 + 0.3 * this.g.level.hamsterSpeed);
+    this.ball = { vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, ang: 0, sp, cd: 0 };
+    this.state = 'in_ball';
+  }
+  _updateBall(dt) {
+    const b = this.ball, a = this.area, g = this.g;
+    b.cd -= dt;
+    this.x += b.vx * dt; this.y += b.vy * dt;
+    b.ang += (b.vx > 0 ? 1 : -1) * Math.hypot(b.vx, b.vy) * dt / (this.radius * 1.3);
+    this.footPhase += dt * 20; this.bouncePhase += dt * 16;
+    this.facingRight = b.vx >= 0;
+    let hit = false;
+    if (this.x < a.minX) { this.x = a.minX; b.vx = Math.abs(b.vx); hit = true; }
+    if (this.x > a.maxX) { this.x = a.maxX; b.vx = -Math.abs(b.vx); hit = true; }
+    if (this.y < a.minY) { this.y = a.minY; b.vy = Math.abs(b.vy); hit = true; }
+    if (this.y > a.maxY) { this.y = a.maxY; b.vy = -Math.abs(b.vy); hit = true; }
+    const bl = a.block;
+    if (bl && this.x > bl.x0 && this.y < bl.y1) {
+      if (bl.y1 - this.y < this.x - bl.x0) { this.y = bl.y1; b.vy = Math.abs(b.vy); } else { this.x = bl.x0; b.vx = -Math.abs(b.vx); }
+      hit = true;
+    }
+    if (hit) {
+      // keep it lively: nudge the direction a little
+      const ang = Math.atan2(b.vy, b.vx) + (Math.random() - 0.5) * 0.6;
+      b.vx = Math.cos(ang) * b.sp; b.vy = Math.sin(ang) * b.sp;
+      if (b.cd <= 0) { b.cd = 0.3; g.sfx('bonk'); this.sqv = 3; }
+      if (Math.random() < 0.15) g.say(this, 'ball');
+    }
+  }
+  popBall() {
+    const g = this.g;
+    this.ball = null;
+    g.fx.sparkle(this.x, this.y, 12, g.u, '#9FD8F5'); g.fx.ring(this.x, this.y, g.u);
+    g.sfx('pop'); g.discover('m_koule');
+    this._go('dizzy', 3.2); this.sqv = 7; this.escapedCooldown = 4;
+    g.say(this, 'ballPop', true);
+  }
+
+  _updateRide(dt) {
+    const v = this.g.vacuum;
+    this.stateTimer -= dt;
+    if (!v || v.rider !== this) { this._wander(); return; }
+    this.x = v.x; this.y = v.y - v.r * 0.2;
+    if (this.stateTimer <= 0 || v.off > 0) this.hopOff();
+  }
+  hopOff() {
+    const v = this.g.vacuum;
+    if (v && v.rider === this) v.rider = null;
+    this.rideCd = 6;
+    const a = Math.random() * Math.PI * 2;
+    this.launch(this.x + Math.cos(a) * 80 * this.g.u, this.y + Math.sin(a) * 60 * this.g.u, { T: 0.45, H: 40, next: 'wander' });
+  }
+
+  // ───────────────────────────────────────────────── picked up / put down
+
   grab(x, y) {
+    const g = this.g;
+    if (g.vacuum && g.vacuum.rider === this) { g.vacuum.rider = null; this.rideCd = 6; }
+    this.asleep = this.state === 'sleep' || (this.state === 'in_wheel' && this.wheelMode === 'sleep') ? 2.4 : 0;
+    this.wasFoamy = this.foamT > 0;
     this.state = 'grabbed';
-    this.x = x; this.y = y; this.lift = 0;
-    this.inHouse = null; this.inWheel = null; this.tunnelData = null;
-    this.peekTimer = 0;
+    this.x = x; this.y = y; this.px = x; this.lift = 0; this.rot = 0;
+    this.vx = this.vy = 0; this.swing = 0; this.swingV = 0;
+    this.inHouse = null; this.inWheel = null; this.tunnelData = null; this.fly = null; this.food = null;
+    this.peekTimer = 0; this.burst = false; this.flyT = 0;
+    this.sqv = 9;
+    this.fist = !this.asleep && Math.random() < 0.4;
+    if (this.asleep) g.say(this, 'grabSpac');
+    else if (this.cheeks > 0.6) g.say(this, 'grabJedlik');
+    else {
+      const key = { sprinter: 'grabSprinter', zvedavec: 'grabZvedavec', utekar: 'grabUtekar', kral: 'grabKral', prevlek: 'grabPrevlek' }[this.type];
+      g.say(this, key && Math.random() < 0.6 ? key : 'grab');
+    }
   }
 
   drag(x, y) {
     if (this.state !== 'grabbed') return;
-    if (Math.abs(x - this.x) > 1.5) this.facingRight = x > this.x;
     this.x = x; this.y = y;
   }
 
-  // Returns true when dropped into the home
-  release(x, y, home) {
-    const m = 10;
-    if (x >= home.x - m && x <= home.x + home.w + m && y >= home.y - m && y <= home.y + home.h + m) {
-      this.state = 'home';
-      this.homeEscapeTimer = 0;
-      return true;
-    }
-    this.state = 'wander';
-    this.x = x; this.y = y; this._clamp();
-    this.escapedCooldown = 0.5;
-    this._pick(false); this.stateTimer = 1;
-    return false;
+  // Put back on the floor (vx, vy: how fast the hand was moving)
+  drop(vx = 0, vy = 0) {
+    const g = this.g;
+    this._clamp();
+    this.vx = clamp(vx, -500, 500) * (g.level.slippery ? 0.9 : 0.25);
+    this.vy = clamp(vy, -500, 500) * (g.level.slippery ? 0.9 : 0.25);
+    this.escapedCooldown = 0.5; this.freeTime = 0;
+    this.sqv = -8; this.lift = 0;
+    g.fx.dust(this.x, this.y + this.radius * 0.6, 5, g.u);
+    if (this.asleep > 0) { this._go('sleep', this.asleep + 1.5); this.asleep = 0; return; }
+    this._wander(1);
+    if (g.level.slippery && Math.hypot(vx, vy) > 200) g.say(this, 'slide');
+    else if (Math.random() < 0.3) g.say(this, 'drop');
   }
 
   tapHouse() {
-    if (this.state === 'hiding') this.peekTimer = 2.2;
+    if (this.state === 'hiding' && this.peekTimer <= 0) {
+      this.peekTimer = 2.2;
+      const s = this.inHouse;
+      if (s && s.skin === 'gift') this.g.say(this, 'gift');
+      else if (Math.random() < 0.35) this.g.say(this, 'peek');
+      return true;
+    }
+    return false;
   }
 
   // Inside a tube only the part poking out of a mouth can be seen
@@ -344,514 +697,140 @@ export class Hamster {
   }
 
   isGrabbable() {
-    return this.isVisible() && this.state !== 'home';
+    return this.isVisible() && this.state !== 'home' && this.state !== 'in_ball' && this.state !== 'fly' && this.state !== 'grabbed';
   }
 
-  containsPoint(px, py) {
-    if (!this.isGrabbable()) return false;
+  containsPoint(px, py, pad = 12) {
     const dx = px - this.x, dy = py - (this.y - this.lift);
-    return dx*dx + dy*dy <= (this.radius + 12) * (this.radius + 12);
+    const R = this.radius + pad;
+    return dx * dx + dy * dy <= R * R;
   }
 
   get blinking() {
-    return (performance.now() / 1000 + this.id * 1.73) % 3.8 < 0.13;
+    return (this.t + this.id * 1.73) % 3.8 < 0.13;
+  }
+
+  // Position of the head (for speech bubbles)
+  get topY() {
+    const front = this.state === 'grabbed' || STILL.has(this.state) && this.state !== 'pant' && this.state !== 'sneeze';
+    return this.y - this.lift - this.radius * (front ? 1.25 : 0.95);
   }
 
   // ------------------------------------------------------------------ drawing
 
-  // Free-standing hamster (wandering, grabbed, at home, in the wheel)
+  _opts(outfit) {
+    return { outfit, cheeks: this.cheeks, crown: this.type === 'kral', disguise: this.masked, foam: this.foamT > 0, t: this.t };
+  }
+
+  // Free-standing hamster (on the floor, grabbed, at home, in the wheel)
   draw(ctx, outfit, scale = 1) {
     const r = this.radius * scale;
-    const st = this.state;
-    const moving = st === 'wander' || st === 'run' || st === 'in_wheel';
+    const st = this.state, g = this.g;
+    const o = this._opts(outfit);
+    const moving = st === 'wander' || st === 'run' || st === 'in_wheel' || st === 'tumble';
     ctx.save();
     ctx.translate(this.x, this.y - this.lift);
 
-    // Ground shadow (drops away while carried)
-    if (st !== 'in_wheel') {
-      const far = st === 'grabbed' ? r * 0.55 : 0;
-      ctx.fillStyle = `rgba(90,60,30,${st === 'grabbed' ? 0.12 : 0.18})`;
+    // Ground shadow (shrinks while up in the air)
+    if (st !== 'in_wheel' && st !== 'home' && st !== 'riding') {
+      const far = st === 'grabbed' ? r * 1.2 : this.lift;
+      const k = clamp(1 - far / (r * 4), 0.45, 1);
+      ctx.fillStyle = `rgba(90,60,30,${0.18 * k})`;
       ctx.beginPath();
-      ctx.ellipse(0, r * 0.70 + far + this.lift * 0.2, r * (far ? 0.6 : 0.85), r * 0.13, 0, 0, Math.PI * 2);
+      ctx.ellipse(0, r * 0.70 + far, r * 0.85 * k, r * 0.13 * k, 0, 0, Math.PI * 2);
       ctx.fill();
     }
 
-    let hop = 0, tilt = 0, sx = 1, sy = 1;
+    const sx = 1 - this.sq * 0.5, sy = 1 + this.sq * 0.5;
+
     if (st === 'grabbed') {
-      // Wiggle while held
-      tilt = Math.sin(this.bouncePhase * 1.4) * 0.2;
-      hop  = -r * 0.25 + Math.sin(this.bouncePhase * 2) * r * 0.06;
-      sy = 1.05; sx = 0.96;
-    } else if (moving) {
-      // Bouncy little hops while running
-      const b = Math.abs(Math.sin(this.bouncePhase * 0.5));
-      const amp = st === 'wander' ? 0.09 : 0.16;
-      hop  = -b * r * amp;
-      tilt = (0.5 - b) * (st === 'wander' ? 0.06 : 0.12);
-      sy = 1 + (b - 0.5) * 0.06; sx = 1 - (b - 0.5) * 0.06;
-    } else {
-      // Breathing / sniffing
-      sy = 1 + Math.sin(this.bouncePhase * 0.6) * 0.02;
+      // dangling from the hand, legs paddling
+      ctx.translate(0, -r * 0.9); ctx.rotate(this.swing); ctx.translate(0, r * 0.9);
+      ctx.scale(sx, sy);
+      drawHamsterFront(ctx, this.variant, r * 0.98, this.t, { ...o, pose: 'held', phase: this.footPhase, fist: this.fist,
+        eyes: this.asleep > 0 ? 'closed' : this.cheeks > 0.6 ? 'open' : 'wide', mouth: this.asleep > 0 ? 'smile' : 'o', shadow: false });
+      ctx.restore();
+      return;
     }
+    if (st === 'home' || st === 'sleep' || st === 'eat' || st === 'dizzy' || st === 'disguise' || st === 'riding' || st === 'fly') {
+      // facing us
+      let hop = 0, fo = { ...o, shadow: false, seed: false };
+      const fr = r * 0.86;
+      if (st === 'home') {
+        if (this.cheer > 0) {   // popcorn jumps of joy
+          hop = Math.abs(Math.sin(this.cheer * 9)) * r * 0.75 * Math.min(1, this.cheer);
+          fo.eyes = 'happy'; fo.mouth = 'grin';
+        } else hop = Math.max(0, Math.sin(this.bouncePhase * 0.7 + this.id)) ** 6 * r * 0.12;
+      } else if (st === 'sleep') { fo.pose = 'sleep'; }
+      else if (st === 'eat') { fo.seed = true; }
+      else if (st === 'dizzy') { fo.eyes = 'dizzy'; ctx.rotate(Math.sin(this.t * 5) * 0.12); }
+      else if (st === 'riding') { fo.eyes = 'happy'; fo.mouth = 'grin'; hop = Math.abs(Math.sin(this.t * 9)) * r * 0.08; }
+      else if (st === 'fly') { fo.pose = 'held'; fo.phase = this.footPhase; ctx.rotate(this.rot); }
+      else if (st === 'disguise') { hop = Math.max(0, Math.sin(this.t * 1.6 + this.id)) ** 20 * r * 0.10; }   // a tiny tell-tale wiggle
+      ctx.translate(0, r * 0.68 - hop);
+      ctx.scale(sx, sy);
+      ctx.translate(0, -fr);
+      drawHamsterFront(ctx, this.variant, fr, this.t, fo);
+      if (st === 'dizzy') drawDizzyStars(ctx, 0, -fr * 1.15, fr, this.t);
+      ctx.restore();
+      return;
+    }
+
+    // Side view
+    let hop = 0, tilt = 0, bx = 1, by = 1;
+    if (st === 'in_wheel' && this.wheelMode === 'sleep') {
+      // fast asleep belly-up in the wheel
+      ctx.translate(0, r * 0.25); ctx.rotate(Math.PI);
+      drawHamsterFront(ctx, this.variant, r * 0.8, this.t, { ...o, pose: 'held', phase: Math.sin(this.t * 1.5) * 0.4, eyes: 'closed', mouth: 'smile', shadow: false });
+      ctx.restore();
+      return;
+    }
+    if (moving) {
+      // Bouncy little hops while running
+      const moon = g.costume === 'astronaut' ? 2.2 : 1;
+      const b = Math.abs(Math.sin(this.bouncePhase * 0.5 / (moon > 1 ? 1.6 : 1)));
+      const amp = (st === 'wander' ? 0.09 : 0.16) * moon;
+      hop = -b * r * amp;
+      tilt = (0.5 - b) * (st === 'wander' ? 0.06 : 0.12);
+      by = 1 + (b - 0.5) * 0.06; bx = 1 - (b - 0.5) * 0.06;
+      if (st === 'in_wheel' && this.wheelMode === 'turbo') tilt += 0.18;
+    } else {
+      by = 1 + Math.sin(this.bouncePhase * 0.6) * 0.02;   // breathing
+    }
+    if (st === 'pant') { by = 1 + Math.sin(this.t * 16) * 0.035; o.mouth = 'tongue'; o.eyes = 'happy'; }
+    if (st === 'sneeze') {
+      const k = clamp((1.6 - this.stateTimer) / 0.5, 0, 1);   // winding up…
+      tilt = -0.35 * k; o.eyes = 'squint'; o.mouth = 'o';
+    }
+    if (this.frozen) { o.eyes = 'wide'; }
+    if (this.flyT > 0) { tilt -= 0.25; o.eyes = 'happy'; }
     ctx.translate(0, hop);
     if (!this.facingRight) ctx.scale(-1, 1);
-    ctx.rotate(tilt);
-    ctx.translate(0, r * 0.68); ctx.scale(sx, sy); ctx.translate(0, -r * 0.68);
-
-    drawHamster(ctx, this.variant, r, {
-      footPhase: moving || st === 'grabbed' ? this.footPhase : null,
-      outfit, blink: this.blinking,
-    });
+    ctx.rotate(tilt + (this.facingRight ? this.rot : -this.rot));
+    ctx.translate(0, r * 0.68); ctx.scale(sx * bx, sy * by); ctx.translate(0, -r * 0.68);
+    drawHamster(ctx, this.variant, r, { ...o, footPhase: moving ? this.footPhase : null, blink: this.blinking });
     ctx.restore();
   }
 
-  // Drawn in a local frame by the scene (tube mouth, house door)
-  drawLocal(ctx, outfit, moving) {
-    drawHamster(ctx, this.variant, this.radius, {
-      footPhase: moving ? this.footPhase : null, outfit, blink: this.blinking,
-    });
+  // Drawn in a local frame by the scene (tube mouth, hamster ball)
+  drawLocal(ctx, outfit, moving, scale = 1) {
+    drawHamster(ctx, this.variant, this.radius * scale, { ...this._opts(outfit), footPhase: moving ? this.footPhase : null, blink: this.blinking });
+  }
+  drawPeek(ctx, outfit, r, t) {
+    drawHamsterFront(ctx, this.variant, r, t + this.id, { ...this._opts(outfit), seed: false, shadow: false });
   }
 }
 
-// ───────────────────────────────────────────────────────────── side view
-// One rounded "potato" silhouette, nose at +x. r ≈ half the body length.
-
-function bodyPath(ctx, r) {
-  ctx.beginPath();
-  ctx.moveTo(1.00*r, 0.10*r);
-  ctx.bezierCurveTo( 1.00*r, -0.25*r,  0.82*r, -0.58*r,  0.42*r, -0.67*r);
-  ctx.bezierCurveTo( 0.05*r, -0.76*r, -0.45*r, -0.80*r, -0.75*r, -0.52*r);
-  ctx.bezierCurveTo(-1.02*r, -0.27*r, -1.06*r,  0.25*r, -0.86*r,  0.50*r);
-  ctx.bezierCurveTo(-0.74*r,  0.66*r, -0.40*r,  0.68*r,  0,       0.68*r);
-  ctx.bezierCurveTo( 0.45*r,  0.68*r,  0.75*r,  0.62*r,  0.90*r,  0.42*r);
-  ctx.bezierCurveTo( 0.98*r,  0.32*r,  1.00*r,  0.22*r,  1.00*r,  0.10*r);
-  ctx.closePath();
-}
-
-// White underside: cheek, then the three Dzungarian arches along the flank
-function bellyPath(ctx, r, up) {
-  const o = -up * r;
-  ctx.beginPath();
-  ctx.moveTo(1.15*r, -0.02*r + o);
-  ctx.bezierCurveTo(0.90*r, -0.10*r + o, 0.50*r, -0.08*r + o, 0.30*r, 0.22*r + o);
-  ctx.bezierCurveTo(0.20*r, 0.04*r + o, -0.12*r, 0.02*r + o, -0.24*r, 0.26*r + o);
-  ctx.bezierCurveTo(-0.34*r, 0.08*r + o, -0.66*r, 0.08*r + o, -0.80*r, 0.32*r + o);
-  ctx.lineTo(-1.2*r, 0.40*r + o);
-  ctx.lineTo(-1.2*r, r); ctx.lineTo(1.2*r, r);
-  ctx.closePath();
-}
-
-function oval(ctx, cx, cy, rx, ry, rot = 0) {
-  ctx.beginPath();
-  ctx.ellipse(cx, cy, rx, ry, rot, 0, Math.PI * 2);
-}
-
-export function drawHamster(ctx, v, r, { footPhase = null, outfit = null, blink = false } = {}) {
-  const lw = Math.max(1, r * 0.055);
-  ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-
-  if (outfit && outfit.costume) drawCostumeBehind(ctx, outfit.costume, r);
-
-  // Far ear
-  oval(ctx, 0.60*r, -0.57*r, 0.15*r, 0.15*r);
-  ctx.fillStyle = v.furTop; ctx.fill();
-  ctx.strokeStyle = v.line; ctx.lineWidth = lw; ctx.stroke();
-
-  // Feet tucked under the body — only the tips peek out
-  const sw = footPhase === null ? 0 : Math.sin(footPhase) * 0.11 * r;
-  ctx.fillStyle = v.ear; ctx.strokeStyle = v.line; ctx.lineWidth = lw * 0.8;
-  for (const [fx, dir, big] of [[0.62, -1, 0], [-0.36, 1, 1], [0.44, 1, 0], [-0.58, -1, 1]]) {
-    oval(ctx, fx*r + sw*dir, 0.665*r, (big ? 0.17 : 0.14)*r, 0.075*r);
-    ctx.fill(); ctx.stroke();
-  }
-
-  // Body
-  bodyPath(ctx, r);
-  const g = ctx.createLinearGradient(0, -0.8*r, 0, 0.1*r);
-  g.addColorStop(0, v.furTop); g.addColorStop(1, v.fur);
-  ctx.fillStyle = g; ctx.fill();
-
-  ctx.save();
-  bodyPath(ctx, r); ctx.clip();
-  bellyPath(ctx, r, 0.07); ctx.fillStyle = v.band;  ctx.fill();
-  bellyPath(ctx, r, 0);    ctx.fillStyle = v.belly; ctx.fill();
-  // Thin dorsal stripe along the spine
-  ctx.beginPath();
-  ctx.moveTo(0.50*r, -0.555*r);
-  ctx.bezierCurveTo(0.10*r, -0.66*r, -0.42*r, -0.70*r, -0.70*r, -0.45*r);
-  ctx.bezierCurveTo(-0.86*r, -0.30*r, -0.95*r, -0.12*r, -0.96*r, 0.04*r);
-  ctx.strokeStyle = v.stripe; ctx.lineWidth = 0.075*r; ctx.stroke();
-  if (outfit && outfit.costume) drawCostumeOnBody(ctx, outfit.costume, r);
-  if (outfit && outfit.scarf)   drawScarfBand(ctx, outfit.scarf, r);
-  ctx.restore();
-
-  bodyPath(ctx, r);
-  ctx.strokeStyle = v.line; ctx.lineWidth = lw; ctx.stroke();
-
-  // Near ear — small, close to the head
-  oval(ctx, 0.34*r, -0.59*r, 0.17*r, 0.17*r);
-  ctx.fillStyle = v.fur; ctx.fill();
-  ctx.strokeStyle = v.line; ctx.lineWidth = lw; ctx.stroke();
-  oval(ctx, 0.35*r, -0.58*r, 0.095*r, 0.10*r);
-  ctx.fillStyle = v.ear; ctx.fill();
-
-  // Blush on the white cheek
-  oval(ctx, 0.50*r, 0.12*r, 0.14*r, 0.09*r);
-  ctx.fillStyle = v.blush; ctx.fill();
-
-  // Big shiny eye
-  const ex = 0.64*r, ey = -0.17*r;
-  if (blink) {
-    ctx.beginPath(); ctx.arc(ex, ey - 0.04*r, 0.13*r, 0.15*Math.PI, 0.85*Math.PI);
-    ctx.strokeStyle = EYE; ctx.lineWidth = 0.06*r; ctx.stroke();
-  } else {
-    oval(ctx, ex, ey, 0.15*r, 0.16*r); ctx.fillStyle = EYE; ctx.fill();
-    oval(ctx, ex + 0.05*r, ey - 0.06*r, 0.062*r, 0.062*r); ctx.fillStyle = '#fff'; ctx.fill();
-    oval(ctx, ex - 0.05*r, ey + 0.07*r, 0.03*r, 0.03*r); ctx.fillStyle = 'rgba(255,255,255,0.7)'; ctx.fill();
-  }
-
-  // Tiny pink nose + mouth
-  oval(ctx, 0.975*r, 0.04*r, 0.055*r, 0.05*r);
-  ctx.fillStyle = NOSE; ctx.fill();
-  ctx.beginPath();
-  ctx.moveTo(0.95*r, 0.12*r); ctx.quadraticCurveTo(0.90*r, 0.20*r, 0.82*r, 0.17*r);
-  ctx.strokeStyle = 'rgba(110,80,70,0.7)'; ctx.lineWidth = Math.max(0.8, 0.03*r); ctx.stroke();
-
-  if (outfit) {
-    if (outfit.scarf)   drawScarfKnot(ctx, outfit.scarf, r);
-    if (outfit.glasses) drawGlasses(ctx, outfit.glasses, r, ex, ey);
-    if (outfit.hat)     drawHat(ctx, outfit.hat, r);
-    if (outfit.bow)     drawBow(ctx, outfit.bow, r);
-  }
-}
-
-// ── Accessories. Fixed anchor per slot so nothing collides:
-//    hat — centred on top of the head, bow — at the base of the near ear,
-//    glasses — around the eye, scarf — around the neck (behind the cheek).
-
-function shade(hex, k) {
-  const n = parseInt(hex.slice(1), 16);
-  const f = (c) => Math.max(0, Math.min(255, Math.round(k < 0 ? c * (1 + k) : c + (255 - c) * k)));
-  return `rgb(${f(n >> 16)},${f((n >> 8) & 255)},${f(n & 255)})`;
-}
-
-function drawHat(ctx, item, r) {
-  const c = item.color;
-  const dark = shade(c, -0.3);
-  ctx.save();
-  ctx.translate(0.54*r, -0.65*r);
-  ctx.rotate(0.13);
-  ctx.lineWidth = Math.max(1, 0.045*r); ctx.strokeStyle = dark;
-  switch (item.id) {
-    case 'cepice': // beanie with a pom-pom
-      ctx.beginPath(); ctx.ellipse(0, -0.02*r, 0.33*r, 0.36*r, 0, Math.PI, 0); ctx.closePath();
-      ctx.fillStyle = c; ctx.fill(); ctx.stroke();
-      ctx.strokeStyle = shade(c, 0.45); ctx.lineWidth = 0.05*r;
-      ctx.beginPath(); ctx.ellipse(0, -0.02*r, 0.27*r, 0.22*r, 0, Math.PI*1.08, Math.PI*1.92); ctx.stroke();
-      ctx.strokeStyle = dark; ctx.lineWidth = Math.max(1, 0.045*r);
-      rrect(ctx, -0.37*r, -0.09*r, 0.74*r, 0.14*r, 0.07*r);
-      ctx.fillStyle = '#FFFDF8'; ctx.fill(); ctx.stroke();
-      oval(ctx, 0, -0.42*r, 0.12*r, 0.12*r); ctx.fillStyle = '#FFFDF8'; ctx.fill(); ctx.stroke();
-      break;
-    case 'korunka':
-      ctx.beginPath();
-      ctx.moveTo(-0.31*r, 0.04*r); ctx.lineTo(-0.36*r, -0.36*r);
-      ctx.lineTo(-0.17*r, -0.19*r); ctx.lineTo(0, -0.46*r);
-      ctx.lineTo(0.17*r, -0.19*r);  ctx.lineTo(0.36*r, -0.36*r);
-      ctx.lineTo(0.31*r, 0.04*r); ctx.closePath();
-      ctx.fillStyle = c; ctx.fill(); ctx.strokeStyle = '#D48A0C'; ctx.stroke();
-      ctx.fillStyle = '#FFE9A6'; ctx.fillRect(-0.29*r, -0.05*r, 0.58*r, 0.05*r);
-      for (const [gx, gy, col] of [[0, -0.46, '#F2679B'], [-0.36, -0.36, '#7CC4F0'], [0.36, -0.36, '#7CC4F0']]) {
-        oval(ctx, gx*r, gy*r, 0.06*r, 0.06*r); ctx.fillStyle = col; ctx.fill();
-      }
-      oval(ctx, 0, -0.12*r, 0.055*r, 0.055*r); ctx.fillStyle = '#F2679B'; ctx.fill();
-      break;
-    case 'klobouk': // witch hat
-      ctx.beginPath();
-      ctx.moveTo(-0.26*r, -0.02*r);
-      ctx.quadraticCurveTo(-0.14*r, -0.50*r, -0.22*r, -0.80*r);
-      ctx.quadraticCurveTo(0.14*r, -0.52*r, 0.26*r, -0.02*r);
-      ctx.closePath(); ctx.fillStyle = c; ctx.fill(); ctx.stroke();
-      oval(ctx, 0, 0, 0.42*r, 0.09*r); ctx.fillStyle = c; ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#F2679B'; ctx.fillRect(-0.23*r, -0.19*r, 0.46*r, 0.09*r);
-      ctx.fillStyle = '#FFC83D'; ctx.fillRect(-0.06*r, -0.21*r, 0.12*r, 0.13*r);
-      break;
-    case 'santa':
-      ctx.beginPath();
-      ctx.moveTo(-0.30*r, -0.02*r);
-      ctx.quadraticCurveTo(-0.22*r, -0.60*r, -0.56*r, -0.40*r);
-      ctx.quadraticCurveTo(-0.10*r, -0.78*r, 0.30*r, -0.02*r);
-      ctx.closePath(); ctx.fillStyle = c; ctx.fill(); ctx.stroke();
-      ctx.strokeStyle = '#D8CFC6';
-      rrect(ctx, -0.37*r, -0.10*r, 0.74*r, 0.15*r, 0.075*r);
-      ctx.fillStyle = '#FFFDF8'; ctx.fill(); ctx.stroke();
-      oval(ctx, -0.57*r, -0.38*r, 0.10*r, 0.10*r); ctx.fillStyle = '#FFFDF8'; ctx.fill(); ctx.stroke();
-      break;
-    case 'klobouk_z': // little top hat
-      rrect(ctx, -0.23*r, -0.44*r, 0.46*r, 0.44*r, 0.05*r);
-      ctx.fillStyle = c; ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#FFE9A6'; ctx.fillRect(-0.22*r, -0.15*r, 0.44*r, 0.08*r);
-      oval(ctx, 0, 0, 0.40*r, 0.08*r); ctx.fillStyle = c; ctx.fill(); ctx.stroke();
-      break;
-  }
-  ctx.restore();
-}
-
-function drawBow(ctx, item, r) {
-  const c = item.color;
-  ctx.save();
-  ctx.translate(0.18*r, -0.45*r);
-  ctx.rotate(-0.3);
-  ctx.scale(0.9, 0.9);
-  ctx.fillStyle = c; ctx.strokeStyle = shade(c, -0.3); ctx.lineWidth = Math.max(1, 0.04*r);
-  if (item.id === 'hvezda') {
+export function drawDizzyStars(ctx, x, y, r, t) {
+  ctx.fillStyle = '#FFC83D'; ctx.strokeStyle = '#E59E0B'; ctx.lineWidth = Math.max(1, r * 0.04);
+  for (let i = 0; i < 3; i++) {
+    const a = t * 4 + i * Math.PI * 2 / 3;
+    const sx = x + Math.cos(a) * r * 0.75, sy = y + Math.sin(a) * r * 0.2, R = r * 0.17;
     ctx.beginPath();
-    for (let i = 0; i < 10; i++) {
-      const a = i * Math.PI / 5 - Math.PI / 2;
-      const rad = (i % 2 === 0 ? 0.17 : 0.08) * r;
-      i === 0 ? ctx.moveTo(Math.cos(a)*rad, Math.sin(a)*rad) : ctx.lineTo(Math.cos(a)*rad, Math.sin(a)*rad);
+    for (let k = 0; k < 10; k++) {
+      const b = k * Math.PI / 5 - Math.PI / 2 + t * 3, rad = k % 2 ? R * 0.46 : R;
+      k ? ctx.lineTo(sx + Math.cos(b) * rad, sy + Math.sin(b) * rad) : ctx.moveTo(sx + Math.cos(b) * rad, sy + Math.sin(b) * rad);
     }
     ctx.closePath(); ctx.fill(); ctx.stroke();
-  } else if (item.id === 'srdce') {
-    const s = 0.15 * r;
-    ctx.beginPath();
-    ctx.moveTo(0, s);
-    ctx.bezierCurveTo(-1.5*s, 0, -1.1*s, -1.3*s, 0, -0.45*s);
-    ctx.bezierCurveTo(1.1*s, -1.3*s, 1.5*s, 0, 0, s);
-    ctx.closePath(); ctx.fill(); ctx.stroke();
-  } else {
-    for (const d of [-1, 1]) {
-      ctx.beginPath();
-      ctx.moveTo(0, 0);
-      ctx.quadraticCurveTo(d*0.10*r, -0.15*r, d*0.19*r, -0.11*r);
-      ctx.quadraticCurveTo(d*0.23*r, 0, d*0.19*r, 0.11*r);
-      ctx.quadraticCurveTo(d*0.10*r, 0.15*r, 0, 0);
-      ctx.closePath(); ctx.fill(); ctx.stroke();
-    }
-    oval(ctx, 0, 0, 0.055*r, 0.065*r); ctx.fillStyle = shade(c, 0.35); ctx.fill(); ctx.stroke();
   }
-  ctx.restore();
-}
-
-function drawGlasses(ctx, item, r, ex, ey) {
-  const R = 0.215 * r;
-  const fx = 0.955 * r, fy = ey + 0.01 * r, fR = 0.12 * r;   // far lens peeks past the nose
-  const shape = () => {
-    ctx.beginPath();
-    ctx.arc(ex, ey, R, 0, Math.PI * 2);
-    ctx.moveTo(fx + fR, fy); ctx.arc(fx, fy, fR, 0, Math.PI * 2);
-    // bridge over the nose, arm back to the ear
-    ctx.moveTo(ex + R, ey - 0.02*r); ctx.lineTo(fx - fR, fy - 0.02*r);
-    ctx.moveTo(ex - R, ey - 0.03*r); ctx.lineTo(0.30*r, -0.34*r);
-  };
-  shape(); ctx.strokeStyle = 'rgba(255,255,255,0.95)'; ctx.lineWidth = 0.125*r; ctx.stroke();
-  shape(); ctx.strokeStyle = item.color; ctx.lineWidth = 0.062*r; ctx.stroke();
-  // glint on the lens
-  ctx.beginPath(); ctx.arc(ex, ey, R * 0.74, Math.PI * 1.05, Math.PI * 1.35);
-  ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = 0.035*r; ctx.stroke();
-}
-
-// Band around the neck — drawn clipped to the body
-function scarfCurve(ctx, r) {
-  ctx.beginPath();
-  ctx.moveTo(-0.18*r, -0.84*r);
-  ctx.quadraticCurveTo(0.16*r, -0.05*r, 0.22*r, 0.74*r);
-}
-function drawScarfBand(ctx, item, r) {
-  scarfCurve(ctx, r);
-  ctx.lineCap = 'butt';
-  ctx.strokeStyle = shade(item.color, -0.3); ctx.lineWidth = 0.27*r; ctx.stroke();
-  scarfCurve(ctx, r);
-  ctx.strokeStyle = item.color; ctx.lineWidth = 0.20*r; ctx.stroke();
-  scarfCurve(ctx, r);
-  ctx.setLineDash([0.07*r, 0.13*r]);
-  ctx.strokeStyle = item.color2 || '#fff'; ctx.lineWidth = 0.20*r; ctx.stroke();
-  ctx.setLineDash([]);
-  ctx.lineCap = 'round';
-}
-function drawScarfKnot(ctx, item, r) {
-  const c = item.color, dark = shade(c, -0.3);
-  ctx.fillStyle = c; ctx.strokeStyle = dark; ctx.lineWidth = Math.max(1, 0.035*r);
-  // two tails hanging from the knot
-  for (const [a, len] of [[0.5, 0.36], [0.05, 0.30]]) {
-    ctx.save(); ctx.translate(0.15*r, 0.24*r); ctx.rotate(a);
-    rrect(ctx, -0.07*r, 0, 0.14*r, len*r, 0.04*r); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = item.color2 || '#fff';
-    ctx.fillRect(-0.07*r, (len - 0.10)*r, 0.14*r, 0.05*r);
-    ctx.fillStyle = c;
-    ctx.restore();
-  }
-  oval(ctx, 0.15*r, 0.24*r, 0.10*r, 0.09*r); ctx.fill(); ctx.stroke();
-}
-
-function drawCostumeBehind(ctx, item, r) {
-  ctx.save();
-  if (item.id === 'vily') {
-    ctx.translate(-0.30*r, -0.50*r);
-    ctx.fillStyle = 'rgba(226,190,255,0.75)';
-    ctx.strokeStyle = 'rgba(170,110,220,0.8)'; ctx.lineWidth = Math.max(1, 0.035*r);
-    oval(ctx, -0.22*r, -0.42*r, 0.50*r, 0.26*r, 0.95); ctx.fill(); ctx.stroke();
-    oval(ctx, 0.20*r, -0.44*r, 0.50*r, 0.24*r, -1.05); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = 'rgba(255,255,255,0.8)';
-    oval(ctx, -0.30*r, -0.56*r, 0.07*r, 0.07*r); ctx.fill();
-    oval(ctx, 0.30*r, -0.58*r, 0.06*r, 0.06*r); ctx.fill();
-  } else if (item.id === 'cmelak') {
-    ctx.translate(-0.35*r, -0.58*r);
-    ctx.fillStyle = 'rgba(214,236,255,0.8)';
-    ctx.strokeStyle = 'rgba(120,170,215,0.9)'; ctx.lineWidth = Math.max(1, 0.035*r);
-    oval(ctx, -0.14*r, -0.24*r, 0.34*r, 0.18*r, 1.0); ctx.fill(); ctx.stroke();
-    oval(ctx, 0.14*r, -0.26*r, 0.34*r, 0.17*r, -1.1); ctx.fill(); ctx.stroke();
-  }
-  ctx.restore();
-}
-
-// Bee stripes — inside the body clip, on the back half only
-function drawCostumeOnBody(ctx, item, r) {
-  if (item.id !== 'cmelak') return;
-  const cols = ['#4A3B33', '#FFD75E', '#4A3B33', '#FFD75E', '#4A3B33'];
-  ctx.globalAlpha = 0.9;
-  cols.forEach((col, i) => {
-    ctx.fillStyle = col;
-    ctx.fillRect((-1.06 + i * 0.19) * r, -r, 0.19 * r + 0.5, 2 * r);
-  });
-  ctx.globalAlpha = 1;
-}
-
-function rrect(ctx, x, y, w, h, rad) {
-  ctx.beginPath();
-  ctx.moveTo(x + rad, y);
-  ctx.arcTo(x + w, y, x + w, y + h, rad);
-  ctx.arcTo(x + w, y + h, x, y + h, rad);
-  ctx.arcTo(x, y + h, x, y, rad);
-  ctx.arcTo(x, y, x + w, y, rad);
-  ctx.closePath();
-}
-
-// ───────────────────────────────────────────────────────────── front view
-// Sitting mascot nibbling a sunflower seed (title screen, landing page).
-// Centred on (0,0); r ≈ half the height. t in seconds.
-
-function frontBodyPath(ctx, r) {
-  ctx.beginPath();
-  ctx.moveTo(0, -1.0*r);
-  ctx.bezierCurveTo( 0.58*r, -1.0*r,  0.84*r, -0.52*r,  0.92*r,  0.05*r);
-  ctx.bezierCurveTo( 1.00*r,  0.62*r,  0.70*r,  1.0*r,  0,       1.0*r);
-  ctx.bezierCurveTo(-0.70*r,  1.0*r,  -1.00*r,  0.62*r, -0.92*r,  0.05*r);
-  ctx.bezierCurveTo(-0.84*r, -0.52*r, -0.58*r, -1.0*r,  0,      -1.0*r);
-  ctx.closePath();
-}
-
-export function drawHamsterFront(ctx, v, r, t = 0, { seed = true, shadow = true } = {}) {
-  const lw = Math.max(1.2, r * 0.035);
-  const breathe = Math.sin(t * 2.2) * 0.012;
-  const nib = Math.sin(t * 13) * (Math.sin(t * 1.3) > -0.2 ? 1 : 0); // nibbling in bursts
-  const blink = (t % 3.4) < 0.14;
-  const earWig = Math.max(0, Math.sin(t * 0.9 - 1)) ** 8 * Math.sin(t * 30) * 0.12;
-  ctx.save();
-  ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-
-  // Shadow
-  if (shadow) { oval(ctx, 0, 1.0*r, 0.78*r, 0.10*r); ctx.fillStyle = 'rgba(150,90,60,0.18)'; ctx.fill(); }
-
-  ctx.translate(0, r); ctx.scale(1 - breathe, 1 + breathe); ctx.translate(0, -r);
-
-  // Feet tips
-  ctx.fillStyle = v.ear; ctx.strokeStyle = v.line; ctx.lineWidth = lw;
-  for (const d of [-1, 1]) { oval(ctx, d*0.40*r, 0.965*r, 0.20*r, 0.075*r); ctx.fill(); ctx.stroke(); }
-
-  // Small ears close to the head
-  for (const d of [-1, 1]) {
-    ctx.save(); ctx.translate(d*0.52*r, -0.80*r); ctx.rotate(d * earWig);
-    oval(ctx, 0, 0, 0.18*r, 0.18*r); ctx.fillStyle = v.fur; ctx.fill();
-    ctx.strokeStyle = v.line; ctx.lineWidth = lw; ctx.stroke();
-    oval(ctx, 0, 0.01*r, 0.10*r, 0.105*r); ctx.fillStyle = v.ear; ctx.fill();
-    ctx.restore();
-  }
-
-  // Body
-  frontBodyPath(ctx, r);
-  const g = ctx.createLinearGradient(0, -r, 0, 0.2*r);
-  g.addColorStop(0, v.furTop); g.addColorStop(1, v.fur);
-  ctx.fillStyle = g; ctx.fill();
-  ctx.save();
-  frontBodyPath(ctx, r); ctx.clip();
-  // lighter band, then white cheeks + belly
-  for (const [grow, col] of [[0.06, v.band], [0, v.belly]]) {
-    ctx.fillStyle = col;
-    oval(ctx, 0, 0.62*r, (0.62 + grow)*r, (0.60 + grow)*r); ctx.fill();
-    oval(ctx, -0.44*r, -0.04*r, (0.42 + grow)*r, (0.33 + grow)*r, -0.15); ctx.fill();
-    oval(ctx,  0.44*r, -0.04*r, (0.42 + grow)*r, (0.33 + grow)*r,  0.15); ctx.fill();
-    oval(ctx, 0, -0.06*r, (0.26 + grow)*r, (0.24 + grow)*r); ctx.fill();
-  }
-  // Thin dorsal stripe coming over the top of the head
-  ctx.beginPath(); ctx.moveTo(0, -1.02*r); ctx.lineTo(0, -0.66*r);
-  ctx.strokeStyle = v.stripe; ctx.lineWidth = 0.06*r; ctx.stroke();
-  ctx.restore();
-  frontBodyPath(ctx, r); ctx.strokeStyle = v.line; ctx.lineWidth = lw; ctx.stroke();
-
-  // Blush
-  ctx.fillStyle = v.blush;
-  for (const d of [-1, 1]) { oval(ctx, d*0.56*r, -0.04*r, 0.15*r, 0.095*r); ctx.fill(); }
-
-  // Eyes
-  for (const d of [-1, 1]) {
-    const ex = d * 0.35 * r, ey = -0.36 * r;
-    if (blink) {
-      ctx.beginPath(); ctx.arc(ex, ey - 0.03*r, 0.11*r, 0.15*Math.PI, 0.85*Math.PI);
-      ctx.strokeStyle = EYE; ctx.lineWidth = 0.045*r; ctx.stroke();
-    } else {
-      oval(ctx, ex, ey, 0.135*r, 0.155*r); ctx.fillStyle = EYE; ctx.fill();
-      oval(ctx, ex + 0.04*r, ey - 0.055*r, 0.052*r, 0.052*r); ctx.fillStyle = '#fff'; ctx.fill();
-      oval(ctx, ex - 0.045*r, ey + 0.06*r, 0.025*r, 0.025*r); ctx.fillStyle = 'rgba(255,255,255,0.7)'; ctx.fill();
-    }
-  }
-
-  // Whiskers
-  ctx.strokeStyle = 'rgba(120,95,85,0.35)'; ctx.lineWidth = Math.max(1, 0.012*r);
-  for (const d of [-1, 1]) for (const k of [-1, 0, 1]) {
-    ctx.beginPath(); ctx.moveTo(d*0.30*r, (-0.10 + k*0.03)*r);
-    ctx.lineTo(d*0.78*r, (-0.14 + k*0.10)*r); ctx.stroke();
-  }
-
-  // Nose + mouth
-  oval(ctx, 0, -0.17*r, 0.055*r, 0.042*r); ctx.fillStyle = NOSE; ctx.fill();
-  ctx.beginPath();
-  ctx.moveTo(-0.09*r, -0.07*r); ctx.quadraticCurveTo(-0.04*r, -0.03*r, 0, -0.11*r);
-  ctx.quadraticCurveTo(0.04*r, -0.03*r, 0.09*r, -0.07*r);
-  ctx.strokeStyle = 'rgba(110,80,70,0.75)'; ctx.lineWidth = Math.max(1, 0.022*r); ctx.stroke();
-
-  // Sunflower seed held in two little paws
-  if (seed) {
-    const sy = (0.25 + nib * 0.012) * r;
-    ctx.save(); ctx.translate(0, sy); ctx.rotate(0.10 + nib * 0.03);
-    drawIcon(ctx, 'seed', 0, 0, 0.60*r);
-    ctx.restore();
-    ctx.fillStyle = v.band; ctx.strokeStyle = v.line; ctx.lineWidth = lw * 0.9;
-    for (const d of [-1, 1]) { oval(ctx, d*0.21*r, sy + 0.14*r, 0.115*r, 0.085*r, d*0.55); ctx.fill(); ctx.stroke(); }
-  }
-
-  ctx.restore();
-}
-
-// Self-animating mascot on a <canvas>. Returns a stop() function.
-export function mountMascot(canvas, variant = VARIANTS[0]) {
-  let raf = 0;
-  const ctx = canvas.getContext('2d');
-  const frame = (now) => {
-    raf = requestAnimationFrame(frame);
-    const w = canvas.clientWidth, h = canvas.clientHeight;
-    if (!w || !h) return;
-    const dpr = window.devicePixelRatio || 1;
-    if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
-      canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
-    }
-    const t = now / 1000;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.clearRect(0, 0, w, h);
-    const r = Math.min(w / 2.1, h / 2.5);
-    ctx.translate(w / 2, h / 2 + r * 0.1 - Math.abs(Math.sin(t * 1.6)) * r * 0.035);
-    drawHamsterFront(ctx, variant, r, t);
-  };
-  raf = requestAnimationFrame(frame);
-  return () => cancelAnimationFrame(raf);
 }
