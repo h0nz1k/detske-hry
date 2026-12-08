@@ -5,7 +5,7 @@ import { outfitFrom } from './items.js';
 import {
   drawRug, drawHomeBack, drawHomeFront, homeSlotPos,
   drawTube, drawHouse, drawWheel, drawBridge,
-  drawCoin, drawBonus, drawTutorialArrow, drawHint, drawPowerUpGlow, drawPowerUpBadge, FONT,
+  drawCoin, drawBonus, drawTutorialArrow, homeLabelBox, drawHint, drawPowerUpGlow, drawPowerUpBadge, FONT,
 } from './render.js';
 import { drawCat, drawVacuum, drawBall, drawToy, drawPepper, drawFood, drawBubble, drawCard, drawBanner, drawCombo } from './scene.js';
 import { drawRoomBackground } from './rooms.js';
@@ -1135,7 +1135,7 @@ export class Game {
     if (lv.tutorial && this.levelTime < 10 && !grabbed) {
       const h = this.hamsters[0];
       if (h && h.state !== 'home') {
-        drawTutorialArrow(ctx, h.x, h.y - h.radius * 1.5, this.home.x + this.home.w / 2, this.home.y + this.home.h * 0.6, u);
+        drawTutorialArrow(ctx, h.x, h.y - h.radius * 1.5, this.home.x + this.home.w / 2, this.home.y + this.home.h * 0.6, u, homeLabelBox(ctx, this.home, u));
       }
     }
 

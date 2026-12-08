@@ -4,7 +4,7 @@ import { getLevel, MAX_LEVELS, ROOMS, LEVELS_PER_ROOM, roomIndexOf, totalStars, 
 import { Game } from './game.js';
 import { Shop } from './shop.js';
 import { toggleMute, isMuted, unlockAudio, playSqueek, sfx } from './audio.js';
-import { icon, hydrateIcons } from './icons.js';
+import { icon, hydrateIcons, drainStar } from './icons.js';
 import { mountMascot, mountTitleScene, drawHamster, drawHamsterFront, VARIANTS } from './hamster.js';
 import { drawRoomBackground } from './rooms.js';
 import { SHOP_ITEMS, outfitFrom } from './items.js';
@@ -22,6 +22,9 @@ const hudHamsters   = $('hud-hamsters');
 const hudTimerWrap  = $('hud-timer-wrap');
 const hudTimer      = $('hud-timer');
 const hudTimerStars = [...$('hud-timer-stars').children];
+const hudTimerNext  = $('hud-timer-next');
+hudTimerStars.forEach((el, i) => { el.innerHTML = drainStar(16, 'hud-star-clip-' + i); });
+const hudStarClips  = hudTimerStars.map(el => el.querySelector('rect'));
 const hudCoins      = $('hud-coins');
 const btnPause      = $('btn-pause');
 const btnMute       = $('btn-mute');
@@ -280,8 +283,15 @@ function updateHud() {
     hudTimer.textContent = mmss(Math.max(0, Math.floor(st.levelTime)));
     hudTimerWrap.title = `Čas · 3 hvězdy do ${mmss(st.s3)}, 2 hvězdy do ${mmss(st.s2)}`;
   }
-  // the stars still to be won; a missed one quietly turns grey
-  hudTimerStars.forEach((el, i) => el.classList.toggle('gone', i >= st.starsNow));
+  // the stars still to be won: the last one empties as its target time comes
+  // closer, a missed one turns grey; next to them the time it lasts until
+  const from = st.starsNow === 3 ? 0 : st.s3, to = st.starsNow === 3 ? st.s3 : st.s2;
+  const drain = st.starsNow > 1 ? Math.min(1, Math.max(0, (st.levelTime - from) / (to - from))) : 0;
+  hudTimerStars.forEach((el, i) => {
+    el.classList.toggle('gone', i >= st.starsNow);
+    hudStarClips[i].setAttribute('y', i === st.starsNow - 1 && i > 0 ? (2.5 + drain * 19.5).toFixed(1) : 0);
+  });
+  hudTimerNext.textContent = st.starsNow > 1 ? `do ${st.timeLimit ? st.timeLimit - to : mmss(to)}` : '';
   _state.game = st;
 }
 

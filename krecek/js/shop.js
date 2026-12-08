@@ -101,7 +101,7 @@ export class Shop {
           status = `<span class="badge badge-on">${icon('check', 16)}Nasazeno</span>`;
           action = '<span class="item-action ghost">Sundat</span>';
         } else if (owned) {
-          status = '<span class="item-owned">Koupeno</span>';
+          status = '<span class="badge badge-own">Vlastněno</span>';
           action = '<span class="item-action">Nasadit</span>';
         } else if (poor) {
           status = `<span class="item-price">${icon('coin', 20)}${item.price}</span>`;
