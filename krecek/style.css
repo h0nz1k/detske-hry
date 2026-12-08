@@ -114,6 +114,12 @@ button { font-family: inherit; color: inherit; }
 /* the timer stays calm until the last 10 seconds */
 .stat-timer.low { color: #C81E3A; border-color: #F08CA0; background: #FFE9EC; animation: pulse 0.5s ease-in-out infinite alternate; }
 @keyframes pulse { to { transform: scale(1.08); } }
+/* levels without a limit: a calm stopwatch counting up */
+.stat-timer.stopwatch { border-color: #BCD9EE; background: #F1F8FD; }
+/* the stars that can still be won in this time; a missed one quietly turns grey */
+.timer-stars { display: inline-flex; align-items: center; gap: 0; margin-left: 2px; }
+.timer-stars .ic { width: 14px; height: 14px; transition: filter 0.6s, opacity 0.6s; }
+.timer-stars .gone { filter: grayscale(1); opacity: 0.3; }
 .hud-buttons { display: flex; align-items: center; gap: 6px; }
 
 /* ===== Shared button styles ===== */
@@ -466,6 +472,13 @@ button { font-family: inherit; color: inherit; }
   .hud-buttons { gap: 5px; }
   .stat { font-size: 16px; padding: 4px 7px 4px 4px; gap: 3px; }
   .stat .ic { width: 20px; height: 20px; }
+  /* narrow HUD: the star marks tuck under the time */
+  .stat-timer { display: inline-grid; grid-template-columns: auto auto; column-gap: 3px; align-items: center; padding-top: 2px; padding-bottom: 2px; }
+  .stat-timer > .ic-wrap { grid-row: 1 / span 2; display: flex; }
+  .stat-timer > b { font-size: 15px; line-height: 1.05; text-align: center; }
+  .timer-stars { margin: 0; justify-content: center; }
+  .timer-stars .ic { width: 10px; height: 10px; display: block; }
+  .timer-stars .ic-wrap { display: flex; }
 }
 @media (max-width: 360px) {
   .btn { font-size: 17px; padding: 12px 18px; }

@@ -21,6 +21,7 @@ const hudLevel      = $('hud-level');
 const hudHamsters   = $('hud-hamsters');
 const hudTimerWrap  = $('hud-timer-wrap');
 const hudTimer      = $('hud-timer');
+const hudTimerStars = [...$('hud-timer-stars').children];
 const hudCoins      = $('hud-coins');
 const btnPause      = $('btn-pause');
 const btnMute       = $('btn-mute');
@@ -267,12 +268,20 @@ function updateHud() {
   if (!currentGame) return;
   const st = currentGame.getState();
   hudHamsters.textContent = `${st.hamstersHome}/${st.totalHamsters}`;
+  const mmss = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
   if (st.timeLimit) {
     const remaining = Math.max(0, st.timeLimit - Math.floor(st.levelTime));
     hudTimer.textContent = remaining;
     // calm colours until the last 10 seconds
     hudTimerWrap.classList.toggle('low', remaining <= 10);
+    hudTimerWrap.title = `Zbývající čas · 3 hvězdy do ${mmss(st.s3)}, 2 hvězdy do ${mmss(st.s2)}`;
+  } else {
+    // no limit: a calm stopwatch counting up (the stars still depend on the time)
+    hudTimer.textContent = mmss(Math.floor(st.levelTime));
+    hudTimerWrap.title = `Čas · 3 hvězdy do ${mmss(st.s3)}, 2 hvězdy do ${mmss(st.s2)}`;
   }
+  // the stars still to be won; a missed one quietly turns grey
+  hudTimerStars.forEach((el, i) => el.classList.toggle('gone', i >= st.starsNow));
   _state.game = st;
 }
 
@@ -295,7 +304,7 @@ function startLevel(n) {
   // HUD initial state
   const lvl = getLevel(n);
   hudLevel.textContent = n;
-  hudTimerWrap.style.display = lvl.timeLimit ? '' : 'none';
+  hudTimerWrap.classList.toggle('stopwatch', !lvl.timeLimit);
   hudTimerWrap.classList.remove('low');
   hudCoins.textContent = fmtCoins(progress.coins);
 

@@ -1171,6 +1171,7 @@ export class Game {
       totalHamsters: this.hamsters.length,
       levelTime: this.levelTime,
       timeLimit: this.timeLimit ? this.timeLimit + this.extraTime : null,
+      s3: this.level.s3, s2: this.level.s2, starsNow: this.starsFor(this.levelTime),
       coins: this.progress.coins,
       floorY: this.floorY,
       combo: this.combo,
