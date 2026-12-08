@@ -340,6 +340,15 @@ export function paintBoard(canvas, tiles, options = {}) {
       && other.x === tile.x - liftDirection && other.y === Math.max(tile.y, rightRow(tile)));
     drawPart(ctx, tile, { claimed: run?.events.some(event => event.type === 'seed' && tick >= event.tick),
       effect: run?.effects[tileId(tile)], tick, connected });
+    if (tile.fixed) {
+      const top = Math.min(tile.y, rightRow(tile));
+      round(ctx, tile.x + 0.045, top + 0.06, 0.20, 0.13, 0.035, '#a26545');
+      ctx.beginPath();
+      ctx.arc(tile.x + 0.145, top + 0.07, 0.054, Math.PI, 0);
+      ctx.strokeStyle = '#a26545';
+      ctx.lineWidth = 0.028;
+      ctx.stroke();
+    }
   }
   const start = tiles.find(tile => tile.type === 'start');
   if (mini || !start) return;

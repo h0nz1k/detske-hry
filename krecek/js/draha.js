@@ -2,10 +2,12 @@ import { icon } from './icons.js';
 import { COLS, ROWS, PARTS, FREE_BUDGET, inside, emptyCourse, placementProblem,
   tileAt, tileId, partsUsed, rightRow, planCourse, sampleRun, outcomeText, TICK_MS } from './draha-physics.js';
 import { paintBoard, paintIcon } from './draha-art.js';
+import { CHALLENGES, challengeCourse, starsFor } from './draha-challenges.js';
 
 const sameTile = (a, b) => a && b && a.x === b.x && a.y === b.y;
 const coord = cell => ({ x: Number(cell.dataset.x), y: Number(cell.dataset.y) });
 const arrow = () => icon('back', 22);
+const stars = n => Array.from({ length: 3 }, (_, i) => icon(i < n ? 'star' : 'starEmpty', 18)).join('');
 
 export function createCourseBuilder(root, back) {
   root.innerHTML = `
@@ -13,6 +15,7 @@ export function createCourseBuilder(root, back) {
       <header class="draha-header">
         <button data-action="back" class="draha-back" aria-label="Hlavní menu">${arrow()}</button>
         <h2>Postav dráhu</h2>
+        <button data-action="challenges">Výzvy</button>
       </header>
       <main class="draha-workspace">
         <div class="draha-board">
@@ -25,6 +28,11 @@ export function createCourseBuilder(root, back) {
         </div>
         <p class="draha-status" role="status"></p>
         <aside class="draha-tools" aria-label="Stavění">
+          <div class="draha-challenge" hidden>
+            <h3></h3>
+            <p></p>
+            <div class="draha-rating"></div>
+          </div>
           <div class="draha-palette-head"><h3>Díly</h3><span class="draha-count"></span></div>
           <div class="draha-palette"></div>
           <div class="draha-edit">
@@ -35,10 +43,17 @@ export function createCourseBuilder(root, back) {
         </aside>
       </main>
     </div>
-    <dialog class="draha-dialog">
+    <dialog class="draha-dialog draha-challenges" aria-labelledby="draha-challenges-title">
       <form method="dialog">
-        <h3>Vyčistit dráhu?</h3>
-        <p>Odstraníš všechny díly z mřížky.</p>
+        <h3 id="draha-challenges-title">Výzvy</h3>
+        <div class="draha-challenge-list"></div>
+        <div class="draha-dialog-actions"><button value="close">Zavřít</button></div>
+      </form>
+    </dialog>
+    <dialog class="draha-dialog draha-clear" aria-labelledby="draha-clear-title">
+      <form method="dialog">
+        <h3 id="draha-clear-title">Vyčistit dráhu?</h3>
+        <p>Odstraníš díly, které jsi přidala.</p>
         <div class="draha-dialog-actions">
           <button value="cancel" autofocus>Ponechat</button>
           <button value="clear" class="draha-primary">Vyčistit</button>
@@ -52,11 +67,18 @@ export function createCourseBuilder(root, back) {
   const grid = find('.draha-cells');
   const status = find('.draha-status');
   const palette = find('.draha-palette');
-  const dialog = find('.draha-dialog');
+  const dialog = find('.draha-clear');
+  const challengeDialog = find('.draha-challenges');
+  const challengePanel = find('.draha-challenge');
   const paletteButtons = new Map();
   const cells = [];
   const history = [];
+  const best = [];
   let tiles = emptyCourse();
+  let freeDraft = null;
+  let challenge = null;
+  let challengeIndex = -1;
+  let earned = 0;
   let selected = null;
   let highlighted = null;
   let drag = null;
@@ -74,7 +96,7 @@ export function createCourseBuilder(root, back) {
     const button = document.createElement('button');
     button.type = 'button';
     button.dataset.part = type;
-    button.innerHTML = `<canvas width="64" height="64" aria-hidden="true"></canvas><span>${part.name}</span>`;
+    button.innerHTML = `<canvas width="64" height="64" aria-hidden="true"></canvas><span>${part.name}</span><b hidden></b>`;
     button.setAttribute('aria-pressed', 'false');
     paintIcon(button.firstElementChild, type);
     palette.append(button);
@@ -103,24 +125,41 @@ export function createCourseBuilder(root, back) {
   }
 
   function refresh() {
-    find('.draha-count').textContent = `${FREE_BUDGET - partsUsed(tiles)} / ${FREE_BUDGET} zbývá`;
+    const budget = challenge?.limit || FREE_BUDGET;
+    find('.draha-count').textContent = `${budget - partsUsed(tiles)} / ${budget} zbývá`;
     for (const [type, button] of paletteButtons) {
+      button.hidden = Boolean(challenge && !challenge.stock[type]);
       button.setAttribute('aria-pressed', String(selected === type));
       button.disabled = playing;
+      const count = button.querySelector('b');
+      count.hidden = !challenge;
+      if (challenge && challenge.stock[type]) {
+        count.textContent = challenge.stock[type] - tiles.filter(tile => tile.type === type && !tile.fixed).length;
+        count.setAttribute('aria-label', `Zbývá ${count.textContent}`);
+      }
     }
     for (const cell of cells) {
       const { x, y } = coord(cell);
       const tile = tileAt(tiles, x, y);
-      cell.setAttribute('aria-label', `${y + 1}. řada, ${x + 1}. pole${tile ? ', ' + PARTS[tile.type].name : ''}`);
+      cell.setAttribute('aria-label', `${y + 1}. řada, ${x + 1}. pole${tile ? ', ' + PARTS[tile.type].name : ''}${tile?.fixed ? ', pevný díl' : ''}`);
       cell.disabled = playing;
     }
     action('undo').disabled = playing || history.length === 0;
     action('clear').disabled = playing;
+    action('challenges').disabled = playing;
     action('trash').disabled = playing;
     action('trash').setAttribute('aria-pressed', String(selected === 'trash'));
     action('run').innerHTML = playing ? '<span>Stop</span>' : `${icon('play', 18)}<span>Zkusit</span>`;
     action('speed').textContent = `×${speed}`;
     action('speed').setAttribute('aria-label', `Rychlost ×${speed}`);
+    challengePanel.hidden = !challenge;
+    if (challenge) {
+      challengePanel.querySelector('h3').textContent = challenge.name;
+      challengePanel.querySelector('p').textContent = challenge.hint;
+      const rating = challengePanel.querySelector('.draha-rating');
+      rating.innerHTML = earned ? `<div aria-label="${earned} ze 3 hvězd">${stars(earned)}</div>` : '';
+      rating.insertAdjacentHTML('beforeend', `<small>3 hvězdy do ${challenge.gold} ${challenge.gold === 1 ? 'dílu' : 'dílů'} · 2 do ${challenge.silver} dílů · 1 za dokončení</small>`);
+    }
     draw();
   }
 
@@ -136,14 +175,16 @@ export function createCourseBuilder(root, back) {
     if (history.length > 64) history.shift();
     tiles = next;
     stop();
+    earned = 0;
     highlighted = tile;
     say(message);
     refresh();
   }
 
   function add(tile, previous) {
+    if (previous?.fixed) { say('Tenhle díl je pevný.', 'warn'); return false; }
     const base = tiles.filter(other => other !== previous);
-    const issue = placementProblem(base, tile);
+    const issue = placementProblem(base, tile, challenge?.limit, challenge?.stock);
     if (issue) { say(issue, 'warn'); return false; }
     update([...base, tile], PARTS[tile.type].name + ' je na místě.', tile);
     return true;
@@ -161,6 +202,7 @@ export function createCourseBuilder(root, back) {
 
   function tap(x, y) {
     const tile = tileAt(tiles, x, y);
+    if (tile?.fixed) { say('Tenhle díl je pevný.', 'warn'); return; }
     if (selected === 'trash') {
       if (tile) update(tiles.filter(other => other !== tile), 'Díl je v koši.');
       else say('Ťukni na díl, který chceš odstranit.');
@@ -196,6 +238,10 @@ export function createCourseBuilder(root, back) {
     tick = Math.min(run.ticks, target);
     if (tick >= run.ticks) {
       playing = false;
+      if (challenge && run.outcome === 'success') {
+        earned = starsFor(challenge, partsUsed(tiles));
+        best[challengeIndex] = Math.max(best[challengeIndex] || 0, earned);
+      }
       say(outcomeText(run), run.outcome === 'success' ? 'good' : 'warn');
       refresh();
     } else {
@@ -217,6 +263,7 @@ export function createCourseBuilder(root, back) {
     if (planned.error) { say(planned.error, 'warn'); draw(); return false; }
     run = planned;
     playing = true;
+    earned = 0;
     highlighted = null;
     elapsed = 0;
     lastTime = 0;
@@ -236,7 +283,7 @@ export function createCourseBuilder(root, back) {
     const { x, y } = coord(cell);
     const tile = tileAt(tiles, x, y);
     ignoreClick = false;
-    if (!tile) return;
+    if (!tile || tile.fixed) return;
     drag = { cell, tile, x: event.clientX, y: event.clientY, id: event.pointerId, moved: false };
     cell.setPointerCapture(event.pointerId);
   });
@@ -317,6 +364,7 @@ export function createCourseBuilder(root, back) {
     if (!history.length || playing) return;
     stop();
     tiles = history.pop();
+    earned = 0;
     highlighted = null;
     say('Poslední změna je zpět.');
     refresh();
@@ -326,7 +374,41 @@ export function createCourseBuilder(root, back) {
     dialog.showModal();
   });
   dialog.addEventListener('close', () => {
-    if (dialog.returnValue === 'clear') update(emptyCourse(), 'Dráha je čistá.');
+    if (dialog.returnValue === 'clear') update(challenge ? challengeCourse(challenge) : emptyCourse(), 'Dráha je čistá.');
+  });
+
+  function selectChallenge(index) {
+    const next = CHALLENGES[index];
+    if (!next && !challenge) return;
+    if (!challenge) freeDraft = { tiles, history: [...history] };
+    challenge = next || null;
+    challengeIndex = next ? index : -1;
+    tiles = next ? challengeCourse(next) : freeDraft.tiles;
+    history.splice(0, history.length, ...(next ? [] : freeDraft.history));
+    if (!next) freeDraft = null;
+    stop();
+    earned = 0;
+    highlighted = null;
+    selected = null;
+    say(next ? 'Postav cestu od domečku k semínku.' : 'Vyber díl a ťukni na volné pole.');
+    refresh();
+  }
+
+  action('challenges').addEventListener('click', () => {
+    const list = challengeDialog.querySelector('.draha-challenge-list');
+    list.innerHTML = `<button data-challenge="-1" type="button" aria-pressed="${!challenge}">Volná stavba</button>`
+      + CHALLENGES.map((item, index) => `<button type="button" data-challenge="${index}" aria-pressed="${index === challengeIndex}">
+        <span><b>${item.name}</b><small>Nejvýš ${item.limit} dílů</small></span>
+        <span class="draha-best" aria-label="${best[index] || 0} ze 3 hvězd">${stars(best[index] || 0)}</span>
+      </button>`).join('');
+    challengeDialog.showModal();
+  });
+  challengeDialog.addEventListener('click', event => {
+    const button = event.target.closest('[data-challenge]');
+    if (!button) return;
+    const index = Number(button.dataset.challenge);
+    if (index !== challengeIndex) selectChallenge(index);
+    challengeDialog.close();
   });
 
   new ResizeObserver(draw).observe(scene);
@@ -334,7 +416,7 @@ export function createCourseBuilder(root, back) {
   refresh();
 
   function setCourse(course) {
-    if (!Array.isArray(course)) return false;
+    if (!Array.isArray(course) || challenge || playing) return false;
     const next = [];
     for (const tile of course) {
       if (!tile || !Object.hasOwn(PARTS, tile.type) || placementProblem(next, tile)) return false;
@@ -346,7 +428,11 @@ export function createCourseBuilder(root, back) {
 
   return {
     show() { active = true; refresh(); },
-    hide() { active = false; stop(); if (dialog.open) dialog.close(); },
+    hide() {
+      active = false;
+      stop();
+      for (const modal of [dialog, challengeDialog]) if (modal.open) modal.close();
+    },
     hook: {
       place, setCourse, run: tryCourse,
       motionTrace() {
@@ -359,7 +445,7 @@ export function createCourseBuilder(root, back) {
       },
       get state() {
         return {
-          tiles: tiles.map(tile => ({ ...tile })), playing, tick, speed,
+          tiles: tiles.map(tile => ({ ...tile })), playing, tick, speed, challenge: challengeIndex, stars: earned,
           phase: run ? sampleRun(run, tick).pose : 'edit',
           outcome: !playing ? run?.outcome : null,
           reason: !playing ? run?.reason : null,

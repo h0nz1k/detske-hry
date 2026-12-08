@@ -25,7 +25,8 @@
 #screen-draha button[aria-pressed="true"] { background: #ffe2aa; border-color: #9c603a; box-shadow: inset 0 0 0 1px #b4764e; }
 #screen-draha .draha-primary { background: #a53d52; color: #fff; border-color: #853045; }
 .draha-header { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
-.draha-header h2 { font-size: clamp(20px, 3.2vw, 33px); line-height: 1.03; }
+.draha-header h2 { font-size: clamp(20px, 3.2vw, 33px); line-height: 1.03; margin-right: auto; }
+.draha-header > button { padding: 0 9px; }
 .draha-back { display: grid; place-items: center; }
 .draha-workspace {
   display: grid;
@@ -69,8 +70,8 @@
   border: 1px solid #d9b795;
   border-radius: 15px;
   padding: 8px;
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto;
+  display: flex;
+  flex-direction: column;
   gap: 7px;
   min-height: 0;
 }
@@ -87,8 +88,27 @@
   align-items: center;
   justify-content: center;
   min-height: 52px;
+  position: relative;
 }
+#screen-draha [hidden] { display: none; }
 .draha-palette canvas { width: 33px; height: 33px; }
+.draha-palette b {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  background: #e8cc9f;
+  border-radius: 6px;
+  min-width: 16px;
+  padding: 2px 3px;
+  font-variant-numeric: tabular-nums;
+}
+.draha-challenge { padding-bottom: 5px; border-bottom: 1px solid #e2c8a9; }
+.draha-challenge h3 { font-size: 17px; }
+.draha-challenge p, .draha-rating small { font-size: 13px; }
+.draha-rating > div, .draha-best { display: flex; align-items: center; }
+.draha-challenge-list { display: grid; gap: 6px; }
+.draha-challenge-list button { display: flex; gap: 8px; align-items: center; justify-content: space-between; text-align: left; }
+.draha-challenge-list small { display: block; font-size: 12px; font-weight: 650; }
 .draha-edit { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
 .draha-dialog {
   position: fixed;
@@ -124,6 +144,7 @@
   }
   .draha-tools { height: 100%; }
   .draha-header { margin-bottom: 6px; }
+  .draha-challenge h3 { font-size: 15px; }
 }
 @media (max-width: 699px) {
   .draha-workspace {

@@ -33,7 +33,7 @@ export const rightRow = tile => tile.y - (PARTS[tile.type].rise || 0) * (tile.fl
 export const tileAt = (tiles, x, y) => tiles.find(tile => tile.x === x
   && y >= Math.min(tile.y, rightRow(tile)) && y <= Math.max(tile.y, rightRow(tile)));
 export const tileId = tile => `${tile.x},${tile.y}`;
-export const partsUsed = tiles => tiles.filter(tile => !PARTS[tile.type].end).length;
+export const partsUsed = tiles => tiles.filter(tile => !tile.fixed && !PARTS[tile.type].end).length;
 
 export function emptyCourse() {
   return [{ type: 'start', x: 0, y: 2 }, { type: 'goal', x: COLS - 1, y: 2 }];
@@ -47,7 +47,7 @@ export function placementProblem(tiles, tile, budget = FREE_BUDGET, limits = nul
   }
   if (part.end && tiles.some(other => other.type === tile.type)) return 'Tenhle díl už na dráze je.';
   if (!part.end && partsUsed(tiles) >= budget) return 'Došly díly.';
-  if (limits && tiles.filter(other => other.type === tile.type).length >= (limits[tile.type] || 0)) {
+  if (limits && tiles.filter(other => !other.fixed && other.type === tile.type).length >= (limits[tile.type] || 0)) {
     return `Došel díl ${part.name}.`;
   }
   return '';
