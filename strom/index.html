@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="theme-color" content="#d94f5c">
+  <title>Nakresli si vánoční strom</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%232f9e63' d='M12 2l5 7h-3l4 6h-4l3 5H7l3-5H6l4-6H7z'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- ══ Title ══ -->
+<section id="scr-title" class="screen active">
+  <div class="snowfield" aria-hidden="true"></div>
+  <div class="title-wrap">
+    <div class="title-art">
+      <h1 class="logo"><span>Nakresli si</span>vánoční strom</h1>
+      <svg class="mascot" viewBox="0 0 240 290" role="img" aria-label="Usměvavý vánoční stromeček">
+        <ellipse cx="120" cy="272" rx="96" ry="15" fill="#ffffff"/>
+        <rect x="106" y="228" width="28" height="42" rx="6" fill="#8a5a33"/>
+        <g class="m-tree">
+          <path d="M120 146C150 198 190 222 208 238Q180 254 164 240Q142 258 120 242Q98 258 76 240Q60 254 32 238C50 222 90 198 120 146Z" fill="#1f8a55"/>
+          <path d="M120 90C142 134 172 158 188 172Q164 188 150 174Q134 190 120 176Q106 190 90 174Q76 188 52 172C68 158 98 134 120 90Z" fill="#2f9e63"/>
+          <path d="M120 40C136 74 156 96 168 108Q148 122 138 110Q128 124 120 112Q112 124 102 110Q92 122 72 108C84 96 104 74 120 40Z" fill="#49ba7a"/>
+          <circle cx="96" cy="100" r="6" fill="#f58fb8"/><circle cx="146" cy="96" r="6" fill="#4a90e2"/>
+          <circle cx="70" cy="218" r="8" fill="#e5484d"/><circle cx="172" cy="216" r="8" fill="#f2b632"/>
+          <circle cx="120" cy="222" r="7" fill="#9b6bdf"/><circle cx="76" cy="160" r="6" fill="#f2b632"/><circle cx="165" cy="160" r="6" fill="#e5484d"/>
+          <g class="m-eyes">
+            <ellipse cx="104" cy="142" rx="6.5" ry="7.5" fill="#3a2a2a"/><ellipse cx="136" cy="142" rx="6.5" ry="7.5" fill="#3a2a2a"/>
+            <circle cx="102" cy="139.5" r="2.2" fill="#fff"/><circle cx="134" cy="139.5" r="2.2" fill="#fff"/>
+          </g>
+          <path d="M108 156Q120 169 132 156" fill="none" stroke="#3a2a2a" stroke-width="3.5" stroke-linecap="round"/>
+          <circle cx="93" cy="155" r="7" fill="#ff9fb2" opacity=".9"/><circle cx="147" cy="155" r="7" fill="#ff9fb2" opacity=".9"/>
+        </g>
+        <g class="m-star" transform="translate(120 32)">
+          <path d="M0-21L5.3-7.2 20-6.5 8.5 2.7 12.4 17 0 8.9-12.4 17-8.5 2.7-20-6.5-5.3-7.2Z" fill="#ffd34e" stroke="#e09a1a" stroke-width="3" stroke-linejoin="round"/>
+        </g>
+      </svg>
+    </div>
+    <div class="title-side">
+      <div class="menu-grid">
+        <button id="btn-free" class="mbtn m-red"><i data-icon="brush"></i><span>Kreslit</span></button>
+        <button id="btn-levels" class="mbtn m-green"><i data-icon="star"></i><span>Úrovně</span></button>
+        <button id="btn-gallery" class="mbtn m-blue"><i data-icon="image"></i><span>Galerie</span></button>
+        <button id="btn-shop" class="mbtn m-gold"><i data-icon="chest"></i><span>Truhla</span></button>
+      </div>
+      <div class="title-foot">
+        <button id="btn-mute" class="tiny"></button>
+        <button id="btn-reset" class="tiny"><i data-icon="trash"></i><span>Smazat postup</span></button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ══ Level select ══ -->
+<section id="scr-levels" class="screen">
+  <header class="bar">
+    <button class="tb" data-go="title" aria-label="Zpět"><i data-icon="back"></i></button>
+    <h2>Úrovně</h2>
+    <span class="flakes"><i data-icon="flake"></i><b data-flakes>0</b></span>
+  </header>
+  <div class="page"><div id="level-grid"></div></div>
+</section>
+
+<!-- ══ Editor ══ -->
+<section id="scr-editor" class="screen">
+  <header class="bar">
+    <button class="tb" id="btn-home" aria-label="Zpět do menu" title="Zpět do menu"><i data-icon="home"></i></button>
+    <h2 id="ed-title">Volné kreslení</h2>
+    <button class="tb" id="btn-undo" aria-label="Zpět o krok" title="Zpět o krok"><i data-icon="undo"></i></button>
+    <button class="tb" id="btn-redo" aria-label="Znovu" title="Znovu"><i data-icon="redo"></i></button>
+    <button class="tb" id="btn-dark" aria-label="Zhasnout v pokoji a rozsvítit stromek" title="Zhasnout v pokoji a rozsvítit stromek"><i data-icon="bulb"></i></button>
+    <button class="tb" id="btn-menu" aria-label="Další možnosti" title="Další možnosti"><i data-icon="menu"></i></button>
+  </header>
+  <div class="ed-body">
+    <div class="ed-main">
+      <div id="task" class="task" hidden>
+        <button id="task-target" class="task-target" aria-label="Zvětšit vzor" hidden></button>
+        <div class="task-txt">
+          <b id="task-text"></b>
+          <div class="task-pills">
+            <span id="task-prog" class="pill"></span>
+            <span id="task-budget" class="pill pill-blue" hidden></span>
+            <span id="task-timer" class="pill pill-gold" hidden></span>
+            <span id="task-bonus" class="bonus"></span>
+          </div>
+        </div>
+        <button id="btn-check" class="btn btn-green"><i data-icon="check"></i><span>Hotovo</span></button>
+      </div>
+      <div id="stage"><canvas id="cv"></canvas></div>
+    </div>
+    <aside class="ed-side">
+      <div id="options"></div>
+      <nav id="tools" aria-label="Nástroje"></nav>
+    </aside>
+  </div>
+</section>
+
+<!-- ══ Gallery ══ -->
+<section id="scr-gallery" class="screen">
+  <header class="bar">
+    <button class="tb" data-go="title" aria-label="Zpět"><i data-icon="back"></i></button>
+    <h2>Galerie</h2>
+    <span class="count" id="gallery-count"></span>
+  </header>
+  <div class="page"><div id="gallery-grid"></div></div>
+</section>
+
+<!-- ══ Chest (unlock shop) ══ -->
+<section id="scr-shop" class="screen">
+  <header class="bar">
+    <button class="tb" data-go="title" aria-label="Zpět"><i data-icon="back"></i></button>
+    <h2>Truhla s ozdobami</h2>
+    <span class="flakes"><i data-icon="flake"></i><b data-flakes>0</b></span>
+  </header>
+  <div class="page"><div id="shop-list"></div></div>
+</section>
+
+<div id="modals"></div>
+<div id="toast" role="status" aria-live="polite"></div>
+<div id="hand" aria-hidden="true">
+  <svg viewBox="0 0 64 64"><path d="M24 31V10a5 5 0 0 1 10 0v16l12 3c4 1 6 4 5.5 8l-2 12c-1 5-5 8-10 8H30c-4 0-7-2-9-5L12 40c-2-3 1-7 5-5l7 5z" fill="#fff" stroke="#4a3350" stroke-width="3" stroke-linejoin="round"/></svg>
+</div>
+<img id="print-img" alt="">
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
