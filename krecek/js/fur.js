@@ -296,7 +296,7 @@ function sideSpec(v, p) {
   const walk = p.leg === undefined || p.leg === null ? null : p.leg;
   const scr = p.scratch === undefined ? null : p.scratch;
   const air = Math.max(0, s);
-  const lift = (gal !== null ? 0.08 + 0.08 * air : walk !== null ? 0.095 + Math.abs(Math.sin(walk)) * 0.03 : 0);
+  const lift = (gal !== null ? 0.11 + 0.11 * air : walk !== null ? 0.095 + Math.abs(Math.sin(walk)) * 0.03 : 0);
   const ha = -0.46 * hu + 0.20 * yawn + (scr !== null ? 0.28 : 0) - 0.07 * s;
   const hdx = 0.10 * yawn + 0.13 * s, hdy = 0.16 * yawn - 0.03 * hu - lift + (scr !== null ? 0.05 : 0) + 0.06 * air;
   const px = 0.25, py = -0.25, ca = Math.cos(ha), sa = Math.sin(ha);
@@ -388,8 +388,8 @@ function sideSpec(v, p) {
   if (gal !== null) {
     for (const far of [true, false]) {
       const q = far ? Math.cos(gal - 0.7) : s, u = (q + 1) / 2, o = far ? 0.09 : 0, up = Math.max(0, q);
-      legs.push([0.42 * sx, hipY, 0.16, 0.64 + 0.36 * q + o, 0.645 - 0.16 * up - o * 0.3, 0.10, 0.5 - 0.8 * u, far, false]);
-      legs.push([-0.55 * sx, hipY, 0.20, -0.60 - 0.66 * q + o, 0.64 - 0.13 * up - o * 0.3, 0.15, u * (Math.PI + 0.25), far, true]);
+      legs.push([0.42 * sx, hipY, 0.17, 0.68 + 0.46 * q + o, 0.645 - 0.20 * up - o * 0.3, 0.11, 0.5 - 0.8 * u, far, false]);
+      legs.push([-0.55 * sx, hipY, 0.22, -0.62 - 0.76 * q + o, 0.64 - 0.15 * up - o * 0.3, 0.16, u * (Math.PI + 0.25), far, true]);
     }
   } else if (walk !== null) {
     const st = (ph) => [Math.cos(ph) * 0.27, -Math.max(0, Math.sin(ph)) * 0.14];
@@ -411,7 +411,7 @@ function sideSpec(v, p) {
       const tl = B(-0.96, 0.24 + ry * 0.4);
       furLimb(g, R, rand, tl[0] + 0.06, tl[1] - 0.03, 0.075, tl[0] - 0.085, tl[1] + 0.045, 0.042, mixc(P.band, P.fur, 0.35), rgba(mixc(P.line, INK, 0.35), 0.4));
       for (const [hx, hy, hr, x, y, l, rot, far] of legs) {
-        if (hr) furLimb(g, R, rand, hx, hy, hr, x, y - 0.03, 0.058, far ? mixc(P.band, P.fur, 0.5) : P.belly, far ? null : rgba(INK, 0.22));
+        if (hr) furLimb(g, R, rand, hx, hy, hr, x, y - 0.03, gal !== null ? 0.07 : 0.058, far ? mixc(P.band, P.fur, 0.5) : P.belly, far ? null : rgba(INK, 0.22));
         paw(g, R, x + Math.cos(rot) * l * 0.75, y + Math.sin(rot) * l * 0.75, l, 0.046, rot, far);
       }
     },

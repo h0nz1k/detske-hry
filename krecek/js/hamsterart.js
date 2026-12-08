@@ -700,7 +700,7 @@ export function mountTitleScene(canvas, getInfo = null, onTap = null) {
     const v = info.variant || VARIANTS[0], outfit = info.outfit || null;
     const big = outfit && (outfit.costume || outfit.hat);
     // room for the whiskers at the side and for the hamster standing tall
-    const r = Math.min(w / (big ? 3.0 : 2.75), h / (big ? 3.05 : 2.7));
+    const r = Math.min(w / (big ? 3.3 : 2.75), h / (big ? 3.05 : 2.7));
     const fr = r * 0.9;
     const k = Math.min(1, (t - hopT) / 0.55);            // 0..1 during a jump
     const jump = k < 1 ? Math.sin(Math.PI * k) * r * 0.42 : 0;
