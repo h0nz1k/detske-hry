@@ -13,6 +13,16 @@ export const PARTS = {
   stairs: { name: 'Schody', rise: 1, flip: true },
   block: { name: 'Překážka' },
   gap: { name: 'Mezera' },
+  ladder: { name: 'Žebřík', rise: 2, flip: true, upOnly: true },
+  tunnel: { name: 'Tunel' },
+  bend: { name: 'Oblouk' },
+  bridge: { name: 'Lávka' },
+  seesaw: { name: 'Houpačka', rise: -1, flip: true, downOnly: true },
+  wheel: { name: 'Kolečko' },
+  lift: { name: 'Výtah', rise: 2, flip: true, upOnly: true },
+  slide: { name: 'Skluzavka', rise: -1, flip: true, downOnly: true },
+  pipe: { name: 'Trubka' },
+  spring: { name: 'Pružina' },
   start: { name: 'Domeček', flip: true, end: true },
   goal: { name: 'Semínko', end: true },
 };
@@ -54,6 +64,11 @@ const REASONS = {
   block: 'V cestě stojí překážka.',
   step: 'Tady je díl moc vysoko.',
   edge: 'Dráha končí před semínkem.',
+  ladder: 'Po žebříku leze křeček jen nahoru.',
+  liftDown: 'Výtah vozí křečka jen nahoru.',
+  liftPower: 'Výtah potřebuje kolečko hned před sebou.',
+  seesaw: 'Na houpačku se nastupuje shora.',
+  slide: 'Po skluzavce to jde jen dolů.',
 };
 
 // A course is a sequence of transitions at tile edges. Each transition plays
@@ -140,7 +155,12 @@ export function planCourse(tiles) {
     }
 
     const dy = exit(next, dir) - entry(next, dir);
+    if (PARTS[next.type].upOnly && dy > 0) return fail(next.type === 'lift' ? 'liftDown' : 'ladder');
+    if (PARTS[next.type].downOnly && dy < 0) return fail(next.type);
     if (next.type === 'steep' && dy < 0 && momentum < 1) return fail('steep');
+    if (next.type === 'lift' && (current.type !== 'wheel' || nextX !== next.x || entry(next, dir) !== row)) {
+      return fail('liftPower');
+    }
     if (next === goal) {
       move(next.x + 0.5, next.y + FLOOR, 19);
       event('seed', next);
@@ -150,12 +170,64 @@ export function planCourse(tiles) {
       return { dir, segments, effects, events, ticks: tick, outcome: 'success' };
     }
 
-    const duration = next.type === 'stairs' ? 45 : dy < 0 ? 46 : dy > 0 ? 27 : 32;
-    move(rightEdge(next), exit(next, dir) + FLOOR, duration,
-      next.type === 'stairs' ? 'stairs' : dy > 0 ? 'run' : 'walk');
+    const center = next.x + 0.5;
+    const toY = exit(next, dir) + FLOOR;
+    const id = tileId(next);
+    switch (next.type) {
+      case 'ladder':
+      case 'lift': {
+        move(center, y, 15);
+        const lift = next.type === 'lift';
+        const ticks = lift ? 85 : 79;
+        if (lift) effects[id] = { start: tick, duration: ticks };
+        move(center, toY, ticks, lift ? 'ride' : 'climb');
+        if (lift) event('lifted', next);
+        move(rightEdge(next), toY, 17);
+        break;
+      }
+      case 'seesaw':
+        move(center, y, 23);
+        effects[id] = { start: tick, duration: 30 };
+        move(center, y + 0.5, 30, 'ride');
+        event('tipped', next);
+        move(rightEdge(next), toY, 24, 'run');
+        break;
+      case 'wheel': {
+        move(center, y, 16);
+        const ticks = 76;
+        effects[id] = { start: tick, duration: ticks };
+        event('spin', next);
+        move(center, y, ticks, 'run');
+        move(rightEdge(next), toY, 16);
+        break;
+      }
+      case 'bridge':
+        effects[id] = { start: tick, duration: 46 };
+        move(rightEdge(next), toY, 46, 'bridge');
+        break;
+      case 'tunnel':
+      case 'bend':
+      case 'pipe':
+        move(rightEdge(next), toY, 33, 'tunnel', { arc: next.type === 'bend' ? 0.23 : 0 });
+        event('through', next);
+        break;
+      case 'spring':
+        effects[id] = { start: tick, duration: 30 };
+        move(rightEdge(next), toY, 30, 'hop', { arc: 0.20 });
+        event('bounced', next);
+        break;
+      case 'slide':
+        move(rightEdge(next), toY, 25, 'slide');
+        break;
+      default: {
+        const duration = next.type === 'stairs' ? 45 : dy < 0 ? 46 : dy > 0 ? 27 : 32;
+        move(rightEdge(next), toY, duration,
+          next.type === 'stairs' ? 'stairs' : dy > 0 ? 'run' : 'walk');
+      }
+    }
     momentum = dy > 0 ? 1 : 0;
-    reach = 1;
-    spring = false;
+    spring = next.type === 'spring';
+    reach = spring || next.type === 'slide' ? 2 : 1;
     current = next;
   }
 }
@@ -167,9 +239,10 @@ export function sampleRun(run, tick) {
     ? (f === 1 ? 1 : (Math.floor(f * 4) + (f * 4 % 1) ** 3) / 4) : f;
   return {
     x: segment.x + (segment.toX - segment.x) * f,
-    y: segment.y + (segment.toY - segment.y) * vertical - (segment.arc || 0) * 4 * f * (1 - f),
+    y: segment.y + (segment.toY - segment.y) * vertical - (segment.arc || 0) * 4 * f * (1 - f)
+      + (segment.pose === 'bridge' ? Math.sin(Math.PI * f) * 0.12 : 0),
     pose: segment.pose,
-    tilt: segment.pose === 'walk' || segment.pose === 'run'
+    tilt: ['walk', 'run', 'slide'].includes(segment.pose)
       ? Math.atan2(segment.toY - segment.y, Math.abs(segment.toX - segment.x)) : 0,
     phase: f,
   };

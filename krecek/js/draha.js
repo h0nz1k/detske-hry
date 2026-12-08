@@ -149,12 +149,14 @@ export function createCourseBuilder(root, back) {
     return true;
   }
 
-  function place(type, x, y, flip = false) {
+  function place(type, x, y, flip) {
     if (!Object.hasOwn(PARTS, type) || !inside(x, y) || playing) return false;
     const existing = tileAt(tiles, x, y);
     const previous = PARTS[type].end ? tiles.find(tile => tile.type === type) : null;
     if (existing && existing !== previous) { say('Tady už je jiný díl.', 'warn'); return false; }
-    return add({ type, x, y, flip }, previous);
+    const tile = { type, x, y, flip: Boolean(flip) };
+    if (flip === undefined && PARTS[type].flip && !inside(x, rightRow(tile))) tile.flip = true;
+    return add(tile, previous);
   }
 
   function tap(x, y) {
@@ -347,6 +349,9 @@ export function createCourseBuilder(root, back) {
     hide() { active = false; stop(); if (dialog.open) dialog.close(); },
     hook: {
       place, setCourse, run: tryCourse,
+      motionTrace() {
+        return run ? Array.from({ length: tick + 1 }, (_, step) => sampleRun(run, step)) : [];
+      },
       step(count = 1) {
         if (!playing || !Number.isInteger(count) || count < 0) return;
         cancelAnimationFrame(raf);

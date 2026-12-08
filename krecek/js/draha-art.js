@@ -81,8 +81,96 @@ function house(ctx, flip) {
   plank(ctx, 0, 0, 1, 0);
 }
 
+function progress(effect, tick) {
+  return effect ? Math.max(0, Math.min(1, (tick - effect.start) / effect.duration)) : 0;
+}
+
+function ladder(ctx, dy) {
+  const top = Math.min(0, dy);
+  const bottom = Math.max(0, dy);
+  plank(ctx, dy < 0 ? 0 : 0.35, bottom, dy < 0 ? 0.65 : 1, bottom);
+  plank(ctx, dy < 0 ? 0.35 : 0, top, dy < 0 ? 1 : 0.65, top);
+  for (let y = top + 0.09; y < bottom; y += 0.21) plank(ctx, 0.30, y, 0.70, y, 0.074);
+  for (const x of [0.29, 0.71]) {
+    round(ctx, x - 0.05, top - 0.13, 0.10, bottom - top + 0.28, 0.035,
+      shade(ctx, top, bottom - top + 0.28, '#e8b978', '#b37a48'), wood);
+  }
+}
+
+function gear(ctx, x, y, radius, angle) {
+  oval(ctx, x, y, radius, radius, '#8a6552');
+  for (let i = 0; i < 8; i++) {
+    const theta = angle + i * Math.PI / 4;
+    line(ctx, [[x + Math.cos(theta) * radius * 0.85, y + Math.sin(theta) * radius * 0.85],
+      [x + Math.cos(theta) * radius * 1.15, y + Math.sin(theta) * radius * 1.15]], '#785445', radius * 0.39);
+  }
+  oval(ctx, x, y, radius * 0.36, radius * 0.36, '#f1cc8b');
+}
+
+function wheel(ctx, turn) {
+  plank(ctx, 0, 0, 1, 0);
+  oval(ctx, 0.50, -0.36, 0.41, 0.37, '#a76f51');
+  oval(ctx, 0.50, -0.36, 0.353, 0.315, shade(ctx, -0.69, 0.65, '#ffe8b7', '#d2a16f'));
+  for (let i = 0; i < 12; i++) {
+    const a = i * Math.PI / 6 + turn;
+    line(ctx, [[0.50 + Math.cos(a) * 0.313, -0.36 + Math.sin(a) * 0.28],
+      [0.50 + Math.cos(a) * 0.365, -0.36 + Math.sin(a) * 0.327]], '#906248', 0.027);
+  }
+  gear(ctx, 0.88, -0.14, 0.10, -turn * 2);
+}
+
+function elevator(ctx, dy, f, connected) {
+  const top = Math.min(0, dy);
+  const bottom = Math.max(0, dy);
+  const height = bottom + (top - bottom) * f;
+  for (const x of [0.24, 0.76]) {
+    line(ctx, [[x, bottom + 0.12], [x, top - 0.35]], '#ad7951', 0.055);
+  }
+  plank(ctx, dy < 0 ? 0.5 : 0.02, top, dy < 0 ? 0.98 : 0.5, top, 0.12);
+  plank(ctx, dy < 0 ? 0 : 0.5, bottom, dy < 0 ? 0.5 : 1, bottom, 0.12);
+  for (const x of [0.31, 0.69]) {
+    line(ctx, [[x, height], [x, height - 0.28], [0.50, height - 0.45]], '#81604e', 0.027);
+  }
+  line(ctx, [[0.5, height - 0.45], [0.5, top - 0.42]], '#81604e', 0.034);
+  if (connected) {
+    const from = dy < 0 ? -0.12 : 1.12;
+    line(ctx, [[from, bottom - 0.14], [0.50, bottom - 0.14], [0.50, top - 0.42]], '#9a7152', 0.035);
+  }
+  gear(ctx, 0.5, top - 0.30, 0.14, f * 13);
+  plank(ctx, 0.22, height, 0.78, height, 0.17);
+}
+
+function tunnelShape(ctx, bend, pipe) {
+  const base = bend ? -0.18 : -0.035;
+  ctx.beginPath();
+  ctx.moveTo(0.06, 0.07);
+  ctx.lineTo(0.06, -0.46);
+  ctx.quadraticCurveTo(0.50, -0.67 + base, 0.94, -0.46);
+  ctx.lineTo(0.94, 0.07);
+  ctx.quadraticCurveTo(0.50, 0.04 + base, 0.06, 0.07);
+  ctx.fillStyle = shade(ctx, -0.65, 0.73, pipe ? '#daaea1' : '#f5cb91', pipe ? '#a86d65' : '#b78551');
+  ctx.fill();
+  ctx.strokeStyle = pipe ? '#a47263' : '#b18459';
+  ctx.lineWidth = 0.026;
+  ctx.stroke();
+}
+
+function tube(ctx, bend = false, pipe = false) {
+  tunnelShape(ctx, bend, pipe);
+  for (const x of [0.1, 0.9]) {
+    oval(ctx, x, -0.21, 0.105, 0.28, pipe ? '#9a625b' : '#92643e');
+    oval(ctx, x, -0.21, 0.068, 0.218, pipe ? '#684d46' : '#694b38');
+  }
+  if (pipe) {
+    for (const x of [0.27, 0.73]) round(ctx, x - 0.044, -0.49, 0.088, 0.54, 0.04, '#bd8074');
+  } else {
+    line(ctx, [[0.27, -0.43], [0.50, bend ? -0.56 : -0.45], [0.73, -0.43]], '#ffe4ba', 0.024);
+  }
+}
+
 function drawPart(ctx, tile, options = {}) {
   const dy = rightRow(tile) - tile.y;
+  const f = progress(options.effect, options.tick);
   ctx.save();
   ctx.translate(tile.x, tile.y + FLOOR);
   switch (tile.type) {
@@ -119,6 +207,57 @@ function drawPart(ctx, tile, options = {}) {
       line(ctx, [[0.16, -0.1], [0.16, 0.12]], '#aa8264', 0.036);
       line(ctx, [[0.84, -0.1], [0.84, 0.12]], '#aa8264', 0.036);
       break;
+    case 'ladder':
+      ladder(ctx, dy);
+      break;
+    case 'tunnel':
+    case 'bend':
+    case 'pipe':
+      tube(ctx, tile.type === 'bend', tile.type === 'pipe');
+      break;
+    case 'bridge': {
+      const sag = 0.12 + Math.sin(f * Math.PI) * 0.16;
+      const points = Array.from({ length: 9 }, (_, i) => [i / 8, Math.sin(Math.PI * i / 8) * sag]);
+      line(ctx, points, '#987352', 0.06);
+      for (const [x, y] of points.slice(1, -1)) plank(ctx, x - 0.055, y - 0.035, x + 0.055, y - 0.035, 0.10);
+      for (const x of [0.04, 0.96]) round(ctx, x - 0.035, -0.23, 0.07, 0.34, 0.022, '#be8851');
+      break;
+    }
+    case 'seesaw': {
+      const high = Math.min(0, dy);
+      const center = high + f * 0.50;
+      const low = Math.max(0, dy);
+      line(ctx, [[0.30, low + 0.14], [0.50, center + 0.08], [0.70, low + 0.14]], '#92715a', 0.10);
+      if (f < 1) {
+        ctx.setLineDash([0.06, 0.06]);
+        line(ctx, [[0, 0.035], [1, dy + 0.035]], '#b78c60', 0.04);
+        ctx.setLineDash([]);
+      }
+      plank(ctx, 0, dy < 0 ? high + f : high, 1, dy > 0 ? high + f : high);
+      oval(ctx, 0.5, center + 0.08, 0.06, 0.06, '#725443');
+      break;
+    }
+    case 'wheel':
+      wheel(ctx, f * Math.PI * 8);
+      break;
+    case 'lift':
+      elevator(ctx, dy, f, options.connected);
+      break;
+    case 'slide': {
+      const points = [[0, 0], [0.27, dy * 0.17], [0.5, dy * 0.5], [0.73, dy * 0.83], [1, dy]];
+      line(ctx, points, '#a55e55', 0.19);
+      line(ctx, points.map(([x, y]) => [x, y - 0.037]), '#e4a494', 0.10);
+      break;
+    }
+    case 'spring': {
+      const compress = Math.sin(f * Math.PI) * 0.12;
+      const coil = Array.from({ length: 8 }, (_, i) => [0.50 + (i % 2 ? 0.18 : -0.18), 0.30 - i * (0.037 - compress / 8)]);
+      line(ctx, coil, '#7b7662', 0.057);
+      plank(ctx, 0.22, 0.32, 0.78, 0.32, 0.08);
+      round(ctx, 0, -0.06 + compress, 1, 0.13, 0.05, '#aabd8b', '#758457');
+      line(ctx, [[0.19, -0.025 + compress], [0.81, -0.025 + compress]], '#dee5ac', 0.027);
+      break;
+    }
     case 'start':
       house(ctx, tile.flip);
       break;
@@ -151,11 +290,12 @@ function canvasContext(canvas, rect, units) {
 export function paintIcon(canvas, type) {
   const ctx = canvas.getContext('2d');
   const tile = { type, x: 0, y: 0 };
-  const extent = Math.max(1, Math.abs(rightRow(tile)) + 0.29);
-  ctx.setTransform(48, 0, 0, 48, 8, 8);
-  ctx.scale(1, 1 / extent);
-  ctx.translate(0, Math.max(0, -rightRow(tile) - 0.54));
-  drawPart(ctx, tile);
+  const dy = rightRow(tile);
+  const top = FLOOR + Math.min(0, dy) - (dy && type !== 'lift' && type !== 'ladder' ? 0.2 : 0.79);
+  const bottom = FLOOR + Math.max(0, dy) + (type === 'spring' ? 0.42 : 0.2);
+  ctx.setTransform(48, 0, 0, 48 / (bottom - top), 8, 8);
+  ctx.translate(0, -top);
+  drawPart(ctx, tile, { tick: 1, effect: type === 'seesaw' ? { start: 0, duration: 1 } : null });
 }
 
 function cage(ctx) {
@@ -195,8 +335,11 @@ export function paintBoard(canvas, tiles, options = {}) {
       0.08, 'rgba(243,192,87,.34)', '#a95b2f');
   }
   for (const tile of tiles) {
+    const liftDirection = tile.flip ? -1 : 1;
+    const connected = tile.type === 'lift' && tiles.some(other => other.type === 'wheel'
+      && other.x === tile.x - liftDirection && other.y === Math.max(tile.y, rightRow(tile)));
     drawPart(ctx, tile, { claimed: run?.events.some(event => event.type === 'seed' && tick >= event.tick),
-      effect: run?.effects[tileId(tile)], tick });
+      effect: run?.effects[tileId(tile)], tick, connected });
   }
   const start = tiles.find(tile => tile.type === 'start');
   if (mini || !start) return;
@@ -214,10 +357,11 @@ export function paintBoard(canvas, tiles, options = {}) {
   oval(ctx, x, y + 0.013, r * 0.66, r * 0.12, 'rgba(102,63,38,.22)');
   ctx.save();
   ctx.translate(x, y);
-  if (pose === 'nibble' || pose === 'stand' || pose === 'shake') {
+  if (['nibble', 'stand', 'shake', 'ride'].includes(pose)) {
     if (pose === 'shake') ctx.rotate(Math.sin(phase * 33) * (1 - phase) * 0.16);
     ctx.translate(0, -r * 0.92);
-    drawHamsterFront(ctx, VARIANTS[0], r, t, { pose: pose === 'shake' ? 'wash' : pose, k: pose === 'nibble' ? t * 1.65 : phase,
+    const frontPose = { shake: 'wash', ride: 'sit' }[pose] || pose;
+    drawHamsterFront(ctx, VARIANTS[0], r, t, { pose: frontPose, k: pose === 'nibble' ? t * 1.65 : phase,
       seed: pose === 'nibble', shadow: false });
     if (pose === 'nibble' && phase > 0.18) {
       for (let i = 0; i < 4; i++) {
@@ -227,10 +371,11 @@ export function paintBoard(canvas, tiles, options = {}) {
     }
   } else {
     ctx.scale(dir, 1);
-    ctx.rotate(tilt || (pose === 'fall' ? phase * 0.55 : 0));
+    ctx.rotate(pose === 'climb' ? -Math.PI * 0.48 : tilt || (pose === 'fall' ? phase * 0.55 : 0));
+    if (pose === 'tunnel') ctx.globalAlpha = 1 - 0.56 * Math.sin(phase * Math.PI);
     ctx.translate(0, -r * 0.68);
     drawHamster(ctx, VARIANTS[0], r, { t, k: t * (pose === 'run' ? 3.6 : 2.45),
-      pose: ['sniff', 'run', 'idle'].includes(pose) ? pose : 'walk' });
+      pose: pose === 'slide' ? 'idle' : ['sniff', 'run', 'idle'].includes(pose) ? pose : 'walk' });
   }
   ctx.restore();
   if (run?.outcome === 'fell' && pose === 'shake') {
