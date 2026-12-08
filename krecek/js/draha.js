@@ -530,15 +530,21 @@ export function createCourseBuilder(root, back) {
   });
 
   new ResizeObserver(draw).observe(scene);
-  // GPU reset: the cached parts and fur come back blank, paint everything anew
+  // GPU reset: every canvas and every cached part or fur sprite comes back blank.
+  // The event does not bubble, so it is caught on the way down; paint all anew, once.
+  let repaint = 0;
   for (const type of ['contextlost', 'contextrestored']) {
-    scene.addEventListener(type, () => {
-      flushSprites();
-      flushCourseArt();
-      for (const [part, button] of paletteButtons) paintIcon(button.firstElementChild, part);
-      preview.dataset.shows = '?';
-      refresh();
-    });
+    root.addEventListener(type, () => {
+      cancelAnimationFrame(repaint);
+      repaint = requestAnimationFrame(() => {
+        flushSprites();
+        flushCourseArt();
+        for (const [part, button] of paletteButtons) paintIcon(button.firstElementChild, part);
+        fillHelp(helpDialog);
+        preview.dataset.shows = '?';
+        refresh();
+      });
+    }, true);
   }
   say('Vyber díl a ťukni na volné pole.');
   refresh();

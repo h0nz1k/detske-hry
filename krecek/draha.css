@@ -345,9 +345,12 @@
   .draha-palette canvas { width: var(--tile); height: var(--tile); flex: none; }
   .draha-palette b { top: 1px; right: 1px; font-size: 11px; }
   @container (max-height: 196px) {
-    #screen-draha .draha-palette button { --tile: clamp(40px, var(--row) - 8px, 56px); }
-    .draha-palette span { display: none; }
+    #screen-draha .draha-challenge[hidden] ~ .draha-palette button { --tile: clamp(40px, var(--row) - 8px, 56px); }
+    .draha-challenge[hidden] ~ .draha-palette span { display: none; }
   }
+  /* a challenge offers only a few parts: one row of bigger ones */
+  .draha-challenge:not([hidden]) ~ .draha-palette { flex: 0 0 86px; }
+  #screen-draha .draha-challenge:not([hidden]) ~ .draha-palette button { --row: 86px; --tile: 56px; font-size: 10.5px; }
   @media (max-width: 379px) {
     #screen-draha .draha-edit button { padding-inline: 3px; font-size: 10.5px; }
     #screen-draha .draha-run .draha-primary { min-width: 66px; }
