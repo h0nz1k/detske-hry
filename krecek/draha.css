@@ -27,6 +27,8 @@
 .draha-header { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
 .draha-header h2 { font-size: clamp(20px, 3.2vw, 33px); line-height: 1.03; margin-right: auto; }
 .draha-header > button { padding: 0 9px; }
+.draha-header > button[data-action="library"] { display: grid; place-items: center; }
+#screen-draha [data-action="help"] { font-size: 21px; }
 .draha-back { display: grid; place-items: center; }
 .draha-workspace {
   display: grid;
@@ -127,6 +129,59 @@
 .draha-dialog h3 { font-size: 22px; margin-bottom: 7px; }
 .draha-dialog-actions { margin-top: 12px; display: flex; gap: 8px; flex-wrap: wrap; }
 .draha-dialog button { padding: 0 10px; }
+.draha-library, .draha-help { width: min(94vw, 630px); }
+.draha-library-note { margin-bottom: 10px; }
+.draha-library-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+.draha-slot {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 6px;
+  border: 1px solid #e1bd9a;
+  border-radius: 12px;
+  background: #fffaee;
+}
+.draha-slot canvas, .draha-slot-empty { display: block; width: 100%; aspect-ratio: 8 / 6.53; border-radius: 7px; }
+.draha-slot-empty {
+  display: grid;
+  place-items: center;
+  border: 1px dashed #c3a589;
+  color: #80634d;
+  font-size: 14px;
+  background: #f7e9d1;
+}
+.draha-slot input {
+  width: 100%;
+  min-height: 44px;
+  padding: 4px 8px;
+  border: 1px solid #dcb591;
+  border-radius: 8px;
+  color: inherit;
+  font: inherit;
+  font-weight: 720;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.draha-slot-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
+#screen-draha .draha-slot-actions button { padding-inline: 3px; font-size: 13px; }
+.draha-library-status { min-height: 20px; margin-top: 6px; font-weight: 690; }
+.draha-help-list { display: grid; gap: 7px; }
+.draha-tip {
+  display: grid;
+  grid-template-columns: minmax(68px, 22%) minmax(0, 1fr);
+  align-items: center;
+  gap: 7px;
+  padding: 7px;
+  border-radius: 10px;
+  background: #fffaef;
+}
+.draha-tip p { font-size: 14px; line-height: 1.4; }
+.draha-tip-art { display: flex; flex-wrap: wrap; justify-content: center; }
+.draha-tip canvas { width: 36px; height: 36px; }
+
+@media (min-width: 580px) {
+  .draha-library-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
 
 @media (min-width: 700px) {
   .draha-workspace {

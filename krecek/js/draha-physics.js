@@ -36,7 +36,7 @@ export const tileId = tile => `${tile.x},${tile.y}`;
 export const partsUsed = tiles => tiles.filter(tile => !tile.fixed && !PARTS[tile.type].end).length;
 
 export function emptyCourse() {
-  return [{ type: 'start', x: 0, y: 2 }, { type: 'goal', x: COLS - 1, y: 2 }];
+  return [{ type: 'start', x: 0, y: 2, flip: false }, { type: 'goal', x: COLS - 1, y: 2, flip: false }];
 }
 
 export function placementProblem(tiles, tile, budget = FREE_BUDGET, limits = null) {
@@ -51,6 +51,18 @@ export function placementProblem(tiles, tile, budget = FREE_BUDGET, limits = nul
     return `Došel díl ${part.name}.`;
   }
   return '';
+}
+
+export function normalizeCourse(course) {
+  if (!Array.isArray(course) || course.length > COLS * ROWS) return null;
+  const tiles = [];
+  for (const tile of course) {
+    if (!tile || !Object.hasOwn(PARTS, tile.type)) return null;
+    const clean = { x: tile.x, y: tile.y, type: tile.type, flip: Boolean(tile.flip && PARTS[tile.type].flip) };
+    if (placementProblem(tiles, clean)) return null;
+    tiles.push(clean);
+  }
+  return tiles;
 }
 
 const entry = (tile, dir) => dir > 0 ? tile.y : rightRow(tile);

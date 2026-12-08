@@ -1,8 +1,10 @@
 import { icon } from './icons.js';
 import { COLS, ROWS, PARTS, FREE_BUDGET, inside, emptyCourse, placementProblem,
-  tileAt, tileId, partsUsed, rightRow, planCourse, sampleRun, outcomeText, TICK_MS } from './draha-physics.js';
+  tileAt, tileId, partsUsed, rightRow, normalizeCourse, planCourse, sampleRun, outcomeText, TICK_MS } from './draha-physics.js';
 import { paintBoard, paintIcon } from './draha-art.js';
 import { CHALLENGES, challengeCourse, starsFor } from './draha-challenges.js';
+import { createCourseLibrary, challengeBest, saveChallengeBest } from './draha-library.js';
+import { fillHelp } from './draha-help.js';
 
 const sameTile = (a, b) => a && b && a.x === b.x && a.y === b.y;
 const coord = cell => ({ x: Number(cell.dataset.x), y: Number(cell.dataset.y) });
@@ -16,6 +18,8 @@ export function createCourseBuilder(root, back) {
         <button data-action="back" class="draha-back" aria-label="Hlavní menu">${arrow()}</button>
         <h2>Postav dráhu</h2>
         <button data-action="challenges">Výzvy</button>
+        <button data-action="library" aria-label="Moje dráhy" title="Moje dráhy">${icon('album', 22)}</button>
+        <button data-action="help" aria-label="Jak to funguje" title="Jak to funguje">?</button>
       </header>
       <main class="draha-workspace">
         <div class="draha-board">
@@ -50,6 +54,8 @@ export function createCourseBuilder(root, back) {
         <div class="draha-dialog-actions"><button value="close">Zavřít</button></div>
       </form>
     </dialog>
+    <dialog class="draha-dialog draha-library"></dialog>
+    <dialog class="draha-dialog draha-help"></dialog>
     <dialog class="draha-dialog draha-clear" aria-labelledby="draha-clear-title">
       <form method="dialog">
         <h3 id="draha-clear-title">Vyčistit dráhu?</h3>
@@ -69,11 +75,13 @@ export function createCourseBuilder(root, back) {
   const palette = find('.draha-palette');
   const dialog = find('.draha-clear');
   const challengeDialog = find('.draha-challenges');
+  const libraryDialog = find('.draha-library');
+  const helpDialog = find('.draha-help');
   const challengePanel = find('.draha-challenge');
   const paletteButtons = new Map();
   const cells = [];
   const history = [];
-  const best = [];
+  const best = CHALLENGES.map((_, index) => challengeBest(index));
   let tiles = emptyCourse();
   let freeDraft = null;
   let challenge = null;
@@ -91,6 +99,9 @@ export function createCourseBuilder(root, back) {
   let raf = 0;
   let lastTime = 0;
   let elapsed = 0;
+  let registeringOffline = false;
+  const library = createCourseLibrary(libraryDialog, () => tiles, (course, name) => setCourse(course, `Otevřená dráha „${name}“.`));
+  fillHelp(helpDialog);
 
   for (const [type, part] of Object.entries(PARTS)) {
     const button = document.createElement('button');
@@ -147,6 +158,8 @@ export function createCourseBuilder(root, back) {
     action('undo').disabled = playing || history.length === 0;
     action('clear').disabled = playing;
     action('challenges').disabled = playing;
+    action('library').disabled = playing || Boolean(challenge);
+    action('help').disabled = playing;
     action('trash').disabled = playing;
     action('trash').setAttribute('aria-pressed', String(selected === 'trash'));
     action('run').innerHTML = playing ? '<span>Stop</span>' : `${icon('play', 18)}<span>Zkusit</span>`;
@@ -240,7 +253,10 @@ export function createCourseBuilder(root, back) {
       playing = false;
       if (challenge && run.outcome === 'success') {
         earned = starsFor(challenge, partsUsed(tiles));
-        best[challengeIndex] = Math.max(best[challengeIndex] || 0, earned);
+        if (earned > best[challengeIndex]) {
+          best[challengeIndex] = earned;
+          saveChallengeBest(challengeIndex, earned);
+        }
       }
       say(outcomeText(run), run.outcome === 'success' ? 'good' : 'warn');
       refresh();
@@ -352,6 +368,8 @@ export function createCourseBuilder(root, back) {
   });
 
   action('back').addEventListener('click', back);
+  action('library').addEventListener('click', library.show);
+  action('help').addEventListener('click', () => helpDialog.showModal());
   action('run').addEventListener('click', () => {
     if (!playing) { tryCourse(); return; }
     stop();
@@ -415,23 +433,28 @@ export function createCourseBuilder(root, back) {
   say('Vyber díl a ťukni na volné pole.');
   refresh();
 
-  function setCourse(course) {
-    if (!Array.isArray(course) || challenge || playing) return false;
-    const next = [];
-    for (const tile of course) {
-      if (!tile || !Object.hasOwn(PARTS, tile.type) || placementProblem(next, tile)) return false;
-      next.push({ x: tile.x, y: tile.y, type: tile.type, flip: Boolean(tile.flip && PARTS[tile.type].flip) });
-    }
-    update(next, 'Dráha je připravená.');
+  function setCourse(course, message = 'Dráha je připravená.') {
+    if (challenge || playing) return false;
+    const next = normalizeCourse(course);
+    if (!next) return false;
+    update(next, message);
     return true;
   }
 
   return {
-    show() { active = true; refresh(); },
+    show() {
+      active = true;
+      refresh();
+      if (!registeringOffline && 'serviceWorker' in navigator) {
+        registeringOffline = true;
+        navigator.serviceWorker.register(new URL('../draha-offline.js', import.meta.url))
+          .catch(() => { registeringOffline = false; });
+      }
+    },
     hide() {
       active = false;
       stop();
-      for (const modal of [dialog, challengeDialog]) if (modal.open) modal.close();
+      for (const modal of [dialog, challengeDialog, libraryDialog, helpDialog]) if (modal.open) modal.close();
     },
     hook: {
       place, setCourse, run: tryCourse,
