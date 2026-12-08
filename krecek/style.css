@@ -414,11 +414,35 @@ button { font-family: inherit; color: inherit; }
 .shop-item.owned { border-color: #7FB0E6; box-shadow: 0 4px 0 #6C9BD0; }
 .shop-item.equipped { border-color: #2F8F4E; background: #E9F8EC; box-shadow: 0 4px 0 #23703C, inset 0 0 0 2px #2F8F4E; }
 /* unaffordable: dimmed, price in grey */
-.shop-item.too-expensive { background: #F3EEEE; border-color: #DDD3D3; box-shadow: none; cursor: not-allowed; }
+.shop-item.too-expensive { background: #F3EEEE; border-color: #DDD3D3; box-shadow: none; }
 .shop-item.too-expensive .item-thumb { opacity: 0.45; filter: grayscale(0.6); }
 .shop-item.too-expensive .item-name { color: #8A8088; }
 .shop-item.too-expensive .item-price { color: #8A8088; }
 .shop-item.too-expensive .item-price .ic { filter: grayscale(1); opacity: 0.7; }
+/* being tried on (not bought yet): pink frame */
+.shop-item.selected { border-color: var(--pink); background: #FFF0F5; box-shadow: 0 4px 0 var(--pink-dark), inset 0 0 0 2px var(--pink); }
+.shop-item.selected .item-thumb { opacity: 1; filter: none; }
+.item-action.try { background: #FFF; color: var(--pink-dark); border-color: var(--pink); }
+.item-action.picked { background: #FFE3EC; color: var(--pink-dark); border-color: var(--pink); }
+/* buy bar under the preview */
+.shop-buy-bar {
+  position: absolute; left: 0; right: 0; bottom: 10px;
+  display: none; justify-content: center; gap: 10px; padding: 0 10px;
+}
+.shop-buy-bar.on { display: flex; }
+.shop-buy {
+  display: inline-flex; align-items: center; gap: 4px; min-height: 48px; padding: 6px 18px;
+  border-radius: 999px; border: 3px solid var(--pink); background: var(--pink); color: #fff;
+  font-size: 18px; font-weight: 900; box-shadow: 0 4px 0 var(--pink-dark); cursor: pointer;
+  touch-action: manipulation;
+}
+.shop-buy:active { transform: translateY(3px); box-shadow: none; }
+.shop-buy.poor { background: #F3EEEE; border-color: #DDD3D3; color: #8A8088; box-shadow: none; cursor: not-allowed; }
+.shop-cancel {
+  min-height: 48px; padding: 6px 16px; border-radius: 999px; border: 3px solid #D9C8B6;
+  background: var(--cream); color: var(--ink-soft); font-size: 16px; font-weight: 900; cursor: pointer;
+  touch-action: manipulation;
+}
 .shop-footer { display: flex; justify-content: center; padding: 26px 0 40px; }
 
 /* Wide screens: preview as a side panel next to the list */
