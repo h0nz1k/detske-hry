@@ -516,7 +516,7 @@ export function createCourseBuilder(root, back) {
     const list = challengeDialog.querySelector('.draha-challenge-list');
     list.innerHTML = `<button data-challenge="-1" type="button" aria-pressed="${!challenge}">Volná stavba</button>`
       + CHALLENGES.map((item, index) => `<button type="button" data-challenge="${index}" aria-pressed="${index === challengeIndex}">
-        <span><b>${item.name}</b><small>Nejvýš ${item.limit} dílů</small></span>
+        <span><b>${item.name}</b><small>Nejvýš ${item.limit} ${item.limit === 1 ? 'díl' : item.limit < 5 ? 'díly' : 'dílů'}</small></span>
         <span class="draha-best" aria-label="${best[index] || 0} ze 3 hvězd">${stars(best[index] || 0)}</span>
       </button>`).join('');
     challengeDialog.showModal();
