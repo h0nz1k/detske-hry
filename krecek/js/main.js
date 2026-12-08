@@ -1,11 +1,17 @@
-// Main entry — screen management, HUD, test hook
+// Main entry — screen management, HUD, level select, album, test hook
 import { loadProgress, saveProgress } from './storage.js';
-import { getLevel, MAX_LEVELS } from './levels.js';
+import { getLevel, MAX_LEVELS, ROOMS, LEVELS_PER_ROOM, roomIndexOf, totalStars, isUnlocked } from './levels.js';
 import { Game } from './game.js';
 import { Shop } from './shop.js';
-import { toggleMute, unlockAudio } from './audio.js';
+import { toggleMute, isMuted, unlockAudio, playSqueek, sfx } from './audio.js';
 import { icon, hydrateIcons } from './icons.js';
-import { mountMascot } from './hamster.js';
+import { mountMascot, mountTitleScene, drawHamster, drawHamsterFront, VARIANTS } from './hamster.js';
+import { drawRoomBackground } from './rooms.js';
+import { SHOP_ITEMS, outfitFrom } from './items.js';
+import {
+  TYPES, MOMENTS, COAT_FACTS, ALBUM_HINTS, FACTS, WIN_TITLES, WIN_LINES, FAIL_TITLE, FAIL_LINES,
+  HINT_NEED_STARS, hamsterOfTheDay, pick,
+} from './texts.js';
 
 // ── DOM refs ──────────────────────────────────────────────────────────────────
 const $ = (id) => document.getElementById(id);
@@ -19,12 +25,10 @@ const hudCoins      = $('hud-coins');
 const btnPause      = $('btn-pause');
 const btnMute       = $('btn-mute');
 
-const scrTitle      = $('screen-title');
-const scrLevels     = $('screen-levels');
-const scrShop       = $('screen-shop');
-const scrPause      = $('screen-pause');
-const scrComplete   = $('screen-complete');
-
+const screens = {
+  title: $('screen-title'), levels: $('screen-levels'), shop: $('screen-shop'), album: $('screen-album'),
+  pause: $('screen-pause'), complete: $('screen-complete'), fail: $('screen-fail'),
+};
 const previewCanvas = $('shop-preview-canvas');
 
 // ── State ─────────────────────────────────────────────────────────────────────
@@ -33,40 +37,79 @@ let currentGame   = null;
 let currentScreen = 'title';
 let currentLevel  = 1;
 let shop          = null;
+let mood          = {};          // face of the mascot on the popups
+const daily       = hamsterOfTheDay();
 
 hydrateIcons();
-mountMascot($('title-mascot'));
-mountMascot($('complete-mascot'));
+mountTitleScene($('title-mascot'),
+  () => ({ variant: VARIANTS[daily.variantIndex], outfit: outfitFrom(progress.equipped) }),
+  () => { unlockAudio(); playSqueek(); $('daily-fact').textContent = pick(FACTS); });
+mountMascot($('complete-mascot'), VARIANTS[0], () => mood);
+mountMascot($('fail-mascot'), VARIANTS[1], () => mood);
+$('daily-name').textContent = `${daily.name} (${TYPES[daily.type].name})`;
+$('daily-fact').textContent = daily.fact;
+setMuteIcon(isMuted());
 
 // ── Utility ───────────────────────────────────────────────────────────────────
 function showScreen(name) {
-  for (const s of [scrTitle, scrLevels, scrShop, scrPause, scrComplete]) s.classList.remove('active');
+  for (const s of Object.values(screens)) s.classList.remove('active');
   hud.classList.add('hidden');
   canvas.classList.remove('game-active');
   if (shop && name !== 'shop') shop.close();
 
   currentScreen = name;
-  if (name === 'title')    { scrTitle.classList.add('active'); $('title-coins').textContent = progress.coins; }
-  if (name === 'levels')   { scrLevels.classList.add('active'); buildLevelSelect(); }
-  if (name === 'shop')     { scrShop.classList.add('active'); openShop(); }
-  if (name === 'game')     { hud.classList.remove('hidden'); canvas.classList.add('game-active'); }
-  // complete: popup over the finished level
-  if (name === 'complete') { scrComplete.classList.add('active'); hud.classList.remove('hidden'); canvas.classList.add('game-active'); }
+  if (screens[name]) screens[name].classList.add('active');
+  if (name === 'title')  $('title-coins').textContent = progress.coins;
+  if (name === 'levels') buildLevelSelect();
+  if (name === 'shop')   openShop();
+  if (name === 'album')  buildAlbum();
+  // popups lie over the level, which keeps rendering behind them
+  if (name === 'game' || name === 'complete' || name === 'fail') { hud.classList.remove('hidden'); canvas.classList.add('game-active'); }
 }
 
 function stopGame() {
   if (currentGame) { currentGame.stop(); currentGame = null; }
 }
 
+// Compact numbers so the HUD pill never grows under the buttons
+function fmtCoins(n) {
+  if (n < 1000) return String(n);
+  return n < 10000 ? (Math.floor(n / 100) / 10).toString().replace('.', ',') + 'k' : Math.floor(n / 1000) + 'k';
+}
+
+function plural(n, one, few, many) { return n === 1 ? one : n >= 2 && n <= 4 ? few : many; }
+
+// New album card? (returns true only the first time)
+function discover(id) {
+  if (progress.album.includes(id)) return false;
+  progress.album.push(id);
+  saveProgress(progress);
+  return true;
+}
+function syncCostumes() {
+  for (const id of progress.owned) {
+    const it = SHOP_ITEMS.find(i => i.id === id);
+    if (it && it.slot === 'costume') discover('k_' + id);
+  }
+}
+
 // ── Title screen ──────────────────────────────────────────────────────────────
-$('btn-play').addEventListener('click', () => {
-  unlockAudio();
-  startLevel(progress.unlockedLevel || 1);
-});
+// "Hrát!" continues with the first open level that has no stars yet
+function nextLevelToPlay() {
+  let last = 1;
+  for (let n = 1; n <= MAX_LEVELS; n++) {
+    if (!isUnlocked(n, progress)) break;
+    last = n;
+    if (!progress.levelStars[n]) return n;
+  }
+  return last;
+}
+$('btn-play').addEventListener('click', () => { unlockAudio(); startLevel(nextLevelToPlay()); });
 $('btn-levels').addEventListener('click', () => { unlockAudio(); showScreen('levels'); });
+$('btn-album').addEventListener('click', () => { unlockAudio(); showScreen('album'); });
 $('btn-shop-title').addEventListener('click', () => { unlockAudio(); showScreen('shop'); });
 
-// ── Level select ──────────────────────────────────────────────────────────────
+// ── Level select: one block per room ──────────────────────────────────────────
 $('btn-back-levels').addEventListener('click', () => showScreen('title'));
 
 function starsHtml(n, size) {
@@ -75,25 +118,147 @@ function starsHtml(n, size) {
   return out;
 }
 
+function sizeCanvas(c, w, h) {
+  const dpr = window.devicePixelRatio || 1;
+  c.width = Math.round(w * dpr); c.height = Math.round(h * dpr);
+  const ctx = c.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return ctx;
+}
+
 function buildLevelSelect() {
   const grid = $('level-grid');
   grid.innerHTML = '';
-  for (let n = 1; n <= MAX_LEVELS; n++) {
-    const btn = document.createElement('button');
-    btn.className = 'level-btn';
-    const stars = progress.levelStars[n] || 0;
-    const locked = n > (progress.unlockedLevel || 1);
-    if (locked) {
-      btn.classList.add('locked');
-      btn.innerHTML = `<span class="lvl-num">${n}</span><span class="lvl-lock">${icon('lock', 20)}</span>`;
-      btn.disabled = true;
-      btn.setAttribute('aria-label', `Úroveň ${n}, zamčeno`);
-    } else {
-      btn.innerHTML = `<span class="lvl-num">${n}</span><span class="lvl-stars">${starsHtml(stars, 15)}</span>`;
-      btn.setAttribute('aria-label', `Úroveň ${n}, hvězdičky: ${stars}`);
-      btn.addEventListener('click', () => { unlockAudio(); startLevel(n); });
+  const total = totalStars(progress);
+  $('levels-stars').textContent = total;
+  ROOMS.forEach((room, ri) => {
+    const first = ri * LEVELS_PER_ROOM + 1;
+    const open = total >= room.stars;
+    const got = Array.from({ length: LEVELS_PER_ROOM }, (_, i) => progress.levelStars[first + i] || 0).reduce((a, b) => a + b, 0);
+    const sec = document.createElement('section');
+    sec.className = 'room' + (open ? '' : ' room-locked');
+    sec.dataset.room = room.id;
+    const badge = open
+      ? `<span class="room-badge">${icon('star', 18)}${got}/${LEVELS_PER_ROOM * 3}</span>`
+      : `<span class="room-badge room-need">${icon('lock', 18)}${HINT_NEED_STARS(room.stars - total)}</span>`;
+    sec.innerHTML = `<div class="room-head"><canvas class="room-thumb" aria-hidden="true"></canvas><h3>${room.name}</h3>${badge}</div><div class="room-levels"></div>`;
+    const row = sec.querySelector('.room-levels');
+    for (let n = first; n < first + LEVELS_PER_ROOM; n++) {
+      const btn = document.createElement('button');
+      const lv = getLevel(n);
+      btn.className = 'level-btn' + (lv.event ? ' event' : '');
+      const stars = progress.levelStars[n] || 0;
+      if (!isUnlocked(n, progress)) {
+        btn.classList.add('locked');
+        btn.innerHTML = `<span class="lvl-num">${n}</span><span class="lvl-lock">${icon('lock', 20)}</span>`;
+        btn.disabled = true;
+        btn.setAttribute('aria-label', `Úroveň ${n}, zamčeno`);
+      } else {
+        btn.innerHTML = `<span class="lvl-num">${n}</span><span class="lvl-stars">${starsHtml(stars, 14)}</span>`;
+        btn.setAttribute('aria-label', `Úroveň ${n}${lv.title ? ', ' + lv.title : ''}, hvězdičky: ${stars}`);
+        btn.addEventListener('click', () => { unlockAudio(); startLevel(n); });
+      }
+      row.appendChild(btn);
     }
-    grid.appendChild(btn);
+    grid.appendChild(sec);
+    // a little picture of the room
+    const c = sec.querySelector('canvas');
+    const w = c.clientWidth || 340, h = c.clientHeight || 84;
+    const ctx = sizeCanvas(c, w, h);
+    drawRoomBackground(ctx, room.id, w, h, 0, h * 0.66, 0.55, 3);
+  });
+}
+
+// ── Album ─────────────────────────────────────────────────────────────────────
+$('btn-back-album').addEventListener('click', () => showScreen('title'));
+
+const MOMENT_LOOK = {
+  m_serie:    { eyes: 'happy', mouth: 'grin' },
+  m_tvare:    { cheeks: 1 },
+  m_kychnuti: { eyes: 'squint', mouth: 'o' },
+  m_jezdec:   { eyes: 'happy', mouth: 'grin', pose: 'held' },
+  m_spackolo: { pose: 'sleep' },
+  m_vylet:    { eyes: 'dizzy', pose: 'held' },
+  m_koule:    { eyes: 'dizzy' },
+  m_kocka:    { eyes: 'wide', mouth: 'o', pose: 'held' },
+  m_pena:     { foam: true },
+};
+const TYPE_LOOK = {
+  spac: { pose: 'sleep' }, jedlik: { cheeks: 1 }, zvedavec: { eyes: 'wide' }, utekar: { eyes: 'happy', mouth: 'grin' },
+  prevlek: { disguise: true }, kral: { crown: true }, sprinter: { side: true, mouth: 'tongue' },
+};
+
+function albumCards() {
+  const cards = [];
+  Object.keys(TYPES).forEach((id, i) => cards.push({
+    id: 't_' + id, group: 'Povahy', name: TYPES[id].name, fact: TYPES[id].fact, hint: ALBUM_HINTS.type,
+    variant: VARIANTS[i % 4], look: TYPE_LOOK[id] || {},
+  }));
+  VARIANTS.forEach(v => cards.push({
+    id: 'c_' + v.id, group: 'Barvy kožíšku', name: v.name, fact: COAT_FACTS[v.id], hint: ALBUM_HINTS.coat, variant: v, look: { side: true },
+  }));
+  SHOP_ITEMS.filter(i => i.slot === 'costume').forEach((it, i) => cards.push({
+    id: 'k_' + it.id, group: 'Kostýmy', name: it.name, fact: it.perk, hint: ALBUM_HINTS.costume,
+    variant: VARIANTS[i % 4], look: { outfit: { costume: it } }, tall: true,
+  }));
+  Object.keys(MOMENTS).forEach((id, i) => cards.push({
+    id, group: 'Legrační chvilky', name: MOMENTS[id].name, fact: MOMENTS[id].fact, hint: MOMENTS[id].hint,
+    variant: VARIANTS[(i + 1) % 4], look: MOMENT_LOOK[id] || {},
+  }));
+  return cards;
+}
+
+function drawCardArt(c, card, found) {
+  const w = 104, h = 92;
+  c.style.width = w + 'px'; c.style.height = h + 'px';
+  const ctx = sizeCanvas(c, w, h);
+  const { side, ...o } = card.look;
+  ctx.save();
+  if (side) {
+    ctx.translate(w / 2 - 2, h * 0.56);
+    drawHamster(ctx, card.variant, 32, { ...o, footPhase: 1, t: 1 });
+  } else {
+    const r = card.tall ? 27 : 31;
+    ctx.translate(w / 2, card.tall ? h * 0.62 : h * 0.56);
+    drawHamsterFront(ctx, card.variant, r, 1, { seed: false, shadow: false, t: 1, ...o });
+  }
+  ctx.restore();
+  if (!found) {
+    // not discovered yet: only a silhouette with a question mark
+    ctx.globalCompositeOperation = 'source-in';
+    ctx.fillStyle = '#D9CBD2'; ctx.fillRect(0, 0, w, h);
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.font = `900 34px ${getComputedStyle(document.body).fontFamily}`;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#FFFFFF'; ctx.fillText('?', w / 2, h * 0.56);
+  }
+}
+
+function buildAlbum() {
+  syncCostumes();
+  const body = $('album-body');
+  body.innerHTML = '';
+  const cards = albumCards();
+  const have = cards.filter(c => progress.album.includes(c.id)).length;
+  $('album-count').textContent = `${have}/${cards.length}`;
+  let group = null, grid = null;
+  for (const card of cards) {
+    if (card.group !== group) {
+      group = card.group;
+      const h = document.createElement('h3');
+      h.className = 'album-group'; h.textContent = group;
+      body.appendChild(h);
+      grid = document.createElement('div');
+      grid.className = 'album-grid';
+      body.appendChild(grid);
+    }
+    const found = progress.album.includes(card.id);
+    const el = document.createElement('div');
+    el.className = 'album-card' + (found ? ' found' : '');
+    el.dataset.id = card.id;
+    el.innerHTML = `<canvas aria-hidden="true"></canvas><b>${found ? card.name : '???'}</b><span>${found ? card.fact : card.hint}</span>`;
+    grid.appendChild(el);
+    drawCardArt(el.querySelector('canvas'), card, found);
   }
 }
 
@@ -115,6 +280,10 @@ function setPauseIcon(paused) {
   btnPause.innerHTML = icon(paused ? 'play' : 'pause', 26);
   btnPause.setAttribute('aria-label', paused ? 'Pokračovat' : 'Pauza');
 }
+function setMuteIcon(m) {
+  btnMute.innerHTML = icon(m ? 'soundOff' : 'soundOn', 26);
+  btnMute.setAttribute('aria-label', m ? 'Zapnout zvuk' : 'Vypnout zvuk');
+}
 
 function startLevel(n) {
   stopGame();
@@ -128,15 +297,17 @@ function startLevel(n) {
   hudLevel.textContent = n;
   hudTimerWrap.style.display = lvl.timeLimit ? '' : 'none';
   hudTimerWrap.classList.remove('low');
-  hudCoins.textContent = progress.coins;
+  hudCoins.textContent = fmtCoins(progress.coins);
 
   const game = currentGame = new Game(canvas, n, progress, {
     onComplete(result) { if (currentGame === game) onLevelComplete(result); },
+    onFail(info) { if (currentGame === game) onLevelFail(info); },
     onCoinsChange(total) {
       progress.coins = total;
-      hudCoins.textContent = total;
+      hudCoins.textContent = fmtCoins(total);
       saveProgress(progress);
     },
+    onDiscover: discover,
   });
   game.start();
   updateHud();
@@ -151,35 +322,71 @@ function startLevel(n) {
 function onLevelComplete(result) {
   // The finished level keeps rendering behind the popup, input is blocked by the overlay
   updateHud();
+  const n = result.levelNum, next = n + 1;
+  const nextWasOpen = next <= MAX_LEVELS && isUnlocked(next, progress);
 
   // Update progress
-  const prev = progress.levelStars[result.levelNum] || 0;
-  if (result.stars > prev) progress.levelStars[result.levelNum] = result.stars;
+  const prev = progress.levelStars[n] || 0;
+  if (result.stars > prev) progress.levelStars[n] = result.stars;
   progress.coins += result.coinsEarned;
-  if (result.levelNum >= (progress.unlockedLevel || 1)) {
-    progress.unlockedLevel = Math.min(MAX_LEVELS, result.levelNum + 1);
-  }
+  if (n >= (progress.unlockedLevel || 1)) progress.unlockedLevel = Math.min(MAX_LEVELS, next);
   saveProgress(progress);
-  hudCoins.textContent = progress.coins;
+  hudCoins.textContent = fmtCoins(progress.coins);
 
   // Build complete screen
+  mood = result.stars === 3 ? { eyes: 'happy', mouth: 'grin', seed: false } : {};
+  $('complete-title').textContent = pick(WIN_TITLES[result.stars] || WIN_TITLES[1]);
+  $('complete-line').textContent = pick(WIN_LINES);
   $('complete-stars').innerHTML = starsHtml(result.stars, 52);
-  $('complete-coins').innerHTML = `${icon('coin', 26)}<b>+${result.coinsEarned}</b>`;
-  const nextBtn = $('btn-next-level');
-  nextBtn.style.display = result.levelNum < MAX_LEVELS ? '' : 'none';
-  nextBtn.onclick = () => startLevel(result.levelNum + 1);
+  $('complete-coins').innerHTML = `${icon('coin', 26)}<b>+${result.coinsTotal}</b>`;
+  const combo = $('complete-combo');
+  combo.style.display = result.bestCombo >= 2 ? '' : 'none';
+  combo.innerHTML = `<b>${result.bestCombo}× série</b>`;
 
-  $('btn-retry').onclick = () => startLevel(result.levelNum);
+  const news = [];
+  const cards = result.newCards.length;
+  if (cards) news.push(`${icon('album', 22)}<span>${cards} ${plural(cards, 'nová kartička', 'nové kartičky', 'nových kartiček')} v albu!</span>`);
+  const nextBtn = $('btn-next-level');
+  if (next > MAX_LEVELS) {
+    nextBtn.style.display = 'none';
+    news.push(`${icon('heart', 22)}<span>Všechny pokoje jsou uklizené. Křečci ti mávají tlapkami!</span>`);
+  } else if (isUnlocked(next, progress)) {
+    nextBtn.style.display = '';
+    if (!nextWasOpen && roomIndexOf(next) !== roomIndexOf(n)) news.push(`${icon('home', 22)}<span>Nový pokoj: ${ROOMS[roomIndexOf(next)].name}!</span>`);
+  } else {
+    nextBtn.style.display = 'none';
+    const room = ROOMS[roomIndexOf(next)];
+    news.push(`${icon('lock', 22)}<span>${room.name}: ${HINT_NEED_STARS(room.stars - totalStars(progress)).toLowerCase()}. Zkus vylepšit starší úrovně!</span>`);
+  }
+  $('complete-news').innerHTML = news.map(t => `<div class="news">${t}</div>`).join('');
+  nextBtn.onclick = () => startLevel(next);
+
+  $('btn-retry').onclick = () => startLevel(n);
   $('btn-to-levels').onclick = () => { stopGame(); showScreen('levels'); };
 
   showScreen('complete');
 }
 
+function onLevelFail(info) {
+  updateHud();
+  mood = { eyes: 'happy', mouth: 'tongue', seed: false };
+  $('fail-title').textContent = FAIL_TITLE;
+  $('fail-line').textContent = pick(FAIL_LINES);
+  $('fail-home').innerHTML = `${icon('hamster', 26)}<b>Doma ${info.home} z ${info.total}</b>`;
+  const ext = $('btn-fail-extend');
+  ext.style.display = info.canExtend ? '' : 'none';
+  ext.onclick = () => { if (currentGame) { currentGame.addTime(20); showScreen('game'); } };
+  $('btn-fail-retry').onclick = () => startLevel(info.levelNum);
+  $('btn-fail-levels').onclick = () => { stopGame(); showScreen('levels'); };
+  showScreen('fail');
+}
+
 // ── Shop ──────────────────────────────────────────────────────────────────────
 function openShop() {
   if (!shop) {
-    shop = new Shop(scrShop, previewCanvas, progress, () => {
+    shop = new Shop(screens.shop, previewCanvas, progress, () => {
       progress = loadProgress();
+      syncCostumes();
       showScreen('title');
     });
   } else {
@@ -192,7 +399,7 @@ function openShop() {
 function setPaused(paused) {
   if (!currentGame || currentScreen !== 'game') return;
   if (paused) currentGame.pause(); else currentGame.resume();
-  scrPause.classList.toggle('active', paused);
+  screens.pause.classList.toggle('active', paused);
   setPauseIcon(paused);
 }
 
@@ -202,19 +409,18 @@ $('btn-pause-retry').addEventListener('click', () => startLevel(currentLevel));
 $('btn-pause-levels').addEventListener('click', () => { stopGame(); showScreen('levels'); });
 $('btn-pause-home').addEventListener('click', () => { stopGame(); showScreen('title'); });
 
-btnMute.addEventListener('click', () => {
-  const m = toggleMute();
-  btnMute.innerHTML = icon(m ? 'soundOff' : 'soundOn', 26);
-  btnMute.setAttribute('aria-label', m ? 'Zapnout zvuk' : 'Vypnout zvuk');
-});
+btnMute.addEventListener('click', () => { setMuteIcon(toggleMute()); sfx('tap'); });
 
 document.addEventListener('visibilitychange', () => {
   if (document.hidden && currentGame && !currentGame.paused && !currentGame.won) setPaused(true);
 });
 
 // ── Resize ────────────────────────────────────────────────────────────────────
+let resizeT = 0;
 window.addEventListener('resize', () => {
   if (currentGame) currentGame.relayout();
+  clearTimeout(resizeT);
+  resizeT = setTimeout(() => { if (currentScreen === 'levels') buildLevelSelect(); }, 150);
 });
 
 // ── Test hook ─────────────────────────────────────────────────────────────────
@@ -229,7 +435,10 @@ window.__krecek = {
   startLevel(n) { startLevel(n); },
   forceWin()    { if (currentGame) currentGame.forceWin(); },
   getProgress() { return progress; },
+  show(name)    { stopGame(); showScreen(name); },
+  isUnlocked(n) { return isUnlocked(n, progress); },
 };
 
 // ── Boot ──────────────────────────────────────────────────────────────────────
+syncCostumes();
 showScreen('title');

@@ -47,11 +47,17 @@
         <span class="logo-top" data-text="Chyť si svého">Chyť si svého</span>
         <span class="logo-main" data-text="křečka!">křečka!</span>
       </h1>
+      <div id="daily" class="daily" aria-live="polite">
+        <span class="daily-tag">Křeček dne</span>
+        <b id="daily-name"></b>
+        <span id="daily-fact"></span>
+      </div>
       <div class="title-buttons">
         <button id="btn-play" class="btn btn-primary btn-big"><i data-icon="play" data-size="26"></i>Hrát!</button>
         <div class="title-buttons-row">
-          <button id="btn-levels" class="btn btn-secondary"><i data-icon="grid" data-size="22"></i>Úrovně</button>
-          <button id="btn-shop-title" class="btn btn-secondary"><i data-icon="bag" data-size="24"></i>Obchod</button>
+          <button id="btn-levels" class="btn btn-secondary btn-stack"><i data-icon="grid" data-size="24"></i>Úrovně</button>
+          <button id="btn-album" class="btn btn-secondary btn-stack"><i data-icon="album" data-size="26"></i>Album</button>
+          <button id="btn-shop-title" class="btn btn-secondary btn-stack"><i data-icon="bag" data-size="26"></i>Obchod</button>
         </div>
       </div>
     </div>
@@ -63,9 +69,19 @@
   <div class="screen-header">
     <button id="btn-back-levels" class="icon-btn" aria-label="Zpět"><i data-icon="back" data-size="26"></i></button>
     <h2><i data-icon="grid" data-size="24"></i>Úrovně</h2>
-    <span class="header-spacer"></span>
+    <span class="pill" title="Hvězdičky"><i data-icon="star" data-size="22"></i><b id="levels-stars">0</b></span>
   </div>
   <div id="level-grid"></div>
+</div>
+
+<!-- ══ Album (built by main.js) ══ -->
+<div id="screen-album" class="screen">
+  <div class="screen-header">
+    <button id="btn-back-album" class="icon-btn" aria-label="Zpět"><i data-icon="back" data-size="26"></i></button>
+    <h2><i data-icon="album" data-size="26"></i>Křeččí album</h2>
+    <span class="pill" title="Kartičky"><b id="album-count">0/0</b></span>
+  </div>
+  <div id="album-body"></div>
 </div>
 
 <!-- ══ Shop (built by shop.js) ══ -->
@@ -86,13 +102,33 @@
   </div>
 </div>
 
+<!-- ══ Time ran out ══ -->
+<div id="screen-fail" class="screen overlay">
+  <div class="popup">
+    <canvas id="fail-mascot" class="popup-mascot" aria-hidden="true"></canvas>
+    <h2 id="fail-title"></h2>
+    <p id="fail-line" class="popup-line"></p>
+    <div id="fail-home" class="pill"></div>
+    <div class="popup-buttons">
+      <button id="btn-fail-extend" class="btn btn-primary"><i data-icon="clock" data-size="24"></i>Ještě 20 vteřin!</button>
+      <button id="btn-fail-retry"  class="btn btn-secondary"><i data-icon="retry" data-size="22"></i>Zkusit znovu</button>
+      <button id="btn-fail-levels" class="btn btn-secondary"><i data-icon="grid" data-size="22"></i>Úrovně</button>
+    </div>
+  </div>
+</div>
+
 <!-- ══ Level complete popup ══ -->
 <div id="screen-complete" class="screen overlay">
   <div class="popup">
-    <canvas id="complete-mascot" aria-hidden="true"></canvas>
-    <h2>Hotovo!</h2>
+    <canvas id="complete-mascot" class="popup-mascot" aria-hidden="true"></canvas>
+    <h2 id="complete-title">Hotovo!</h2>
     <div id="complete-stars" aria-label="Hvězdičky"></div>
-    <div id="complete-coins" class="pill"></div>
+    <p id="complete-line" class="popup-line"></p>
+    <div class="complete-row">
+      <div id="complete-coins" class="pill"></div>
+      <div id="complete-combo" class="pill"></div>
+    </div>
+    <div id="complete-news"></div>
     <div class="popup-buttons">
       <button id="btn-next-level" class="btn btn-primary">Další úroveň<i data-icon="next" data-size="22"></i></button>
       <button id="btn-retry"      class="btn btn-secondary"><i data-icon="retry" data-size="22"></i>Zkusit znovu</button>

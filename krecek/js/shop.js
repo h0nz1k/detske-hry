@@ -48,7 +48,7 @@ export class Shop {
     preview.appendChild(this.previewCanvas);
     const cap = document.createElement('div');
     cap.className = 'shop-preview-caption';
-    cap.textContent = 'Tvůj křeček';
+    this._cap = cap;
     preview.appendChild(cap);
     body.appendChild(preview);
 
@@ -130,6 +130,10 @@ export class Shop {
     });
     footer.appendChild(resetBtn);
     list.appendChild(footer);
+
+    // what the costume does
+    const worn = SHOP_ITEMS.find(i => i.id === p.equipped.costume);
+    this._cap.textContent = worn ? `${worn.name}: ${worn.perk}` : 'Tvůj křeček';
 
     list.scrollTop = scroll;
     const coins = this.el.querySelector('#shop-coins');
