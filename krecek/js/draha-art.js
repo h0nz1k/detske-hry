@@ -6,6 +6,10 @@ const wood = '#a86e40';
 const darkWood = '#6e4632';
 const honey = '#efc687';
 const cageTextures = new WeakMap();
+const HAMSTER_RADIUS = 0.32;
+const HOUSE_EXIT_OFFSET = 1.06;
+const tubeEnds = [0.1, 0.9];
+const tubeOpening = { y: -0.21, rx: 0.068, ry: 0.218 };
 
 function round(ctx, x, y, w, h, radius, fill, stroke) {
   ctx.beginPath();
@@ -159,9 +163,9 @@ function tunnelShape(ctx, bend, pipe) {
 
 function tube(ctx, bend = false, pipe = false) {
   tunnelShape(ctx, bend, pipe);
-  for (const x of [0.1, 0.9]) {
-    oval(ctx, x, -0.21, 0.105, 0.28, pipe ? '#9a625b' : '#92643e');
-    oval(ctx, x, -0.21, 0.068, 0.218, pipe ? '#684d46' : '#694b38');
+  for (const x of tubeEnds) {
+    oval(ctx, x, tubeOpening.y, 0.105, 0.28, pipe ? '#9a625b' : '#92643e');
+    oval(ctx, x, tubeOpening.y, tubeOpening.rx, tubeOpening.ry, pipe ? '#684d46' : '#694b38');
   }
   if (pipe) {
     for (const x of [0.27, 0.73]) round(ctx, x - 0.044, -0.49, 0.088, 0.54, 0.04, '#bd8074');
@@ -339,6 +343,23 @@ function paintCage(canvas, ctx) {
   ctx.drawImage(texture, 0, 0, COLS, texture.height * COLS / texture.width);
 }
 
+function clipToTubeOpenings(ctx, tiles, row) {
+  ctx.beginPath();
+  ctx.rect(0, 0, COLS, BOARD_HEIGHT);
+  for (const tile of tiles) {
+    if (tile.y !== row || !['tunnel', 'bend', 'pipe'].includes(tile.type)) continue;
+    // The hamster can be seen outside the tube and through its two openings.
+    ctx.rect(tile.x, 0, 1, BOARD_HEIGHT);
+    const y = tile.y + FLOOR + tubeOpening.y;
+    for (const end of tubeEnds) {
+      const x = tile.x + end;
+      ctx.moveTo(x + tubeOpening.rx, y);
+      ctx.ellipse(x, y, tubeOpening.rx, tubeOpening.ry, 0, 0, Math.PI * 2);
+    }
+  }
+  ctx.clip('evenodd');
+}
+
 export function paintBoard(canvas, tiles, options = {}) {
   // Use the canvas layout size before the portrait board is rotated.
   const style = getComputedStyle(canvas);
@@ -372,33 +393,38 @@ export function paintBoard(canvas, tiles, options = {}) {
   }
   const start = tiles.find(tile => tile.type === 'start');
   if (mini || !start) return;
-  const frame = run ? sampleRun(run, tick) : { x: start.x + 0.49, y: start.y + FLOOR, pose: 'idle', tilt: 0 };
+  const frame = run ? sampleRun(run, tick) : { x: start.x + 0.5, y: start.y + FLOOR, pose: 'idle', tilt: 0 };
   const dir = run?.dir || (start.flip ? -1 : 1);
+  // A house facing out of the cage still has a visible hamster on its inner side.
+  const exitDir = start.x + dir < 0 || start.x + dir >= COLS ? -dir : dir;
+  const frontOfDoor = start.x + 0.5 + exitDir * HOUSE_EXIT_OFFSET;
+  const x = exitDir > 0 ? Math.max(frontOfDoor, frame.x) : Math.min(frontOfDoor, frame.x);
+  const { y, tilt, phase } = frame;
+  const pose = frame.pose === 'walk' && x !== frame.x ? 'idle' : frame.pose;
   const cellSize = rect.width / COLS;
+  const radius = cellSize * HAMSTER_RADIUS;
   const t = tick / 60;
-  const r = 0.32;
-  const { x, y, pose, tilt, phase } = frame;
   if (run?.marker && tick >= run.ticks - 46) {
     const marker = run.marker;
     ctx.setLineDash([0.085, 0.07]);
     round(ctx, marker.x - 0.31, marker.y - 0.44, 0.62, 0.49, 0.12, 'rgba(249,194,84,.18)', '#a95b2f');
     ctx.setLineDash([]);
   }
-  oval(ctx, x, y + 0.013, r * 0.66, r * 0.12, 'rgba(102,63,38,.22)');
   ctx.save();
+  if (pose === 'tunnel') clipToTubeOpenings(ctx, tiles, Math.floor(y));
+  oval(ctx, x, y + 0.013, HAMSTER_RADIUS * 0.66, HAMSTER_RADIUS * 0.12, 'rgba(102,63,38,.22)');
   ctx.translate(x, y);
+  // The hamster API measures strokes in CSS pixels. Both views use the same
+  // radius and transform, then place the feet at the course surface.
+  ctx.scale(1 / cellSize, 1 / cellSize);
   if (['nibble', 'stand', 'shake', 'ride', 'sit'].includes(pose)) {
     if (pose === 'shake') ctx.rotate(Math.sin(phase * 33) * (1 - phase) * 0.16);
-    ctx.translate(0, -r * 0.92);
+    ctx.translate(0, -radius * 0.92);
     const frontPose = { shake: 'wash', ride: 'sit' }[pose] || pose;
-    // The hamster API measures strokes in CSS pixels. Keep the cage in tiles
-    // but pass the hamster's radius in pixels at the same device resolution.
-    ctx.save();
-    ctx.scale(1 / cellSize, 1 / cellSize);
-    drawHamsterFront(ctx, VARIANTS[0], r * cellSize, t, { pose: frontPose, k: pose === 'nibble' ? t * 1.65 : phase,
+    drawHamsterFront(ctx, VARIANTS[0], radius, t, { pose: frontPose, k: pose === 'nibble' ? t * 1.65 : phase,
       seed: pose === 'nibble', shadow: false });
-    ctx.restore();
     if (pose === 'nibble' && phase > 0.18) {
+      ctx.scale(cellSize, cellSize);
       for (let i = 0; i < 4; i++) {
         const f = (phase * 3 + i / 4) % 1;
         if (f < 0.55) oval(ctx, (i - 1.6) * (0.025 + f * 0.24), 0.11 + f * 0.35, 0.015, 0.009, '#b67840');
@@ -408,9 +434,8 @@ export function paintBoard(canvas, tiles, options = {}) {
     ctx.scale(dir, 1);
     ctx.rotate(pose === 'climb' ? -Math.PI * 0.48 : tilt || (pose === 'fall' ? phase * 0.55 : 0));
     if (pose === 'tunnel') ctx.globalAlpha = 1 - 0.56 * Math.sin(phase * Math.PI);
-    ctx.translate(0, -r * 0.68);
-    ctx.scale(1 / cellSize, 1 / cellSize);
-    drawHamster(ctx, VARIANTS[0], r * cellSize, { t, k: t * (pose === 'run' ? 3.6 : 2.45),
+    ctx.translate(0, -radius * 0.68);
+    drawHamster(ctx, VARIANTS[0], radius, { t, k: t * (pose === 'run' ? 3.6 : 2.45),
       pose: pose === 'slide' ? 'idle' : ['sniff', 'run', 'idle'].includes(pose) ? pose : 'walk' });
   }
   ctx.restore();
