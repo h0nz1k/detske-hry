@@ -907,11 +907,11 @@ const ICONS = {
   plank: { area: [0, -0.3, 1, 0.5], bold: 1.7 },
   ramp: { area: [0, -0.86, 1, 0.24], dy: -0.72, bold: 1.2 },
   steep: { area: [-0.08, -1.5, 1.08, 0.3], dy: -1.36, bold: 1.8 },
-  stairs: { area: [0, -1.02, 1, 0.37] },
-  block: { area: [0.06, -0.64, 0.94, 0.19] },
+  stairs: { area: [0, -0.79, 1, 0.17] },
+  block: { area: [0.08, -0.63, 0.92, 0.17] },
   gap: { area: [0, -0.1, 1, 0.56], bold: 1.6 },
   ladder: { area: [0, -1.36, 1, 0.2], dy: -1.2 },
-  tunnel: { area: [0, -0.7, 1, 0.06] },
+  tunnel: { area: [0.03, -0.68, 1, 0.04] },
   bend: { area: [0, -0.3, 1, 0.2] },
   bridge: { area: [0, -0.42, 1, 0.34] },
   seesaw: { area: [0, 0.2, 1, 1.18], dy: 1, f: 0.3 },
@@ -948,7 +948,7 @@ export function paintIcon(canvas, type, size = 128) {
   const ctx = canvas.getContext('2d');
   const { area, ...pose } = ICONS[type];
   const [left, top, right, bottom] = area;
-  const px = Math.min(size / (right - left + 0.13), size / (bottom - top + 0.13));
+  const px = Math.min(size / (right - left + 0.09), size / (bottom - top + 0.09));
   const margin = 0.12;
   const wide = [left - margin, top - margin, right + margin, bottom + margin];
   const tile = { type, x: 0, y: 0, flip: false };

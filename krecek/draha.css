@@ -138,7 +138,7 @@
 }
 #screen-draha [hidden], #screen-draha .draha-palette button[hidden] { display: none; }
 #screen-draha .draha-palette button[aria-pressed="true"] { box-shadow: inset 0 0 0 2px #a25e31; }
-.draha-palette canvas { width: 70px; height: 70px; }
+.draha-palette canvas { width: 72px; height: 72px; }
 .draha-palette b {
   position: absolute;
   top: 3px;
@@ -229,7 +229,7 @@
 
 @media (min-width: 700px) and (max-width: 1100px) and (min-height: 516px) {
   .draha-run [data-action="undo"] .ic { display: none; }
-  .draha-palette canvas { width: 54px; height: 54px; }
+  .draha-palette canvas { width: 56px; height: 56px; }
 }
 @media (orientation: landscape) and (max-height: 515px) {
   .draha-workspace {
