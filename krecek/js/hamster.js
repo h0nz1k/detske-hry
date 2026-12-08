@@ -792,6 +792,14 @@ export class Hamster {
       ctx.fill();
     }
 
+    // "Catch me!": every hamster that can be picked up right now glows warmly,
+    // breathes a little and wears a ring of twinkling sparkles
+    if (scale === 1 && st !== 'disguise' && !g.won && !g.failed && !g.intro && this.isGrabbable()) {
+      drawCatchGlow(ctx, r, this.t + this.id * 1.9);
+      const pulse = 1.04 + 0.04 * Math.sin((this.t + this.id * 1.9) * 3.4);   // 1.0 → 1.08 → 1.0
+      ctx.translate(0, r * 0.68); ctx.scale(pulse, pulse); ctx.translate(0, -r * 0.68);
+    }
+
     const sx = 1 - this.sq * 0.5, sy = 1 + this.sq * 0.5;
 
     if (st === 'grabbed') {
@@ -895,6 +903,30 @@ export class Hamster {
   drawPeek(ctx, outfit, r, t) {
     drawHamsterFront(ctx, this.variant, r, t + this.id, { ...this._opts(outfit), seed: false, shadow: false });
   }
+}
+
+// Golden-amber aura under a catchable hamster and a ring of sparkles around it
+export function drawCatchGlow(ctx, r, t) {
+  const k = 0.5 + 0.5 * Math.sin(t * 3.4), R = r * (1.62 + 0.12 * k);
+  const gr = ctx.createRadialGradient(0, 0, r * 0.3, 0, 0, R);
+  gr.addColorStop(0, `rgba(255,236,150,${0.80 + 0.15 * k})`);
+  gr.addColorStop(0.55, `rgba(255,196,60,${0.42 + 0.16 * k})`);
+  gr.addColorStop(1, 'rgba(255,170,30,0)');
+  ctx.save();
+  ctx.translate(0, r * 0.08); ctx.scale(1, 0.84);
+  ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(0, 0, R, 0, Math.PI * 2); ctx.fill();
+  // sparkles: little four-point stars going round, each twinkling in its own time
+  const n = 6;
+  for (let i = 0; i < n; i++) {
+    const a = t * 0.9 + i * Math.PI * 2 / n, tw = 0.5 + 0.5 * Math.sin(t * 5 + i * 2.4);
+    const x = Math.cos(a) * r * 1.42, y = Math.sin(a) * r * 1.42, s = r * (0.10 + 0.11 * tw), q = s * 0.26;
+    ctx.beginPath();
+    ctx.moveTo(x, y - s); ctx.lineTo(x + q, y - q); ctx.lineTo(x + s, y); ctx.lineTo(x + q, y + q);
+    ctx.lineTo(x, y + s); ctx.lineTo(x - q, y + q); ctx.lineTo(x - s, y); ctx.lineTo(x - q, y - q); ctx.closePath();
+    ctx.fillStyle = `rgba(255,250,224,${0.55 + 0.45 * tw})`; ctx.fill();
+    ctx.strokeStyle = `rgba(240,160,20,${0.55 + 0.45 * tw})`; ctx.lineWidth = Math.max(1, r * 0.035); ctx.lineJoin = 'round'; ctx.stroke();
+  }
+  ctx.restore();
 }
 
 export function drawDizzyStars(ctx, x, y, r, t) {
