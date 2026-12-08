@@ -81,7 +81,14 @@
 .draha-palette-head { display: flex; align-items: center; justify-content: space-between; gap: 5px; }
 .draha-palette-head h3 { font-size: 16px; }
 .draha-count { font-size: 13px; font-variant-numeric: tabular-nums; font-weight: 750; }
-.draha-palette { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.draha-palette {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(74px, 1fr));
+  gap: 6px;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
 #screen-draha .draha-palette button {
   padding: 2px 3px 4px;
   font-size: 12px;
@@ -90,11 +97,13 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  min-height: 52px;
+  min-height: 64px;
+  min-width: 60px;
   position: relative;
 }
 #screen-draha [hidden], #screen-draha .draha-palette button[hidden] { display: none; }
-.draha-palette canvas { width: 33px; height: 33px; }
+#screen-draha .draha-palette button[aria-pressed="true"] { box-shadow: inset 0 0 0 2px #a25e31; }
+.draha-palette canvas { width: 48px; height: 48px; }
 .draha-palette b {
   position: absolute;
   top: 3px;
@@ -183,9 +192,6 @@
   .draha-library-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 
-@media (min-width: 700px) {
-  .draha-palette { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-}
 @media (orientation: landscape) and (max-height: 515px) {
   .draha-workspace {
     grid-template-columns: min(calc((100dvh - 16px) * 8 / 6.53), 58%) minmax(0, 1fr);
@@ -220,7 +226,14 @@
     transform-origin: top left;
   }
   .draha-tools { max-height: 180px; }
-  .draha-palette { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .draha-palette {
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: 72px;
+    touch-action: pan-x;
+  }
+  #screen-draha .draha-palette button { min-height: 60px; }
+  .draha-palette canvas { width: 42px; height: 42px; }
   .draha-run { gap: 5px; }
   #screen-draha .draha-run button { padding-inline: 6px; }
 }
