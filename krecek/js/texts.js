@@ -1,0 +1,151 @@
+// All the words: speech bubbles, hamster personalities, titles, fun facts.
+
+export const HAMSTER_NAMES = [
+  'Pepiček','Šmíša','Bubli','Kulička','Chlupka','Brambůrek',
+  'Fuzík','Puntík','Mrněk','Flíček','Bambulka','Pampuška',
+  'Křupka','Šedivák','Knedlík','Bílásek','Mazlík','Chlupatec',
+  'Mrousek','Oříšek',
+];
+
+// Personalities. `tip` is shown on the card, `fact` in the album.
+export const TYPES = {
+  obyc:     { name: 'Kliďas',         tip: 'Nikam nespěchá. Většinou.',                 fact: 'Jeho životní motto: „Kdo si počká, ten se dočká semínka.“' },
+  spac:     { name: 'Spáč',           tip: 'Usne i v běhu. Chyť ho, než se vzbudí!',    fact: 'Umí usnout ve stoje, vsedě, v kolečku i uprostřed věty.' },
+  jedlik:   { name: 'Jedlík',         tip: 'Cpe si tvářičky. S plnými je pomalejší.',   fact: 'Do tvářiček se mu vejde víc semínek, než sám váží. Skoro.' },
+  sprinter: { name: 'Sprintér',       tip: 'Bleskově vyrazí… a pak funí.',              fact: 'Trénuje na olympiádu. Disciplína: útěk na sto centimetrů.' },
+  zvedavec: { name: 'Zvědavec',       tip: 'Přijde se podívat k tvému prstu.',          fact: 'Musí očichat úplně všechno. Dvakrát. Pro jistotu.' },
+  utekar:   { name: 'Útěkář',         tip: 'Umí otevřít víko! Ťukni na domov a zavři.', fact: 'Zámky, víka, zipy… nic ho nezastaví. Jen dobré semínko.' },
+  prevlek:  { name: 'Mistr převleků', tip: 'Schovává se mezi hračkami.',                fact: 'Jeho brýle s knírkem ještě nikdy nikoho neoklamaly. On si myslí opak.' },
+  kral:     { name: 'Král Křeček I.', tip: 'Jde domů první. Ostatní až po něm!',        fact: 'Vládne celému teráriu. Hlavně misce se semínky.' },
+};
+
+// Speech bubbles — short, kind, silly. Picked at random per situation.
+export const LINES = {
+  grab: [
+    'Pusť mě, jsem ninja!', 'Já jen na chvilku!', 'Tohle není útěk, to je výlet!', 'Hele, vysoko!',
+    'Já nic, já křeček.', 'Lechtá to!', 'Jééé, letím!', 'Ještě jsem nedoběhal!', 'Máte tu semínka?',
+    'A sakra.', 'Tak jo, vyhrálas.', 'Jsem jen velká myš. Ne, počkat…',
+  ],
+  grabSpac:   ['Chrrr… pšššt…', 'Ještě pět minut!', 'Zzz… semínko… zzz…'],
+  wake:       ['Co? Kde to jsem?', 'Já nespal! Jen jsem mrkal dlouho.', 'Už je ráno?'],
+  grabJedlik: ['Mmmf! Mmmf mmf!', 'Moje tvářičky jsou plné, nemůžu mluvit… mmmf!', 'To nejsou tváře, to je batoh.'],
+  grabSprinter: ['Dej mi náskok!', 'Ještě jedno kolečko!', 'Byl jsem skoro v cíli!'],
+  grabZvedavec: ['Co to je? A tohle?', 'Jé, ruka! Ahoj, ruko!', 'Co je tam nahoře?'],
+  grabUtekar: ['Tohle jsem neplánoval.', 'Stejně uteču. Asi.', 'Plán B! Jaký byl plán B?'],
+  grabKral:   ['Opatrně, jsem král!', 'Neste mě důstojně!', 'Kde mám nosítka?'],
+  grabPrevlek: ['Já jsem plyšák! Píp.', 'Nejsem křeček. Jsem… lampa.', 'Jak jsi mě poznala?!'],
+  drop:       ['Svoboda!', 'Tak zase příště!', 'Jupí, zpátky na výlet!', 'Nechytíš, nechytíš!'],
+  home:       ['Doma je doma.', 'Jupí, pelíšek!', 'Uf, to byl den.', 'Kde je večeře?', 'Tak jo, bylo to fajn.', 'Dobrou!'],
+  homeJedlik: ['Vysypat tvářičky… hotovo!', 'Zásoby na zimu doručeny!'],
+  sleep:      ['Zzz…', 'Chrrr…', 'Zzz… ještě semínko…'],
+  eat:        ['Mňam!', 'Chroup chroup.', 'To je dobrota!', 'Jen ochutnám… všechno.'],
+  full:       ['Už se tam nic nevejde!', 'Mmmf!'],
+  tumble:     ['Zakopl jsem o vlastní tvář!', 'Jejda!'],
+  pant:       ['Uf… uf…', 'Pauza!', 'Kdo mi vypnul nohy?'],
+  sneeze:     ['Hepčí!', 'Hep… hep… HEPČÍ!', 'Pepř! Kdo to tu nechal?'],
+  curious:    ['Co to máš?', 'Jé, prst!', 'Můžu si čichnout?'],
+  pick:       ['Cvak… cvak…', 'Ještě kousek…', 'Pšššt, pracuju.'],
+  foiled:     ['Sakryš!', 'Skoro!', 'Já si jen prohlížel víko.'],
+  escaped:    ['Jsem venku!', 'Mistr útěku je zpět!', 'Tadá!'],
+  dizzy:      ['Všechno se točí…', 'Kolik mě je?', 'Hvězdičky…'],
+  wheelFly:   ['Juchůůů!', 'Moc rychléééé!'],
+  ball:       ['Koulím se!', 'Uhni, jedu!', 'Kudy se brzdí?'],
+  ballPop:    ['Kde je moje koule?', 'Ještě že mám chlupy.'],
+  giggle:     ['Hihi!', 'Chichi, vedle!'],
+  toy:        ['Píp!', 'Kvík!'],
+  vip:        ['Až po králi!', 'Král má přednost!', 'Nejdřív Jeho Chlupatost!'],
+  kralHome:   ['Děkuji, poddaná!', 'Královský pelíšek!'],
+  cat:        ['Kočka!', 'Zdrhej!', 'Mňau? To ne!'],
+  freeze:     ['Ani hnout!', 'Jsem socha.', 'Nedýchám…'],
+  vacuum:     ['Vysavač! Utíkej!', 'Vilda jede!', 'Nechci být uklizený!'],
+  ride:       ['Jízda zdarma!', 'Taxi, do pelíšku ne!', 'Juchů, kolotoč!'],
+  slide:      ['Klouže tooo!', 'Bruslím!', 'Kde jsou brzdy?'],
+  foam:       ['Mám vousy!', 'Jsem sněhulák!', 'Bublinky!'],
+  gift:       ['Překvapení!', 'Veselé Vánoce!', 'Já jsem dárek!'],
+  peek:       ['Nikdo není doma.', 'Kuk!', 'Obsazeno!'],
+  hide:       ['Tady mě nenajde.', 'Jsem neviditelný.'],
+  superhop:   ['Křečkomaaan!', 'Vzhůru!', 'Letím zachránit semínko!'],
+  dino:       ['RAWR!', 'Jsem křečkosaurus!', 'Dup dup!'],
+  banan:      ['Uklouzl jsem po sobě!', 'Nejsem k jídlu!'],
+  astronaut:  ['Malý krok pro křečka…', 'Houstone, mám hlad.'],
+  santa:      ['Ho ho ho!', 'Byla jsi hodná? Tady máš semínko.'],
+  bee:        ['Bzzz!', 'Bzz bzz, jsem čmelák.'],
+  chef:       ['Dnes vařím já!', 'Špetka pepře… hepčí!'],
+  fairy:      ['Čáry máry!', 'Splním ti tři semínka.'],
+  idle:       ['Nuda… jdu utéct.', 'Kde jsem to nechal?', 'Tralala.', 'Tady to voní!'],
+};
+
+export function pick(arr, rnd = Math.random) {
+  return arr[Math.floor(rnd() * arr.length) % arr.length];
+}
+
+// Level-complete titles by stars
+export const WIN_TITLES = {
+  3: ['Křeččí šerif!', 'Mistr chytání!', 'Lapač chlupáčů!', 'Královna pelíšku!', 'Rychlejší než Sprintér!', 'Křečkologie: jednička!'],
+  2: ['Šikovné ručičky!', 'Křečci jsou doma!', 'Dobrá práce, lapači!', 'Chlupáči v bezpečí!'],
+  1: ['Všichni doma!', 'Uf, to byla honička!', 'Křečci se nedali lacino!'],
+};
+export const WIN_LINES = [
+  'Křečci ti děkují. Tedy… jeden zívl.', 'V pelíšku je zase plno.', 'Nikdo neutekl. Skoro nikdo. Vlastně nikdo!',
+  'Kolečko se konečně zastavilo.', 'Semínka jsou spočítaná, křečci taky.',
+];
+export const FAIL_TITLE = 'Čas vypršel!';
+export const FAIL_LINES = [
+  'Křečci vyhráli tohle kolo… ale zítra jsi na řadě ty!',
+  'Křečci si plácli tlapkami. Odveta?',
+  'Tolik chlupů, tak málo času! Zkus to znovu.',
+];
+
+// Křeček dne: funny "facts"
+export const FACTS = [
+  'Dnes uběhl v kolečku 7 kilometrů a nedojel nikam.',
+  'Schoval si semínko. Už neví kam.',
+  'Trénoval přísný pohled. Vypadal roztomile.',
+  'Dnes se mu zdálo o obří slunečnici.',
+  'Naučil se nový trik: vypadat nevinně.',
+  'Třikrát si přestěhoval pelíšek. Skončil tam, kde začal.',
+  'Zkoušel vyjednávat o druhé večeři. Úspěšně.',
+  'Celé dopoledne si česal tvářičky.',
+  'Objevil svůj odraz ve skle. Pozdravil ho.',
+  'Rozhodl se držet dietu. Vydržel čtyři vteřiny.',
+  'Dnes poprvé přeběhl mostek bez zakopnutí.',
+  'Sbírá piliny. Má jich už celou sbírku.',
+  'Nacpal si do tváří všechno. I to, co nemusel.',
+  'Zívl tak, že se lekl sám sebe.',
+];
+
+export const HINT_NEED_STARS = (n) => `Ještě ${n} ${n === 1 ? 'hvězdička' : n < 5 ? 'hvězdičky' : 'hvězdiček'}`;
+
+// Coat colours (album)
+export const COAT_FACTS = {
+  classic:  'Klasický džungarák. Tmavý proužek na zádech nosí jako závodní pruh.',
+  sapphire: 'Modrošedý kožíšek jako zimní obloha. Sám si říká „modrý blesk“.',
+  pearl:    'Skoro celý bílý. Džungarští křečci v zimě opravdu zbělají!',
+  mandarin: 'Krémový jako vanilkový pudink. Jíst se ale nedá. Prý.',
+};
+
+// Funny moments to collect in the album: `hint` is shown until it happens
+export const MOMENTS = {
+  m_serie:    { name: 'Křeččí hattrick',  hint: 'Dones domů tři křečky rychle po sobě.',  fact: 'Tři křečci v řadě! V pelíšku se tleskalo tlapkami.' },
+  m_tvare:    { name: 'Plné tvářičky',    hint: 'Nech Jedlíka, ať se pořádně nacpe.',     fact: 'Tváře větší než hlava. Jedlík tomu říká „svačinka na cestu“.' },
+  m_kychnuti: { name: 'Hepčí!',           hint: 'V kuchyni někdo rozsypal pepř…',         fact: 'Kýchl tak, že odletěl o tři dlaždičky dál.' },
+  m_jezdec:   { name: 'Jezdec na Vildovi', hint: 'Když se robot Vilda zblázní, někdo se sveze.', fact: 'Nejrychlejší taxi v kuchyni. Jízdné: jeden drobek.' },
+  m_spackolo: { name: 'Spáč v kolečku',   hint: 'Spáč usne všude. I tam, kde se běhá.',   fact: 'Usnul břichem nahoru uprostřed tréninku. Kolečko ho ukolébalo.' },
+  m_vylet:    { name: 'Výlet z kolečka',  hint: 'Sprintér to v kolečku občas přežene.',   fact: 'Roztočil kolečko tak, že z něj vyletěl. Přistání: měkké. Hlava: točí se.' },
+  m_koule:    { name: 'Prasklá bublina',  hint: 'Ťukni na křečka, který se koulí v kouli.', fact: 'Koule udělala puk a křeček koukal, kam se poděla.' },
+  m_kocka:    { name: 'Probuzená kočka',  hint: 'Co se stane, když vzbudíš kočku?',       fact: 'Kočka Micka jen mňoukla a spala dál. Křečci utíkali ještě hodinu.' },
+  m_pena:     { name: 'Pěnový vous',      hint: 'Dones domů křečka s pěnou na hlavě.',    fact: 'S pěnovým vousem vypadal jako křeččí dědeček.' },
+};
+
+export const ALBUM_HINTS = {
+  type: 'Potkáš ho v dalších úrovních.',
+  coat: 'Dones domů křečka této barvy.',
+  costume: 'Kostým koupíš v obchodě.',
+};
+
+// Křeček dne: the same one for everybody the whole day
+export function hamsterOfTheDay(date = new Date()) {
+  const d = Math.floor((date.getTime() - date.getTimezoneOffset() * 60000) / 86400000);
+  const types = Object.keys(TYPES);
+  return { day: d, name: HAMSTER_NAMES[d % HAMSTER_NAMES.length], type: types[(d * 3) % types.length], variantIndex: d % 4, fact: FACTS[d % FACTS.length] };
+}

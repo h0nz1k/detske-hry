@@ -7,6 +7,7 @@ const DEFAULTS = () => ({
   unlockedLevel: 1,    // max unlocked level
   owned: [],           // array of item ids owned
   equipped: {},        // slot -> item id  { hat, glasses, scarf, bow, costume }
+  album: [],           // discovered album cards (t_* types, c_* coats, k_* costumes, m_* moments)
 });
 
 export function loadProgress() {

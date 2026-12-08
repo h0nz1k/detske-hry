@@ -1,6 +1,7 @@
 // WebAudio synthesis — no audio files needed
 let _ctx = null;
 let _muted = false;
+try { _muted = localStorage.getItem('krecek_muted') === '1'; } catch (e) {}
 let _unlocked = false;
 
 function getCtx() {
@@ -103,9 +104,69 @@ export function playWin() {
   });
 }
 
+// One short synth voice: freq glide f0→f1 over `dur`
+function tone(ac, { f0, f1 = f0, dur = 0.15, vol = 0.15, type = 'sine', at = 0 }) {
+  const osc = ac.createOscillator();
+  const gain = ac.createGain();
+  osc.connect(gain); gain.connect(ac.destination);
+  osc.type = type;
+  const t = ac.currentTime + at;
+  osc.frequency.setValueAtTime(f0, t);
+  if (f1 !== f0) osc.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
+  gain.gain.setValueAtTime(0.0001, t);
+  gain.gain.exponentialRampToValueAtTime(vol, t + 0.012);
+  gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  osc.start(t); osc.stop(t + dur + 0.02);
+}
+
+function noise(ac, { dur = 0.15, vol = 0.12, freq = 1800, at = 0 }) {
+  const n = Math.floor(ac.sampleRate * dur);
+  const buf = ac.createBuffer(1, n, ac.sampleRate);
+  const d = buf.getChannelData(0);
+  for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
+  const src = ac.createBufferSource(); src.buffer = buf;
+  const flt = ac.createBiquadFilter(); flt.type = 'bandpass'; flt.frequency.value = freq;
+  const gain = ac.createGain(); gain.gain.value = vol;
+  src.connect(flt); flt.connect(gain); gain.connect(ac.destination);
+  src.start(ac.currentTime + at);
+}
+
+const SFX = {
+  nibble: ac => tone(ac, { f0: 900 + Math.random() * 300, f1: 500, dur: 0.04, vol: 0.05, type: 'square' }),
+  sneeze: ac => { tone(ac, { f0: 500, f1: 900, dur: 0.18, vol: 0.12 }); noise(ac, { dur: 0.22, vol: 0.22, freq: 2600, at: 0.18 }); },
+  boing:  ac => tone(ac, { f0: 180, f1: 520, dur: 0.22, vol: 0.16, type: 'triangle' }),
+  whee:   ac => { tone(ac, { f0: 500, f1: 1500, dur: 0.35, vol: 0.14 }); tone(ac, { f0: 1500, f1: 700, dur: 0.3, vol: 0.12, at: 0.35 }); },
+  land:   ac => tone(ac, { f0: 220, f1: 90, dur: 0.12, vol: 0.14, type: 'triangle' }),
+  bonk:   ac => tone(ac, { f0: 320, f1: 200, dur: 0.07, vol: 0.08, type: 'triangle' }),
+  pop:    ac => { tone(ac, { f0: 400, f1: 1400, dur: 0.07, vol: 0.2 }); noise(ac, { dur: 0.08, vol: 0.12, freq: 3000 }); },
+  tap:    ac => tone(ac, { f0: 700, f1: 500, dur: 0.05, vol: 0.08 }),
+  lid:    ac => { noise(ac, { dur: 0.08, vol: 0.2, freq: 900 }); tone(ac, { f0: 160, f1: 110, dur: 0.12, vol: 0.16, type: 'triangle' }); },
+  click:  ac => tone(ac, { f0: 1800, f1: 1400, dur: 0.03, vol: 0.07, type: 'square' }),
+  meow:   ac => { tone(ac, { f0: 620, f1: 880, dur: 0.16, vol: 0.14, type: 'triangle' }); tone(ac, { f0: 880, f1: 480, dur: 0.34, vol: 0.14, type: 'triangle', at: 0.16 }); },
+  purr:   ac => tone(ac, { f0: 70, f1: 60, dur: 0.5, vol: 0.1, type: 'sawtooth' }),
+  beep:   ac => { tone(ac, { f0: 880, dur: 0.08, vol: 0.1, type: 'square' }); tone(ac, { f0: 660, dur: 0.12, vol: 0.1, type: 'square', at: 0.1 }); },
+  toy:    ac => { tone(ac, { f0: 1100, f1: 1500, dur: 0.07, vol: 0.13 }); tone(ac, { f0: 1500, f1: 1000, dur: 0.1, vol: 0.1, at: 0.07 }); },
+  no:     ac => { tone(ac, { f0: 300, f1: 240, dur: 0.12, vol: 0.14, type: 'triangle' }); tone(ac, { f0: 240, f1: 180, dur: 0.16, vol: 0.14, type: 'triangle', at: 0.13 }); },
+  fanfare: ac => [392, 523.25, 659.25, 783.99].forEach((f, i) => tone(ac, { f0: f, dur: 0.22, vol: 0.14, type: 'triangle', at: i * 0.09 })),
+  fail:   ac => [392, 349.2, 311.1, 261.6].forEach((f, i) => tone(ac, { f0: f, dur: 0.26, vol: 0.13, type: 'triangle', at: i * 0.16 })),
+  tick:   ac => tone(ac, { f0: 1000, dur: 0.04, vol: 0.06, type: 'square' }),
+};
+
+// Named effect; k shifts the pitch (combo: each one a note higher)
+export function sfx(name, k = 0) {
+  if (name === 'combo') {
+    const f = 523.25 * Math.pow(2, Math.min(k, 8) * 2 / 12);
+    play(ac => { tone(ac, { f0: f, dur: 0.12, vol: 0.16 }); tone(ac, { f0: f * 1.5, dur: 0.2, vol: 0.14, at: 0.08 }); });
+    return;
+  }
+  const fn = SFX[name];
+  if (fn) play(fn);
+}
+
 export function isMuted() { return _muted; }
 
 export function toggleMute() {
   _muted = !_muted;
+  try { localStorage.setItem('krecek_muted', _muted ? '1' : '0'); } catch (e) {}
   return _muted;
 }
