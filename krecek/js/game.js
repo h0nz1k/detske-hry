@@ -1,6 +1,6 @@
 // Game loop — manages one level from start to completion
 import { getLevel } from './levels.js';
-import { Hamster, VARIANTS, warmJobs, frameBudget } from './hamster.js';
+import { Hamster, VARIANTS, warmJobs, frameBudget, takeUrgent } from './hamster.js';
 import { outfitFrom } from './items.js';
 import {
   drawRug, drawHomeBack, drawHomeFront, homeSlotPos,
@@ -497,16 +497,22 @@ export class Game {
     } else {
       this.lastTime = now;
     }
-    frameBudget(2);            // at most two new furry sprites per frame
+    frameBudget(0);            // no new furry sprite while drawing: stand-ins now, the real ones below
     this.render();
     frameBudget(Infinity);
     const t1 = performance.now();
     this.frameMs.push(t1 - t0); if (this.frameMs.length > 600) this.frameMs.shift();
     // spare time in this frame: pre-render a few more sprites
     // (more of them during the opening seconds, when nobody is chasing anybody yet)
-    const budget = this.time < 3.5 ? 13 : 7;
-    while (this.warmQueue.length && performance.now() - t0 < budget) {
-      const s = this.warmQueue.shift()();
+    const budget = this.time < 3.5 ? 13 : 9;
+    const q = this.warmQueue;
+    q.unshift(...takeUrgent());
+    while (q.length && performance.now() - t0 < budget) {
+      if (typeof q[0] === 'function') q[0] = q[0]();
+      const step = q[0].next();
+      if (!step.done) continue;
+      q.shift();
+      const s = step.value;
       // touch it once so its first real appearance costs nothing (the browser prepares its texture now)
       this.ctx.save(); this.ctx.setTransform(1, 0, 0, 1, 0, 0); this.ctx.globalAlpha = 0.02; this.ctx.drawImage(s.c, 0, 0, 2, 2); this.ctx.restore();
     }

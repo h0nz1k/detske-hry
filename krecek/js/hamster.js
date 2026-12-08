@@ -1,6 +1,6 @@
 // Hamster entity: personalities, AI states, drawing in the scene
 import { drawHamster, drawHamsterFront, VARIANTS } from './hamsterart.js';
-export { VARIANTS, drawHamster, drawHamsterFront, mountMascot, mountTitleScene, warmJobs, spriteCount, frameBudget } from './hamsterart.js';
+export { VARIANTS, drawHamster, drawHamsterFront, mountMascot, mountTitleScene, warmJobs, spriteCount, frameBudget, takeUrgent, pumpSprites } from './hamsterart.js';
 export { HAMSTER_NAMES } from './texts.js';
 
 const BASE_SPEED = 68; // px/s at scale 1
@@ -804,7 +804,15 @@ export class Hamster {
     }
     const act = st === 'sniff' ? this.act : null;
     const actK = act ? clamp(1 - this.stateTimer / this.actT, 0, 0.999) : 0;
-    if (st === 'home' || (st === 'sleep' && !(this.yawnT > 0)) || st === 'eat' || st === 'dizzy' || st === 'disguise' || st === 'riding' || st === 'fly' || (act && ACTS[act][1] === 'front' && !this.frozen)) {
+    const wantFront = st === 'home' || (st === 'sleep' && !(this.yawnT > 0)) || st === 'eat' || st === 'dizzy' || st === 'disguise' || st === 'riding' || st === 'fly' || !!(act && ACTS[act][1] === 'front' && !this.frozen);
+    // turning between profile and facing us: a quick squeeze, the view swaps half-way
+    if (this._front !== wantFront) {
+      this._turnAt = this._front === undefined || st === 'home' || st === 'fly' || st === 'riding' || st === 'in_wheel' || st === 'tumble' ? -9 : this.t;
+      this._front = wantFront;
+    }
+    const tk = clamp((this.t - this._turnAt) / 0.2, 0, 1);
+    const turn = 0.5 + 0.5 * Math.abs(Math.cos(Math.PI * tk));
+    if (tk < 0.5 ? !wantFront : wantFront) {
       // facing us
       let hop = 0, fo = { ...o, shadow: false, seed: false };
       const fr = st === 'fly' ? r * 0.98 : r * 0.86;
@@ -829,7 +837,7 @@ export class Hamster {
       else if (act === 'nibble') { fo.pose = 'nibble'; fo.k = actK * this.actT * 1.6; }
       else if (act === 'wash') { fo.pose = 'wash'; fo.k = actK * this.actT * 1.7; }
       ctx.translate(0, r * 0.68 - hop);
-      ctx.scale(sx, sy);
+      ctx.scale(sx * turn, sy);
       ctx.translate(0, -fr);
       drawHamsterFront(ctx, this.variant, fr, this.t, fo);
       if (st === 'dizzy') drawDizzyStars(ctx, 0, -fr * 1.15, fr, this.t);
@@ -874,7 +882,7 @@ export class Hamster {
     ctx.translate(0, hop);
     if (!this.facingRight) ctx.scale(-1, 1);
     ctx.rotate(tilt + (this.facingRight ? this.rot : -this.rot));
-    ctx.translate(0, r * 0.68); ctx.scale(sx * bx, sy * by); ctx.translate(0, -r * 0.68);
+    ctx.translate(0, r * 0.68); ctx.scale(sx * bx * turn, sy * by); ctx.translate(0, -r * 0.68);
     drawHamster(ctx, this.variant, r, { ...o, footPhase: moving ? this.footPhase : null, run: running, blink: this.blinking });
     ctx.restore();
   }

@@ -74,7 +74,8 @@ function blob(g, x, y, rx, ry, rot, col, soft = 0.5, alpha = 1) {
 
 // ───────────────────────────────────────────────────────────── fur engine
 
-const _pool = [];   // scratch canvases (a sliced render keeps its own while it is in flight)
+let _map = null;    // low-res coat map (read back)
+const _pool = [];   // scratch canvases the bodies are built on
 
 function hairSizes(R) {
   // about 3–8 device px long whatever the sprite size: short, fine, dense — fluff, not spines
@@ -91,9 +92,9 @@ function* furLayer(ctx, L, R, box, rand) {
   // low-res copy of the coat, clipped to the silhouette: colour + inside test for the hairs
   const Rm = clamp(R * 0.5, 12, 40);
   const mw = Math.ceil((x1 - x0) * Rm), mh = Math.ceil((y1 - y0) * Rm);
-  const m = _pool.pop() || document.createElement('canvas');
-  m.width = mw; m.height = mh;
-  const mc = m.getContext('2d', { willReadFrequently: true });
+  const mm = _map || (_map = document.createElement('canvas'));
+  mm.width = mw; mm.height = mh;
+  const mc = mm.getContext('2d', { willReadFrequently: true });
   mc.setTransform(Rm, 0, 0, Rm, -x0 * Rm, -y0 * Rm);
   mc.save(); trace(mc, pl); mc.clip(); L.coat(mc); mc.restore();
   const img = mc.getImageData(0, 0, mw, mh).data;
@@ -107,6 +108,7 @@ function* furLayer(ctx, L, R, box, rand) {
   // the body is built on the scratch canvas: a silhouette whose edge fades out
   // over a few pixels, then everything is painted "atop" it, so the coat ends
   // in a soft fuzzy rim instead of a hard line
+  const m = _pool.pop() || document.createElement('canvas');
   m.width = ctx.canvas.width; m.height = ctx.canvas.height;
   const g = m.getContext('2d');
   g.setTransform(R, 0, 0, R, -x0 * R, -y0 * R);
@@ -294,7 +296,7 @@ function sideSpec(v, p) {
   const walk = p.leg === undefined || p.leg === null ? null : p.leg;
   const scr = p.scratch === undefined ? null : p.scratch;
   const air = Math.max(0, s);
-  const lift = (gal !== null ? 0.08 + 0.08 * air : walk !== null ? 0.075 + Math.abs(Math.sin(walk)) * 0.03 : 0);
+  const lift = (gal !== null ? 0.08 + 0.08 * air : walk !== null ? 0.095 + Math.abs(Math.sin(walk)) * 0.03 : 0);
   const ha = -0.46 * hu + 0.20 * yawn + (scr !== null ? 0.28 : 0) - 0.07 * s;
   const hdx = 0.10 * yawn + 0.13 * s, hdy = 0.16 * yawn - 0.03 * hu - lift + (scr !== null ? 0.05 : 0) + 0.06 * air;
   const px = 0.25, py = -0.25, ca = Math.cos(ha), sa = Math.sin(ha);
@@ -370,12 +372,11 @@ function sideSpec(v, p) {
     blob(g, -0.30 * sx, 0.30 - lift, 0.10, 0.36, 0.15, [70, 46, 36], 1, 0.10);
     g.save(); H(g);
     // the head is its own round shape: a soft shadow down the neck, behind the ear and the pouch
-    g.lineCap = 'round';
-    curve(g, [[0.30, -0.36], [0.25, 0.02], [0.27 - 0.12 * c, 0.34], [0.40 - 0.10 * c, 0.60]]);
-    g.strokeStyle = 'rgba(70,46,36,0.11)'; g.lineWidth = 0.15; g.stroke();
+    // (soft blobs, no lines: a line here reads as a collar)
+    for (const [x, y, ry2] of [[0.29, -0.26, 0.20], [0.25, 0.06, 0.22], [0.28 - 0.10 * c, 0.36, 0.20]]) blob(g, x, y, 0.10, ry2, 0, [70, 46, 36], 1, 0.13);
     // the cheek pouch: a little bag under the eye, lit from above, shadowed below
-    g.beginPath(); g.ellipse(0.61 - 0.06 * c, 0.27 + 0.03 * c, 0.27 + 0.10 * c, 0.25 + 0.08 * c, 0, 0.12 * Math.PI, 0.98 * Math.PI);
-    g.strokeStyle = `rgba(70,46,36,${0.13 + 0.10 * c})`; g.lineWidth = 0.075; g.stroke();
+    blob(g, 0.58 - 0.07 * c, 0.50 + 0.07 * c, 0.27 + 0.08 * c, 0.085, 0.12, [70, 46, 36], 1, 0.20 + 0.10 * c);
+    blob(g, 0.37 - 0.12 * c, 0.34 + 0.03 * c, 0.08, 0.17, 0.1, [70, 46, 36], 1, 0.12 + 0.08 * c);
     blob(g, 0.63 - 0.06 * c, 0.20 + 0.03 * c, 0.20 + 0.08 * c, 0.15 + 0.06 * c, 0, [255, 255, 255], 1, 0.30 + 0.2 * c);
     blob(g, 0.66, -0.12, 0.17, 0.17, 0, [255, 255, 255], 1, 0.16);       // pale ring around the eye
     g.restore();
@@ -391,7 +392,7 @@ function sideSpec(v, p) {
       legs.push([-0.55 * sx, hipY, 0.20, -0.60 - 0.66 * q + o, 0.64 - 0.13 * up - o * 0.3, 0.15, u * (Math.PI + 0.25), far, true]);
     }
   } else if (walk !== null) {
-    const st = (ph) => [Math.cos(ph) * 0.25, -Math.max(0, Math.sin(ph)) * 0.13];
+    const st = (ph) => [Math.cos(ph) * 0.27, -Math.max(0, Math.sin(ph)) * 0.14];
     const A1 = st(walk), A2 = st(walk + Math.PI);
     legs.push([0.50, hipY, 0.14, 0.58 + A2[0], 0.635 + A2[1], 0.095, -A2[1] * 3.5, true, false], [-0.46, hipY, 0.17, -0.42 + A1[0], 0.635 + A1[1], 0.135, -A1[1] * 3.5, true, true],
               [0.40, hipY, 0.14, 0.42 + A1[0], 0.65 + A1[1], 0.095, -A1[1] * 3.5, false, false], [-0.58, hipY, 0.17, -0.60 + A2[0], 0.65 + A2[1], 0.135, -A2[1] * 3.5, false, true]);
@@ -422,6 +423,7 @@ function sideSpec(v, p) {
       furPatch(g, R, rand, 0.44, -0.385, 0.13, 0.085, mixc(P.fur, P.top, 0.5), Math.PI + 0.9, Math.round(clamp(R * 0.3, 8, 40)), 0.9);
       // pink nose on the blunt front, small split lip
       g.translate(-0.062, 0.0);
+      if (p.nose) g.translate(0.008, -0.014);   // a twitch of the nose
       oval(g, 1.012, 0.085, 0.05, 0.06, 0.1); g.fillStyle = rgba(NOSE); g.fill();
       oval(g, 1.022, 0.062, 0.016, 0.016); g.fillStyle = 'rgba(255,255,255,0.55)'; g.fill();
       if (mouth > 0.05) {
@@ -443,14 +445,20 @@ function sideSpec(v, p) {
       if (scr !== null) {   // hind leg folded up, the foot scratching behind the ear
         const j = Math.sin(scr * TAU) * 0.05, e = hp(0.34, -0.30);
         const kx = -0.03, ky = 0.10, ax = e[0] - 0.13 + j, ay = e[1] + 0.20 - j, col = mixc(P.fur, P.band, 0.45), ln = rgba(mixc(P.line, INK, 0.5), 0.45);
-        furLimb(g, R, rand, -0.44, 0.34, 0.25, kx, ky, 0.13, col, ln);          // thigh
-        furLimb(g, R, rand, kx, ky, 0.12, ax, ay, 0.07, mixc(col, P.belly, 0.4), ln);   // shin
-        paw(g, R, ax + 0.09, ay - 0.11, 0.15, 0.055, -0.9);
+        // thigh: part of the flank, no outline — only a soft shadow under it and behind the knee
+        blob(g, -0.20, 0.40, 0.36, 0.13, -0.50, [70, 46, 36], 1, 0.22);
+        furLimb(g, R, rand, -0.46, 0.36, 0.24, kx, ky, 0.12, col, null);
+        blob(g, -0.30, 0.16, 0.22, 0.10, -0.52, [255, 255, 255], 1, 0.16);
+        // shin and the long pink foot, toes at the ear
+        const sa2 = Math.atan2(ay - ky, ax - kx);
+        furLimb(g, R, rand, kx, ky, 0.105, ax, ay, 0.06, mixc(col, P.belly, 0.45), ln);
+        paw(g, R, ax + Math.cos(sa2 - 0.25) * 0.13, ay + Math.sin(sa2 - 0.25) * 0.13, 0.17, 0.058, sa2 - 0.25);
         if (R > 30) { g.strokeStyle = rgba(INK, 0.35); g.lineWidth = Math.max(0.015, 0.8 / R); g.lineCap = 'round';   // it itches!
           for (const q of [0, 1]) { g.beginPath(); g.arc(e[0] - 0.02, e[1] - 0.02, 0.22 + q * 0.07, -2.5 + j * 4, -1.9 + j * 4); g.stroke(); } }
       }
     },
-    meta: { view: 'side', H: { px, py, a: ha, dx: hdx, dy: hdy }, eyes: [[...hp(0.665, -0.125), 0.092, 1]], outline, lift, sx },
+    meta: { view: 'side', H: { px, py, a: ha, dx: hdx, dy: hdy }, eyes: [[...hp(0.665, -0.125), 0.092, 1]], outline, lift, sx,
+      ears: [[...hp(0.375, -0.515), 0.13, 0.18, -0.42 + ha]] },
   };
 }
 
@@ -468,13 +476,13 @@ function frontSpec(v, p) {
   const arms = p.arms || 'tuck', legs = p.legs || 'sit', armK = p.armK || 0, legK = p.legK || 0;
   const up = -0.58 * rs + (arms === 'wash' ? 0.03 * armK : 0), bup = up * 0.5;
   const hup = up + 0.06 * bow;                       // head outline
-  const hx = look * 0.09 + (p.sway || 0);            // the head (and with it the shoulders) moves…
+  const hx = look * 0.12 + (p.sway || 0);            // the head (and with it the shoulders) moves…
   const dx = hx + look * 0.12;                       // …and the face turns further on it
   const fy = hup + 0.07 * bow - 0.04 * rs;           // face: down to the paws, or nose in the air
   const half = (d) => {
-    const w = 1 - 0.09 * d * look, cc = c + (chew * d > 0 ? 0.14 : 0);
+    const w = 1 - 0.13 * d * look, cc = c + (chew * d > 0 ? 0.14 : 0);
     return [[hx, -1.0 + hup], [hx + d * 0.40 * w, -0.95 + hup], [hx + d * 0.70 * w, -0.72 + hup], [hx + d * 0.85 * w, -0.38 + hup],
-      [hx + d * (0.90 + 0.30 * cc - 0.05 * rs) * w, -0.03 + hup + 0.04 * cc], [hx * 0.6 + d * (0.89 + 0.12 * cc - 0.25 * rs), 0.30 + up * 0.62 + 0.03 * cc],
+      [hx + d * (0.90 + 0.30 * cc - 0.05 * rs) * w, -0.03 + hup + 0.04 * cc], [hx * 0.6 + d * (0.89 + 0.12 * cc - 0.15 * rs), 0.30 + up * 0.62 + 0.03 * cc],
       [hx * 0.3 + d * (0.95 - 0.10 * rs), 0.50 + up * 0.30], [d * (0.82 + 0.20 * rs), 0.90 - 0.18 * rs], [d * (0.62 + 0.20 * rs), 0.98], [d * 0.26, 1.0]];
   };
   const outline = loop([...half(1), ...half(-1).slice(1).reverse()], 7);
@@ -527,7 +535,8 @@ function frontSpec(v, p) {
     for (const d of [-1, 1]) {
       blob(g, dx + d * (0.50 + 0.16 * c), -0.02 + fy, 0.22 + 0.12 * c, 0.16 + 0.05 * c, 0, [255, 255, 255], 1, 0.16 + 0.2 * c);
       g.beginPath(); g.ellipse(d * 0.58 * hipW, 0.84 - 0.08 * rs, 0.30 + 0.05 * rs, 0.26 + 0.10 * rs, 0, d > 0 ? Math.PI * 0.95 : Math.PI * 1.45, d > 0 ? Math.PI * 1.55 : Math.PI * 2.05);
-      g.strokeStyle = `rgba(70,46,36,${0.09 + 0.05 * rs})`; g.lineWidth = 0.07; g.stroke();
+      g.strokeStyle = `rgba(70,46,36,${0.05 + 0.02 * rs})`; g.lineWidth = 0.13; g.stroke();
+      g.strokeStyle = `rgba(70,46,36,${0.05 + 0.02 * rs})`; g.lineWidth = 0.05; g.stroke();
     }
   };
 
@@ -536,6 +545,8 @@ function frontSpec(v, p) {
   return {
     box: [-1.5, -1.36 + up, 1.5, 1.2],
     under(g, R, rand) {
+      // standing tall, the stubby tail peeks out behind a hip
+      if (rs > 0.4 && legs === 'sit') { const tx = -(0.80 + 0.20 * rs); furLimb(g, R, rand, tx + 0.10, 0.90, 0.07, tx - 0.06, 0.945, 0.042, mixc(P.band, P.fur, 0.35), rgba(mixc(P.line, INK, 0.35), 0.4)); }
       for (const d of [-1, 1]) {
         earFlap(g, P, hx + d * 0.60 - look * 0.06, -0.775 + hup + 0.05 * bow, 0.155 * (1 - 0.3 * Math.max(0, d * look)), 0.195 - 0.03 * bow, d * 0.55, false);
         if (legs === 'dangle') {   // short legs, pink feet paddling
@@ -587,15 +598,16 @@ function frontSpec(v, p) {
         g.stroke();
       }
       if (p.tongue) { oval(g, nx, ny + 0.16, 0.04, 0.05); g.fillStyle = '#EE8C9C'; g.fill(); }
+      const wq = p.whisk || 0;
       for (const d of [-1, 1]) for (const [a, l, b] of [[-0.42, 0.50, 0.04], [-0.16, 0.62, 0.03], [0.10, 0.64, 0.0], [0.36, 0.52, -0.04]]) {
         if (R < 64 && (a === -0.16 || a === 0.36)) continue;
-        whisker(g, R, dx + d * 0.17, -0.085 + fy, d > 0 ? a : Math.PI - a, l * (R < 64 ? 0.85 : 1), d * b);
+        whisker(g, R, dx + d * 0.17, -0.085 + fy, d > 0 ? a + wq : Math.PI - a - wq, l * (R < 64 ? 0.85 : 1), d * b);
       }
       // hind feet: flat on the floor, toes forward; long and splayed when it stands on them
       if (legs === 'sit') for (const d of [-1, 1]) {
         const fa = 0.12 + 0.42 * rs, fl = 0.125 + 0.055 * rs, fx = d * (0.47 + 0.16 * rs);
+        if (rs > 0.3) furPatch(g, R, rand, fx - d * 0.02, 0.95, 0.12, 0.04, P.belly, Math.PI / 2 + d * 0.5, Math.round(clamp(R * 0.14, 4, 18)), 0.7);
         paw(g, R, fx + d * Math.cos(fa) * fl * 0.5, 0.98 + Math.sin(fa) * fl * 0.5 + 0.02 * rs, fl, 0.05 + 0.025 * rs, d > 0 ? fa : Math.PI - fa);
-        if (rs > 0.3) furPatch(g, R, rand, fx - d * 0.02, 0.955, 0.13, 0.05, P.belly, Math.PI / 2 + d * 0.5, Math.round(clamp(R * 0.14, 4, 18)), 0.8);
       }
       // little hands
       if (arms === 'tuck') {
@@ -622,6 +634,7 @@ function frontSpec(v, p) {
     },
     meta: {
       view: 'front', up: fy, dx, bup, nar: 1 - 0.10 * rs, outline,
+      ears: [-1, 1].map(d => [hx + d * 0.60 - look * 0.06, -0.775 + hup + 0.05 * bow, 0.155 * (1 - 0.3 * Math.max(0, d * look)), 0.195 - 0.03 * bow, d * 0.55]),
       eyes: [[-0.42 + dx, -0.36 + fy, 0.095, 1 - 0.28 * Math.max(0, -look)], [0.42 + dx, -0.36 + fy, 0.095, 1 - 0.28 * Math.max(0, look)]],
     },
   };
@@ -688,6 +701,7 @@ function curlSpec(v) {
 const S = Math.sin;
 export const SIDE_POSES = {
   idle:    { n: 1, p: () => ({}) },
+  rest:    { n: 4, loop: true, p: (k, f) => ({ whisk: [0, 0.10, 0.02, -0.07][f], nose: f % 2 }) },   // quiet, whiskers and nose twitching
   walk:    { n: 8, loop: true, p: (k) => ({ leg: k * TAU }) },
   run:     { n: 6, loop: true, p: (k) => ({ gallop: k * TAU }) },
   freeze:  { n: 1, p: () => ({ headUp: 0.35, paw: 1 }) },
@@ -700,7 +714,7 @@ export const SIDE_POSES = {
 const lookAt = (k) => (k < 0.22 || k > 0.84 ? 0 : S((k - 0.22) / 0.62 * TAU));
 export const FRONT_POSES = {
   sit:    { n: 1, p: () => ({}) },
-  stand:  { n: 14, p: (k) => ({ rise: sstep(0, 0.2, k) * (1 - sstep(0.86, 1, k)), look: lookAt(k), sway: 0.05 * S(k * 9) * sstep(0.05, 0.25, k) }) },
+  stand:  { n: 14, p: (k, f) => ({ whisk: f % 2 ? 0.07 : -0.03, rise: sstep(0, 0.2, k) * (1 - sstep(0.86, 1, k)), look: lookAt(k), sway: 0.05 * S(k * 9) * sstep(0.05, 0.25, k) }) },
   nibble: { n: 8, loop: true, p: (k, f) => ({ arms: 'seed', bow: 1, puff: 0.3, look: 0.22, chew: f % 2 ? 1 : -1, seedRot: 0.25 + (f >> 1) * 0.5, mouth: f % 2 ? 0.3 : 0 }) },
   wash:   { n: 6, loop: true, p: (k) => ({ arms: 'wash', armK: 0.5 - 0.5 * Math.cos(k * TAU) }) },
   held:   { n: 6, loop: true, p: (k) => ({ rise: 0.32, arms: 'out', armK: k, legs: 'dangle', legK: k }) },
@@ -712,17 +726,17 @@ export const FRONT_POSES = {
 // ───────────────────────────────────────────────────────────── sprite cache
 
 const cache = new Map();
-const MAX_PIXELS = 14e6;   // about 56 MB of sprites; the oldest go first
+const MAX_PIXELS = 18e6;   // about 72 MB of sprites; the oldest go first
 let pixels = 0;
 const SEEDS = {};
 const seedOf = (s) => { if (!(s in SEEDS)) { let h = 7; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; SEEDS[s] = h; } return SEEDS[s]; };
 
 // Sprite resolution in device px per unit, bucketed so a few sizes serve all
 const STEP = Math.log(1.16);
-const bucketIndex = (Rdev) => clamp(Math.round(Math.log(Math.max(8, Rdev)) / STEP), 17, 34);   // 12 … 155 px per unit
+const bucketIndex = (Rdev) => clamp(Math.round(Math.log(Math.max(8, Rdev)) / STEP), 17, 36);   // 12 … 209 px per unit
 const bucketR = (b) => Math.round(Math.exp(b * STEP));
 
-function render(spec, R, seed) {
+function* renderSteps(spec, R, seed) {
   const [x0, y0, x1, y1] = spec.box;
   const c = document.createElement('canvas');
   c.width = Math.ceil((x1 - x0) * R); c.height = Math.ceil((y1 - y0) * R);
@@ -731,48 +745,80 @@ function render(spec, R, seed) {
   g.lineJoin = 'round'; g.lineCap = 'round';
   const rand = mulberry(seed);
   if (spec.under) spec.under(g, R, rand);
-  for (const L of spec.layers) for (const _ of furLayer(g, L, R, spec.box, rand)) { /* in one go */ }
+  for (const L of spec.layers) yield* furLayer(g, L, R, spec.box, rand);
   if (spec.over) spec.over(g, R, rand);
   return { c, R, box: spec.box, meta: spec.meta };
 }
+const finish = (it) => { for (;;) { const r = it.next(); if (r.done) return r.value; } };
 
-// Inside the game loop at most a couple of new sprites are rendered per
-// frame (frameBudget(n) at the start of a frame, frameBudget(Infinity) after
-// it). When that runs out, a neighbouring frame of the same pose — or the
-// resting pose — stands in for one frame, so a crowd of hamsters starting new
+// Inside the game loop no new sprite is rendered while a frame is being drawn
+// (frameBudget(0) at the start of a frame, frameBudget(Infinity) after it):
+// a neighbouring frame of the same pose — or the resting pose — stands in, and
+// the missing sprite is put on the urgent list, which the caller renders in
+// small steps between frames (takeUrgent). So a crowd of hamsters starting new
 // tricks at the same moment never causes a hitch.
 let budget = Infinity;
 export function frameBudget(n) { budget = n; }
+const urgent = [], asked = new Set();   // asked: already handed out, still being rendered
+export function takeUrgent() { return urgent.splice(0); }
+export function dropUrgent() { urgent.length = 0; asked.clear(); }
+// For screens without a queue of their own: render what was asked for, a few ms at a time
+const pumpQ = [];
+export function pumpSprites(ms = 7) {
+  pumpQ.push(...takeUrgent());
+  const t0 = performance.now();
+  while (pumpQ.length && performance.now() - t0 < ms) if (pumpQ[0].next().done) pumpQ.shift();
+}
 
 const hit = (key, b) => cache.get(key + b) || cache.get(key + (b + 1)) || cache.get(key + (b - 1));
 
-// view 'side'|'front'; k: 0..1 along the pose; o: { cheeks, mouth, tongue }
-export function getSprite(view, v, pose, k, o, Rdev) {
+// What to draw for a request: cache key, size bucket and the steps that render it
+function plan(view, v, pose, k, o, Rdev) {
   const def = (view === 'side' ? SIDE_POSES : FRONT_POSES)[pose] || (view === 'side' ? SIDE_POSES.idle : FRONT_POSES.sit);
   const f = def.n === 1 ? 0 : def.loop ? ((Math.floor(k * def.n) % def.n) + def.n) % def.n : clamp(Math.floor(k * def.n), 0, def.n - 1);
   const ch = o.cheeks > 0.6 ? 1 : o.cheeks > 0.1 ? 0.5 : 0;
   const mo = o.mouth || 0, b = bucketIndex(Rdev);
   const tail = `|${ch}|${mo}|${o.tongue ? 1 : 0}|`, head = `${view}|${v.id}|${pose}|`;
-  const key = head + f + tail;
+  const steps = () => {
+    const p = def.p(def.n === 1 ? 0 : f / def.n, f);
+    p.cheeks = ch;
+    if (mo) p.mouth = Math.max(p.mouth || 0, mo);
+    if (o.tongue) p.tongue = true;
+    const spec = def.curl ? curlSpec(v) : view === 'side' ? sideSpec(v, p) : frontSpec(v, p);
+    return renderSteps(spec, bucketR(b), seedOf(view + (def.curl ? 'curl' : '')) + seedOf(v.id));
+  };
+  return { def, f, ch, b, head, tail, key: head + f + tail, steps };
+}
+function store(key, s) {
+  pixels += s.c.width * s.c.height;
+  if (pixels > MAX_PIXELS) for (const [k2, old] of cache) { cache.delete(k2); pixels -= old.c.width * old.c.height; if (pixels < MAX_PIXELS * 0.7) break; }
+  cache.set(key, s);
+  return s;
+}
+
+// view 'side'|'front'; k: 0..1 along the pose; o: { cheeks, mouth, tongue }
+export function getSprite(view, v, pose, k, o, Rdev) {
+  const q = plan(view, v, pose, k, o, Rdev), { def, f, ch, b, head, tail } = q;
   // a sprite one size step away is good enough (it is scaled by at most 16 %)
-  let s = hit(key, b);
+  let s = hit(q.key, b);
   if (s) return s;
   if (budget <= 0) {
     for (let i = 1; i < def.n && !s; i++) s = hit(head + ((f - i + def.n) % def.n) + tail, b);
     s = s || hit(`${view}|${v.id}|${view === 'side' ? 'idle' : 'sit'}|0|${ch}|0|0|`, b) || hit(`${view}|${v.id}|${view === 'side' ? 'idle' : 'sit'}|0|0|0|0|`, b);
-    if (s) return s;
+    if (s) { if (asked.size < 24 && !asked.has(q.key + b)) { asked.add(q.key + b); urgent.push(spriteSteps(view, v, pose, k, o, Rdev)); } return s; }
   }
   budget--;
-  const p = def.p(def.n === 1 ? 0 : f / def.n, f);
-  p.cheeks = ch;
-  if (mo) p.mouth = Math.max(p.mouth || 0, mo);
-  if (o.tongue) p.tongue = true;
-  const spec = def.curl ? curlSpec(v) : view === 'side' ? sideSpec(v, p) : frontSpec(v, p);
-  s = render(spec, bucketR(b), seedOf(view + (def.curl ? 'curl' : '')) + seedOf(v.id));
-  pixels += s.c.width * s.c.height;
-  if (pixels > MAX_PIXELS) for (const [k2, old] of cache) { cache.delete(k2); pixels -= old.c.width * old.c.height; if (pixels < MAX_PIXELS * 0.7) break; }
-  cache.set(key + b, s);
-  return s;
+  return store(q.key + b, finish(q.steps()));
+}
+
+// The same in small steps (a generator; its return value is the sprite), so a
+// pre-render can be spread over several frames
+export function* spriteSteps(view, v, pose, k, o, Rdev) {
+  const q = plan(view, v, pose, k, o, Rdev);
+  if (hit(q.key, q.b)) { asked.delete(q.key + q.b); return hit(q.key, q.b); }
+  const s = yield* q.steps();
+  asked.delete(q.key + q.b);
+  return hit(q.key, q.b) || store(q.key + q.b, s);   // somebody may have needed it sooner
 }
 
 export function blit(ctx, s, r) {
@@ -786,21 +832,24 @@ export function devScale(ctx) {
   return Math.sqrt(Math.abs(m.a * m.d - m.b * m.c));
 }
 
-// Pre-render the sprites a level will need. Returns lists of jobs (functions)
-// so the caller can run the urgent ones now and spread the rest over frames.
+// Pre-render the sprites a level will need: `now` are functions to call right
+// away, `later` are functions returning spriteSteps generators, to be advanced
+// a few steps per frame.
 // R: device px per unit for { side, front, home }.
 const WARM = [['side', 'idle'], ['side', 'walk'], ['front', 'sit', 'home'], ['front', 'held'], ['side', 'run'],
   ['front', 'sit'], ['side', 'sniff'], ['side', 'freeze'], ['front', 'stand'], ['front', 'nibble'], ['front', 'wash'], ['front', 'fist'],
   ['side', 'scratch'], ['side', 'yawn'], ['front', 'curl'], ['side', 'pant'], ['side', 'sneeze'], ['front', 'wash', 'home'], ['front', 'stand', 'home']];
 export function warmJobs(variants, R, cheeks = [0]) {
   const now = [], later = [];
+  dropUrgent();   // a new level: whatever was in flight is dropped
   WARM.forEach(([view, pose, where], i) => {
     const def = (view === 'side' ? SIDE_POSES : FRONT_POSES)[pose], Rdev = where ? R[where] : R[view];
     for (const ch of where ? [0] : cheeks) {
       if (ch && i > 5 && pose !== 'nibble') continue;
       for (let f = 0; f < def.n; f++) for (const v of variants) {
         const o = { cheeks: ch, mouth: pose === 'held' || pose === 'fist' ? 0.5 : 0 };
-        (i < 3 && !ch ? now : later).push(() => getSprite(view, v, pose, (f + 0.5) / def.n, o, Rdev));
+        if (!ch && (i === 0 || i === 2)) now.push(() => getSprite(view, v, pose, (f + 0.5) / def.n, o, Rdev));
+        else later.push(() => spriteSteps(view, v, pose, (f + 0.5) / def.n, o, Rdev));
       }
     }
   });

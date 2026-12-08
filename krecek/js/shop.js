@@ -1,6 +1,6 @@
 // Shop screen — HTML-based, with a big preview hamster drawn on a canvas
 import { SHOP_ITEMS, SLOTS, SLOT_LABELS, outfitFrom } from './items.js';
-import { drawHamster, drawHamsterFront, VARIANTS } from './hamster.js';
+import { drawHamster, drawHamsterFront, VARIANTS, frameBudget, pumpSprites } from './hamster.js';
 import { saveProgress, resetProgress } from './storage.js';
 import { icon } from './icons.js';
 
@@ -225,7 +225,9 @@ export class Shop {
     ctx.translate(0, -r * 0.68);
     const outfit = outfitFrom(this.progress.equipped);
     // shows the outfit from the side, then turns to face us (and has a look around)
+    // (big sprites: a pose not painted yet is stood in for by the resting one for a moment)
     const turn = t % 9;
+    frameBudget(0);
     if (turn < 5) {
       drawHamster(ctx, VARIANTS[0], r, { outfit, t, blink: (t % 3.6) < 0.13, pose: turn > 3.2 ? 'sniff' : 'idle', k: t * 1.6 });
     } else {
@@ -233,5 +235,7 @@ export class Shop {
       ctx.translate(0, r * 0.68 - fr);
       drawHamsterFront(ctx, VARIANTS[0], fr, t, { outfit, seed: false, shadow: false, pose: turn > 6.4 && turn < 8.4 ? 'wash' : 'sit' });
     }
+    frameBudget(Infinity);
+    pumpSprites();
   }
 }
