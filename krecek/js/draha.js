@@ -34,9 +34,11 @@ export function createCourseBuilder(root, back) {
           <button data-action="speed" aria-label="Rychlost ×1">×1</button>
           <button data-action="undo">${icon('retry', 17)}<span>Zpět</span></button>
           <button data-action="trash" aria-pressed="false">Koš</button>
+        </div>
+        <div class="draha-feedback">
+          <p class="draha-status" role="status"></p>
           <button data-action="clear">Vyčistit</button>
         </div>
-        <p class="draha-status" role="status"></p>
         <aside class="draha-tools" aria-label="Stavění">
           <div class="draha-challenge" hidden>
             <h3></h3>
@@ -59,11 +61,10 @@ export function createCourseBuilder(root, back) {
     <dialog class="draha-dialog draha-help"></dialog>
     <dialog class="draha-dialog draha-clear" aria-labelledby="draha-clear-title">
       <form method="dialog">
-        <h3 id="draha-clear-title">Vyčistit dráhu?</h3>
-        <p>Odstraníš díly, které jsi přidala.</p>
+        <h3 id="draha-clear-title">Opravdu smazat celou dráhu?</h3>
         <div class="draha-dialog-actions">
-          <button value="cancel" autofocus>Ponechat</button>
-          <button value="clear" class="draha-primary">Vyčistit</button>
+          <button value="cancel" autofocus>Ne</button>
+          <button value="clear" class="draha-primary">Ano</button>
         </div>
       </form>
     </dialog>`;
