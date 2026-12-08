@@ -72,6 +72,10 @@ export const LINES = {
   bee:        ['Bzzz!', 'Bzz bzz, jsem čmelák.'],
   chef:       ['Dnes vařím já!', 'Špetka pepře… hepčí!'],
   fairy:      ['Čáry máry!', 'Splním ti tři semínka.'],
+  actStand:   ['Kdo to tam je?', 'Vidím až do kuchyně!', 'Hlásím: vzduch čistý.', 'Co to tam šustí?'],
+  actNibble:  ['Mňam, semínko!', 'Jedno do zásoby.', 'Chroup, chroup.'],
+  actWash:    ['Musím být krásný.', 'Čistý čumáček, základ úspěchu.', 'Ještě za ušima.'],
+  actYawn:    ['Uááá…', 'To byl ale běh.'],
   idle:       ['Nuda… jdu utéct.', 'Kde jsem to nechal?', 'Tralala.', 'Tady to voní!'],
 };
 

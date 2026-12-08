@@ -9,6 +9,32 @@ const FREE = new Set(['wander', 'run', 'sniff']);
 // standing on the floor without walking
 const STILL = new Set(['sleep', 'eat', 'pant', 'sneeze', 'dizzy', 'disguise']);
 
+// What a hamster does when it stops for a moment (state 'sniff'). Each act
+// is a short animation: [seconds, view]. 'sniff' and 'freeze' last as long
+// as the stop itself.
+const ACTS = {
+  sniff:   [0, 'side'],     // head up, nose twitching, whiskers quivering
+  freeze:  [0, 'side'],     // stop-and-freeze, one paw in the air
+  stand:   [2.3, 'front'],  // periscope: up on the hind legs, look left and right
+  nibble:  [1.9, 'front'],  // a seed from the cheek pouch, held in both paws
+  wash:    [1.9, 'front'],  // washing the face with both paws
+  scratch: [1.3, 'side'],   // hind foot behind the ear
+  yawn:    [1.3, 'side'],   // big yawn and a stretch
+};
+// Personalities: how often each act comes up  [sniff, freeze, stand, nibble, wash, scratch, yawn]
+const ACT_NAMES = ['sniff', 'freeze', 'stand', 'nibble', 'wash', 'scratch', 'yawn'];
+const ACT_BIAS = {
+  obyc:     [3, 1, 2, 2, 2, 1, 1],
+  spac:     [2, 0, 1, 1, 2, 1, 5],
+  jedlik:   [2, 0, 1, 7, 1, 1, 1],
+  sprinter: [3, 4, 1, 1, 1, 1, 0],
+  zvedavec: [5, 1, 7, 1, 1, 0, 0],
+  utekar:   [3, 3, 3, 1, 1, 1, 0],
+  prevlek:  [3, 2, 2, 1, 2, 1, 1],
+  kral:     [2, 0, 3, 2, 3, 1, 1],
+};
+const ACT_SAY = { stand: 'actStand', nibble: 'actNibble', wash: 'actWash', yawn: 'actYawn' };
+
 export class Hamster {
   // g: the Game (area, structures, fx, say(), sfx(), pointer, foods, cat, vacuum…)
   constructor(g, id, x, y, { type = 'obyc', variant, name, radius = 26, speedMult = 1 }) {
@@ -49,6 +75,7 @@ export class Hamster {
     this.food = null;
     this.ball = null;       // { vx, vy, ang, hits }
     this.frozen = false;
+    this.act = 'sniff'; this.actT = 1; this.yawnT = 0;   // what it is doing while stopped, and for how long
     this._pick(false);
   }
 
@@ -118,6 +145,24 @@ export class Hamster {
   }
 
   _go(state, timer) { this.state = state; this.stateTimer = timer; }
+
+  // Stop for a moment and do something hamstery; the personality picks what.
+  // Still a free hamster: anything (a hand, the vacuum, a flight) interrupts it.
+  _idle(timer, act = null) {
+    if (!act) {
+      const w = ACT_BIAS[this.type] || ACT_BIAS.obyc;
+      let k = Math.random() * w.reduce((a, b) => a + b, 0), i = 0;
+      while (i < w.length - 1 && (k -= w[i]) > 0) i++;
+      act = ACT_NAMES[i];
+      if (act === this.act && Math.random() < 0.6) act = 'sniff';         // not the same trick twice in a row
+      if (this.g.level.slippery && act !== 'freeze') act = 'sniff';       // no standing up on a wet floor
+    }
+    this.act = act;
+    this.actT = Math.max(timer, ACTS[act][0]);
+    this._go('sniff', this.actT);
+    if (ACT_SAY[act] && Math.random() < 0.22) this.g.say(this, ACT_SAY[act]);
+    if (act === 'stand' || act === 'yawn') this.sqv = 2.5;
+  }
 
   _wander(t = 1 + Math.random() * 2) {
     this.state = 'wander'; this.stateTimer = t; this.rot = 0;
@@ -261,6 +306,9 @@ export class Hamster {
       this._updateMove(dt, k * (1 - 0.45 * this.cheeks) * (this.flyT > 0 ? 2.2 : 1));
     } else if (this.state === 'sniff') {
       this._steer(dt, 0, 0);
+      if (this.act === 'nibble' && this.fxCd <= 0 && this.stateTimer < this.actT - 0.4) {   // bits of shell fall
+        this.fxCd = 0.3; g.fx.dust(this.x, this.y + this.radius * 0.1, 1, u * 0.6, 'rgba(96,78,62,0.7)');
+      }
       if (this.stateTimer <= 0) {
         if (Math.random() < 0.25) { this._go('run', 2 + Math.random() * 1.5); this._pick(true); }
         else this._wander(1.5 + Math.random() * 2);
@@ -296,9 +344,9 @@ export class Hamster {
       this._steer(dt, 0, 0);
       if (this.state === 'run') {
         if (this.type === 'sprinter' && this.burst) this._endBurst();
-        else this._go('sniff', 0.5 + Math.random());
+        else this._idle(0.5 + Math.random(), Math.random() < 0.6 ? 'freeze' : null);
       } else if (this.stateTimer <= 0) {
-        if (Math.random() < 0.4) this._go('sniff', 0.5 + Math.random() * 1.5);
+        if (Math.random() < 0.4) this._idle(0.5 + Math.random() * 1.5);
         else { this._pick(false); this.stateTimer = 1.5 + Math.random() * 2; }
       }
       return;
@@ -329,10 +377,11 @@ export class Hamster {
   _updateStill(dt) {
     const g = this.g, u = g.u, r = this.radius;
     if (this.state === 'sleep') {
+      if (this.yawnT > 0) { this.yawnT -= dt; if (this.yawnT <= 0) this.sqv = -3; return; }   // a big yawn first
       if (this.fxCd <= 0) { this.fxCd = 0.8; g.fx.zzz(this.x + r * 0.7, this.y - r * 0.9, u); }
       if (this.stateTimer <= 0) { this.sleepCd = 6 + Math.random() * 5; this.sqv = 5; this._wander(); }
     } else if (this.state === 'eat') {
-      if (this.fxCd <= 0) { this.fxCd = 0.5; g.sfx('nibble'); }
+      if (this.fxCd <= 0) { this.fxCd = 0.5; g.sfx('nibble'); g.fx.dust(this.x, this.y + r * 0.1, 1, u * 0.6, 'rgba(96,78,62,0.7)'); }
       if (this.stateTimer <= 0) {
         const f = this.food; this.food = null;
         if (f && f.amount > 0) f.amount--;
@@ -444,7 +493,7 @@ export class Hamster {
 
     if (this.type === 'spac') {
       this.sleepCd -= dt;
-      if (this.sleepCd <= 0 && this.state !== 'run') { this._go('sleep', 5 + Math.random() * 2.5); g.say(this, 'sleep'); return; }
+      if (this.sleepCd <= 0 && this.state !== 'run') { this._go('sleep', 5 + Math.random() * 2.5); this.yawnT = 1.1; g.say(this, 'sleep'); return; }
     }
     if (this.type === 'sprinter') {
       this.sprintCd -= dt;
@@ -713,6 +762,7 @@ export class Hamster {
   // Position of the head (for speech bubbles)
   get topY() {
     const front = this.state === 'grabbed' || STILL.has(this.state) && this.state !== 'pant' && this.state !== 'sneeze';
+    if (this.state === 'sniff' && ACTS[this.act][1] === 'front') return this.y - this.lift - this.radius * (this.act === 'stand' ? 1.65 : 1.25);
     return this.y - this.lift - this.radius * (front ? 1.25 : 0.95);
   }
 
@@ -752,7 +802,9 @@ export class Hamster {
       ctx.restore();
       return;
     }
-    if (st === 'home' || st === 'sleep' || st === 'eat' || st === 'dizzy' || st === 'disguise' || st === 'riding' || st === 'fly') {
+    const act = st === 'sniff' ? this.act : null;
+    const actK = act ? clamp(1 - this.stateTimer / this.actT, 0, 0.999) : 0;
+    if (st === 'home' || (st === 'sleep' && !(this.yawnT > 0)) || st === 'eat' || st === 'dizzy' || st === 'disguise' || st === 'riding' || st === 'fly' || (act && ACTS[act][1] === 'front' && !this.frozen)) {
       // facing us
       let hop = 0, fo = { ...o, shadow: false, seed: false };
       const fr = r * 0.86;
@@ -760,13 +812,22 @@ export class Hamster {
         if (this.cheer > 0) {   // popcorn jumps of joy
           hop = Math.abs(Math.sin(this.cheer * 9)) * r * 0.75 * Math.min(1, this.cheer);
           fo.eyes = 'happy'; fo.mouth = 'grin';
-        } else hop = Math.max(0, Math.sin(this.bouncePhase * 0.7 + this.id)) ** 6 * r * 0.12;
-      } else if (st === 'sleep') { fo.pose = 'sleep'; }
-      else if (st === 'eat') { fo.seed = true; }
+        } else {
+          // life at home: now and then a wash or a look around
+          const c = (this.bouncePhase * 0.045 + this.id * 0.37) % 1;
+          if (c < 0.12) { fo.pose = 'wash'; fo.k = c / 0.12 * 3; }
+          else if (c > 0.5 && c < 0.64) { fo.pose = 'stand'; fo.k = (c - 0.5) / 0.14; }
+          else hop = Math.max(0, Math.sin(this.bouncePhase * 0.7 + this.id)) ** 6 * r * 0.12;
+        }
+      } else if (st === 'sleep') { fo.pose = 'sleep'; }   // curled up into a ball
+      else if (st === 'eat') { fo.pose = 'nibble'; fo.k = this.t * 1.6; fo.cheeks = Math.min(1, this.cheeks + 0.25 * clamp(1 - this.stateTimer / 1.5, 0, 1)); }
       else if (st === 'dizzy') { fo.eyes = 'dizzy'; ctx.rotate(Math.sin(this.t * 5) * 0.12); }
       else if (st === 'riding') { fo.eyes = 'happy'; fo.mouth = 'grin'; hop = Math.abs(Math.sin(this.t * 9)) * r * 0.08; }
       else if (st === 'fly') { fo.pose = 'held'; fo.phase = this.footPhase; ctx.rotate(this.rot); }
       else if (st === 'disguise') { hop = Math.max(0, Math.sin(this.t * 1.6 + this.id)) ** 20 * r * 0.10; }   // a tiny tell-tale wiggle
+      else if (act === 'stand') { fo.pose = 'stand'; fo.k = actK; }
+      else if (act === 'nibble') { fo.pose = 'nibble'; fo.k = actK * this.actT * 1.6; }
+      else if (act === 'wash') { fo.pose = 'wash'; fo.k = actK * this.actT * 1.7; }
       ctx.translate(0, r * 0.68 - hop);
       ctx.scale(sx, sy);
       ctx.translate(0, -fr);
@@ -785,30 +846,36 @@ export class Hamster {
       ctx.restore();
       return;
     }
+    const running = st === 'run' || st === 'in_wheel' || st === 'tumble';
     if (moving) {
       // Bouncy little hops while running
       const moon = g.costume === 'astronaut' ? 2.2 : 1;
       const b = Math.abs(Math.sin(this.bouncePhase * 0.5 / (moon > 1 ? 1.6 : 1)));
-      const amp = (st === 'wander' ? 0.09 : 0.16) * moon;
+      const amp = (st === 'wander' ? 0.05 : 0.10) * moon;
       hop = -b * r * amp;
-      tilt = (0.5 - b) * (st === 'wander' ? 0.06 : 0.12);
-      by = 1 + (b - 0.5) * 0.06; bx = 1 - (b - 0.5) * 0.06;
+      tilt = (0.5 - b) * (st === 'wander' ? 0.04 : 0.08);
+      by = 1 + (b - 0.5) * 0.04; bx = 1 - (b - 0.5) * 0.04;
       if (st === 'in_wheel' && this.wheelMode === 'turbo') tilt += 0.18;
     } else {
       by = 1 + Math.sin(this.bouncePhase * 0.6) * 0.02;   // breathing
     }
-    if (st === 'pant') { by = 1 + Math.sin(this.t * 16) * 0.035; o.mouth = 'tongue'; o.eyes = 'happy'; }
-    if (st === 'sneeze') {
+    if (st === 'sleep') { o.pose = 'yawn'; o.k = clamp(1 - this.yawnT / 1.1, 0, 0.999); o.eyes = 'closed'; }
+    else if (st === 'pant') { by = 1 + Math.sin(this.t * 16) * 0.035; o.pose = 'pant'; o.k = this.t * 5; o.eyes = 'happy'; }
+    else if (st === 'sneeze') {
       const k = clamp((1.6 - this.stateTimer) / 0.5, 0, 1);   // winding up…
-      tilt = -0.35 * k; o.eyes = 'squint'; o.mouth = 'o';
+      tilt = -0.2 * k; o.eyes = 'squint'; o.pose = 'sneeze'; o.k = k * 0.99;
     }
-    if (this.frozen) { o.eyes = 'wide'; }
+    else if (this.frozen) { o.eyes = 'wide'; o.pose = 'freeze'; }
+    else if (act === 'sniff') { o.pose = 'sniff'; o.k = this.t * 1.7; }
+    else if (act === 'freeze') { o.pose = 'freeze'; }
+    else if (act === 'scratch') { o.pose = 'scratch'; o.k = this.t * 3.2; o.eyes = 'closed'; }
+    else if (act === 'yawn') { o.pose = 'yawn'; o.k = actK; if (actK > 0.2 && actK < 0.8) o.eyes = 'closed'; }
     if (this.flyT > 0) { tilt -= 0.25; o.eyes = 'happy'; }
     ctx.translate(0, hop);
     if (!this.facingRight) ctx.scale(-1, 1);
     ctx.rotate(tilt + (this.facingRight ? this.rot : -this.rot));
     ctx.translate(0, r * 0.68); ctx.scale(sx * bx, sy * by); ctx.translate(0, -r * 0.68);
-    drawHamster(ctx, this.variant, r, { ...o, footPhase: moving ? this.footPhase : null, blink: this.blinking });
+    drawHamster(ctx, this.variant, r, { ...o, footPhase: moving ? this.footPhase : null, run: running, blink: this.blinking });
     ctx.restore();
   }
 
