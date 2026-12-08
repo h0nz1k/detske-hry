@@ -1176,6 +1176,15 @@ export class Game {
     this.fx.drawTexts(ctx, FONT, W);
     ctx.translate(-sh.x, -sh.y);
 
+    // The last ten seconds: the edges of the room throb red with every tick
+    if (this.timeLimit && !this.won && !this.failed && this.timeLeft <= 10) {
+      const left = this.timeLeft, beat = 1 - (left - Math.floor(left));   // 0 → 1 within each second
+      const a = (0.16 + 0.22 * Math.max(0, 1 - beat * 2.2)) * Math.min(1, (10.4 - left) * 2);
+      const vg = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.42, W / 2, H / 2, Math.hypot(W, H) * 0.56);
+      vg.addColorStop(0, 'rgba(224,48,78,0)'); vg.addColorStop(1, `rgba(224,48,78,${a.toFixed(3)})`);
+      ctx.fillStyle = vg; ctx.fillRect(0, HUD_H, W, H - HUD_H);
+    }
+
     drawCombo(ctx, this.combo, this.comboT / COMBO_TIME, W - 10 * u, this.home.y + this.home.h + 54 * u, u, t - (this.comboPop || -9));
     this.bannerBox = this.banner ? drawBanner(ctx, this.banner, u, this.bannerT / 2.6, this._bannerRegion()) : null;
 

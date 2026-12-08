@@ -11,7 +11,7 @@ import { flushSprites } from './fur.js';
 import { SHOP_ITEMS, outfitFrom } from './items.js';
 import {
   TYPES, MOMENTS, COAT_FACTS, ALBUM_HINTS, FACTS, WIN_TITLES, WIN_LINES, FAIL_TITLE, FAIL_LINES,
-  HINT_NEED_STARS, hamsterOfTheDay, pick,
+  HINT_NEED_STARS, LEVELS_HELLO, LEVELS_HELLO_FIRST, LEVELS_NEXT, LEVELS_WAIT, LEVELS_GO, hamsterOfTheDay, pick,
 } from './texts.js';
 
 // ── DOM refs ──────────────────────────────────────────────────────────────────
@@ -31,7 +31,7 @@ const hudTimerWrap  = $('hud-timer-wrap');
 const hudTimer      = $('hud-timer');
 const hudTimerStars = [...$('hud-timer-stars').children];
 const hudTimerNext  = $('hud-timer-next');
-hudTimerStars.forEach((el, i) => { el.innerHTML = drainStar(16, 'hud-star-clip-' + i); });
+hudTimerStars.forEach((el, i) => { el.innerHTML = drainStar(22, 'hud-star-clip-' + i); });
 const hudStarClips  = hudTimerStars.map(el => el.querySelector('rect'));
 const hudCoins      = $('hud-coins');
 const btnPause      = $('btn-pause');
@@ -58,6 +58,7 @@ mountTitleScene($('title-mascot'),
   () => { unlockAudio(); playSqueek(); $('daily-fact').textContent = pick(FACTS); });
 mountMascot($('complete-mascot'), VARIANTS[0], () => mood);
 mountMascot($('fail-mascot'), VARIANTS[1], () => mood);
+mountMascot($('levels-mascot'), VARIANTS[1], () => ({ eyes: 'happy', mouth: 'grin', seed: false, shadow: false, outfit: outfitFrom(progress.equipped) }));
 $('daily-name').textContent = `${daily.name} (${TYPES[daily.type].name})`;
 $('daily-fact').textContent = daily.fact;
 setMuteIcon(isMuted());
@@ -143,6 +144,8 @@ function buildLevelSelect() {
   grid.innerHTML = '';
   const total = totalStars(progress);
   $('levels-stars').textContent = total;
+  const nextN = nextLevelToPlay();
+  $('levels-bubble').innerHTML = (total ? pick(LEVELS_HELLO) : LEVELS_HELLO_FIRST) + ` <b>${LEVELS_NEXT(nextN)}</b>`;
   ROOMS.forEach((room, ri) => {
     const first = ri * LEVELS_PER_ROOM + 1;
     const open = total >= room.stars;
@@ -153,7 +156,11 @@ function buildLevelSelect() {
     const badge = open
       ? `<span class="room-badge">${icon('star', 18)}${got}/${LEVELS_PER_ROOM * 3}</span>`
       : `<span class="room-badge room-need">${icon('lock', 18)}${HINT_NEED_STARS(room.stars - total)}</span>`;
-    sec.innerHTML = `<div class="room-head"><canvas class="room-thumb" aria-hidden="true"></canvas><h3>${room.name}</h3>${badge}</div><div class="room-levels"></div>`;
+    // a locked room is a promise, not a dead end: a padlock, what waits inside and how far it is
+    const gate = open ? '' : `<div class="room-gate"><span class="room-gate-lock">${icon('lock', 30)}</span>` +
+      `<span class="room-gate-text"><b>${LEVELS_WAIT}</b><span class="room-gate-bar"><i style="width:${Math.round(Math.min(1, total / room.stars) * 100)}%"></i></span>` +
+      `<small>${icon('star', 15)}${total}/${room.stars}</small></span></div>`;
+    sec.innerHTML = `<div class="room-head"><canvas class="room-thumb" aria-hidden="true"></canvas>${gate}<h3>${room.name}</h3>${badge}</div><div class="room-levels"></div>`;
     const row = sec.querySelector('.room-levels');
     for (let n = first; n < first + LEVELS_PER_ROOM; n++) {
       const btn = document.createElement('button');
@@ -167,6 +174,7 @@ function buildLevelSelect() {
         btn.setAttribute('aria-label', `Úroveň ${n}, zamčeno`);
       } else {
         btn.innerHTML = `<span class="lvl-num">${n}</span><span class="lvl-stars">${starsHtml(stars, 14)}</span>`;
+        if (n === nextN) { btn.classList.add('next'); btn.insertAdjacentHTML('beforeend', `<span class="lvl-go">${LEVELS_GO}</span>`); }
         btn.setAttribute('aria-label', `Úroveň ${n}${lv.title ? ', ' + lv.title : ''}, hvězdičky: ${stars}`);
         btn.addEventListener('click', () => { unlockAudio(); startLevel(n); });
       }
@@ -285,6 +293,8 @@ function updateHud() {
     hudTimer.textContent = remaining;
     // calm colours until the last 10 seconds
     hudTimerWrap.classList.toggle('low', remaining <= 10);
+    // …but it warms up before that, so a hard level feels like a race
+    hudTimerWrap.classList.toggle('warn', remaining > 10 && remaining <= Math.max(20, st.timeLimit * 0.3));
     hudTimerWrap.title = `Zbývající čas · 3 hvězdy do ${mmss(st.s3)}, 2 hvězdy do ${mmss(st.s2)}`;
   } else {
     // no limit: a calm stopwatch counting up (the stars still depend on the time)
@@ -298,8 +308,11 @@ function updateHud() {
   hudTimerStars.forEach((el, i) => {
     el.classList.toggle('gone', i >= st.starsNow);
     hudStarClips[i].setAttribute('y', i === st.starsNow - 1 && i > 0 ? (2.5 + drain * 19.5).toFixed(1) : 0);
+    el.classList.toggle('hurry', i === st.starsNow - 1 && i > 0 && to - st.levelTime <= 5 && !st.won);   // about to be lost: it wobbles
   });
-  hudTimerNext.textContent = st.starsNow > 1 ? `do ${st.timeLimit ? st.timeLimit - to : mmss(to)}` : '';
+  // in plain words: how long this many stars can still be won
+  const secs = Math.max(1, Math.ceil(to - st.levelTime));
+  hudTimerNext.textContent = st.starsNow > 1 && !st.won ? `${st.starsNow} hvězdy: ještě ${secs} s` : '';
   _state.game = st;
 }
 

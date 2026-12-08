@@ -122,6 +122,12 @@ export const FACTS = [
   'Zívl tak, že se lekl sám sebe.',
 ];
 
+// Level select: the mascot greets and points at the next level
+export const LEVELS_HELLO_FIRST = 'Ahoj! Půjdeme chytat křečky?';
+export const LEVELS_HELLO = ['Kam dnes poběžíme?', 'Křečci už se těší!', 'Tak co, chytíme je všechny?', 'Honem, semínka čekají!'];
+export const LEVELS_NEXT = (n) => `Zkus úroveň ${n}!`;
+export const LEVELS_WAIT = '6 dalších úrovní';
+export const LEVELS_GO = 'Hraj!';
 export const HINT_NEED_STARS = (n) => `Ještě ${n} ${n === 1 ? 'hvězdička' : n < 5 ? 'hvězdičky' : 'hvězdiček'}`;
 
 // Coat colours (album)
