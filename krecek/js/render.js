@@ -1,6 +1,6 @@
 // Canvas drawing helpers — room, home, structures, coins, bonuses, hints
 import { drawIcon } from './icons.js';
-import { drawHamsterFront } from './hamster.js';
+import { drawHamsterFront, VARIANTS } from './hamsterart.js';
 
 export const FONT = '"Nunito","Baloo 2","Comic Neue","Varela Round",ui-rounded,"Arial Rounded MT Bold",system-ui,sans-serif';
 
@@ -8,109 +8,6 @@ const WOOD = '#E2B77E', WOOD_D = '#B5895A', WOOD_L = '#F1D2A2';
 
 // Cheap deterministic noise for scattered details
 const rnd = (i) => { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
-
-// ───── Room background: wall strip on top, wooden floor below ─────
-export function drawBackground(ctx, w, h, hudH, floorY, u) {
-  const wallH = floorY - hudH;
-
-  // Wall
-  const wallGrad = ctx.createLinearGradient(0, hudH, 0, floorY);
-  wallGrad.addColorStop(0, '#FFEFE6');
-  wallGrad.addColorStop(1, '#FFE3DC');
-  ctx.fillStyle = wallGrad;
-  ctx.fillRect(0, 0, w, floorY);
-  // Wallpaper dots
-  ctx.fillStyle = 'rgba(244,160,180,0.22)';
-  const step = 34 * u;
-  let row = 0;
-  for (let y = hudH + step * 0.6; y < floorY - 14 * u; y += step * 0.8, row++) {
-    for (let x = (row % 2 ? step / 2 : 0) + step * 0.3; x < w; x += step) {
-      ctx.beginPath(); ctx.arc(x, y, 2.6 * u, 0, Math.PI * 2); ctx.fill();
-    }
-  }
-
-  // Window with curtains
-  const winW = Math.min(120 * u, w * 0.27), winH = Math.min(wallH * 0.66, winW * 1.05);
-  const winX = Math.max(22 * u, w * 0.07), winY = hudH + (wallH - winH) * 0.36;
-  const sky = ctx.createLinearGradient(0, winY, 0, winY + winH);
-  sky.addColorStop(0, '#BFE6FB'); sky.addColorStop(1, '#E6F6FF');
-  roundRect(ctx, winX, winY, winW, winH, 8 * u); ctx.fillStyle = sky; ctx.fill();
-  ctx.save(); roundRect(ctx, winX, winY, winW, winH, 8 * u); ctx.clip();
-  ctx.fillStyle = 'rgba(255,255,255,0.9)';
-  for (const [cx, cy, cr] of [[0.30, 0.34, 0.13], [0.44, 0.30, 0.16], [0.58, 0.36, 0.12], [0.76, 0.66, 0.10], [0.86, 0.64, 0.08]]) {
-    ctx.beginPath(); ctx.arc(winX + winW * cx, winY + winH * cy, winW * cr, 0, Math.PI * 2); ctx.fill();
-  }
-  ctx.restore();
-  ctx.strokeStyle = '#FFFDF8'; ctx.lineWidth = 6 * u;
-  roundRect(ctx, winX, winY, winW, winH, 8 * u); ctx.stroke();
-  ctx.lineWidth = 4 * u;
-  ctx.beginPath();
-  ctx.moveTo(winX + winW / 2, winY); ctx.lineTo(winX + winW / 2, winY + winH);
-  ctx.moveTo(winX, winY + winH / 2); ctx.lineTo(winX + winW, winY + winH / 2);
-  ctx.stroke();
-  ctx.strokeStyle = '#E8CFC0'; ctx.lineWidth = 1.5;
-  roundRect(ctx, winX - 3 * u, winY - 3 * u, winW + 6 * u, winH + 6 * u, 10 * u); ctx.stroke();
-  // sill
-  roundRect(ctx, winX - 9 * u, winY + winH + 2 * u, winW + 18 * u, 8 * u, 4 * u);
-  ctx.fillStyle = '#FFFDF8'; ctx.fill(); ctx.stroke();
-  // curtains
-  for (const d of [0, 1]) {
-    const cx = d ? winX + winW + 5 * u : winX - 5 * u, s = d ? -1 : 1;
-    ctx.beginPath();
-    ctx.moveTo(cx, winY - 8 * u);
-    ctx.lineTo(cx + s * winW * 0.34, winY - 8 * u);
-    ctx.quadraticCurveTo(cx + s * winW * 0.30, winY + winH * 0.5, cx + s * winW * 0.06, winY + winH * 0.80);
-    ctx.lineTo(cx, winY + winH * 0.84);
-    ctx.closePath();
-    ctx.fillStyle = '#F9B4C8'; ctx.fill();
-    ctx.strokeStyle = '#E88FAB'; ctx.lineWidth = 1.5; ctx.stroke();
-  }
-  ctx.strokeStyle = '#C9A27A'; ctx.lineWidth = 4 * u; ctx.lineCap = 'round';
-  ctx.beginPath(); ctx.moveTo(winX - 12 * u, winY - 9 * u); ctx.lineTo(winX + winW + 12 * u, winY - 9 * u); ctx.stroke();
-
-  // Framed picture on wide screens
-  if (w > 700) {
-    const pw = 64 * u, ph = 54 * u, px = w * 0.36, py = hudH + wallH * 0.24;
-    roundRect(ctx, px, py, pw, ph, 5 * u); ctx.fillStyle = '#FFF8EC'; ctx.fill();
-    ctx.strokeStyle = '#D9A6B8'; ctx.lineWidth = 5 * u; ctx.stroke();
-    drawIcon(ctx, 'heart', px + pw / 2, py + ph / 2, 30 * u);
-    const sx = w * 0.52, sy = hudH + wallH * 0.52;
-    roundRect(ctx, sx, sy, 110 * u, 8 * u, 4 * u); ctx.fillStyle = WOOD; ctx.fill();
-    ctx.strokeStyle = WOOD_D; ctx.lineWidth = 1.5; ctx.stroke();
-    drawIcon(ctx, 'bait', sx + 30 * u, sy - 15 * u, 32 * u);
-    drawIcon(ctx, 'star', sx + 78 * u, sy - 14 * u, 28 * u);
-  }
-
-  // Floor
-  const floorGrad = ctx.createLinearGradient(0, floorY, 0, h);
-  floorGrad.addColorStop(0, '#F0D3A8');
-  floorGrad.addColorStop(1, '#E5BD8C');
-  ctx.fillStyle = floorGrad;
-  ctx.fillRect(0, floorY, w, h - floorY);
-
-  // Planks: rows get taller towards the viewer
-  ctx.strokeStyle = 'rgba(160,110,60,0.22)'; ctx.lineWidth = 1.5; ctx.lineCap = 'butt';
-  let y = floorY, ph = 24 * u, i = 0;
-  while (y < h) {
-    const y2 = y + ph;
-    ctx.beginPath(); ctx.moveTo(0, y2); ctx.lineTo(w, y2); ctx.stroke();
-    const pw = ph * 4.2;
-    for (let x = -rnd(i) * pw; x < w; x += pw) {
-      if (x > 0) { ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y2); ctx.stroke(); }
-    }
-    y = y2; ph *= 1.12; i++;
-  }
-  const sh = ctx.createLinearGradient(0, floorY, 0, floorY + 26 * u);
-  sh.addColorStop(0, 'rgba(140,90,50,0.20)'); sh.addColorStop(1, 'rgba(140,90,50,0)');
-  ctx.fillStyle = sh; ctx.fillRect(0, floorY, w, 26 * u);
-
-  // Baseboard
-  ctx.fillStyle = '#FFFDF8';
-  ctx.fillRect(0, floorY - 11 * u, w, 11 * u);
-  ctx.fillStyle = '#E8CFC0';
-  ctx.fillRect(0, floorY - 11 * u, w, 1.5);
-  ctx.fillRect(0, floorY - 1.5, w, 1.5);
-}
 
 // A small rug lying under a piece of furniture (stripes + fringe, clearly flat)
 export function drawRug(ctx, cx, cy, w, h, u) {
@@ -408,24 +305,87 @@ export function drawTube(ctx, s, u, inside, outfit) {
   ctx.restore();
 }
 
-// Little house standing on the floor. occupants: hamsters hiding inside.
-export function drawHouse(ctx, s, u, occupants, t) {
+// Hiding place standing on the floor; one skin per room. occupants: hamsters
+// hiding inside. s.wob > 0 → it just got tapped (wobbles).
+export function drawHouse(ctx, s, u, occupants, t, outfit) {
   const { px, py, w, h } = s;
+  const skin = s.skin || 'house';
   ctx.lineJoin = 'round'; ctx.lineCap = 'round';
   floorShadow(ctx, px, py + 2 * u, w * 0.58, 9 * u);
+  const peeking = occupants.filter(o => o.peekTimer > 0)[0];
+  const rise = peeking ? Math.min(1, (2.2 - peeking.peekTimer) * 5, peeking.peekTimer * 5) : 0;
+  const wob = s.wob > 0 ? Math.sin(s.wob * 30) * 0.05 * Math.min(1, s.wob * 4) : 0;
+  const blink = occupants.length && (t + occupants[0].id) % 2.6 < 0.15;
+  ctx.save();
+  ctx.translate(px, py); ctx.rotate(wob); ctx.translate(-px, -py);
 
-  const wallTop = py - h * 0.56, wl = px - w * 0.44, ww = w * 0.88;
-  // Walls
-  roundRect(ctx, wl, wallTop - 6 * u, ww, py - wallTop + 6 * u, 6 * u);
-  ctx.fillStyle = '#FFF1DC'; ctx.fill();
-  ctx.strokeStyle = '#C9A27A'; ctx.lineWidth = 2 * u; ctx.stroke();
-  ctx.strokeStyle = 'rgba(201,162,122,0.35)'; ctx.lineWidth = 1.2 * u;
-  for (let i = 1; i < 4; i++) {
-    const ly = wallTop + (py - wallTop) * i / 4;
-    ctx.beginPath(); ctx.moveTo(wl + 4 * u, ly); ctx.lineTo(wl + ww - 4 * u, ly); ctx.stroke();
+  if (skin === 'foam' || skin === 'gift') {
+    // the hamster pops out of the top
+    const topY = skin === 'foam' ? py - h * 0.62 : py - h * 0.60;
+    const fr = w * 0.24;
+    const hamster = () => {
+      if (!peeking) return;
+      ctx.save();
+      ctx.beginPath(); ctx.rect(px - w, py - h * 3, w * 2, h * 3 - (py - topY) + 3 * u); ctx.clip();
+      ctx.translate(px, topY + fr * 0.55 - rise * fr * 1.25);
+      peeking.drawPeek(ctx, outfit, fr, t);
+      ctx.restore();
+    };
+    if (skin === 'gift') {
+      const bw = w * 0.80, bh = h * 0.60, lift = rise * h * 0.50 + (occupants.length && !peeking ? Math.abs(Math.sin(t * 7 + px)) * 2.5 * u : 0);
+      hamster();
+      roundRect(ctx, px - bw / 2, py - bh, bw, bh, 5 * u);
+      ctx.fillStyle = '#EF6B7B'; ctx.fill(); ctx.strokeStyle = '#B8394B'; ctx.lineWidth = 2 * u; ctx.stroke();
+      ctx.fillStyle = '#FFE08A'; ctx.fillRect(px - bw * 0.09, py - bh, bw * 0.18, bh);
+      ctx.strokeStyle = 'rgba(184,57,75,0.35)'; ctx.lineWidth = 1.2 * u;
+      for (const [dx, dy] of [[-0.30, 0.3], [0.30, 0.5], [-0.26, 0.74], [0.28, 0.82]]) {
+        ctx.beginPath(); ctx.arc(px + bw * dx, py - bh * (1 - dy), 3 * u, 0, Math.PI * 2); ctx.stroke();
+      }
+      // lid (flies up when somebody peeks out)
+      ctx.save();
+      ctx.translate(px + rise * bw * 0.34, py - bh - lift); ctx.rotate(rise * 0.5);
+      roundRect(ctx, -bw / 2 - 5 * u, -h * 0.14, bw + 10 * u, h * 0.18, 4 * u);
+      ctx.fillStyle = '#F58F9B'; ctx.fill(); ctx.strokeStyle = '#B8394B'; ctx.lineWidth = 2 * u; ctx.stroke();
+      ctx.fillStyle = '#FFE08A'; ctx.fillRect(-bw * 0.09, -h * 0.14, bw * 0.18, h * 0.18);
+      ctx.fillStyle = '#FFD75E'; ctx.strokeStyle = '#D9A23B'; ctx.lineWidth = 1.5 * u;
+      for (const d of [-1, 1]) {
+        ctx.beginPath(); ctx.ellipse(d * bw * 0.14, -h * 0.20, bw * 0.15, h * 0.085, d * -0.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      }
+      ctx.beginPath(); ctx.arc(0, -h * 0.16, 4 * u, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.restore();
+      if (occupants.length && !peeking) {   // eyes in the gap under the lid
+        ctx.fillStyle = '#4A2E22'; ctx.fillRect(px - bw * 0.3, py - bh - lift - 1 * u, bw * 0.6, lift + 2 * u);
+        if (!blink && lift > 1.5 * u) { ctx.fillStyle = '#fff'; for (const d of [-1, 1]) { ctx.beginPath(); ctx.arc(px + d * bw * 0.12, py - bh - lift / 2, 1.6 * u, 0, Math.PI * 2); ctx.fill(); } }
+      }
+    } else {
+      // pile of bath foam
+      const blobs = [[-0.34, -0.16, 0.24], [0.32, -0.15, 0.25], [0, -0.20, 0.30], [-0.18, -0.40, 0.24], [0.16, -0.42, 0.25], [0, -0.58, 0.20], [-0.44, -0.04, 0.14], [0.45, -0.04, 0.14]];
+      const pile = (fill) => {
+        for (const [bx, by, br] of blobs) {
+          const k = 1 + Math.sin(t * 2 + bx * 9) * 0.03;
+          ctx.beginPath(); ctx.arc(px + bx * w, py + by * h * 1.05, br * w * k, 0, Math.PI * 2);
+          if (fill) { ctx.fillStyle = '#FFFFFF'; ctx.fill(); } else { ctx.strokeStyle = '#A9D3EA'; ctx.lineWidth = 3 * u; ctx.stroke(); }
+        }
+      };
+      pile(false); pile(true);
+      hamster();
+      // front blobs cover the hamster's feet
+      ctx.fillStyle = '#FFFFFF';
+      for (const [bx, by, br] of blobs.slice(0, 3)) { ctx.beginPath(); ctx.arc(px + bx * w, py + by * h * 1.05, br * w, 0, Math.PI * 2); ctx.fill(); }
+      ctx.strokeStyle = 'rgba(169,211,234,0.8)'; ctx.lineWidth = 1.4 * u;
+      for (const [bx, by, br] of [[-0.25, -0.22, 0.07], [0.2, -0.3, 0.05], [0.05, -0.1, 0.06], [-0.08, -0.45, 0.05], [0.33, -0.1, 0.05]]) {
+        ctx.beginPath(); ctx.arc(px + bx * w, py + by * h, br * w, 0.3, 2.2); ctx.stroke();
+      }
+      if (occupants.length && !peeking && !blink) {   // two eyes in the foam
+        ctx.fillStyle = '#2A1F1B';
+        for (const d of [-1, 1]) { ctx.beginPath(); ctx.arc(px + d * w * 0.09, py - h * 0.36, 2.6 * u, 0, Math.PI * 2); ctx.fill(); }
+      }
+    }
+    ctx.restore();
+    return;
   }
 
-  // Door (hamsters hide inside)
+  // Skins with a dark doorway at the front
   const dw = s.doorW, dh = s.doorH, dx = s.doorX;
   const door = () => {
     ctx.beginPath();
@@ -435,52 +395,89 @@ export function drawHouse(ctx, s, u, occupants, t) {
     ctx.lineTo(dx + dw / 2, py - 1.5 * u);
     ctx.closePath();
   };
+  let frame = '#C9A27A';
+  if (skin === 'box') {
+    // cereal box lying on its side
+    const bw = w * 0.98, bh = h * 0.66;
+    roundRect(ctx, px - bw / 2, py - bh, bw, bh, 5 * u);
+    ctx.fillStyle = '#FFD46B'; ctx.fill(); ctx.strokeStyle = '#D9A23B'; ctx.lineWidth = 2 * u; ctx.stroke();
+    ctx.save(); roundRect(ctx, px - bw / 2, py - bh, bw, bh, 5 * u); ctx.clip();
+    ctx.fillStyle = '#F58FB0'; ctx.fillRect(px - bw / 2, py - bh, bw, bh * 0.26);
+    ctx.fillStyle = '#FFF3C4';
+    for (const [sx, sy, sr] of [[-0.36, 0.52, 0.07], [-0.38, 0.80, 0.05], [0.36, 0.5, 0.07], [0.38, 0.8, 0.055]]) {
+      ctx.beginPath(); ctx.arc(px + bw * sx, py - bh * (1 - sy), bw * sr, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+    drawIcon(ctx, 'star', px - bw * 0.36, py - bh * 0.87, 13 * u); drawIcon(ctx, 'star', px + bw * 0.36, py - bh * 0.87, 13 * u);
+    frame = '#D9A23B';
+  } else if (skin === 'pot') {
+    // terracotta flower pot tipped on its side, a daisy still in it
+    const bw = w * 0.92, bh = h * 0.62;
+    ctx.strokeStyle = '#5FAE6E'; ctx.lineWidth = 3 * u;
+    ctx.beginPath(); ctx.moveTo(px + bw * 0.30, py - bh * 0.9); ctx.quadraticCurveTo(px + bw * 0.5, py - bh * 1.3, px + bw * 0.42, py - h * 0.90); ctx.stroke();
+    ctx.fillStyle = '#FFFFFF';
+    for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3 + 0.3; ctx.beginPath(); ctx.arc(px + bw * 0.42 + Math.cos(a) * 6 * u, py - h * 0.90 + Math.sin(a) * 6 * u, 4 * u, 0, Math.PI * 2); ctx.fill(); }
+    ctx.beginPath(); ctx.arc(px + bw * 0.42, py - h * 0.90, 4 * u, 0, Math.PI * 2); ctx.fillStyle = '#FFC83D'; ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(px - bw * 0.40, py); ctx.lineTo(px - bw * 0.50, py - bh * 0.80);
+    ctx.quadraticCurveTo(px, py - bh * 1.12, px + bw * 0.50, py - bh * 0.80); ctx.lineTo(px + bw * 0.40, py);
+    ctx.closePath(); ctx.fillStyle = '#E58F5E'; ctx.fill(); ctx.strokeStyle = '#B5653A'; ctx.lineWidth = 2 * u; ctx.stroke();
+    roundRect(ctx, px - bw * 0.56, py - bh * 1.0, bw * 1.12, bh * 0.26, 5 * u);
+    ctx.fillStyle = '#F0A473'; ctx.fill(); ctx.stroke();
+    frame = '#B5653A';
+  } else {
+    const wallTop = py - h * 0.56, wl = px - w * 0.44, ww = w * 0.88;
+    roundRect(ctx, wl, wallTop - 6 * u, ww, py - wallTop + 6 * u, 6 * u);
+    ctx.fillStyle = '#FFF1DC'; ctx.fill();
+    ctx.strokeStyle = '#C9A27A'; ctx.lineWidth = 2 * u; ctx.stroke();
+    ctx.strokeStyle = 'rgba(201,162,122,0.35)'; ctx.lineWidth = 1.2 * u;
+    for (let i = 1; i < 4; i++) {
+      const ly = wallTop + (py - wallTop) * i / 4;
+      ctx.beginPath(); ctx.moveTo(wl + 4 * u, ly); ctx.lineTo(wl + ww - 4 * u, ly); ctx.stroke();
+    }
+  }
+
   const dg = ctx.createLinearGradient(0, py - dh, 0, py);
   dg.addColorStop(0, '#4A2E22'); dg.addColorStop(1, '#6B4636');
   door(); ctx.fillStyle = dg; ctx.fill();
-
-  const peeking = occupants.filter(o => o.peekTimer > 0);
-  if (peeking.length) {
-    const o = peeking[0];
+  if (peeking) {
     ctx.save(); door(); ctx.clip();
     const fr = dw * 0.47;
-    const rise = Math.min(1, (2.2 - o.peekTimer) * 5, o.peekTimer * 5);
     ctx.translate(dx, py - fr * 0.55 + (1 - rise) * fr * 1.6);
-    drawHamsterFront(ctx, o.variant, fr, t + o.id, { seed: false, shadow: false });
+    peeking.drawPeek(ctx, outfit, fr, t);
     ctx.restore();
-  } else if (occupants.length) {
+  } else if (occupants.length && !blink) {
     // somebody is in there: two eyes glinting in the dark
-    const by = py - dh * 0.52, blink = (t + occupants[0].id) % 2.6 < 0.15;
     ctx.fillStyle = 'rgba(255,255,255,0.9)';
-    if (!blink) for (const d of [-1, 1]) {
-      ctx.beginPath(); ctx.arc(dx + d * dw * 0.17, by, 2.6 * u, 0, Math.PI * 2); ctx.fill();
-    }
+    for (const d of [-1, 1]) { ctx.beginPath(); ctx.arc(dx + d * dw * 0.17, py - dh * 0.52, 2.6 * u, 0, Math.PI * 2); ctx.fill(); }
   }
-  door(); ctx.strokeStyle = '#C9A27A'; ctx.lineWidth = 3 * u; ctx.stroke();
+  door(); ctx.strokeStyle = frame; ctx.lineWidth = 3 * u; ctx.stroke();
 
-  // Roof with scalloped shingles
-  const roof = () => {
-    ctx.beginPath();
-    ctx.moveTo(px - w / 2, wallTop);
-    ctx.lineTo(px, py - h + 4 * u);
-    ctx.lineTo(px + w / 2, wallTop);
-    ctx.closePath();
-  };
-  roof(); ctx.fillStyle = '#F4909A'; ctx.fill();
-  ctx.save(); roof(); ctx.clip();
-  ctx.strokeStyle = 'rgba(190,70,90,0.45)'; ctx.lineWidth = 1.4 * u;
-  const sr = 9 * u;
-  let rowI = 0;
-  for (let y = wallTop - 2 * u; y > py - h; y -= sr * 0.95, rowI++) {
-    for (let x = px - w / 2 - (rowI % 2 ? sr : 0); x < px + w / 2 + sr; x += sr * 2) {
-      ctx.beginPath(); ctx.arc(x + sr, y - sr * 0.2, sr, 0.1, Math.PI - 0.1); ctx.stroke();
+  if (skin === 'house') {
+    // Roof with scalloped shingles
+    const wallTop = py - h * 0.56;
+    const roof = () => {
+      ctx.beginPath();
+      ctx.moveTo(px - w / 2, wallTop);
+      ctx.lineTo(px, py - h + 4 * u);
+      ctx.lineTo(px + w / 2, wallTop);
+      ctx.closePath();
+    };
+    roof(); ctx.fillStyle = '#F4909A'; ctx.fill();
+    ctx.save(); roof(); ctx.clip();
+    ctx.strokeStyle = 'rgba(190,70,90,0.45)'; ctx.lineWidth = 1.4 * u;
+    const sr = 9 * u;
+    let rowI = 0;
+    for (let y = wallTop - 2 * u; y > py - h; y -= sr * 0.95, rowI++) {
+      for (let x = px - w / 2 - (rowI % 2 ? sr : 0); x < px + w / 2 + sr; x += sr * 2) {
+        ctx.beginPath(); ctx.arc(x + sr, y - sr * 0.2, sr, 0.1, Math.PI - 0.1); ctx.stroke();
+      }
     }
+    ctx.restore();
+    roof(); ctx.strokeStyle = '#D9606E'; ctx.lineWidth = 5 * u; ctx.stroke();
+    drawIcon(ctx, 'heart', px, py - h * 0.71, 17 * u);
   }
   ctx.restore();
-  roof(); ctx.strokeStyle = '#D9606E'; ctx.lineWidth = 5 * u; ctx.stroke();
-
-  // Heart window in the gable
-  drawIcon(ctx, 'heart', px, py - h * 0.71, 17 * u);
 }
 
 // Running wheel on a stand. occupant: hamster running inside (or null).

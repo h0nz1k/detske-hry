@@ -1,82 +1,109 @@
-// Level definitions — 6 hand-tuned + 24 generated.
+// Level definitions: 5 rooms × 6 levels, an event level every 5 levels.
 // Structures are listed by type only; the game lays them out on the floor
 // so they fit any screen (see Game._layout).
 
-function lerp(a, b, t) {
-  return a + (b - a) * Math.min(1, Math.max(0, t));
-}
+// stars: total stars needed to enter the room
+export const ROOMS = [
+  { id: 'pokoj',    name: 'Dětský pokoj',    stars: 0,  home: 'terrarium', hide: 'house', hideName: 'domeček' },
+  { id: 'kuchyn',   name: 'Kuchyň',          stars: 7,  home: 'aquarium',  hide: 'box',   hideName: 'krabici' },
+  { id: 'zahrada',  name: 'Zahrada',         stars: 17, home: 'terrarium', hide: 'pot',   hideName: 'květináč' },
+  { id: 'koupelna', name: 'Koupelna',        stars: 28, home: 'aquarium',  hide: 'foam',  hideName: 'pěnu' },
+  { id: 'vanoce',   name: 'Vánoční obývák',  stars: 40, home: 'terrarium', hide: 'gift',  hideName: 'dárek' },
+];
+export const LEVELS_PER_ROOM = 6;
 
-// Hand-tuned levels
-const HAND_TUNED = [
-  { // 1 — Tutorial
-    hamsterCount: 1, hamsterSpeed: 0.35, timeLimit: null, hasLid: false,
-    structures: [], homeType: 'terrarium',
-    coinInterval: 7, bonusChance: 0,
-    tutorial: true, hint: 'Chyť křečka a dones ho domů!',
-  },
-  { // 2
-    hamsterCount: 1, hamsterSpeed: 0.5, timeLimit: null, hasLid: false,
-    structures: ['wheel'],
-    homeType: 'terrarium', coinInterval: 6, bonusChance: 0.1,
-    tutorial: false, hint: 'Křeček se rád točí v kolečku!',
-  },
-  { // 3
-    hamsterCount: 2, hamsterSpeed: 0.55, timeLimit: null, hasLid: false,
-    structures: ['house'],
-    homeType: 'terrarium', coinInterval: 5, bonusChance: 0.15,
-    tutorial: false, hint: 'Ťukni na domeček a křeček vykoukne!',
-  },
-  { // 4
-    hamsterCount: 2, hamsterSpeed: 0.65, timeLimit: null, hasLid: false,
-    structures: ['tube', 'wheel'],
-    homeType: 'terrarium', coinInterval: 5, bonusChance: 0.2,
-    tutorial: false, hint: 'Křečci rádi prolézají tunelem!',
-  },
-  { // 5
-    hamsterCount: 3, hamsterSpeed: 0.75, timeLimit: 90, hasLid: false,
-    structures: ['tube', 'house', 'wheel'],
-    homeType: 'terrarium', coinInterval: 4, bonusChance: 0.25,
-    tutorial: false, hint: 'Pozor, běží čas!',
-  },
-  { // 6 — first bridge, first aquarium
-    hamsterCount: 3, hamsterSpeed: 0.78, timeLimit: null, hasLid: false,
-    structures: ['bridge', 'house'],
-    homeType: 'aquarium', coinInterval: 4.5, bonusChance: 0.25,
-    tutorial: false, hint: 'Křečci umí přeběhnout mostek!',
-  },
+// ham: personalities (see texts.js TYPES); structs: 'hide' is the room's own
+// hiding place (little house, cereal box, flower pot, foam pile, gift box)
+const L = [
+  // ── Dětský pokoj ──
+  { ham: ['obyc'], speed: 0.45, structs: [], tutorial: true, hint: 'Chyť křečka a dones ho domů!' },
+  { ham: ['obyc', 'spac'], speed: 0.6, structs: ['wheel'], hint: 'Spáč usne i v běhu. Chyť ho, než se vzbudí!' },
+  { ham: ['obyc', 'jedlik', 'zvedavec'], speed: 0.7, structs: ['hide'], hint: 'Ťukni na domeček a křeček vykoukne!' },
+  { ham: ['prevlek', 'obyc', 'spac'], speed: 0.75, structs: ['tube'], toys: 4, hint: 'Jeden křeček se převlékl za plyšáka!' },
+  { ham: ['obyc', 'sprinter', 'spac', 'jedlik', 'zvedavec', 'obyc'], speed: 0.8, structs: ['wheel', 'hide'],
+    event: 'escape', title: 'Velký útěk!', hint: 'Celá parta utekla naráz!' },
+  { ham: ['utekar', 'sprinter', 'obyc', 'jedlik'], speed: 0.85, structs: ['wheel', 'hide', 'tube'], balls: 1,
+    hint: 'Útěkář otvírá víko. Ťukni na domov a zavři ho!' },
+  // ── Kuchyň ──
+  { ham: ['jedlik', 'jedlik', 'obyc'], speed: 0.85, structs: ['hide'], crumbs: 5, hint: 'Jedlíci si cpou tvářičky drobky.' },
+  { ham: ['sprinter', 'obyc', 'spac', 'zvedavec'], speed: 0.9, structs: ['tube'], pepper: true, crumbs: 2, hint: 'Pozor na rozsypaný pepř… hepčí!' },
+  { ham: ['obyc', 'jedlik', 'utekar', 'sprinter'], speed: 0.9, structs: ['bridge', 'hide'], vacuum: 1, crumbs: 3, hint: 'Robot Vilda honí křečky. Ťukni na něj a vypne se.' },
+  { ham: ['sprinter', 'obyc', 'jedlik', 'zvedavec', 'spac', 'obyc'], speed: 0.95, structs: ['tube'], vacuum: 2, crumbs: 3,
+    event: 'vacuum', title: 'Vilda se zbláznil!', hint: 'Křečci se vozí na vysavači!' },
+  { ham: ['jedlik', 'sprinter', 'zvedavec', 'spac', 'obyc'], speed: 1.0, structs: ['wheel', 'hide'], vacuum: 1, pepper: true, crumbs: 3 },
+  { ham: ['utekar', 'jedlik', 'sprinter', 'obyc', 'zvedavec'], speed: 1.05, structs: ['wheel', 'tube', 'hide'], vacuum: 1, pepper: true, crumbs: 3 },
+  // ── Zahrada ──
+  { ham: ['obyc', 'zvedavec', 'spac'], speed: 0.95, structs: ['hide'], cat: 'zone', hint: 'Pst! Nenos křečky kolem spící kočky.' },
+  { ham: ['sprinter', 'jedlik', 'obyc', 'zvedavec'], speed: 1.0, structs: ['bridge', 'tube'], cat: 'zone', crumbs: 2 },
+  { ham: ['obyc', 'sprinter', 'jedlik', 'zvedavec', 'spac', 'obyc'], speed: 1.0, structs: ['hide', 'bridge'], cat: 'watch',
+    event: 'cat', title: 'Kočka se probouzí!', hint: 'Když se kočka dívá, nikoho nenos!' },
+  { ham: ['utekar', 'spac', 'sprinter', 'obyc', 'jedlik'], speed: 1.05, structs: ['wheel', 'hide'], cat: 'zone', balls: 1, crumbs: 2 },
+  { ham: ['sprinter', 'sprinter', 'zvedavec', 'obyc', 'jedlik'], speed: 1.1, structs: ['hide', 'hide', 'tube'], cat: 'zone', crumbs: 2 },
+  { ham: ['utekar', 'sprinter', 'jedlik', 'zvedavec', 'spac', 'obyc'], speed: 1.1, structs: ['wheel', 'bridge', 'hide'], cat: 'zone', balls: 1, crumbs: 2 },
+  // ── Koupelna ──
+  { ham: ['obyc', 'spac', 'zvedavec', 'jedlik'], speed: 1.0, structs: ['hide'], slippery: true, hint: 'Klouže to! Křečci po mokré podlaze bruslí.' },
+  { ham: ['obyc', 'sprinter', 'jedlik', 'zvedavec', 'spac', 'obyc', 'obyc'], speed: 1.0, structs: ['hide', 'hide', 'hide'], slippery: true,
+    event: 'foam', title: 'Pěnová párty!', hint: 'Křečci se schovali do pěny. Ťukej na ni!' },
+  { ham: ['sprinter', 'sprinter', 'obyc', 'utekar', 'jedlik'], speed: 1.1, structs: ['tube', 'wheel'], slippery: true, crumbs: 2 },
+  { ham: ['obyc', 'zvedavec', 'spac', 'jedlik', 'sprinter', 'obyc'], speed: 1.1, structs: ['hide', 'bridge'], slippery: true, balls: 2 },
+  { ham: ['utekar', 'utekar', 'sprinter', 'obyc', 'jedlik', 'zvedavec'], speed: 1.15, structs: ['hide', 'wheel', 'tube'], slippery: true, balls: 1 },
+  { ham: ['utekar', 'sprinter', 'sprinter', 'jedlik', 'zvedavec', 'spac', 'obyc'], speed: 1.15, structs: ['hide', 'hide', 'tube', 'bridge'], slippery: true, balls: 1, crumbs: 2 },
+  // ── Vánoční obývák ──
+  { ham: ['kral', 'obyc', 'spac', 'jedlik', 'zvedavec', 'sprinter'], speed: 1.05, structs: ['hide', 'wheel'],
+    event: 'king', title: 'Královská návštěva!', hint: 'Král s korunkou musí domů první!' },
+  { ham: ['prevlek', 'jedlik', 'sprinter', 'obyc', 'zvedavec', 'spac'], speed: 1.1, structs: ['hide', 'tube'], toys: 4, crumbs: 2, hint: 'Křečci se schovávají do dárků!' },
+  { ham: ['kral', 'utekar', 'sprinter', 'obyc', 'jedlik', 'zvedavec'], speed: 1.15, structs: ['hide', 'bridge'], balls: 2 },
+  { ham: ['sprinter', 'sprinter', 'jedlik', 'utekar', 'spac', 'obyc', 'zvedavec'], speed: 1.15, structs: ['hide', 'hide', 'wheel'], vacuum: 1, crumbs: 3 },
+  { ham: ['kral', 'prevlek', 'utekar', 'sprinter', 'jedlik', 'zvedavec', 'spac'], speed: 1.2, structs: ['hide', 'tube', 'wheel'], toys: 3, balls: 1 },
+  { ham: ['kral', 'prevlek', 'utekar', 'sprinter', 'sprinter', 'jedlik', 'zvedavec', 'spac', 'obyc'], speed: 1.2, structs: ['hide', 'hide', 'tube', 'wheel'], toys: 3, balls: 1, crumbs: 2,
+    event: 'finale', title: 'Velké vánoční finále!', hint: 'Všichni naráz. Král jde první!' },
 ];
 
-const STRUCT_ORDER = ['tube', 'house', 'wheel', 'bridge', 'house'];
+// Time limit and star thresholds in seconds [limit, 3 stars, 2 stars] —
+// tuned from the simulation (kids-games-test/sim.js: bots with a slow, an
+// average and a quick child's hands play every level). The limit is about
+// twice what the average bot needs, so it is a nudge, never a wall.
+// limit 0 = no limit.
+const TIMES = [
+  [0, 8, 16], [0, 11, 20], [0, 14, 26], [0, 15, 27], [75, 25, 46], [60, 16, 30],
+  [60, 12, 22], [60, 16, 31], [60, 15, 30], [75, 26, 45], [65, 20, 35], [70, 20, 36],
+  [60, 15, 29], [60, 18, 31], [95, 34, 62], [80, 23, 41], [75, 20, 44], [75, 26, 47],
+  [60, 17, 32], [90, 36, 60], [60, 19, 33], [70, 24, 45], [80, 25, 49], [85, 28, 59],
+  [75, 24, 45], [75, 25, 51], [75, 26, 46], [80, 31, 52], [85, 30, 61], [105, 40, 71],
+];
 
-function generateLevel(n) {
-  const t = (n - 6) / 24; // 0→1 over levels 6→30
+export const MAX_LEVELS = L.length;
 
-  const hamsterCount = Math.min(8, Math.round(lerp(2, 8, t)));
-  const hamsterSpeed = lerp(0.78, 1.65, t);
-  const timeLimit    = t < 0.28 ? null : Math.round(lerp(90, 48, (t - 0.28) / 0.72));
-  const hasLid       = t > 0.52;
-  const homeType     = n % 3 === 0 ? 'aquarium' : 'terrarium';
-  const coinInterval = lerp(4.5, 2.5, t);
-  const bonusChance  = lerp(0.25, 0.55, t);
-
-  // 2 structures at level 7, all five from level 24; rotate so the mix varies
-  const count = Math.min(5, 2 + Math.floor(t * 4));
-  const structures = [];
-  for (let i = 0; i < count; i++) structures.push(STRUCT_ORDER[(n + i) % STRUCT_ORDER.length]);
-
-  return {
-    hamsterCount, hamsterSpeed, timeLimit, hasLid,
-    structures, homeType,
-    coinInterval, bonusChance,
-    tutorial: false, hint: null,
-  };
-}
+export function roomIndexOf(n) { return Math.floor((n - 1) / LEVELS_PER_ROOM); }
 
 const _cache = {};
 export function getLevel(n) {
-  if (n >= 1 && n <= HAND_TUNED.length) return HAND_TUNED[n - 1];
-  if (!_cache[n]) _cache[n] = generateLevel(n);
-  return _cache[n];
+  n = Math.max(1, Math.min(MAX_LEVELS, n));
+  if (_cache[n]) return _cache[n];
+  const d = L[n - 1], room = ROOMS[roomIndexOf(n)], [limit, s3, s2] = TIMES[n - 1];
+  const t = (n - 1) / (MAX_LEVELS - 1);
+  return _cache[n] = {
+    n, room,
+    ham: d.ham, hamsterCount: d.ham.length, hamsterSpeed: d.speed,
+    timeLimit: limit || null, s3, s2,
+    structures: d.structs.map(s => (s === 'hide' ? 'house' : s)),
+    toys: d.toys || 0, balls: d.balls || 0, vacuum: d.vacuum || 0, cat: d.cat || null,
+    pepper: !!d.pepper, crumbs: d.crumbs || 0, slippery: !!d.slippery,
+    event: d.event || null, title: d.title || null, hint: d.hint || null, tutorial: !!d.tutorial,
+    hasLid: d.ham.includes('utekar'), homeType: room.home,
+    coinInterval: 6 - 2.5 * t, bonusChance: n < 3 ? 0 : 0.25 + 0.3 * t,
+  };
 }
 
-export const MAX_LEVELS = 30;
+export function totalStars(progress) {
+  let s = 0;
+  for (const k in progress.levelStars) s += progress.levelStars[k] || 0;
+  return s;
+}
+
+// A level is open when the previous one is finished and its room has enough stars
+export function isUnlocked(n, progress) {
+  if (n === 1) return true;
+  if (!progress.levelStars[n - 1]) return false;
+  return totalStars(progress) >= ROOMS[roomIndexOf(n)].stars;
+}

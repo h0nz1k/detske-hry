@@ -1,17 +1,22 @@
 // Game loop — manages one level from start to completion
 import { getLevel } from './levels.js';
-import { Hamster, VARIANTS, HAMSTER_NAMES } from './hamster.js';
+import { Hamster, VARIANTS } from './hamster.js';
 import { outfitFrom } from './items.js';
 import {
-  drawBackground, drawRug, drawHomeBack, drawHomeFront, homeSlotPos,
+  drawRug, drawHomeBack, drawHomeFront, homeSlotPos,
   drawTube, drawHouse, drawWheel, drawBridge,
-  drawCoin, drawBonus, drawTutorialArrow, drawHint, drawPowerUpGlow, drawPowerUpBadge,
+  drawCoin, drawBonus, drawTutorialArrow, drawHint, drawPowerUpGlow, drawPowerUpBadge, FONT,
 } from './render.js';
-import { playSqueek, playCoin, playHome, playRelease, playWin, unlockAudio } from './audio.js';
+import { drawCat, drawVacuum, drawBall, drawToy, drawPepper, drawFood, drawBubble, drawCard, drawBanner, drawCombo } from './scene.js';
+import { drawRoomBackground } from './rooms.js';
+import { Fx } from './fx.js';
+import { LINES, HAMSTER_NAMES, pick } from './texts.js';
+import { playSqueek, playCoin, playHome, playRelease, playWin, unlockAudio, sfx } from './audio.js';
 
 export const HUD_H = 64;
-const HOME_SCALE = 0.58;   // hamsters inside the home are drawn smaller (further away)
+const HOME_SCALE = 0.62;   // hamsters inside the home are drawn smaller (further away)
 const POWERUP_TIME = 8;
+const COMBO_TIME = 7;      // seconds to bring the next one home and keep the streak
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
@@ -24,17 +29,28 @@ function seededRng(seed) {
 }
 
 export class Game {
-  constructor(canvas, levelNum, progress, callbacks) {
+  // opts.sim: headless simulation { W, H } — no canvas, no sound, no effects
+  constructor(canvas, levelNum, progress, callbacks, opts = {}) {
     this.canvas   = canvas;
-    this.ctx      = canvas.getContext('2d');
+    this.sim      = opts.sim || null;
+    this.ctx      = this.sim ? null : canvas.getContext('2d');
     this.levelNum = levelNum;
     this.progress = progress;
-    this.callbacks = callbacks; // { onComplete(result), onCoinsChange(total) }
+    this.callbacks = callbacks || {}; // { onComplete, onFail, onCoinsChange, onDiscover }
     this.level    = getLevel(levelNum);
     this.timeLimit = this.level.timeLimit;
+    this.extraTime = 0; this.usedExtra = false;
+    this.outfit   = outfitFrom(progress.equipped);
+    this.costume  = this.outfit && this.outfit.costume ? this.outfit.costume.id : null;
+    this.fx = new Fx(); this.fx.quiet = !!this.sim;
 
-    this.dpr = window.devicePixelRatio || 1;
+    this.dpr = this.sim ? 1 : (window.devicePixelRatio || 1);
     this._resize();
+    this.time = 0;
+    this.pointer = { x: -999, y: -999, active: false, down: false, hover: 0 };
+    this.foods = []; this.bubbles = []; this.newCards = [];
+    this.cat = null; this.vacuum = null; this.pepper = null; this.toys = null;
+    this.structures = [];
     this._layout();
     this.hamsters = this._initHamsters();
 
@@ -42,29 +58,41 @@ export class Game {
     this.bonuses    = [];
     this.activePowerUp = null;
     this.coinTimer  = this.level.coinInterval * 0.5;
-    this.bonusTimer = 25 + Math.random() * 20;
+    this.bonusTimer = 18 + Math.random() * 15;
+    this.foodTimer  = 3;
+    this.chatTimer  = 5 + Math.random() * 4;
+    this.sayGap = 0;
 
     this.levelTime  = 0;
     this.won        = false;
+    this.failed     = false;
     this.paused     = false;
+    this.combo = 0; this.comboT = 0; this.bestCombo = 0;
+    this.earned = 0; this.drops = 0;
+    this.card = null;
+    const firstInRoom = (levelNum - 1) % 6 === 0 && levelNum > 1;
+    this.banner = this.level.title || (firstInRoom ? this.level.room.name : null);
+    this.bannerT = 0;
 
-    // Lid
+    // Lid (only the escape artists can open it)
     this.hasLid   = this.level.hasLid;
-    this.lidOpen  = false;
-    this.lidTimer = 0;
-    this.lidAngle = 0;
+    this.lidAngle = 0; this.lidOpenT = 0;
+    this.picker = null;
 
     // Grab state
     this.grabbedHamster = null;
+    this.hold = null;
     this._boundDown   = this._onDown.bind(this);
     this._boundMove   = this._onMove.bind(this);
     this._boundUp     = this._onUp.bind(this);
 
     this.rafId   = null;
     this.lastTime = 0;
+    this._startEvent();
   }
 
   _resize() {
+    if (this.sim) { this.W = this.sim.W; this.H = this.sim.H; return; }
     const dpr = this.dpr;
     const W = window.innerWidth, H = window.innerHeight;
     this.canvas.style.width  = W + 'px';
@@ -103,8 +131,10 @@ export class Game {
   }
 
   _layoutStructures() {
-    let types = this.level.structures;
-    if (!types.length) return [];
+    const lv = this.level;
+    // the cat and the toy corner take a floor cell each, like the structures
+    let types = [...(lv.cat ? ['cat'] : []), ...(lv.toys ? ['toys'] : []), ...lv.structures];
+    this.cat = null; this.toys = null; this.pepper = null;
     const W = this.W, H = this.H, u = this.u, block = this.area.block;
     const rng = seededRng(this.levelNum * 7919);
     const cellsFor = (list) => list.reduce((n, t) => n + (t === 'tube' ? 2 : 1), 0);
@@ -127,7 +157,7 @@ export class Game {
       grid.push(col);
     }
     // Small screens: rather fewer structures than a crowded floor
-    const capacity = grid.flat().length;
+    const capacity = grid.flat().length - 1;   // always keep one cell free to run around
     if (cellsFor(types) > capacity) types = types.filter((t, i) => types.indexOf(t) === i);
     while (cellsFor(types) > capacity) types = types.slice(0, -1);
     const free = () => grid.flat().filter(c => !c.used);
@@ -136,18 +166,20 @@ export class Game {
     const taken = [{ x: this.home.x + this.home.w / 2, y: this.home.y + this.home.h }];
     const mid = (c) => ({ x: c.x + c.w / 2, y: c.y + c.h / 2 });
     const gap = (p) => Math.min(...taken.map(q => Math.hypot(p.x - q.x, p.y - q.y)));
-    const pick = (list, score) => {
-      let best = null, bestS = -1;
+    const pickBest = (list, score) => {
+      let best = null, bestS = -Infinity;
       for (const it of list) {
         const sc = score(it) + rng() * 50 * u;
         if (sc > bestS) { bestS = sc; best = it; }
       }
       return best;
     };
+    const centre = { x: W / 2, y: (this.floorY + H) / 2 };
 
     const out = [];
-    // Tubes first: they span two neighbouring cells
-    const ordered = [...types].sort((a, b) => (b === 'tube') - (a === 'tube'));
+    // The cat first (it wants the middle), then tubes: they span two neighbouring cells
+    const rank = (t) => (t === 'cat' ? 3 : t === 'tube' ? 2 : t === 'toys' ? 1 : 0);
+    const ordered = [...types].sort((a, b) => rank(b) - rank(a));
     for (const type of ordered) {
       if (type === 'tube') {
         const pairs = [];
@@ -159,7 +191,7 @@ export class Game {
           if (b && Math.abs(b.y + b.h / 2 - ay) < 70 * u) pairs.push([a, b]);
         }
         if (!pairs.length) continue;
-        const [a, b] = pick(pairs, ([p, q]) => Math.min(gap(mid(p)), gap(mid(q))));
+        const [a, b] = pickBest(pairs, ([p, q]) => Math.min(gap(mid(p)), gap(mid(q))));
         a.used = b.used = true;
         taken.push(mid(a), mid(b));
         const tr = 25 * u, pad = 56 * u;
@@ -176,16 +208,35 @@ export class Game {
       }
       const cells = free();
       if (!cells.length) break;
-      const cell = pick(cells, (c) => gap(mid(c)));
+      const cell = type === 'cat'
+        ? pickBest(cells, (c) => -Math.hypot(mid(c).x - centre.x, mid(c).y - centre.y))
+        : pickBest(cells, (c) => gap(mid(c)));
       cell.used = true;
       taken.push(mid(cell));
       const cx = cell.x + cell.w / 2, cy = cell.y + cell.h / 2;
-      if (type === 'house') {
+      if (type === 'cat') {
+        const r = Math.min(40 * u, cell.w * 0.26, cell.h * 0.36);
+        this.cat = { x: cx, y: cy, r, zone: r * 2.25, mode: lv.cat, state: 'sleep', timer: 6 + rng() * 2, purr: 0,
+          bbox: { x: cx - r * 1.2, y: cy - r * 0.9, w: r * 2.4, h: r * 1.7 } };
+      } else if (type === 'toys') {
+        const r = this.hamR, n = lv.toys + 1;
+        const perRow = Math.max(2, Math.min(n, Math.floor((cell.w - 10 * u) / (r * 1.9))));
+        const rows = Math.ceil(n / perRow);
+        const pts = [];
+        for (let i = 0; i < n; i++) {
+          const row = Math.floor(i / perRow), inRow = Math.min(perRow, n - row * perRow), k = i - row * perRow;
+          pts.push({ x: cx + (k - (inRow - 1) / 2) * r * 1.9 + jit(3 * u), y: cy + (row - (rows - 1) / 2) * r * 1.75 + jit(3 * u) });
+        }
+        const spotI = Math.floor(rng() * n) % n;
+        const items = pts.filter((_, i) => i !== spotI).map((p, i) => ({ ...p, kind: i === 1 ? 'bear' : 'plush', variant: i + 1 + Math.floor(rng() * 3), wob: 0 }));
+        this.toys = { items, spot: pts[spotI], r,
+          bbox: { x: Math.min(...pts.map(p => p.x)) - r, y: Math.min(...pts.map(p => p.y)) - r, w: (perRow - 1) * r * 1.9 + r * 2 + 6 * u, h: (rows - 1) * r * 1.75 + r * 1.8 } };
+      } else if (type === 'house') {
         const k = Math.min(1, (cell.w - 14 * u) / (104 * u), (cell.h - 8 * u) / (92 * u));
         const w = 104 * u * k, h = 92 * u * k;
         const px = cx + jit((cell.w - w) / 2 - 6 * u), py = cy + h / 2;
         out.push({
-          type, px, py, w, h, sortY: py,
+          type, px, py, w, h, sortY: py, skin: lv.room.hide, wob: 0,
           doorX: px, doorW: w * 0.40, doorH: h * 0.45, doorY: py - h * 0.22,
           bbox: { x: px - w / 2, y: py - h, w, h },
         });
@@ -205,25 +256,75 @@ export class Game {
         });
       }
     }
+    // Flat things: spilled pepper in a free cell (or wherever there is room)
+    if (lv.pepper) {
+      const cells = free();
+      const c = cells.length ? pickBest(cells, (c) => gap(mid(c))) : null;
+      const p = c ? mid(c) : { x: W * 0.3, y: H - 80 * u };
+      this.pepper = { x: p.x, y: p.y, r: Math.min(46 * u, c ? c.w * 0.3 : 46 * u) };
+    }
+    // Robot vacuum
+    if (lv.vacuum && !this.vacuum) {
+      this.vacuum = { x: this.area.minX + 30 * u, y: this.area.maxY - 30 * u, r: 27 * u, tx: 0, ty: 0, retarget: 0, off: 0, rider: null, mode: lv.vacuum };
+    }
+    if (this.vacuum) this.vacuum.r = 27 * u;
     return out;
   }
 
   _initHamsters() {
     const hamsters = [];
-    const a = this.area;
-    for (let i = 0; i < this.level.hamsterCount; i++) {
-      const x = a.minX + Math.random() * (a.maxX - a.minX);
-      const y = a.minY + 20 * this.u + Math.random() * (a.maxY - a.minY - 20 * this.u);
-      const h = new Hamster(i, x, y, {
-        speedMult: this.level.hamsterSpeed,
-        variant: VARIANTS[i % VARIANTS.length],
-        name: HAMSTER_NAMES[i % HAMSTER_NAMES.length],
-        radius: this.hamR, area: a,
+    const a = this.area, lv = this.level;
+    const off = this.levelNum * 3;
+    lv.ham.forEach((type, i) => {
+      // everybody gets some elbow room: the candidate farthest from the others wins
+      let x = 0, y = 0, bestD = -1;
+      for (let k = 0; k < 14; k++) {
+        const p = this._freeSpot(this.hamR * 1.4);
+        const d = Math.min(...hamsters.map(o => Math.hypot(o.x - p.x, o.y - p.y)), 9999);
+        if (d > bestD) { bestD = d; x = p.x; y = p.y; }
+        if (d > this.hamR * 4) break;
+      }
+      const h = new Hamster(this, i, x, y, {
+        type, speedMult: lv.hamsterSpeed,
+        variant: VARIANTS[(i + this.levelNum) % VARIANTS.length],
+        name: type === 'kral' ? 'Jeho Chlupatost' : HAMSTER_NAMES[(i + off) % HAMSTER_NAMES.length],
+        radius: this.hamR,
       });
       h._clamp();
       hamsters.push(h);
-    }
+    });
     return hamsters;
+  }
+
+  // Special starting situations
+  _startEvent() {
+    const lv = this.level, hs = this.hamsters;
+    this.intro = null;
+    // the master of disguise starts among the toys
+    for (const h of hs) {
+      if (h.type === 'prevlek' && this.toys) { h.x = this.toys.spot.x; h.y = this.toys.spot.y; h.state = 'disguise'; h.vx = h.vy = 0; }
+    }
+    // some roll around in hamster balls
+    const ballers = hs.filter(h => h.type === 'obyc' || h.type === 'sprinter' || h.type === 'zvedavec').slice(0, lv.balls);
+    for (const h of ballers) h.enterBall();
+    if (lv.event === 'escape' || lv.event === 'finale') {
+      // everybody sits at home… and then the whole gang breaks out at once
+      const gang = hs.filter(h => h.state !== 'disguise' && h.state !== 'in_ball');
+      gang.forEach((h, i) => this._seatAtHome(h, i, true));
+      this.intro = { t: 0, queue: gang.slice(), next: 1.3 };
+      this.hasLid = true;
+    }
+    if (lv.event === 'foam') {
+      const piles = this.structures.filter(s => s.type === 'house');
+      hs.forEach((h, i) => {
+        if (i === 0 || !piles.length) return;
+        const s = piles[i % piles.length];
+        h.state = 'hiding'; h.inHouse = s; h.x = s.doorX; h.y = s.doorY; h.stateTimer = 5 + i * 1.6 + Math.random() * 3;
+      });
+    }
+    const wantFood = lv.crumbs || (lv.ham.includes('jedlik') ? 2 : 0);
+    this.foodMax = wantFood;
+    for (let i = 0; i < wantFood; i++) this._spawnFood();
   }
 
   // Called after the window size changes
@@ -231,31 +332,107 @@ export class Game {
     this._resize();
     this._layout();
     for (const h of this.hamsters) {
-      h.area = this.area;
       h.speed *= this.hamR / h.radius;
       h.radius = this.hamR;
-      if (h.state === 'home') { this._seatAtHome(h, h.homeSlot); continue; }
-      if (h.state === 'hiding' || h.state === 'in_tube' || h.state === 'in_wheel') {
-        h.state = 'wander'; h.inHouse = h.inWheel = h.tunnelData = null;
+      if (h.state === 'home') { this._seatAtHome(h, h.homeSlot, true); continue; }
+      if (['hiding', 'in_tube', 'in_wheel', 'riding', 'disguise', 'fly', 'eat'].includes(h.state)) {
+        if (this.vacuum && this.vacuum.rider === h) this.vacuum.rider = null;
+        h.state = 'wander'; h.inHouse = h.inWheel = h.tunnelData = h.fly = h.food = null; h.lift = 0; h.rot = 0;
       }
-      if (h.state !== 'grabbed') { h._clamp(); h._pick(false); }
+      if (h.state !== 'grabbed') { h._clamp(); if (h.free) h._pick(false); }
     }
+    for (const f of this.foods) { const p = this._freeSpot(30 * this.u); f.x = p.x; f.y = p.y; }
+    if (this.vacuum) { const v = this.vacuum; v.x = clamp(v.x, this.area.minX, this.area.maxX); v.y = clamp(v.y, this.area.minY, this.area.maxY); v.retarget = 0; }
   }
 
   get hamstersHome() {
     return this.hamsters.filter(h => h.state === 'home').length;
   }
+  get timeLeft() {
+    return this.timeLimit ? Math.max(0, this.timeLimit + this.extraTime - this.levelTime) : null;
+  }
 
-  _seatAtHome(h, slot) {
+  _seatAtHome(h, slot, quiet = false) {
     if (slot === null || slot === undefined) {
       const taken = new Set(this.hamsters.filter(o => o !== h && o.state === 'home').map(o => o.homeSlot));
       slot = 0;
       while (taken.has(slot)) slot++;
     }
     const p = homeSlotPos(this.home, slot);
-    h.state = 'home'; h.homeSlot = slot; h.lift = 0;
+    if (this.vacuum && this.vacuum.rider === h) this.vacuum.rider = null;
+    h.state = 'home'; h.homeSlot = slot; h.lift = 0; h.rot = 0; h.ball = null; h.fly = null;
+    h.inHouse = h.inWheel = h.tunnelData = null;
     h.x = p.x; h.y = p.y - h.radius * HOME_SCALE * 0.68;
     h.facingRight = slot % 2 === 0;
+    h.pickT = 6 + Math.random() * 5;
+    if (!quiet) { h.cheer = 1.5; h.sqv = -7; }
+  }
+
+  // A hamster has just been carried home
+  _arrive(h) {
+    const u = this.u, hx = this.home.x + this.home.w / 2, hy = this.home.y + this.home.h * 0.5;
+    const cheeks = h.cheeks, foamy = h.wasFoamy;
+    this._seatAtHome(h);
+    this.combo = this.comboT > 0 ? this.combo + 1 : 1;
+    this.comboT = COMBO_TIME;
+    this.bestCombo = Math.max(this.bestCombo, this.combo);
+    let gain = 1 + (this.combo - 1);
+    if (!this.sim) playHome();
+    this.fx.sparkle(h.x, h.y, 12, u); this.fx.ring(h.x, h.y, u, 'rgba(255,215,94,0.9)');
+    if (this.combo >= 2) {
+      this.sfx('combo', this.combo);
+      this.fx.text(hx, this.home.y - 16 * u, `${this.combo}× série!`, { col: '#E0742B', size: Math.min(34, 22 + this.combo * 3) * u, life: 1.4 });
+      this.fx.icons('star', hx, hy, Math.min(8, this.combo + 1), u);
+      if (this.combo >= 3) { this.fx.shake(3 * u, 0.25); this.discover('m_serie'); }
+    }
+    if (h.type === 'jedlik' && cheeks > 0.5) {
+      // empties the cheek pouches: a little heap of seeds
+      const extra = Math.round(cheeks * 3);
+      gain += extra;
+      this.fx.icons('seed', h.x, h.y, 5 + extra, u, 70);
+      this.say(h, 'homeJedlik', true);
+    } else if (h.type === 'kral') {
+      this.say(h, 'kralHome', true); this.fx.confetti(hx, hy, 24, u); gain += 2;
+    } else if (this.costume === 'santa_k' && Math.random() < 0.5) {
+      gain += 1; this.say(h, 'santa', true);
+    } else if (Math.random() < 0.45) this.say(h, 'home');
+    this._addCoins(gain, hx, this.home.y + this.home.h * 0.2);
+    this.discover('t_' + h.type); this.discover('c_' + h.variant.id);
+    if (foamy) this.discover('m_pena');
+  }
+
+  _addCoins(n, x, y) {
+    this.progress.coins += n; this.earned += n;
+    this.fx.text(x, y, `+${n}`, { col: '#B5741A', size: 22 * this.u, icon: 'coin' });
+    if (this.callbacks.onCoinsChange) this.callbacks.onCoinsChange(this.progress.coins);
+  }
+
+  discover(id) {
+    if (this.sim || !this.callbacks.onDiscover) return;
+    if (this.callbacks.onDiscover(id)) {
+      this.newCards.push(id);
+      this.fx.text(this.W / 2, HUD_H + 46 * this.u, 'Nová kartička do alba!', { col: '#7A4FC0', size: 19 * this.u, life: 2.2, icon: 'star' });
+      sfx('fanfare');
+    }
+  }
+
+  sfx(name, k) { if (!this.sim) sfx(name, k); }
+
+  // Speech bubble over a hamster. Rare by default; prio = always.
+  say(h, key, prio = false) {
+    if (this.sim) return;
+    const arr = LINES[key];
+    if (!arr) return;
+    if (!prio && (this.sayGap > 0 || h.sayCd > 0 || this.bubbles.length >= 2)) return;
+    this.bubbles = this.bubbles.filter(b => b.h !== h);
+    if (this.bubbles.length >= 3) this.bubbles.shift();
+    const text = pick(arr);
+    this.bubbles.push({ h, text, age: 0, dur: 1.5 + text.length * 0.05 });
+    h.sayCd = 5; this.sayGap = 1.3;
+  }
+  sayAt(x, y, text) {
+    if (this.sim) return;
+    this.bubbles.push({ h: null, x, y, text, age: 0, dur: 1.6 + text.length * 0.05 });
   }
 
   start() {
@@ -279,13 +456,17 @@ export class Game {
   pause()  { this.paused = true; }
   resume() { this.paused = false; this.lastTime = performance.now(); }
 
+  // "Ještě 20 vteřin!" after the time ran out
+  addTime(sec) {
+    this.extraTime += sec; this.usedExtra = true; this.failed = false;
+    this.lastTime = performance.now();
+  }
+
   forceWin() {
+    this.intro = null;
+    if (this.grabbedHamster) { this.grabbedHamster = null; this.hold = null; }
     for (const h of this.hamsters) {
-      if (h.state !== 'home') {
-        if (h === this.grabbedHamster) this.grabbedHamster = null;
-        h.inHouse = h.inWheel = h.tunnelData = null;
-        this._seatAtHome(h);
-      }
+      if (h.state !== 'home') this._seatAtHome(h);
     }
   }
 
@@ -303,8 +484,41 @@ export class Game {
   }
 
   update(dt) {
-    if (this.won) return;
+    this.fx.update(dt);
+    this.time += dt;
+    for (const b of this.bubbles) b.age += dt;
+    this.bubbles = this.bubbles.filter(b => b.age < b.dur && (!b.h || b.h.state !== 'home' || b.age < b.dur));
+    if (this.won || this.failed) {
+      for (const h of this.hamsters) if (h.state === 'home') h.update(dt);
+      return;
+    }
+    const u = this.u;
+    this.sayGap -= dt;
+    if (this.banner) this.bannerT += dt;
+    if (this.card) { this.card.t += dt; if (this.card.t > this.card.dur && this.grabbedHamster !== this.card.h) this.card = null; }
+    if (this.pointer.hover > 0) this.pointer.hover -= dt;
+    this.pointer.active = this.pointer.down || this.pointer.hover > 0;
+
+    // ---- Opening scene: the great escape ----
+    if (this.intro) {
+      const it = this.intro;
+      it.t += dt;
+      this.lidOpenT = it.t > 1.0 ? 1 : 0;
+      if (it.t > 0.4 && it.t < 1.0) this.picker = this.picker || { h: null, t: 9 };   // the lid rattles
+      if (it.t >= it.next && it.queue.length) {
+        it.next += 0.16;
+        if (this.picker && !this.picker.h) { this.picker = null; this.sfx('lid'); this.fx.shake(5 * u, 0.3); }
+        const h = it.queue.shift();
+        this._jumpOut(h, true);
+      }
+      if (!it.queue.length && it.t > it.next + 0.5) { this.intro = null; this.lidOpenT = 0.3; }
+      this._updateLid(dt);
+      for (const h of this.hamsters) h.update(dt);
+      return;
+    }
+
     this.levelTime += dt;
+    if (this.comboT > 0) { this.comboT -= dt; if (this.comboT <= 0) this.combo = 0; }
 
     // ---- Coins ----
     this.coinTimer -= dt;
@@ -318,55 +532,240 @@ export class Game {
     if (this.level.bonusChance > 0) {
       this.bonusTimer -= dt;
       if (this.bonusTimer <= 0) {
-        this.bonusTimer = 22 + Math.random() * 20;
+        this.bonusTimer = 20 + Math.random() * 16;
         if (Math.random() < this.level.bonusChance) this._spawnBonus();
       }
     }
     this.bonuses = this.bonuses.filter(b => { b.lifetime -= dt; return b.lifetime > 0; });
+
+    // ---- Food ----
+    if (this.foodMax) {
+      this.foods = this.foods.filter(f => f.amount > 0);
+      this.foodTimer -= dt;
+      if (this.foodTimer <= 0) { this.foodTimer = 5; if (this.foods.length < this.foodMax) this._spawnFood(); }
+    }
 
     // ---- Active power-up ----
     if (this.activePowerUp) {
       this.activePowerUp.timeLeft -= dt;
       if (this.activePowerUp.timeLeft <= 0) this.activePowerUp = null;
     }
+    const frozen = this.activePowerUp && this.activePowerUp.type === 'freeze';
 
-    // ---- Lid ----
-    if (this.hasLid) {
-      this.lidTimer += dt;
-      const cycle = 8, openDur = 2.5;
-      this.lidOpen = (this.lidTimer % cycle) < openDur;
-      this.lidAngle += ((this.lidOpen ? 1 : 0) - this.lidAngle) * Math.min(1, dt * 9);
-    }
+    this._updateHomeLife(dt);
+    this._updateLid(dt);
+    if (!frozen) { this._updateCat(dt); this._updateVacuum(dt); }
+    if (this.toys) for (const it of this.toys.items) if (it.wob > 0) it.wob -= dt;
 
     // ---- Wheels spin while somebody runs in them ----
     for (const s of this.structures) {
+      if (s.wob > 0) s.wob -= dt;
       if (s.type !== 'wheel') continue;
       const runner = this.hamsters.find(h => h.state === 'in_wheel' && h.inWheel === s);
       s.occupied = !!runner;
-      const frozen = this.activePowerUp && this.activePowerUp.type === 'freeze';
-      const target = runner && !frozen ? (runner.facingRight ? -8 : 8) : 0;
+      const rate = runner && !frozen && runner.wheelMode !== 'sleep' ? (runner.wheelMode === 'turbo' ? 22 : 8) : 0;
+      const target = runner ? (runner.facingRight ? -rate : rate) : 0;
       s.spinVel += (target - s.spinVel) * Math.min(1, dt * 3);
       s.spin += s.spinVel * dt;
     }
 
     // ---- Hamsters ----
-    for (const h of this.hamsters) {
-      if (h === this.grabbedHamster) { h.update(dt, this.structures, null, false, false); continue; }
-      h.update(dt, this.structures, this.activePowerUp, this.hasLid, this.lidOpen);
+    const g = this.grabbedHamster;
+    if (g && this.hold) {
+      // the hamster settles into the hand (above the finger on touch screens)
+      const k = Math.min(1, dt * 14);
+      this.hold.ox += (0 - this.hold.ox) * k; this.hold.oy += (this.hold.ty - this.hold.oy) * k;
+      g.drag(this.pointer.x + this.hold.ox, this.pointer.y + this.hold.oy);
+      this.hold.vx *= 1 - Math.min(1, dt * 6); this.hold.vy *= 1 - Math.min(1, dt * 6);
+    }
+    for (const h of this.hamsters) h.update(dt);
+    this._spread(dt);
+
+    // ---- Idle chatter: now and then somebody says something silly ----
+    this.chatTimer -= dt;
+    if (this.chatTimer <= 0) {
+      this.chatTimer = 7 + Math.random() * 6;
+      const free = this.hamsters.filter(h => h.free);
+      if (free.length) {
+        const h = pick(free);
+        const ckey = { super: 'superhop', dino: 'dino', banan: 'banan', astronaut: 'astronaut', santa_k: 'santa', cmelak: 'bee', kuchar: 'chef', vily: 'fairy' }[this.costume];
+        this.say(h, ckey && Math.random() < 0.6 ? ckey : 'idle');
+        if (this.costume === 'dino') { this.fx.dust(h.x, h.y + h.radius * 0.6, 6, u); h.sqv = -6; }
+      }
+    }
+
+    // ---- Time ----
+    if (this.timeLimit) {
+      const left = this.timeLeft;
+      if (left <= 10 && Math.ceil(left) !== this._lastTick) { this._lastTick = Math.ceil(left); if (left > 0) this.sfx('tick'); }
+      if (left <= 0) { this._onFail(); return; }
     }
 
     // ---- Win check ----
-    if (this.hamstersHome >= this.hamsters.length && !this.won) {
-      this._onWin();
+    if (this.hamstersHome >= this.hamsters.length) this._onWin();
+  }
+
+  // Hamsters on the floor keep a little distance from each other, and the
+  // ones sitting still do not stay hidden behind a structure
+  _spread(dt) {
+    const floor = (h) => h.free || h.state === 'sleep' || h.state === 'eat' || h.state === 'pant' || h.state === 'dizzy';
+    const hs = this.hamsters.filter(floor);
+    const push = 46 * this.u * dt;
+    for (let i = 0; i < hs.length; i++) {
+      const a = hs[i];
+      for (let j = i + 1; j < hs.length; j++) {
+        const b = hs[j];
+        let dx = b.x - a.x, dy = (b.y - a.y) * 1.5;
+        const d = Math.hypot(dx, dy), min = a.radius * 1.9;
+        if (d >= min) continue;
+        if (d < 0.01) { dx = a.id < b.id ? 1 : -1; dy = 0; }
+        const k = push * (1 - d / min) / (Math.hypot(dx, dy) || 1);
+        const pa = a._fit(a.x - dx * k, a.y - dy * k), pb = b._fit(b.x + dx * k, b.y + dy * k);
+        if (a.state !== 'eat') { a.x = pa.x; a.y = pa.y; }
+        if (b.state !== 'eat') { b.x = pb.x; b.y = pb.y; }
+      }
+      if (a.free && a.state !== 'sniff') continue;
+      for (const s of this.structures) {
+        const q = s.bbox, r = a.radius;
+        if (a.x > q.x - r * 0.7 && a.x < q.x + q.w + r * 0.7 && a.y + r * 0.68 > q.y - r * 0.2 && a.y + r * 0.68 < s.sortY) {
+          const p = a._fit(a.x + (a.x < q.x + q.w / 2 ? -1 : 1) * push * 1.6, a.y);
+          a.x = p.x; a.y = p.y;
+        }
+      }
     }
+  }
+
+  // Hamsters at home: the escape artist works on the lid
+  _updateHomeLife(dt) {
+    if (this.picker) {
+      const p = this.picker;
+      p.t -= dt;
+      if (p.h && p.h.state !== 'home') { this.picker = null; return; }
+      if (p.h && Math.floor(p.t * 3) !== Math.floor((p.t + dt) * 3)) this.sfx('click');
+      if (p.t <= 0 && p.h) {
+        this.picker = null;
+        this.lidOpenT = 1.1; this.sfx('lid');
+        p.h.escapes = (p.h.escapes || 0) + 1;
+        this._jumpOut(p.h, false);
+        this.say(p.h, 'escaped', true);
+      }
+      return;
+    }
+    if (!this.hasLid || this.hamstersHome >= this.hamsters.length) return;
+    for (const h of this.hamsters) {
+      if (h.type !== 'utekar' || h.state !== 'home' || h.cheer > 0) continue;
+      if ((h.escapes || 0) + (h.foils || 0) >= 2) continue;   // then he gives up
+      h.pickT -= dt;
+      if (h.pickT <= 0) {
+        this.picker = { h, t: 3.4 };
+        this.say(h, 'pick', true);
+        break;
+      }
+    }
+  }
+
+  _updateLid(dt) {
+    if (this.lidOpenT > 0) this.lidOpenT -= dt;
+    this.lidAngle += ((this.lidOpenT > 0 ? 1 : 0) - this.lidAngle) * Math.min(1, dt * 10);
+  }
+
+  // Leaps out of the home onto the floor
+  _jumpOut(h, far) {
+    const a = this.area, u = this.u;
+    h.x = this.home.x + this.home.w * (0.2 + Math.random() * 0.6); h.y = this.home.y;
+    h.homeSlot = null; h.cheer = 0;
+    const tx = far ? a.minX + Math.random() * (a.maxX - a.minX) : this.home.x - 30 * u - Math.random() * 90 * u;
+    const ty = far ? a.block.y1 + Math.random() * (a.maxY - a.block.y1) : a.block.y1 + Math.random() * 60 * u;
+    h.launch(tx, ty, { T: 0.55 + Math.random() * 0.25, H: 70, next: 'run', nextT: 1.5 + Math.random() * 1.5 });
+    h.escapedCooldown = 3;
+    this.sfx('boing');
+  }
+
+  _updateCat(dt) {
+    const c = this.cat;
+    if (!c) return;
+    const g = this.grabbedHamster;
+    if (c.purr > 0) c.purr -= dt;
+    c.timer -= dt;
+    if (c.mode === 'zone') {
+      if (c.state === 'sleep') {
+        if (g && ((g.x - c.x) / c.zone) ** 2 + ((g.y - c.y) / (c.zone * 0.72)) ** 2 < 1) this._catAlarm();
+      } else if (c.timer <= 0) c.state = 'sleep';
+      return;
+    }
+    // watch mode: sleeps, stirs (warning), looks around
+    if (c.state === 'sleep' && c.timer <= 0) {
+      c.state = 'stir'; c.timer = 1.7;
+      this.fx.text(c.x, c.y - c.r * 1.9, 'Pozor, budí se!', { col: '#E0742B', size: 20 * this.u, life: 1.5 });
+      this.sfx('purr');
+    } else if (c.state === 'stir' && c.timer <= 0) {
+      c.state = 'awake'; c.timer = 2.6; this.sfx('meow');
+      if (g) this._catAlarm();
+    } else if (c.state === 'awake') {
+      if (g) this._catAlarm();
+      if (c.timer <= 0) { c.state = 'sleep'; c.timer = 5.5 + Math.random() * 3; }
+    }
+  }
+
+  // The cat noticed: the carried hamster wriggles free and everybody scatters
+  _catAlarm() {
+    const c = this.cat, g = this.grabbedHamster, u = this.u;
+    if (c.mode === 'zone') { c.state = 'awake'; c.timer = 3; }
+    this.sfx('meow');
+    this.sayAt(c.x - c.r * 0.7, c.y - c.r * 1.1, c.mode === 'zone' ? 'Mňau? Kdo mě budí?' : 'Mňau! Vidím tě!');
+    this.fx.shake(5 * u, 0.3);
+    this.discover('m_kocka');
+    this.combo = 0; this.comboT = 0;
+    if (g) {
+      this.grabbedHamster = null; this.hold = null; this.drops++;
+      const dx = g.x - c.x, dy = g.y - c.y, d = Math.hypot(dx, dy) || 1;
+      g.y = clamp(g.y, this.area.minY, this.area.maxY);
+      g.launch(g.x + dx / d * 110 * u, g.y + dy / d * 90 * u, { T: 0.5, H: 50, next: 'run', nextT: 2.5 });
+      this.say(g, 'cat', true);
+    }
+    for (const h of this.hamsters) {
+      if (h.free || h.state === 'sleep' || h.state === 'eat' || h.state === 'pant') {
+        h._go('run', 2 + Math.random()); h._pick(true); h.burst = false;
+      }
+    }
+  }
+
+  _updateVacuum(dt) {
+    const v = this.vacuum;
+    if (!v) return;
+    const u = this.u, a = this.area;
+    if (v.off > 0) { v.off -= dt; return; }
+    v.retarget -= dt;
+    const dx0 = v.tx - v.x, dy0 = v.ty - v.y;
+    if (v.retarget <= 0 || dx0 * dx0 + dy0 * dy0 < 100) {
+      v.retarget = v.mode === 2 ? 1.6 : 2.6;
+      const free = this.hamsters.filter(h => h.free);
+      let t;
+      if (free.length && v.mode === 1 && Math.random() < 0.7) { const h = pick(free); t = { x: h.x, y: h.y }; }
+      else t = { x: a.minX + Math.random() * (a.maxX - a.minX), y: a.minY + Math.random() * (a.maxY - a.minY) };
+      if (t.x > a.block.x0 && t.y < a.block.y1 + v.r) t.y = a.block.y1 + v.r;
+      if (this.cat) { const c = this.cat; if (Math.hypot(t.x - c.x, t.y - c.y) < c.r * 2) t.y = c.y + c.r * 2.4; }
+      v.tx = clamp(t.x, a.minX, a.maxX); v.ty = clamp(t.y, a.minY + v.r * 0.4, a.maxY);
+    }
+    const dx = v.tx - v.x, dy = v.ty - v.y, d = Math.hypot(dx, dy) || 1;
+    const sp = (v.mode === 2 ? 118 : 60) * u;
+    v.x += dx / d * sp * dt; v.y += dy / d * sp * dt;
+    // sucks up crumbs on the way
+    for (const f of this.foods) if (f.kind === 'crumb' && Math.hypot(f.x - v.x, f.y - v.y) < v.r) { f.amount = 0; this.fx.dust(f.x, f.y, 3, u); }
   }
 
   _freeSpot(margin) {
     const a = this.area, b = a.block;
-    const x = margin + Math.random() * (this.W - margin * 2);
-    let y = this.floorY + margin + Math.random() * (this.H - this.floorY - margin * 2);
-    if (x > b.x0 && y < b.y1) y = b.y1 + Math.random() * (this.H - margin - b.y1);
-    return { x, y };
+    for (let i = 0; i < 12; i++) {
+      const x = margin + Math.random() * (this.W - margin * 2);
+      let y = this.floorY + margin + Math.random() * (this.H - this.floorY - margin * 2);
+      if (x > b.x0 && y < b.y1) y = b.y1 + Math.random() * (this.H - margin - b.y1);
+      const c = this.cat;
+      if (c && Math.hypot(x - c.x, y - c.y) < c.r * 1.8) continue;
+      if (this.structures.some(s => { const q = s.bbox; return x > q.x - margin * 0.6 && x < q.x + q.w + margin * 0.6 && y > q.y - margin * 0.6 && y < q.y + q.h + margin * 0.6; })) continue;
+      return { x, y };
+    }
+    return { x: a.minX + 20, y: a.maxY - 20 };
   }
 
   _spawnCoin() {
@@ -381,20 +780,38 @@ export class Game {
     this.bonuses.push({ id: Math.random(), type, x: p.x, y: p.y, lifetime: 11 });
   }
 
+  _spawnFood() {
+    const p = this._freeSpot(40 * this.u);
+    this.foods.push({ x: p.x, y: p.y, amount: 3, kind: this.level.room.id === 'kuchyn' ? 'crumb' : 'seed', seed: Math.floor(Math.random() * 1000) });
+  }
+
+  starsFor(time) {
+    if (this.usedExtra) return 1;
+    return time <= this.level.s3 ? 3 : time <= this.level.s2 ? 2 : 1;
+  }
+
   _onWin() {
     this.won = true;
-    let stars = 1;
-    if (this.timeLimit) {
-      const frac = this.levelTime / this.timeLimit;
-      stars = frac < 0.5 ? 3 : frac < 0.75 ? 2 : 1;
-    } else {
-      stars = this.levelTime < 25 ? 3 : this.levelTime < 60 ? 2 : 1;
-    }
-    const coinsEarned = this.level.hamsterCount * 3 + stars * 5;
-    playWin();
+    const stars = this.starsFor(this.levelTime);
+    const bonus = this.level.hamsterCount + stars * 4;
+    if (!this.sim) playWin();
+    const hx = this.home.x + this.home.w / 2, hy = this.home.y + this.home.h / 2;
+    this.fx.confetti(hx, hy, 50, this.u); this.fx.shake(4 * this.u, 0.35);
+    for (const h of this.hamsters) h.cheer = 2.5 + Math.random() * 0.4;
+    const result = { levelNum: this.levelNum, stars, coinsEarned: bonus, coinsTotal: this.earned + bonus, time: this.levelTime, bestCombo: this.bestCombo, newCards: this.newCards.slice() };
+    if (this.sim) { this.result = result; return; }
     setTimeout(() => {
-      this.callbacks.onComplete && this.callbacks.onComplete({ levelNum: this.levelNum, stars, coinsEarned });
-    }, 500);
+      this.callbacks.onComplete && this.callbacks.onComplete(result);
+    }, 1100);
+  }
+
+  _onFail() {
+    this.failed = true;
+    const g = this.grabbedHamster;
+    if (g) { this.grabbedHamster = null; this.hold = null; g.drop(0, 0); }
+    if (this.sim) return;
+    sfx('fail');
+    this.callbacks.onFail && this.callbacks.onFail({ levelNum: this.levelNum, home: this.hamstersHome, total: this.hamsters.length, canExtend: !this.usedExtra });
   }
 
   // ------------------------------------------------------------------ input
@@ -407,75 +824,159 @@ export class Game {
   _onDown(e) {
     e.preventDefault();
     unlockAudio();
-    if (this.paused || this.won) return;
     const { x, y } = this._canvasPos(e);
+    if (this.pointerDown(x, y, e.pointerType || 'mouse')) {
+      try { this.canvas.setPointerCapture(e.pointerId); } catch {}
+    }
+  }
+  _onMove(e) {
+    e.preventDefault();
+    const { x, y } = this._canvasPos(e);
+    this.pointerMove(x, y, e.pointerType || 'mouse');
+  }
+  _onUp(e) {
+    e.preventDefault();
+    const { x, y } = this._canvasPos(e);
+    this.pointerUp(x, y);
+  }
+
+  // Returns true when a hamster was picked up
+  pointerDown(x, y, kind = 'mouse') {
+    const p = this.pointer;
+    p.x = x; p.y = y; p.down = true; p.active = true; p.kind = kind;
+    if (this.paused || this.won || this.failed || this.intro) return false;
     const u = this.u;
 
-    // Check coins
+    // Coins
     for (let i = this.coins.length - 1; i >= 0; i--) {
       const c = this.coins[i];
-      if ((x-c.x)**2 + (y-c.y)**2 < (26*u)**2) {
+      if ((x - c.x) ** 2 + (y - c.y) ** 2 < (26 * u) ** 2) {
         this.coins.splice(i, 1);
-        this.progress.coins++;
-        playCoin();
-        this.callbacks.onCoinsChange && this.callbacks.onCoinsChange(this.progress.coins);
-        return;
+        if (!this.sim) playCoin();
+        this.fx.sparkle(c.x, c.y, 6, u);
+        this._addCoins(1, c.x, c.y - 14 * u);
+        return false;
       }
     }
 
-    // Check bonuses
+    // Bonuses
     for (let i = this.bonuses.length - 1; i >= 0; i--) {
       const b = this.bonuses[i];
-      if ((x-b.x)**2 + (y-b.y)**2 < (30*u)**2) {
+      if ((x - b.x) ** 2 + (y - b.y) ** 2 < (30 * u) ** 2) {
         this.bonuses.splice(i, 1);
         this.activePowerUp = { type: b.type, timeLeft: POWERUP_TIME, cursorX: x, cursorY: y, nearestId: null };
-        // For magnet: find nearest hamster
         if (b.type === 'magnet') {
           let near = null, nearD = Infinity;
           for (const h of this.hamsters) {
-            if (h.state !== 'home') {
-              const d = (h.x-x)**2 + (h.y-y)**2;
+            if (h.free) {
+              const d = (h.x - x) ** 2 + (h.y - y) ** 2;
               if (d < nearD) { nearD = d; near = h; }
             }
           }
           if (near) this.activePowerUp.nearestId = near.id;
         }
         if (b.type === 'bait') this.activePowerUp.target = { x, y };
-        playCoin();
-        return;
+        if (!this.sim) playCoin();
+        this.fx.ring(b.x, b.y, u);
+        return false;
       }
     }
 
-    // Grab hamster
-    let best = null, bestD = Infinity;
+    // Hamster balls pop open
     for (const h of this.hamsters) {
-      if (h.containsPoint(x, y)) {
-        const d = (x-h.x)**2 + (y-h.y)**2;
+      if (h.state === 'in_ball' && h.containsPoint(x, y + h.radius * 0.28, 20 * u)) { h.popBall(); return false; }
+    }
+
+    // Grab a hamster
+    let best = null, bestD = Infinity;
+    const pad = (kind === 'touch' ? 18 : 12) * u;
+    for (const h of this.hamsters) {
+      if (h.isGrabbable() && h.containsPoint(x, y, pad)) {
+        const d = (x - h.x) ** 2 + (y - (h.y - h.lift)) ** 2;
         if (d < bestD) { bestD = d; best = h; }
       }
     }
     if (best) {
+      const hx = best.x, hy = best.y - best.lift;
       this.grabbedHamster = best;
-      best.grab(x, y);
-      playSqueek();
-      try { this.canvas.setPointerCapture(e.pointerId); } catch {}
-      return;
+      best.grab(hx, hy);
+      this.hold = { ox: hx - x, oy: hy - y, ty: kind === 'touch' ? -best.radius * 1.7 : -best.radius * 0.2, vx: 0, vy: 0, t0: this.time, x0: x, y0: y, moved: false };
+      this.card = { h: best, t: 0, dur: 3.2 };
+      this.banner = null;
+      if (!this.sim) playSqueek();
+      this.fx.dust(hx, hy + best.radius * 0.6, 4, u);
+      const c = this.cat;
+      if (c && c.mode === 'watch' && c.state === 'awake') this._catAlarm();
+      return true;
     }
 
-    // Tap house to make the hamsters inside peek out
+    // The robot vacuum switches off for a while
+    const v = this.vacuum;
+    if (v && (x - v.x) ** 2 + (y - v.y) ** 2 < (v.r + 10 * u) ** 2) {
+      if (v.off <= 0) { v.off = 4.5; this.sfx('beep'); this.sayAt(v.x, v.y - v.r, 'Píp. Vilda spinká.'); this.fx.ring(v.x, v.y, u); }
+      return false;
+    }
+
+    // Stroking the cat
+    const c = this.cat;
+    if (c && (x - c.x) ** 2 + ((y - c.y) * 1.4) ** 2 < (c.r * 1.2) ** 2) {
+      if (c.purr <= 0) { c.purr = 1.5; this.sfx('purr'); this.fx.icons('heart', c.x - c.r * 0.6, c.y - c.r * 0.6, 3, u, 50); }
+      return false;
+    }
+
+    // Plush toys squeak; the disguised one can't help giggling
+    if (this.toys) {
+      for (const it of this.toys.items) {
+        if ((x - it.x) ** 2 + (y - it.y) ** 2 < (this.toys.r + 6 * u) ** 2) {
+          it.wob = 0.6; this.sfx('toy');
+          this.sayAt(it.x, it.y - this.toys.r, pick(LINES.toy));
+          const m = this.hamsters.find(h => h.state === 'disguise');
+          if (m) { m.sqv = 7; setTimeout(() => this.say(m, 'giggle', true), 350); }
+          return false;
+        }
+      }
+    }
+
+    // Slam the lid on the escape artist
+    const hm = this.home;
+    if (x > hm.x - 12 * u && x < hm.x + hm.w + 12 * u && y > hm.y - 26 * u && y < hm.y + hm.h + 10 * u) {
+      if (this.picker && this.picker.h) {
+        const h = this.picker.h;
+        this.picker = null;
+        h.foils = (h.foils || 0) + 1; h.pickT = 9 + Math.random() * 5; h.sqv = -7;
+        this.sfx('lid'); this.fx.shake(3 * u, 0.2);
+        this.say(h, 'foiled', true);
+        this.fx.text(hm.x + hm.w / 2, hm.y - 14 * u, 'Zavřeno!', { col: '#2F8F4E', size: 22 * u });
+        this._addCoins(1, hm.x + hm.w / 2, hm.y + hm.h * 0.3);
+      }
+      return false;
+    }
+
+    // Tap a hiding place: whoever is inside peeks out
     for (const s of this.structures) {
       if (s.type !== 'house') continue;
       const b = s.bbox;
       if (x > b.x - 8 && x < b.x + b.w + 8 && y > b.y - 8 && y < b.y + b.h + 8) {
-        for (const h of this.hamsters) { if (h.inHouse === s) h.tapHouse(); }
+        s.wob = 0.4; this.sfx('tap');
+        let any = false;
+        for (const h of this.hamsters) { if (h.inHouse === s && h.tapHouse()) any = true; }
+        if (s.skin === 'foam') this.fx.bubbles(s.px, s.py - s.h * 0.5, any ? 8 : 4, u);
+        else if (!any) this.fx.dust(s.px, s.py, 3, u);
+        return false;
       }
     }
+    return false;
   }
 
-  _onMove(e) {
-    e.preventDefault();
-    const { x, y } = this._canvasPos(e);
-    if (this.grabbedHamster) this.grabbedHamster.drag(x, y);
+  pointerMove(x, y, kind = 'mouse') {
+    const p = this.pointer;
+    if (this.hold && this.grabbedHamster) {
+      const h = this.hold;
+      h.vx = h.vx * 0.5 + (x - p.x) * 30; h.vy = h.vy * 0.5 + (y - p.y) * 30;   // ≈ px/s at 60 Hz
+      if ((x - h.x0) ** 2 + (y - h.y0) ** 2 > 100) h.moved = true;
+    }
+    p.x = x; p.y = y;
+    if (kind === 'mouse') p.hover = 2;
     if (this.activePowerUp) {
       this.activePowerUp.cursorX = x;
       this.activePowerUp.cursorY = y;
@@ -483,19 +984,36 @@ export class Game {
     }
   }
 
-  _onUp(e) {
-    e.preventDefault();
-    const h = this.grabbedHamster;
+  pointerUp(x, y) {
+    const p = this.pointer;
+    p.down = false;
+    if (p.kind !== 'mouse') { p.active = false; p.hover = 0; }
+    const h = this.grabbedHamster, hold = this.hold;
     if (!h) return;
-    const { x, y } = this._canvasPos(e);
-    this.grabbedHamster = null;
+    this.grabbedHamster = null; this.hold = null;
     if (h.state !== 'grabbed') return;
-    if (h.release(x, y, this.home)) {
-      this._seatAtHome(h);
-      playHome();
-    } else {
-      playRelease();
+    const u = this.u, hm = this.home, m = 14 * u;
+    // where the hamster is hanging right now (above the finger on touch)
+    const hx = h.x, hy = h.y;
+    const tap = hold && !hold.moved && this.time - hold.t0 < 0.35;
+    const inHome = hx >= hm.x - m && hx <= hm.x + hm.w + m && hy >= hm.y - m - (this.hasLid ? 16 * u : 0) && hy <= hm.y + hm.h + m;
+    if (inHome && !tap) {
+      const king = this.hamsters.find(o => o.type === 'kral');
+      if (king && king !== h && king.state !== 'home') {
+        // the king goes first: hop back out
+        this.say(h, 'vip', true); this.sfx('no');
+        this.fx.text(hm.x + hm.w / 2, hm.y - 14 * u, 'Nejdřív král!', { col: '#C2255C', size: 22 * u });
+        h.state = 'wander';
+        h.launch(hm.x - 20 * u - Math.random() * 70 * u, this.area.block.y1 + 20 * u + Math.random() * 40 * u, { T: 0.5, H: 60, next: 'wander' });
+        this.combo = 0; this.comboT = 0;
+        return;
+      }
+      this._arrive(h);
+      return;
     }
+    h.state = 'wander';
+    h.drop(tap ? 0 : hold.vx, tap ? 0 : hold.vy);
+    if (!tap) { this.drops++; if (!this.sim) playRelease(); }
   }
 
   // ------------------------------------------------------------------ render
@@ -504,30 +1022,35 @@ export class Game {
     const ctx = this.ctx;
     const dpr = this.dpr;
     const W = this.W, H = this.H, u = this.u;
-    const t = performance.now() / 1000;
-    const outfit = outfitFrom(this.progress.equipped);
+    const t = this.time;
+    const outfit = this.outfit;
     const grabbed = this.grabbedHamster;
+    const lv = this.level;
 
     ctx.save();
     ctx.scale(dpr, dpr);
     ctx.clearRect(0, 0, W, H);
-
-    drawBackground(ctx, W, H, HUD_H, this.floorY, u);
+    drawRoomBackground(ctx, lv.room.id, W, H, HUD_H, this.floorY, u, t);
+    const sh = this.fx.offset();
+    ctx.translate(sh.x, sh.y);
 
     // A rug under the first little house
-    const rugHouse = this.structures.find(s => s.type === 'house');
+    const rugHouse = lv.room.id === 'pokoj' && this.structures.find(s => s.type === 'house');
     if (rugHouse) {
       const rw = rugHouse.w * 1.5;
       drawRug(ctx, clamp(rugHouse.px, rw / 2 + 12 * u, W - rw / 2 - 12 * u), rugHouse.py + 2 * u, rw, 34 * u, u);
     }
+    if (this.pepper) drawPepper(ctx, this.pepper, u, t);
+    for (const f of this.foods) drawFood(ctx, f, u);
 
     // Home with the hamsters living inside
-    drawHomeBack(ctx, this.home, this.level.homeType, u);
+    drawHomeBack(ctx, this.home, lv.homeType, u);
     const atHome = this.hamsters.filter(h => h.state === 'home').sort((a, b) => a.y - b.y);
     for (const h of atHome) h.draw(ctx, outfit, HOME_SCALE);
     const glow = grabbed ? 0.5 + 0.5 * Math.sin(t * 6)
-      : (this.level.tutorial && this.levelTime < 10 ? 0.15 : 0);
-    drawHomeFront(ctx, this.home, this.level.homeType, this.hasLid ? this.lidAngle : null, u, glow);
+      : (lv.tutorial && this.levelTime < 10 ? 0.15 : 0);
+    const rattle = this.picker ? Math.sin(t * 40) * 0.5 + 0.5 : 0;
+    drawHomeFront(ctx, this.home, lv.homeType, this.hasLid ? this.lidAngle + rattle * 0.12 : null, u, glow, this.picker && this.picker.h ? t : 0);
 
     // Everything standing on the floor, sorted back to front
     const items = [];
@@ -537,7 +1060,7 @@ export class Game {
         items.push({ y: s.sortY, draw: () => drawTube(ctx, s, u, inside, outfit) });
       } else if (s.type === 'house') {
         const occ = this.hamsters.filter(h => h.state === 'hiding' && h.inHouse === s);
-        items.push({ y: s.sortY, draw: () => drawHouse(ctx, s, u, occ, t) });
+        items.push({ y: s.sortY, draw: () => drawHouse(ctx, s, u, occ, t, outfit) });
       } else if (s.type === 'wheel') {
         const runner = this.hamsters.find(h => h.state === 'in_wheel' && h.inWheel === s && h !== grabbed);
         items.push({ y: s.sortY, draw: () => drawWheel(ctx, s, u, runner, outfit) });
@@ -545,10 +1068,18 @@ export class Game {
         items.push({ y: s.sortY, draw: () => drawBridge(ctx, s, u) });
       }
     }
+    if (this.toys) for (const it of this.toys.items) items.push({ y: it.y + this.toys.r * 0.68, draw: () => drawToy(ctx, it, this.toys.r, u, t) });
+    if (this.cat) items.push({ y: this.cat.y + this.cat.r * 0.5, draw: () => drawCat(ctx, this.cat, u, t, grabbed ? 1 : 0.35) });
+    if (this.vacuum) {
+      const v = this.vacuum;
+      items.push({ y: v.y + v.r * 0.5, draw: () => { drawVacuum(ctx, v, u, t); if (v.rider && v.rider !== grabbed) v.rider.draw(ctx, outfit, 0.9); } });
+    }
     for (const h of this.hamsters) {
       if (h === grabbed) continue;
-      if (h.state === 'wander' || h.state === 'run' || h.state === 'sniff') {
-        items.push({ y: h.y + h.radius * 0.68, draw: () => h.draw(ctx, outfit) });
+      const st = h.state;
+      if (st === 'in_ball') items.push({ y: h.y + h.radius * 0.68, draw: () => drawBall(ctx, h, u, outfit) });
+      else if (st !== 'home' && st !== 'hiding' && st !== 'in_tube' && st !== 'in_wheel' && st !== 'riding') {
+        items.push({ y: h.y + h.radius * 0.68 + (st === 'fly' ? 400 : 0), draw: () => h.draw(ctx, outfit) });
       }
     }
     items.sort((a, b) => a.y - b.y);
@@ -556,44 +1087,85 @@ export class Game {
 
     for (const c of this.coins) drawCoin(ctx, c, u);
     for (const b of this.bonuses) drawBonus(ctx, b, u);
+    this.fx.draw(ctx, FONT);
 
     // Power-up tint + badge
     if (this.activePowerUp) {
       drawPowerUpGlow(ctx, this.activePowerUp.type, W, H);
-      drawPowerUpBadge(ctx, this.activePowerUp.type, this.activePowerUp.timeLeft / POWERUP_TIME, 12 * u, HUD_H + 10 * u, u);
+      drawPowerUpBadge(ctx, this.activePowerUp.type, this.activePowerUp.timeLeft / POWERUP_TIME, 12 * u, H - 62 * u, u);
     }
 
     // Tutorial arrow (level 1, first 10s)
-    if (this.level.tutorial && this.levelTime < 10 && !grabbed) {
+    if (lv.tutorial && this.levelTime < 10 && !grabbed) {
       const h = this.hamsters[0];
       if (h && h.state !== 'home') {
         drawTutorialArrow(ctx, h.x, h.y - h.radius * 1.5, this.home.x + this.home.w / 2, this.home.y + this.home.h * 0.6, u);
       }
     }
 
-    if (this.level.hint) {
-      drawHint(ctx, this.level.hint, W, H, u, clamp(Math.min(this.levelTime * 3, 7 - this.levelTime), 0, 1));
+    if (lv.hint && !this.intro) {
+      const t0 = this.banner ? 2.2 : 0;
+      drawHint(ctx, lv.hint, W, H, u, clamp(Math.min((this.levelTime - t0) * 3, t0 + 7 - this.levelTime), 0, 1));
     }
 
     // The hamster being carried is always on top
     if (grabbed) grabbed.draw(ctx, outfit);
 
+    // Speech bubbles
+    for (const b of this.bubbles) {
+      const k = Math.min(1, b.age * 6, (b.dur - b.age) * 4);
+      const h = b.h;
+      if (h) {
+        if (h.state === 'hiding' && h.peekTimer <= 0 || h.state === 'in_tube') continue;
+        const home = h.state === 'home';
+        const top = h.state === 'hiding' ? h.inHouse.py - h.inHouse.h * 0.9 : home ? this.home.y - 2 * u : h.topY;
+        drawBubble(ctx, h.x, top - 4 * u, b.text, u, k, W, HUD_H);
+      } else drawBubble(ctx, b.x, b.y, b.text, u, k, W, HUD_H);
+    }
+    this.fx.drawTexts(ctx, FONT, W);
+    ctx.translate(-sh.x, -sh.y);
+
+    if (this.card) {
+      const c = this.card;
+      drawCard(ctx, c.h, 10 * u, HUD_H + 10 * u, u, Math.min(1, c.t * 3, Math.max(0, (c.dur - c.t) * 3) + (grabbed === c.h ? 1 : 0)), W);
+    }
+    drawCombo(ctx, this.combo, this.comboT / COMBO_TIME, W - 10 * u, this.home.y + this.home.h + 50 * u, u);
+    this.bannerBox = this.banner ? drawBanner(ctx, this.banner, u, this.bannerT / 2.6, this._bannerRegion()) : null;
+
     ctx.restore();
+  }
+
+  // The banner lives on the wall strip, clear of the floor (hamsters) and the home
+  _bannerRegion() {
+    const u = this.u, top = HUD_H + 8 * u, bottom = this.floorY - this.hamR * 1.35;
+    const x0 = 8 * u;
+    let x1 = this.W - 8 * u, maxH = Math.min(Math.max(44 * u, bottom - top), 84 * u);
+    const overHome = this.home.y - 6 * u - top;
+    if (overHome >= 60 * u) maxH = Math.min(maxH, overHome);   // fits above the home
+    else x1 = this.home.x - 10 * u;                             // low wall: beside it
+    return { cx: (x0 + x1) / 2, cy: top + maxH / 2, maxW: x1 - x0, maxH };
   }
 
   // ---- Public state for test hook ----
   getState() {
+    const extra = [];
+    if (this.cat) extra.push({ type: 'cat', ...this.cat.bbox });
+    if (this.toys) extra.push({ type: 'toys', ...this.toys.bbox });
     return {
       levelNum: this.levelNum,
-      hamsters: this.hamsters.map(h => ({ id: h.id, x: h.x, y: h.y, state: h.state, name: h.name })),
+      room: this.level.room.id,
+      hamsters: this.hamsters.map(h => ({ id: h.id, x: h.x, y: h.y, state: h.state, name: h.name, type: h.type })),
       home: { ...this.home },
       hamstersHome: this.hamstersHome,
       totalHamsters: this.hamsters.length,
       levelTime: this.levelTime,
-      timeLimit: this.timeLimit,
+      timeLimit: this.timeLimit ? this.timeLimit + this.extraTime : null,
       coins: this.progress.coins,
       floorY: this.floorY,
-      structures: this.structures.map(s => ({ type: s.type, ...s.bbox })),
+      combo: this.combo,
+      banner: this.bannerBox || null,
+      won: this.won, failed: this.failed,
+      structures: [...this.structures.map(s => ({ type: s.type, ...s.bbox })), ...extra],
     };
   }
 }
