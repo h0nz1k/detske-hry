@@ -547,6 +547,7 @@ export class Game {
   forceWin() {
     this.intro = null;
     if (this.grabbedHamster) { this.grabbedHamster = null; this.hold = null; }
+    if (this.vacHold) { this.vacHold = null; if (this.vacuum) this.vacuum.held = false; }
     for (const h of this.hamsters) {
       if (h.state !== 'home') this._seatAtHome(h);
     }
@@ -909,6 +910,7 @@ export class Game {
     const v = this.vacuum;
     if (!v) return;
     const u = this.u, a = this.area;
+    if (v.held) return;   // in the hand
     if (v.off > 0) { v.off -= dt; return; }
     v.retarget -= dt;
     const dx0 = v.tx - v.x, dy0 = v.ty - v.y;
@@ -1111,14 +1113,13 @@ export class Game {
       return true;
     }
 
-    // The robot vacuum switches off for a while
+    // The robot vacuum (or the toy car) is picked up: a drag carries it elsewhere, a plain tap
+    // switches it off for a while (see pointerUp). Whoever rides it jumps off.
     const v = this.vacuum;
     if (v && (x - v.x) ** 2 + (y - v.y) ** 2 < (v.r + 10 * u) ** 2) {
-      if (v.off <= 0) {
-        v.off = 4.5; this.fx.ring(v.x, v.y, u);
-        if (v.car) { this.sfx('honk'); this.sayAt(v.x, v.y - v.r, 'Cvak. Autíčko stojí.'); }
-        else { this.sfx('beep'); this.sayAt(v.x, v.y - v.r, 'Píp. Vilda spinká.'); }
-      }
+      this.vacHold = { ox: v.x - x, oy: v.y - y, x0: x, y0: y, moved: false };
+      v.held = true;
+      if (v.rider) v.rider.hopOff();
       return false;
     }
 
@@ -1187,6 +1188,17 @@ export class Game {
       h.vx = h.vx * 0.5 + (x - p.x) * 30; h.vy = h.vy * 0.5 + (y - p.y) * 30;   // ≈ px/s at 60 Hz
       if ((x - h.x0) ** 2 + (y - h.y0) ** 2 > 100) h.moved = true;
     }
+    const vh = this.vacHold, v = this.vacuum;
+    if (vh && v) {
+      if ((x - vh.x0) ** 2 + (y - vh.y0) ** 2 > 100) vh.moved = true;
+      if (vh.moved) {
+        // it stays on the floor of the play area, clear of the home
+        const a = this.area;
+        v.x = clamp(x + vh.ox, a.minX, a.maxX); v.y = clamp(y + vh.oy, a.minY + v.r * 0.4, a.maxY);
+        if (v.x > a.block.x0 && v.y < a.block.y1 + v.r) v.y = Math.min(a.block.y1 + v.r, a.maxY);
+        if (v.car && Math.abs(x - p.x) > 1) v.dir = x > p.x ? 1 : -1;
+      }
+    }
     p.x = x; p.y = y;
     if (kind === 'mouse') p.hover = 2;
     if (this.activePowerUp) {
@@ -1196,10 +1208,29 @@ export class Game {
     }
   }
 
+  // Vilda (or the car) is let go: after a drag it drives on from the new spot, after a tap it naps
+  _dropVacuum() {
+    const vh = this.vacHold, v = this.vacuum;
+    this.vacHold = null;
+    if (!vh || !v) return;
+    v.held = false;
+    const u = this.u;
+    if (vh.moved) {
+      v.retarget = 0; this.fx.ring(v.x, v.y, u);
+      if (v.car) { this.sfx('honk'); this.sayAt(v.x, v.y - v.r, 'Tú-tú!'); }
+      else { this.sfx('beep'); this.sayAt(v.x, v.y - v.r, 'Píp!'); }
+    } else if (v.off <= 0) {
+      v.off = 4.5; this.fx.ring(v.x, v.y, u);
+      if (v.car) { this.sfx('honk'); this.sayAt(v.x, v.y - v.r, 'Cvak. Autíčko stojí.'); }
+      else { this.sfx('beep'); this.sayAt(v.x, v.y - v.r, 'Píp. Vilda spinká.'); }
+    }
+  }
+
   pointerUp(x, y) {
     const p = this.pointer;
     p.down = false;
     if (p.kind !== 'mouse') { p.active = false; p.hover = 0; }
+    this._dropVacuum();
     const h = this.grabbedHamster, hold = this.hold;
     if (!h) return;
     this.grabbedHamster = null; this.hold = null;

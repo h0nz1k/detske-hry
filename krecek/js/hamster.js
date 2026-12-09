@@ -485,7 +485,7 @@ export class Hamster {
 
     // Robot vacuum: run away… or hop on for a ride
     const v = g.vacuum;
-    if (v && v.off <= 0) {
+    if (v && v.off <= 0 && !v.held) {
       const dx = this.x - v.x, dy = this.y - v.y, d = Math.hypot(dx, dy);
       if (v.mode === 2 && !v.rider && this.rideCd <= 0 && d < v.r + r * 0.9) {
         v.rider = this; this._go('riding', 4 + Math.random() * 3); this.lift = 0; this.burst = false;
