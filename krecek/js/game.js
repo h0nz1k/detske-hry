@@ -9,7 +9,7 @@ import {
 } from './render.js';
 import { drawCat, drawVacuum, drawBall, drawToy, drawPepper, drawFood, drawBubble, bubbleBox, drawCard, drawBanner, drawCombo, drawMound } from './scene.js';
 import { drawRoomBackground } from './rooms.js';
-import { drawDarkness, drawFlashlight, drawMoonPatch, drawMoonBeam, drawOwl, drawOwlPerch, drawCar, drawBelt } from './worlds.js';
+import { drawDarkness, drawFlashlight, drawWarmGlow, drawMoonPatch, drawMoonBeam, drawOwl, drawOwlPerch, drawCar, drawBelt } from './worlds.js';
 import { Fx } from './fx.js';
 import { LINES, HAMSTER_NAMES, GREY_NAME, GREY_VARIANT, pick } from './texts.js';
 import { playSqueek, playCoin, playHome, playRelease, playWin, unlockAudio, sfx } from './audio.js';
@@ -1303,9 +1303,14 @@ export class Game {
       for (const m of this.moons) holes.push({ x: m.x, y: m.y, rx: m.rx * 1.08, ry: m.ry * 1.08, k: 0.86 });
       // whoever is out in the dark can just about be made out (a fair chance to find him)
       for (const h of this.hamsters) {
-        if (h !== grabbed && h.state !== 'home' && h.isVisible()) holes.push({ x: h.x, y: h.y - h.lift - h.radius * 0.1, rx: h.radius * 1.05, ry: h.radius * 0.95, k: 0.3 });
+        // (one even veil over the whole body, ears to feet: dim, but never half see-through)
+        if (h !== grabbed && h.state !== 'home' && h.isVisible()) holes.push({ x: h.x, y: h.y - h.lift, rx: h.radius * 1.5, ry: h.radius * 1.32, k: 0.44, flat: 0.8 });
       }
+      // the hiding places keep a warm glimmer of their own, like the home
+      const hides = this.structures.filter(s => s.type === 'house');
+      for (const s of hides) holes.push({ x: s.px, y: s.py - s.h * 0.36, rx: s.w * 0.74, ry: s.h * 0.62, k: 0.6, flat: 0.62 });
       drawDarkness(ctx, W, H, HUD_H - 8, 0.87 * this.darkK, holes);
+      for (const s of hides) drawWarmGlow(ctx, s.px, s.py - s.h * 0.36, s.w * 0.8, s.h * 0.66, this.darkK);
       drawFlashlight(ctx, L.x, L.y, L.R);
       for (const m of this.moons) drawMoonBeam(ctx, m, u, t, this.floorY - 60 * u);
     }

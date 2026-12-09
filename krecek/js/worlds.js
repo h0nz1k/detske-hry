@@ -9,7 +9,8 @@ const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 // ───── Darkness with holes of light ─────
 // Painted every frame into a small canvas of its own (half resolution: it is
 // all soft gradients) and laid over the room. holes: [{ x, y, rx, ry, k }],
-// k = how much of the dark the light takes away (0..1).
+// k = how much of the dark the light takes away (0..1); flat = the share of the radius that stays evenly lit
+// (otherwise the light fades from the middle).
 let darkCv = null;
 export function drawDarkness(ctx, W, H, top, a, holes) {
   if (a <= 0.01) return;
@@ -25,7 +26,9 @@ export function drawDarkness(ctx, W, H, top, a, holes) {
   for (const h of holes) {
     c.save(); c.translate(h.x, h.y); c.scale(1, h.ry / h.rx);
     const g = c.createRadialGradient(0, 0, h.rx * 0.2, 0, 0, h.rx);
-    g.addColorStop(0, `rgba(0,0,0,${h.k})`); g.addColorStop(0.6, `rgba(0,0,0,${h.k * 0.82})`); g.addColorStop(1, 'rgba(0,0,0,0)');
+    g.addColorStop(0, `rgba(0,0,0,${h.k})`);
+    if (h.flat) g.addColorStop(h.flat, `rgba(0,0,0,${h.k})`); else g.addColorStop(0.6, `rgba(0,0,0,${h.k * 0.82})`);
+    g.addColorStop(1, 'rgba(0,0,0,0)');
     c.fillStyle = g; c.beginPath(); c.arc(0, 0, h.rx, 0, TAU); c.fill();
     c.restore();
   }
@@ -37,6 +40,16 @@ export function drawFlashlight(ctx, x, y, R) {
   const g = ctx.createRadialGradient(x, y, R * 0.1, x, y, R);
   g.addColorStop(0, 'rgba(255,238,170,0.16)'); g.addColorStop(0.7, 'rgba(255,230,150,0.07)'); g.addColorStop(1, 'rgba(255,230,150,0)');
   ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, R, 0, TAU); ctx.fill();
+}
+
+// A warm glimmer round something that must not get lost in the dark (over the darkness)
+export function drawWarmGlow(ctx, x, y, rx, ry, a) {
+  if (a <= 0.01) return;
+  ctx.save(); ctx.translate(x, y); ctx.scale(1, ry / rx);
+  const g = ctx.createRadialGradient(0, 0, rx * 0.2, 0, 0, rx);
+  g.addColorStop(0, `rgba(255,214,140,${0.10 * a})`); g.addColorStop(0.7, `rgba(255,196,110,${0.13 * a})`); g.addColorStop(1, 'rgba(255,190,100,0)');
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, rx, 0, TAU); ctx.fill();
+  ctx.restore();
 }
 
 // ───── Moonlight on the floor ─────
