@@ -427,7 +427,9 @@ export class Hamster {
     } else if (this.state === 'dig') {
       if (this.fxCd <= 0) { this.fxCd = 0.1; g.fx.dust(this.x, this.y + r * 0.55, 2, u, SAWDUST); }
       if (this.stateTimer <= 0) {
-        const p = this._farSpot(r * 4), d = Math.hypot(p.x - this.x, p.y - this.y);
+        // he comes up a body's height clear of the bottom edge, so that all of him is to be seen
+        const q = this._farSpot(r * 4), p = this._fit(q.x, Math.min(q.y, Math.max(this.area.minY, this.area.maxY - r)));
+        const d = Math.hypot(p.x - this.x, p.y - this.y);
         this.burrow = { x0: this.x, y0: this.y, x1: p.x, y1: p.y, t: 0, T: clamp(d / (150 * u), 1.3, 2.2) };
         this.state = 'burrow'; this.vx = this.vy = 0;
       }
