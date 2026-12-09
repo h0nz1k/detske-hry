@@ -99,29 +99,32 @@ export class Shop {
         const poor = !owned && p.coins < item.price;
         const picked = this._sel === item.id;
 
-        const btn = document.createElement('button');
+        // a card, not one big button: every card has a Zkusit (try on) button that always works,
+        // and next to it what buying takes: Koupit za N, or Chybí N while the seeds are not enough
+        const btn = document.createElement('div');
         btn.className = 'shop-item' + (owned ? ' owned' : '') + (equipped ? ' equipped' : '') + (poor ? ' too-expensive' : '') + (picked ? ' selected' : '');
         btn.dataset.id = item.id;
 
-        let status, action;
+        let status, actions;
         if (equipped) {
           status = `<span class="badge badge-on">${icon('check', 16)}Nasazeno</span>`;
-          action = '<span class="item-action ghost">Sundat</span>';
+          actions = '<button class="item-action ghost" data-do="toggle">Sundat</button>';
         } else if (owned) {
           status = '<span class="badge badge-own">Vlastněno</span>';
-          action = '<span class="item-action">Nasadit</span>';
-        } else if (picked) {
-          status = `<span class="item-price">${icon('coin', 20)}${item.price}</span>`;
-          action = '<span class="item-action picked">Zkouším</span>';
-        } else if (poor) {
-          status = `<span class="item-price">${icon('coin', 20)}${item.price}</span>`;
-          action = `<span class="item-action none">Chybí ${item.price - p.coins}</span>`;
+          actions = '<button class="item-action" data-do="toggle">Nasadit</button>';
         } else {
           status = `<span class="item-price">${icon('coin', 20)}${item.price}</span>`;
-          action = '<span class="item-action try">Vyzkoušet</span>';
+          actions = `<button class="item-action try${picked ? ' picked' : ''}" data-do="try">${picked ? 'Zkouším' : 'Zkusit'}</button>` +
+            (poor ? `<button class="item-action none" disabled>Chybí ${icon('coin', 16)}${item.price - p.coins}</button>`
+                  : `<button class="item-action buy" data-do="buy">Koupit za ${icon('coin', 16)}${item.price}</button>`);
         }
-        btn.innerHTML = `<canvas class="item-thumb"></canvas><span class="item-name">${item.name}</span>${status}${action}`;
-        btn.addEventListener('click', () => this._onItemClick(item));
+        btn.innerHTML = `<canvas class="item-thumb"></canvas><span class="item-name">${item.name}</span>${status}<span class="item-actions">${actions}</span>`;
+        btn.addEventListener('click', (e) => {
+          const b = e.target.closest('button');
+          if (b && b.disabled) return;
+          if (b && b.dataset.do === 'buy') { this._buy(item); return; }
+          this._onItemClick(item);
+        });
         sec.appendChild(btn);
         this._drawThumb(btn.querySelector('canvas'), item);
       }

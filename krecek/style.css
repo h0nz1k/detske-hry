@@ -448,7 +448,7 @@ button { font-family: inherit; color: inherit; }
   grid-template-columns: repeat(auto-fill, minmax(136px, 1fr));
 }
 .shop-item {
-  height: 204px;                       /* uniform cards */
+  height: 248px;                       /* uniform cards */
   border-radius: 18px; border: 3px solid #F3CDB6;
   background: var(--cream); padding: 6px 8px 10px;
   display: flex; flex-direction: column; align-items: center; justify-content: space-between;
@@ -468,28 +468,35 @@ button { font-family: inherit; color: inherit; }
 .badge { display: inline-flex; align-items: center; gap: 3px; border-radius: 999px; padding: 2px 10px 2px 6px; font-size: 14px; font-weight: 900; }
 .badge-on { background: #2F8F4E; color: #fff; }
 .badge-own { background: #E3EEFB; color: #1F518F; padding-left: 10px; }
+.item-actions { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 5px; }
 .item-action {
-  width: 100%; max-width: 130px; border-radius: 999px; padding: 5px 8px; text-align: center;
-  font-size: 15px; font-weight: 900;
+  width: 100%; max-width: 140px; min-height: 36px; border-radius: 999px; padding: 4px 8px; text-align: center;
+  display: inline-flex; align-items: center; justify-content: center; gap: 3px;
+  font: inherit; font-size: 15px; font-weight: 900; white-space: nowrap; cursor: pointer; touch-action: manipulation;
   background: #FFE3EC; color: var(--pink-dark); border: 2px solid #F2A3BD;
 }
-.item-action.buy { background: var(--pink); color: #fff; border-color: var(--pink); box-shadow: 0 3px 0 var(--pink-dark); }
+.item-action:active { transform: translateY(2px); }
+.item-action.buy { background: #2F8F4E; color: #fff; border-color: #2F8F4E; box-shadow: 0 3px 0 #23703C; }
+.item-action.buy:active { box-shadow: none; }
 .item-action.ghost { background: transparent; color: var(--ink-soft); border-color: #D9C8B6; }
-.item-action.none { background: transparent; border-color: transparent; color: #8A8088; font-weight: 800; }
+/* not enough seeds yet: a goal, not a button */
+.item-action.none { background: #F4EFEF; border-color: #E2D8D8; color: #7A7078; font-weight: 800; cursor: default; }
+.item-action.none:active { transform: none; }
+.item-action.none .ic { filter: grayscale(1); opacity: 0.75; }
 /* mine but in the drawer: blue · wearing it now: green, thicker frame */
 .shop-item.owned { border-color: #7FB0E6; box-shadow: 0 4px 0 #6C9BD0; }
 .shop-item.equipped { border-color: #2F8F4E; background: #E9F8EC; box-shadow: 0 4px 0 #23703C, inset 0 0 0 2px #2F8F4E; }
-/* unaffordable: dimmed, price in grey */
-.shop-item.too-expensive { background: #F3EEEE; border-color: #DDD3D3; box-shadow: none; }
-.shop-item.too-expensive .item-thumb { opacity: 0.45; filter: grayscale(0.6); }
-.shop-item.too-expensive .item-name { color: #8A8088; }
-.shop-item.too-expensive .item-price { color: #8A8088; }
-.shop-item.too-expensive .item-price .ic { filter: grayscale(1); opacity: 0.7; }
+/* unaffordable: still friendly (it can be tried on), the price a little quieter */
+.shop-item.too-expensive { background: #FFFBF5; border-color: #EBD9CC; box-shadow: 0 4px 0 #E3CDBE; }
+.shop-item.too-expensive .item-thumb { opacity: 0.9; }
+.shop-item.too-expensive .item-price { color: #8A6A50; }
 /* being tried on (not bought yet): pink frame */
 .shop-item.selected { border-color: var(--pink); background: #FFF0F5; box-shadow: 0 4px 0 var(--pink-dark), inset 0 0 0 2px var(--pink); }
 .shop-item.selected .item-thumb { opacity: 1; filter: none; }
-.item-action.try { background: #FFF; color: var(--pink-dark); border-color: var(--pink); }
-.item-action.picked { background: #FFE3EC; color: var(--pink-dark); border-color: var(--pink); }
+/* Zkusit: always bright, always works */
+.item-action.try { background: var(--pink); color: #fff; border-color: var(--pink); box-shadow: 0 3px 0 var(--pink-dark); }
+.item-action.try:active { box-shadow: none; }
+.item-action.picked { background: #FFE3EC; color: var(--pink-dark); border-color: var(--pink); box-shadow: none; }
 /* buy bar under the preview */
 .shop-buy-bar {
   position: absolute; left: 0; right: 0; bottom: 10px;
