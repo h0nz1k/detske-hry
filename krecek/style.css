@@ -365,7 +365,7 @@ button { font-family: inherit; color: inherit; }
 /* boss / event levels */
 .level-btn.event { border-color: #F2A33A; background: #FFF6DC; color: #B05A00; box-shadow: 0 4px 0 #E0912A; }
 .level-btn.locked { background: #FBF1E6; border-color: #EBD6BF; color: #B59A84; cursor: not-allowed; box-shadow: 0 4px 0 #E3CDB4; }
-.level-btn.locked .ic { opacity: 0.75; }
+.level-btn.locked .lvl-lock .ic { opacity: 0.75; }
 /* the level to play next: bright, glowing, hopping */
 .level-btn.next {
   position: relative; z-index: 1; background: linear-gradient(180deg, #FFF9D6, #FFE08A); border-color: #F5A623; color: #C2255C;
@@ -384,7 +384,8 @@ button { font-family: inherit; color: inherit; }
 .lvl-num { font-size: 21px; line-height: 1; }
 .lvl-stars { display: flex; gap: 0; }
 .lvl-stars .ic { width: 15px; height: 15px; display: block; }
-.level-btn.locked .lvl-stars { opacity: 0.6; }
+/* locked: the empty slots keep a clear outline (> 3:1 on the beige tile) */
+.level-btn.locked .lvl-stars path { stroke: #8C6A4E; fill: #FFFDF8; }
 .lvl-lock { display: flex; position: absolute; top: -8px; right: -6px; padding: 2px; border-radius: 50%; background: #FBF1E6; border: 2px solid #EBD6BF; }
 .level-btn.locked .lvl-lock .ic { opacity: 1; }
 
