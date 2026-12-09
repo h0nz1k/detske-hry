@@ -501,7 +501,7 @@ function frontSpec(v, p) {
   const rs = p.rise || 0, look = p.look || 0, mouth = p.mouth || 0, bow = p.bow || 0, chew = p.chew || 0;
   const c = 0.85 + 0.45 * Math.max(p.cheeks || 0, p.puff || 0);   // chubby pouches even when empty
   const arms = p.arms || 'tuck', legs = p.legs || 'sit', armK = p.armK || 0, legK = p.legK || 0;
-  const up = -0.58 * rs + (arms === 'wash' ? 0.03 * armK : 0), bup = up * 0.5;
+  const up = -0.40 * rs + (arms === 'wash' ? 0.03 * armK : 0), bup = up * 0.5;
   const hup = up + 0.06 * bow;                       // head outline
   const hx = look * 0.12 + (p.sway || 0);            // the head (and with it the shoulders) moves…
   const dx = hx + look * 0.12;                       // …and the face turns further on it
@@ -512,12 +512,12 @@ function frontSpec(v, p) {
     return [[hx, -0.98 + hup], [hx + d * 0.40 * w, -0.95 + hup], [hx + d * 0.68 * w, -0.76 + hup], [hx + d * (0.84 + 0.10 * cc) * w, -0.50 + hup],
       [hx + d * (0.88 + 0.32 * cc - 0.04 * rs) * w, -0.22 + hup + 0.02 * cc], [hx + d * (0.88 + 0.34 * cc - 0.05 * rs) * w, 0.07 + hup + 0.05 * cc],
       [hx + d * (0.76 + 0.22 * cc - 0.05 * rs) * w, 0.30 + hup + 0.05 * cc],
-      [hx * 0.6 + d * (0.78 + 0.03 * cc - 0.10 * rs), 0.43 + up * 0.62 + 0.04 * cc],   // tucked in under the round pouch
-      [hx * 0.3 + d * (0.93 - 0.10 * rs), 0.60 + up * 0.30], [d * (0.82 + 0.20 * rs), 0.90 - 0.18 * rs], [d * (0.62 + 0.20 * rs), 0.98], [d * 0.26, 1.0]];
+      [hx * 0.6 + d * (0.78 + 0.03 * cc + 0.08 * rs), 0.43 + up * 0.62 + 0.04 * cc],   // tucked in under the round pouch
+      [hx * 0.3 + d * (0.93 + 0.12 * rs), 0.60 + up * 0.30], [d * (0.82 + 0.24 * rs), 0.90 - 0.10 * rs], [d * (0.62 + 0.22 * rs), 0.98], [d * 0.26, 1.0]];   // standing: a squat pear, the round belly widest
   };
   const outline = loop([...half(1), ...half(-1).slice(1).reverse()], 7);
   const fcx = dx, fcy = -0.15 + fy;
-  const hipW = 1 + 0.14 * rs;
+  const hipW = 1 + 0.22 * rs;
 
   const coat = (g) => {
     g.fillStyle = rgba(P.fur); g.fillRect(-2, -3, 4, 6);
@@ -634,9 +634,9 @@ function frontSpec(v, p) {
       }
       // hind feet: flat on the floor, toes forward; long and splayed when it stands on them
       if (legs === 'sit') for (const d of [-1, 1]) {
-        const fa = 0.12 + 0.42 * rs, fl = 0.125 + 0.055 * rs, fx = d * (0.47 + 0.16 * rs);
+        const fa = 0.12 + 0.22 * rs, fl = 0.125, fx = d * (0.47 + 0.12 * rs);   // tiny feet, even standing
         if (rs > 0.3) furPatch(g, R, rand, fx - d * 0.02, 0.95, 0.12, 0.04, P.belly, Math.PI / 2 + d * 0.5, Math.round(clamp(R * 0.14, 4, 18)), 0.7);
-        paw(g, R, fx + d * Math.cos(fa) * fl * 0.5, 0.98 + Math.sin(fa) * fl * 0.5 + 0.02 * rs, fl, 0.05 + 0.025 * rs, d > 0 ? fa : Math.PI - fa);
+        paw(g, R, fx + d * Math.cos(fa) * fl * 0.5, 0.98 + Math.sin(fa) * fl * 0.5 + 0.01 * rs, fl, 0.05 + 0.006 * rs, d > 0 ? fa : Math.PI - fa);
       }
       // little hands
       if (arms === 'tuck') {
