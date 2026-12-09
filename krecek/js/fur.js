@@ -23,7 +23,7 @@ const hex = (h) => { const n = parseInt(h.slice(1), 16); return [n >> 16, (n >> 
 const rgba = (c, a = 1) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
 const mixc = (a, b, k) => [0, 1, 2].map(i => Math.round(a[i] + (b[i] - a[i]) * k));
 
-const SKIN = [243, 190, 186], SKIN_D = [220, 160, 160], NOSE = [226, 132, 146], INK = [84, 58, 52];
+const SKIN = [243, 190, 186], SKIN_D = [220, 160, 160], NOSE = [226, 132, 146], NOSE_S = [204, 122, 134], INK = [84, 58, 52];
 
 const _pal = {};
 function pal(v) {
@@ -456,9 +456,9 @@ function sideSpec(v, p) {
       // near ear, close behind the eye, its base sunk in the fur
       earFlap(g, P, 0.35, -0.595, 0.105, 0.125, -0.30, false);
       furPatch(g, R, rand, 0.41, -0.48, 0.12, 0.075, mixc(P.fur, P.top, 0.5), Math.PI + 0.9, Math.round(clamp(R * 0.3, 8, 40)), 0.9);
-      // pink nose on the blunt front, small split lip
+      // a small round button of a nose on the blunt front; the mouth is shut: one fine line under it
       g.translate(0, -0.04); const nt = p.nose ? -0.012 : 0;   // a twitch of the nose
-      oval(g, 0.952, -0.118 + nt, 0.04, 0.05, 0.1); g.fillStyle = rgba(NOSE); g.fill();
+      oval(g, 0.952, -0.118 + nt, 0.047, 0.052, 0.1); g.fillStyle = rgba(NOSE_S); g.fill();
       oval(g, 0.958, -0.138 + nt, 0.013, 0.013); g.fillStyle = 'rgba(255,255,255,0.5)'; g.fill();
       if (mouth > 0.05) {
         g.beginPath(); g.moveTo(0.955, -0.045); g.lineTo(0.83, -0.005); g.quadraticCurveTo(0.86, 0.04 + 0.13 * mouth, 0.935, 0.02 + 0.08 * mouth); g.closePath();
@@ -467,7 +467,7 @@ function sideSpec(v, p) {
         g.fillStyle = '#FFFDF4'; g.fillRect(0.918, -0.035, 0.024, 0.038);
       } else {
         g.beginPath(); g.moveTo(0.945, -0.052); g.quadraticCurveTo(0.915, -0.022, 0.865, -0.012);
-        g.strokeStyle = rgba(INK, 0.7); g.lineWidth = Math.max(0.02, 0.9 / R); g.lineCap = 'round'; g.stroke();
+        g.strokeStyle = rgba(INK, 0.5); g.lineWidth = Math.max(0.014, 0.7 / R); g.lineCap = 'round'; g.stroke();
       }
       if (p.tongue) { oval(g, 0.90, 0.05, 0.036, 0.062, 0.35); g.fillStyle = '#EE8C9C'; g.fill(); }
       const wq = p.whisk || 0;
