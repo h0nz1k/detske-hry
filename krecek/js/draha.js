@@ -17,6 +17,7 @@ const GLYPHS = {
   undo: glyph('<path d="M9.5 5.5L4.5 10.5L9.5 15.5"/><path d="M5 10.5h9a5 5 0 0 1 0 10h-3.5"/>'),
   trash: glyph('<path d="M4.5 7h15M9.5 3.8h5M6.6 7l1 13h8.8l1-13M10.2 10.8v5.6M13.8 10.8v5.6"/>'),
   clear: glyph('<rect x="3.5" y="3.5" width="17" height="17" rx="4.5"/><path d="M8.6 8.6l6.8 6.8M15.4 8.6l-6.8 6.8"/>'),
+  stop: glyph('<rect x="6" y="6" width="12" height="12" rx="2.5" fill="currentColor"/>'),
 };
 // the narrow upright phone: the status is a slim strip on the cage wall,
 // the part preview unfolds from it with the „i“ button
@@ -44,7 +45,7 @@ export function createCourseBuilder(root, back) {
         </div>
         <div class="draha-actions">
           <div class="draha-run">
-            <button data-action="run" class="draha-primary">${icon('play', 18)}<span>Zkusit</span></button>
+            <button data-action="run" class="draha-primary" data-state="go">${icon('play', 20)}<span>Zkusit</span></button>
             <button data-action="speed" aria-label="Rychlost ×1">×1</button>
           </div>
           <div class="draha-edit" role="group" aria-label="Úpravy dráhy">
@@ -233,7 +234,8 @@ export function createCourseBuilder(root, back) {
     action('help').disabled = playing;
     action('trash').disabled = playing;
     action('trash').setAttribute('aria-pressed', String(selected === 'trash'));
-    action('run').innerHTML = playing ? '<span>Stop</span>' : `${icon('play', 18)}<span>Zkusit</span>`;
+    action('run').innerHTML = playing ? `${GLYPHS.stop}<span>Stop</span>` : `${icon('play', 20)}<span>Zkusit</span>`;
+    action('run').dataset.state = playing ? 'stop' : 'go';
     action('speed').textContent = `×${speed}`;
     action('speed').setAttribute('aria-label', `Rychlost ×${speed}`);
     challengePanel.hidden = !challenge;
