@@ -303,10 +303,16 @@ function sideSpec(v, p) {
   const hdx = 0.10 * yawn + 0.13 * s, hdy = 0.16 * yawn - 0.03 * hu - lift + (scr !== null ? 0.05 : 0) + 0.06 * air;
   const px = 0.25, py = -0.25, ca = Math.cos(ha), sa = Math.sin(ha);
   const hk = 1 + 0.10 * c;   // stuffed pouches make the whole head wider
-  const hp = (x, y) => { x = px + (x - px) * hk; return [px + (x - px) * ca - (y - py) * sa + hdx, py + (x - px) * sa + (y - py) * ca + hdy]; };
+  // a big head (a baby face, ~45 % of the length): scaled up around the throat, so the pouch stays on the floor
+  const HS = 1.13, qx = 0.30, qy = 0.45;
+  const hs = (x, y) => [qx + (x - qx) * hk * HS, qy + (y - qy) * HS];
+  const hp = (x, y) => { [x, y] = hs(x, y); return [px + (x - px) * ca - (y - py) * sa + hdx, py + (x - px) * sa + (y - py) * ca + hdy]; };
   // the back of the head turns only half as much, so the nape never folds
-  const hpn = (x, y) => { const a = ha * 0.5, c2 = Math.cos(a), s2 = Math.sin(a); x = px + (x - px) * hk; return [px + (x - px) * c2 - (y - py) * s2 + hdx, py + (x - px) * s2 + (y - py) * c2 + hdy]; };
-  const H = (g) => { g.translate(px + hdx, py + hdy); g.rotate(ha); g.scale(hk, 1); g.translate(-px, -py); };
+  const hpn = (x, y) => { const a = ha * 0.5, c2 = Math.cos(a), s2 = Math.sin(a); [x, y] = hs(x, y); return [px + (x - px) * c2 - (y - py) * s2 + hdx, py + (x - px) * s2 + (y - py) * c2 + hdy]; };
+  const H = (g) => { g.translate(px + hdx, py + hdy); g.rotate(ha); g.translate(qx - px, qy - py); g.scale(hk * HS, HS); g.translate(-qx, -qy); };
+  // the cheek pouch: a round bag below and behind the eye, the widest part of the head;
+  // it breaks the jaw line downwards (a notch behind it, its belly below the chin)
+  const pcx = 0.60 - 0.03 * (c - 1), pcy = 0.355 + 0.04 * (c - 1), prx = 0.265 + 0.11 * (c - 1), pry = 0.215 + 0.09 * (c - 1);
   // squash & stretch around the belly line: long and low in full flight, bunched up when gathered
   const sx = 1 + 0.17 * s, sy = 1 - 0.11 * s, ry = -0.24 * yawn;
   const wig = walk !== null ? Math.sin(walk) * 0.02 : 0;   // shoulders and hips take turns
@@ -315,17 +321,19 @@ function sideSpec(v, p) {
   const B = (x, y) => [bx(x), (y - 0.655) * sy + 0.655 - lift];
 
   // a dome from the nape over the round rump (a hamster is a ball, not a loaf)
-  const back = [[0.10, -0.76 + wig], [-0.35, -0.89 + ry * 0.4], [-0.74, -0.73 + ry - wig], [-0.96, -0.45 + ry - wig], [-1.03, -0.10 + ry * 0.6]];
+  const back = [[0.10, -0.665 + wig], [-0.16, -0.84 + ry * 0.3], [-0.40, -0.89 + ry * 0.4], [-0.74, -0.73 + ry - wig], [-0.96, -0.45 + ry - wig], [-1.03, -0.10 + ry * 0.6]];
   const pts = [
-    hp(0.975, -0.01), hp(0.955, -0.22), hp(0.86, -0.42), hp(0.68, -0.57), hpn(0.42, -0.64),   // a round, blunt face: no mouse taper
+    hp(0.955, -0.02), hp(0.925, -0.24), hp(0.82, -0.43), hp(0.64, -0.565), hpn(0.40, -0.62),   // a round dome of a face: no mouse taper
     ...back.map(([x, y]) => B(x, y)), B(-0.96, 0.24 + ry * 0.3),
-    B(-0.74, 0.50), B(-0.42, 0.655), B(-0.15, 0.68), B(0.18, 0.62 - 0.10 * hu), B(0.29, 0.53 - 0.12 * hu),
-    // the round pouch hangs under the jaw as its own bag: a tuck behind it, a bulge below and in front
-    ...[hp(0.36 - 0.05 * c, 0.40 + 0.06 * c), hp(0.43 - 0.06 * c, 0.58 + 0.07 * c), hp(0.62 - 0.03 * c, 0.66 + 0.05 * c), hp(0.84, 0.56 + 0.06 * c + 0.04 * mouth)].map(([x, y]) => [x, Math.min(y, 0.69)]),   // the jowl rests on the floor, never under it
-    hp(0.95, 0.36 + 0.03 * c + 0.03 * mouth), hp(0.975, 0.15),
+    B(-0.74, 0.50), B(-0.42, 0.655), B(-0.15, 0.68), B(0.15, 0.63 - 0.10 * hu),
+    // a notch where the pouch meets the chest, then the round pouch from behind, under and in front
+    hp(0.32, 0.46 - 0.10 * hu),
+    ...[2.55, 2.05, 1.6, 1.15, 0.65, 0.15].map(t => hp(pcx + Math.cos(t) * prx, pcy + Math.sin(t) * pry)).map(([x, y]) => [x, Math.min(y, 0.69)]),   // it rests on the floor, never under it
+    // the short blunt muzzle: chin tucked in above the pouch, the nose low on the round front
+    hp(0.895, 0.235 + 0.04 * mouth), hp(0.945, 0.135),
   ];
   const outline = loop(pts, 7);
-  const nose = hp(0.96, 0.09);
+  const nose = hp(0.94, 0.13);
 
   const coat = (g) => {
     g.fillStyle = rgba(P.fur); g.fillRect(-2, -2, 4, 4);
@@ -338,19 +346,23 @@ function sideSpec(v, p) {
     }
     for (const [grow, col] of [[0.085, P.band], [0, P.belly]]) {
       blob(g, bx(-0.25), 0.84 - lift, 1.3 * (1 + BK) / 2, 0.48 + grow, 0, col, 0.3);
-      blob(g, 0.10 * sx, 0.40 - lift, 0.20 + grow, 0.30 + grow, 0.12, col, 0.6);       // the three arches on the flank
+      blob(g, 0.0 * sx, 0.46 - lift, 0.15 + grow, 0.24 + grow, 0.12, col, 0.6);       // the three arches on the flank
       blob(g, bx(-0.35), 0.42 - lift, 0.22 + grow, 0.30 + grow, 0, col, 0.6);
       blob(g, bx(-0.78), 0.44 - lift, 0.20 + grow, 0.30 + grow, -0.12, col, 0.6);
       g.save(); H(g);
-      blob(g, 0.65 - 0.08 * c, 0.37 + 0.05 * c, 0.36 + grow + 0.10 * c, 0.28 + grow + 0.10 * c, -0.12, col, 0.45);   // cheek pouch + chin
-      blob(g, 0.88, 0.21, 0.15 + grow * 0.5, 0.18 + grow * 0.5, 0, col, 0.55);         // muzzle
+      blob(g, pcx, pcy + 0.02, prx + 0.05 + grow, pry + 0.06 + grow, -0.08, col, 0.4);   // cheek pouch
+      blob(g, 0.86, 0.15, 0.13 + grow * 0.5, 0.15 + grow * 0.5, 0, col, 0.55);         // muzzle
       g.restore();
     }
+    // the neck behind the pouch stays in the darker side colour, so the white pouch reads as a ball of its own
+    g.save(); H(g);
+    blob(g, pcx - prx - 0.05, pcy + 0.04, 0.16, pry + 0.17, 0.12, mixc(P.top, P.fur, 0.45), 0.7, 1);
+    g.restore();
     // diffuse dark crown, thin dorsal stripe from the forehead to the rump
-    const fh = hp(0.55, -0.40);
+    const fh = hp(0.50, -0.43);
     blob(g, fh[0], fh[1], 0.24, 0.13, ha + 0.55, P.stripe, 0.9, 0.5);
     // (it runs straight along the spine and melts away over the hips: no hook down the rump)
-    const sp = [hp(0.72, -0.30), hpn(0.46, -0.485), ...back.slice(0, 3).map(([x, y]) => B(x, y + 0.125)), B(-0.82, -0.66 + ry - wig)];
+    const sp = [hp(0.66, -0.35), hpn(0.44, -0.485), ...back.slice(0, 3).map(([x, y]) => B(x, y + 0.125)), B(-0.82, -0.66 + ry - wig)];
     const fade = (al) => {
       const lg2 = g.createLinearGradient(sp[0][0], 0, sp[sp.length - 1][0], 0);
       lg2.addColorStop(0, rgba(P.stripe, 0)); lg2.addColorStop(0.12, rgba(P.stripe, al)); lg2.addColorStop(0.70, rgba(P.stripe, al)); lg2.addColorStop(1, rgba(P.stripe, 0));
@@ -387,18 +399,15 @@ function sideSpec(v, p) {
     // the head is its own round shape: a soft shadow down the neck, behind the ear and the pouch
     // (soft blobs, no lines: a line here reads as a collar)
     for (const [x, y, ry2] of [[0.29, -0.26, 0.20], [0.25, 0.06, 0.22], [0.28 - 0.10 * c, 0.36, 0.20]]) blob(g, x, y, 0.10, ry2, 0, [70, 46, 36], 1, 0.13);
-    // the cheek pouch: a little bag under the eye, lit from above, shadowed below
-    blob(g, 0.58 - 0.07 * c, 0.50 + 0.07 * c, 0.27 + 0.08 * c, 0.085, 0.12, [70, 46, 36], 1, 0.20 + 0.10 * c);
-    blob(g, 0.37 - 0.12 * c, 0.34 + 0.03 * c, 0.08, 0.17, 0.1, [70, 46, 36], 1, 0.12 + 0.08 * c);
-    blob(g, 0.62 - 0.05 * c, 0.24 + 0.06 * c, 0.20 + 0.08 * c, 0.15 + 0.07 * c, 0, [255, 255, 255], 1, 0.30 + 0.2 * c);
-    // …and a soft shadow where the round pouch meets the neck (blobs only: a stroke here reads as a collar)
-    blob(g, 0.33 - 0.05 * c, 0.42 + 0.03 * c, 0.085, 0.20, 0.25, [70, 46, 36], 1, 0.16);
-    blob(g, 0.65, -0.155, 0.17, 0.17, 0, [255, 255, 255], 1, 0.16);       // pale ring around the eye
-    // the full pouch is a ball of its own: a soft crescent of shadow behind it, from under the ear to the jaw
-    for (let i = 0; i < 7; i++) {
-      const t = 1.75 + i * 0.30, cx = 0.62 - 0.04 * c, cy = 0.30 + 0.03 * c, rr = 0.30 + 0.06 * c;
-      blob(g, cx + Math.cos(t) * rr, cy + Math.sin(t) * rr * 0.95, 0.07, 0.10, t, [70, 46, 36], 1, 0.11);
+    // the cheek pouch: a ball of its own, lit from above, a soft crescent of shadow around its back and belly
+    // (blobs only: a stroke here reads as a collar)
+    blob(g, pcx + 0.02, pcy - 0.08, prx * 0.72, pry * 0.62, 0, [255, 255, 255], 1, 0.34 + 0.12 * c);
+    for (let i = 0; i < 9; i++) {
+      const t = 3.55 - i * 0.36, rr = 1.04;
+      blob(g, pcx + Math.cos(t) * prx * rr, pcy + Math.sin(t) * pry * rr, 0.08, 0.09, t, [70, 46, 36], 1, i > 1 && i < 7 ? 0.30 : 0.16);
     }
+    blob(g, pcx - 0.02, pcy + pry * 0.78, prx * 0.8, 0.07, 0, [70, 46, 36], 1, 0.16);
+    blob(g, 0.575, -0.15, 0.16, 0.16, 0, [255, 255, 255], 1, 0.16);       // pale ring around the eye
     g.restore();
   };
 
@@ -436,10 +445,10 @@ function sideSpec(v, p) {
     over(g, R, rand) {
       g.save(); H(g);
       // near ear, close behind the eye, its base sunk in the fur
-      earFlap(g, P, 0.40, -0.585, 0.11, 0.135, -0.30, false);
-      furPatch(g, R, rand, 0.46, -0.47, 0.12, 0.075, mixc(P.fur, P.top, 0.5), Math.PI + 0.9, Math.round(clamp(R * 0.3, 8, 40)), 0.9);
+      earFlap(g, P, 0.35, -0.595, 0.105, 0.125, -0.30, false);
+      furPatch(g, R, rand, 0.41, -0.48, 0.12, 0.075, mixc(P.fur, P.top, 0.5), Math.PI + 0.9, Math.round(clamp(R * 0.3, 8, 40)), 0.9);
       // pink nose on the blunt front, small split lip
-      g.translate(-0.062, 0.0);
+      g.translate(-0.068, 0.05);   // (the nose sits low on the round front)
       if (p.nose) g.translate(0.008, -0.014);   // a twitch of the nose
       oval(g, 1.012, 0.085, 0.05, 0.06, 0.1); g.fillStyle = rgba(NOSE); g.fill();
       oval(g, 1.022, 0.062, 0.016, 0.016); g.fillStyle = 'rgba(255,255,255,0.55)'; g.fill();
@@ -454,9 +463,10 @@ function sideSpec(v, p) {
       }
       if (p.tongue) { oval(g, 0.915, 0.34, 0.04, 0.07, 0.35); g.fillStyle = '#EE8C9C'; g.fill(); }
       const wq = p.whisk || 0;
-      for (const [a, l, b] of [[-0.95, 0.40, 0.05], [-0.55, 0.50, 0.04], [-0.18, 0.54, 0.02], [0.22, 0.48, -0.03], [1.15, 0.34, -0.05], [1.85, 0.38, -0.06], [2.45, 0.42, -0.06]]) {
-        if (R < 64 && (a === -0.55 || a === 0.22 || a === 1.85)) continue;   // small hamster: fewer, shorter whiskers
-        whisker(g, R, 0.92, 0.18, a + wq * (a < 1 ? 1 : -0.6), l * (R < 64 ? 0.85 : 1), b);
+      // short whiskers: long ones stretch the muzzle into a mouse
+      for (const [a, l, b] of [[-0.85, 0.21, 0.02], [-0.45, 0.26, 0.02], [-0.10, 0.27, 0.01], [0.28, 0.24, -0.015], [1.25, 0.17, -0.02], [1.95, 0.19, -0.03], [2.5, 0.21, -0.03]]) {
+        if (R < 64 && (a === -0.45 || a === 0.28 || a === 1.95)) continue;   // small hamster: fewer whiskers
+        whisker(g, R, 0.90, 0.17, a + wq * (a < 1 ? 1 : -0.6), l, b);
       }
       g.restore();
       if (scr !== null) {   // hind leg folded up, the foot scratching behind the ear
@@ -474,8 +484,8 @@ function sideSpec(v, p) {
           for (const q of [0, 1]) { g.beginPath(); g.arc(e[0] - 0.02, e[1] - 0.02, 0.22 + q * 0.07, -2.5 + j * 4, -1.9 + j * 4); g.stroke(); } }
       }
     },
-    meta: { view: 'side', H: { px, py, a: ha, dx: hdx, dy: hdy }, eyes: [[...hp(0.655, -0.16), 0.10, 1]], outline, lift, sx,
-      ears: [[...hp(0.40, -0.585), 0.11, 0.135, -0.30 + ha]] },
+    meta: { view: 'side', H: { px, py, a: ha, dx: hdx, dy: hdy, qx, qy, kx: hk * HS, ky: HS }, eyes: [[...hp(0.575, -0.15), 0.10 * HS, 1]], outline, lift, sx,
+      ears: [[...hp(0.35, -0.595), 0.105 * HS, 0.125 * HS, -0.30 + ha]] },
   };
 }
 

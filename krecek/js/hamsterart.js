@@ -80,7 +80,10 @@ function drawEyes(ctx, m, r, mood) {
 // the canvas into that frame for the pose of the sprite (head lifted, turned,
 // body standing tall…), so hats and scarves stay where they belong.
 function inHead(ctx, m, r) {
-  if (m.view === 'side') { const h = m.H; ctx.translate((h.px + h.dx) * r, (h.py + h.dy) * r); ctx.rotate(h.a); ctx.translate(-h.px * r, -h.py * r); }
+  if (m.view === 'side') {
+    const h = m.H; ctx.translate((h.px + h.dx) * r, (h.py + h.dy) * r); ctx.rotate(h.a);
+    ctx.translate((h.qx - h.px) * r, (h.qy - h.py) * r); ctx.scale(h.kx, h.ky); ctx.translate(-h.qx * r, -h.qy * r);
+  }
   else ctx.translate(m.dx * r, m.up * r);
 }
 function inBody(ctx, m, r) {
@@ -88,7 +91,7 @@ function inBody(ctx, m, r) {
 }
 
 // [x, y, rx, ry, rot] of the face opening of a hood; hat [x, y, rot, scale]; bow [x, y, rot]
-const SIDE  = { face: [0.77, 0.03, 0.33, 0.45, 0.12], hat: [0.50, -0.585, 0.52, 0.80], bow: [0.20, -0.72, -0.5] };
+const SIDE  = { face: [0.70, 0.04, 0.33, 0.45, 0.12], hat: [0.46, -0.60, 0.52, 0.80], bow: [0.20, -0.72, -0.5] };
 const FRONT = { face: [0, -0.20, 0.70, 0.56, 0], hat: [0, -0.97, 0, 1.1], bow: [0.50, -0.86, 0.35] };
 const CURL  = { face: [0.7, 0.5, 0.3, 0.3, 0], hat: [0.44, 0.0, 0.9, 0.75], bow: [0.2, -0.1, 0] };
 const anchors = (m) => (m.view === 'side' ? SIDE : m.view === 'curl' ? CURL : FRONT);
@@ -292,7 +295,7 @@ function drawBow(ctx, item, r, m) {
 
 // Lenses: [x, y, radius] in the head frame. In profile the near lens sits on
 // the eye, the far one peeks over the bridge of the nose.
-const LENS = { side: [[0.70, -0.115, 0.15], [0.94, -0.20, 0.075]], front: [[-0.42, -0.36, 0.19], [0.42, -0.36, 0.19]] };
+const LENS = { side: [[0.60, -0.12, 0.14], [0.88, -0.21, 0.07]], front: [[-0.42, -0.36, 0.19], [0.42, -0.36, 0.19]] };
 const lenses = (m) => LENS[m.view === 'side' ? 'side' : 'front'];
 
 function drawGlasses(ctx, item, r, m) {
@@ -325,8 +328,8 @@ function drawGlasses(ctx, item, r, m) {
 function scarfCurve(ctx, r, m) {
   ctx.beginPath();
   if (m.view === 'side') {
-    ctx.moveTo(0.06*r, -0.90*r);
-    ctx.bezierCurveTo(0.26*r, -0.40*r, 0.20*r, 0.25*r, 0.36*r, 0.76*r);
+    ctx.moveTo(-0.02*r, -0.90*r);
+    ctx.bezierCurveTo(0.16*r, -0.40*r, 0.12*r, 0.25*r, 0.26*r, 0.76*r);
   } else {
     ctx.moveTo(-0.98*r, 0.10*r);
     ctx.quadraticCurveTo(0, 0.46*r, 0.98*r, 0.10*r);
@@ -347,7 +350,7 @@ function scarfBand(ctx, item, r, m) {
 }
 function scarfKnot(ctx, item, r, m) {
   const c = item.color, dark = shade(c, -0.3), side = m.view === 'side';
-  const kx = (side ? 0.245 : 0.40) * r, ky = (side ? 0.30 : 0.24) * r;
+  const kx = (side ? 0.17 : 0.40) * r, ky = (side ? 0.32 : 0.24) * r;
   ctx.save(); inBody(ctx, m, r);
   ctx.fillStyle = c; ctx.strokeStyle = dark; ctx.lineWidth = Math.max(1, 0.035*r);
   for (const [a, len] of side ? [[0.75, 0.34], [0.25, 0.30]] : [[0.5, 0.36], [0.05, 0.30]]) {
