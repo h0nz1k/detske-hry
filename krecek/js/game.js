@@ -9,7 +9,7 @@ import {
 } from './render.js';
 import { drawCat, drawVacuum, drawBall, drawToy, drawPepper, drawFood, drawBubble, bubbleBox, drawCard, drawBanner, drawCombo, drawMound } from './scene.js';
 import { drawRoomBackground } from './rooms.js';
-import { drawDarkness, drawFlashlight, drawMoonPatch, drawOwl, drawOwlPerch, drawCar, drawBelt } from './worlds.js';
+import { drawDarkness, drawFlashlight, drawMoonPatch, drawMoonBeam, drawOwl, drawOwlPerch, drawCar, drawBelt } from './worlds.js';
 import { Fx } from './fx.js';
 import { LINES, HAMSTER_NAMES, GREY_NAME, GREY_VARIANT, pick } from './texts.js';
 import { playSqueek, playCoin, playHome, playRelease, playWin, unlockAudio, sfx } from './audio.js';
@@ -293,7 +293,7 @@ export class Game {
           x: (a.minX + a.maxX) / 2, y: (Math.max(block.y1, this.floorY) + H) / 2 + 10 * u, rx, ry: rx * 0.56 });
       }
       // Hu-Hu sits on her beam by the left wall, just above the floor
-      const r = clamp((this.floorY - HUD_H) * 0.2, 19 * u, 27 * u), px = 16 * u + r * 1.7, py = this.floorY - 18 * u - r * 1.05;
+      const r = clamp((this.floorY - HUD_H) * 0.26, 25 * u, 35 * u), px = 16 * u + r * 1.7, py = this.floorY - 9 * u - r * 1.05;
       this.owl = { x: px, y: py, px, py, r, state: 'sit', t: 0, warn: 0, cd: 1.5, watch: false, look: null, hoot: 0 };
     }
     // Robot vacuum
@@ -847,6 +847,7 @@ export class Game {
     if (lit) {
       if (o.warn <= 0) {
         this.sfx('hoot');
+        this.bubbles = this.bubbles.filter(b => b.h !== g);   // the warning is not to be talked over
         this.fx.text(g.x, g.y - g.radius * 1.5, 'Rychle do tmy!', { col: '#E0742B', size: 20 * u, life: 1.2 });
       }
       o.warn += dt;
@@ -1292,13 +1293,14 @@ export class Game {
     if (this.light) {
       const L = this.light, hm = this.home;
       const holes = [{ x: L.x, y: L.y, rx: L.R, ry: L.R, k: 1 }, { x: hm.x + hm.w / 2, y: hm.y + hm.h * 0.5, rx: hm.w * 0.82, ry: hm.h * 0.95, k: 0.62 }];
-      for (const m of this.moons) holes.push({ x: m.x, y: m.y, rx: m.rx * 1.08, ry: m.ry * 1.08, k: 0.74 });
+      for (const m of this.moons) holes.push({ x: m.x, y: m.y, rx: m.rx * 1.08, ry: m.ry * 1.08, k: 0.86 });
       // whoever is out in the dark can just about be made out (a fair chance to find him)
       for (const h of this.hamsters) {
         if (h !== grabbed && h.state !== 'home' && h.isVisible()) holes.push({ x: h.x, y: h.y - h.lift - h.radius * 0.1, rx: h.radius * 1.05, ry: h.radius * 0.95, k: 0.3 });
       }
       drawDarkness(ctx, W, H, HUD_H - 8, 0.87 * this.darkK, holes);
       drawFlashlight(ctx, L.x, L.y, L.R);
+      for (const m of this.moons) drawMoonBeam(ctx, m, u, t, this.floorY - 60 * u);
     }
     if (owl) { drawOwlPerch(ctx, owl, u); drawOwl(ctx, owl, u, t); }
 
@@ -1327,7 +1329,10 @@ export class Game {
 
     if (this.card) {
       const c = this.card;
-      drawCard(ctx, c.h, 10 * u, HUD_H + 10 * u, u, Math.min(1, c.t * 3, Math.max(0, (c.dur - c.t) * 3) + (grabbed === c.h ? 1 : 0)), W);
+      // low wall in the attic: the card moves over so that it never hides the owl and her warning
+      let cx = 10 * u;
+      if (owl && owl.py - owl.r * 1.5 < HUD_H + 100 * u && W - (owl.px + owl.r * 2.35) >= 264 * u) cx = owl.px + owl.r * 2.35;
+      drawCard(ctx, c.h, cx, HUD_H + 10 * u, u, Math.min(1, c.t * 3, Math.max(0, (c.dur - c.t) * 3) + (grabbed === c.h ? 1 : 0)), Math.max(W, 2 * cx + 250 * u));
     }
 
     // Speech bubbles: two at once never cover each other — the newer one climbs above the older

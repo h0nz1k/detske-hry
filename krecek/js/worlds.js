@@ -46,9 +46,9 @@ export function drawMoonPatch(ctx, m, u, t, warn, carrying) {
   ctx.translate(m.x, m.y); ctx.scale(1, m.ry / m.rx);
   const R = m.rx;
   const g = ctx.createRadialGradient(0, 0, R * 0.1, 0, 0, R);
-  g.addColorStop(0, 'rgba(226,236,255,0.50)'); g.addColorStop(0.75, 'rgba(206,222,255,0.34)'); g.addColorStop(1, 'rgba(206,222,255,0)');
+  g.addColorStop(0, 'rgba(232,240,255,0.66)'); g.addColorStop(0.75, 'rgba(210,225,255,0.50)'); g.addColorStop(1, 'rgba(206,222,255,0)');
   ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, R, 0, TAU); ctx.fill();
-  ctx.strokeStyle = 'rgba(214,228,255,0.38)'; ctx.lineWidth = 2 * u;
+  ctx.strokeStyle = 'rgba(226,236,255,0.62)'; ctx.lineWidth = 2.5 * u;
   ctx.beginPath(); ctx.arc(0, 0, R * 0.9, 0, TAU); ctx.stroke();
   // the shadow of the window cross
   ctx.strokeStyle = 'rgba(70,70,130,0.20)'; ctx.lineWidth = 5 * u;
@@ -61,6 +61,40 @@ export function drawMoonPatch(ctx, m, u, t, warn, carrying) {
     ctx.setLineDash([9 * u, 8 * u]); ctx.lineDashOffset = -t * 20;
     ctx.beginPath(); ctx.arc(0, 0, R * 0.9, 0, TAU); ctx.stroke();
     ctx.setLineDash([]);
+  }
+  ctx.restore();
+}
+
+// The beam itself, over the darkness: a pale shaft slanting down from the window,
+// a rim that shimmers (brighter on the side a wandering beam is heading to) and a few motes of dust
+export function drawMoonBeam(ctx, m, u, t, top) {
+  ctx.save();
+  const R = m.rx, lean = R * 0.9, h = Math.max(0, m.y - top);
+  const sg = ctx.createLinearGradient(0, m.y, 0, m.y - h * 0.85);
+  sg.addColorStop(0, 'rgba(222,233,255,0.20)'); sg.addColorStop(1, 'rgba(222,233,255,0)');
+  ctx.fillStyle = sg;
+  ctx.beginPath(); ctx.moveTo(m.x - R * 0.86, m.y); ctx.lineTo(m.x - R * 0.42 - lean, m.y - h * 0.85); ctx.lineTo(m.x + R * 0.42 - lean, m.y - h * 0.85); ctx.lineTo(m.x + R * 0.86, m.y); ctx.closePath(); ctx.fill();
+  ctx.translate(m.x, m.y); ctx.scale(1, m.ry / m.rx);
+  ctx.lineCap = 'round';
+  const tw = 0.5 + 0.5 * Math.sin(t * 2.6);
+  ctx.strokeStyle = `rgba(240,246,255,${0.30 + 0.30 * tw})`; ctx.lineWidth = 2.2 * u;
+  ctx.setLineDash([14 * u, 10 * u]); ctx.lineDashOffset = t * 9 * u;
+  ctx.beginPath(); ctx.arc(0, 0, R * 0.9, 0, TAU); ctx.stroke();
+  ctx.setLineDash([]);
+  if (m.move) {   // the leading edge glints
+    const a = Math.cos(m.ph * m.w) >= 0 ? 0 : Math.PI;
+    ctx.strokeStyle = `rgba(255,255,255,${0.55 + 0.3 * tw})`; ctx.lineWidth = 4 * u;
+    ctx.beginPath(); ctx.arc(0, 0, R * 0.9, a - 0.75, a + 0.75); ctx.stroke();
+  }
+  ctx.restore();
+  // motes of dust floating in the light
+  ctx.save();
+  ctx.fillStyle = '#FFFFFF';
+  for (let i = 0; i < 6; i++) {
+    const ph = t * (0.25 + i * 0.04) + i * 1.7, k = ph % 1;
+    const x = m.x + Math.sin(i * 2.4 + t * 0.4) * R * 0.55 - lean * k * 0.5, y = m.y - k * h * 0.42;
+    ctx.globalAlpha = Math.sin(Math.PI * k) * (0.45 + 0.25 * Math.sin(t * 3 + i));
+    ctx.beginPath(); ctx.arc(x, y, (1.2 + (i % 3) * 0.5) * u, 0, TAU); ctx.fill();
   }
   ctx.restore();
 }
@@ -79,13 +113,30 @@ export function drawOwlPerch(ctx, o, u) {
 }
 export function drawOwl(ctx, o, u, t) {
   const r = o.r, flying = o.state !== 'sit', warn = o.warn;
+  const pulse = 0.5 + 0.5 * Math.sin(t * 11);
   ctx.save();
+  // she has spotted the hamster in the moonlight: a beam of her yellow stare points at it…
+  if (warn > 0 && !flying && o.look) {
+    const dx = o.look.x - o.x, dy = o.look.y - o.y, d = Math.hypot(dx, dy) || 1, nx = -dy / d, ny = dx / d, w0 = r * 0.3, w1 = r * 1.5;
+    const sg = ctx.createLinearGradient(o.x, o.y, o.look.x, o.look.y);
+    sg.addColorStop(0, `rgba(255,222,90,${0.50 * Math.min(1, warn * 4)})`); sg.addColorStop(1, `rgba(255,222,90,${0.10 * Math.min(1, warn * 4)})`);
+    ctx.fillStyle = sg;
+    ctx.beginPath(); ctx.moveTo(o.x + nx * w0, o.y - r * 0.3 + ny * w0); ctx.lineTo(o.look.x + nx * w1, o.look.y + ny * w1); ctx.lineTo(o.look.x - nx * w1, o.look.y - ny * w1); ctx.lineTo(o.x - nx * w0, o.y - r * 0.3 - ny * w0); ctx.closePath(); ctx.fill();
+  }
   ctx.translate(o.x, o.y);
+  // …and a yellow ring throbs around her
+  if (warn > 0 && !flying) {
+    for (const q of [0, 0.5]) {
+      const k = (t * 1.6 + q) % 1;
+      ctx.strokeStyle = `rgba(255,214,70,${(1 - k) * 0.75})`; ctx.lineWidth = (5 - 3 * k) * u;
+      ctx.beginPath(); ctx.arc(0, 0, r * (1.55 + 0.75 * k), 0, TAU); ctx.stroke();
+    }
+  }
   ctx.lineJoin = 'round'; ctx.lineCap = 'round';
   const BODY = '#B98A5E', DARK = '#7D5A3C', BELLY = '#F3E1C0';
   // the moon lights her a little, so she is always to be seen
   const halo = ctx.createRadialGradient(0, 0, r * 0.4, 0, 0, r * 2.1);
-  halo.addColorStop(0, warn > 0 ? `rgba(255,214,90,${0.30 + 0.3 * warn})` : 'rgba(214,224,255,0.22)'); halo.addColorStop(1, 'rgba(214,224,255,0)');
+  halo.addColorStop(0, warn > 0 ? `rgba(255,214,90,${0.42 + 0.3 * pulse})` : 'rgba(214,224,255,0.22)'); halo.addColorStop(1, warn > 0 ? 'rgba(255,214,90,0)' : 'rgba(214,224,255,0)');
   ctx.fillStyle = halo; ctx.beginPath(); ctx.arc(0, 0, r * 2.1, 0, TAU); ctx.fill();
   if (flying) ctx.rotate(Math.sin(t * 16) * 0.06);
   else ctx.translate(0, Math.sin(t * 1.7) * r * 0.015 - (o.hoot > 0 ? Math.abs(Math.sin(o.hoot * 12)) * r * 0.12 : 0));
@@ -126,8 +177,13 @@ export function drawOwl(ctx, o, u, t) {
   const lx = clamp((o.look ? o.look.x - o.x : 0) / (r * 9), -1, 1), ly = clamp((o.look ? o.look.y - o.y : 0) / (r * 9), -0.4, 1);
   for (const d of [-1, 1]) {
     const ex = d * r * 0.33, ey = -r * 0.3, er = r * 0.27;
-    ctx.beginPath(); ctx.arc(ex, ey, er, 0, TAU);
-    ctx.fillStyle = warn > 0 ? '#FFE27A' : '#FFF8E6'; ctx.fill(); ctx.strokeStyle = '#7D5A3C'; ctx.lineWidth = 1.5 * u; ctx.stroke();
+    if (warn > 0 && !flying) {   // glowing eyes
+      const eg = ctx.createRadialGradient(ex, ey, er * 0.6, ex, ey, er * (2.0 + 0.5 * pulse));
+      eg.addColorStop(0, `rgba(255,236,120,${0.75 + 0.2 * pulse})`); eg.addColorStop(1, 'rgba(255,226,90,0)');
+      ctx.fillStyle = eg; ctx.beginPath(); ctx.arc(ex, ey, er * 2.5, 0, TAU); ctx.fill();
+    }
+    ctx.beginPath(); ctx.arc(ex, ey, er * (warn > 0 && !flying ? 1.08 + 0.06 * pulse : 1), 0, TAU);
+    ctx.fillStyle = warn > 0 ? '#FFE95C' : '#FFF8E6'; ctx.fill(); ctx.strokeStyle = '#7D5A3C'; ctx.lineWidth = 1.5 * u; ctx.stroke();
     if (open > 0.05) {
       const pr = er * (warn > 0 || flying ? 0.5 : 0.56);
       ctx.beginPath(); ctx.arc(ex + lx * er * 0.3, ey + ly * er * 0.3, pr, 0, TAU); ctx.fillStyle = '#3A2A20'; ctx.fill();
