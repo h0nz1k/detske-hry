@@ -1,6 +1,7 @@
 // Main entry — screen management, HUD, level select, album, test hook
 import { loadProgress, saveProgress } from './storage.js';
 import { getLevel, MAX_LEVELS, ROOMS, LEVELS_PER_ROOM, roomIndexOf, totalStars, isUnlocked, roomGate } from './levels.js';
+import { createCourseBuilder } from './draha.js';
 import { Game } from './game.js';
 import { Shop } from './shop.js';
 import { toggleMute, isMuted, unlockAudio, playSqueek, sfx } from './audio.js';
@@ -39,7 +40,7 @@ const btnMute       = $('btn-mute');
 
 const screens = {
   title: $('screen-title'), levels: $('screen-levels'), shop: $('screen-shop'), album: $('screen-album'),
-  pause: $('screen-pause'), complete: $('screen-complete'), fail: $('screen-fail'),
+  draha: $('screen-draha'), pause: $('screen-pause'), complete: $('screen-complete'), fail: $('screen-fail'),
 };
 const previewCanvas = $('shop-preview-canvas');
 
@@ -49,8 +50,13 @@ let currentGame   = null;
 let currentScreen = 'title';
 let currentLevel  = 1;
 let shop          = null;
+let draha         = null;
 let mood          = {};          // face of the mascot on the popups
 const daily       = hamsterOfTheDay();
+
+function courseBuilder() {
+  return draha ??= createCourseBuilder(screens.draha, () => showScreen('title'));
+}
 
 hydrateIcons();
 mountTitleScene($('title-mascot'),
@@ -66,6 +72,7 @@ setMuteIcon(isMuted());
 
 // ── Utility ───────────────────────────────────────────────────────────────────
 function showScreen(name) {
+  if (currentScreen === 'draha' && name !== 'draha') draha.hide();
   for (const s of Object.values(screens)) s.classList.remove('active');
   hud.classList.add('hidden');
   canvas.classList.remove('game-active');
@@ -77,6 +84,7 @@ function showScreen(name) {
   if (name === 'levels') buildLevelSelect();
   if (name === 'shop')   openShop();
   if (name === 'album')  buildAlbum();
+  if (name === 'draha')  courseBuilder().show();
   // popups lie over the level, which keeps rendering behind them
   if (name === 'game' || name === 'complete' || name === 'fail') { hud.classList.remove('hidden'); canvas.classList.add('game-active'); }
 }
@@ -119,6 +127,7 @@ function nextLevelToPlay() {
   return last;
 }
 $('btn-play').addEventListener('click', () => { unlockAudio(); startLevel(nextLevelToPlay()); });
+$('btn-draha').addEventListener('click', () => showScreen('draha'));
 $('btn-levels').addEventListener('click', () => { unlockAudio(); showScreen('levels'); });
 $('btn-album').addEventListener('click', () => { unlockAudio(); showScreen('album'); });
 $('btn-shop-title').addEventListener('click', () => { unlockAudio(); showScreen('shop'); });
@@ -486,6 +495,7 @@ window.addEventListener('resize', () => {
 // ── Test hook ─────────────────────────────────────────────────────────────────
 const _state = { screen: 'title', game: null };
 window.__krecek = {
+  get draha() { return courseBuilder().hook; },
   get state() {
     _state.screen = currentScreen;
     if (currentGame) _state.game = currentGame.getState();
