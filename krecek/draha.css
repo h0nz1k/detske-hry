@@ -391,8 +391,9 @@
     background: #fffaefeb;
     box-shadow: 0 2px 5px #6a442433;
   }
-  .draha-status { min-height: 32px; max-height: 38px; overflow: hidden; padding-block: 2px; font-size: 14px; line-height: 1.2; display: flex; align-items: center; }
-  .draha-count { font-size: 12px; padding: 3px 7px; border-radius: 9px; background: #f3dfbd; }
+  /* a long message makes the strip taller, over the free wall */
+  .draha-status { min-height: 32px; padding-block: 2px; font-size: 14px; line-height: 1.2; display: flex; align-items: center; }
+  .draha-count { max-width: 60px; padding: 2px 6px; border-radius: 9px; background: #f3dfbd; font-size: 11.5px; line-height: 1.15; text-align: center; white-space: normal; }
   #screen-draha .draha-note-toggle {
     display: grid;
     place-items: center;
@@ -419,7 +420,8 @@
   .draha-preview-card { background: none; }
   .draha-note-open { background: #fffaef; }
   .draha-actions { flex-wrap: nowrap; }
-  .draha-run { flex: 1 1 0; }
+  .draha-run { flex: 1 1 0; min-width: 0; }
+  #screen-draha .draha-run .draha-primary { font-size: 16px; padding-inline: 4px; }
   .draha-edit { flex: 0 0 auto; }
   #screen-draha .draha-edit button { flex: 0 0 auto; min-width: 54px; min-height: 52px; padding-inline: 5px; font-size: 11px; }
   #screen-draha .draha-run button { min-height: 52px; }
@@ -462,7 +464,8 @@
   #screen-draha .draha-challenge:not([hidden]) ~ .draha-palette button { --row: 86px; --tile: 56px; font-size: 10.5px; }
   @media (max-width: 379px) {
     #screen-draha .draha-edit button { padding-inline: 3px; font-size: 10.5px; }
-    #screen-draha .draha-run .draha-primary { min-width: 66px; }
+    #screen-draha .draha-run .draha-primary { min-width: 66px; font-size: 15px; gap: 3px; padding-inline: 2px; }
+    #screen-draha .draha-run [data-action="speed"] { padding-inline: 2px; }
   }
   /* a short screen (the browser bars are showing): everything a little tighter */
   @media (max-height: 700px) {

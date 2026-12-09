@@ -379,7 +379,7 @@ export function createCourseBuilder(root, back) {
       refresh();
       if (run.outcome === 'success') celebrate(true);
     } else {
-      if (run.events.some(event => event.type === 'seed' && tick >= event.tick)) say('Mňam! Křeček si pochutnává na semínku.', 'good');
+      if (run.events.some(event => event.type === 'seed' && tick >= event.tick)) say('Křeček si pochutnává na semínku.', 'good');
       draw();
     }
   }
