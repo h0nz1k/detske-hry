@@ -322,9 +322,13 @@ function sideSpec(v, p) {
 
   // a dome from the nape over the round rump (a hamster is a ball, not a loaf)
   const back = [[0.10, -0.665 + wig], [-0.16, -0.84 + ry * 0.3], [-0.40, -0.89 + ry * 0.4], [-0.74, -0.73 + ry - wig], [-0.96, -0.45 + ry - wig], [-1.03, -0.10 + ry * 0.6]];
+  // one unbroken line from the rump over the crown: the shoulder point lies on the arc
+  // between the back and the top of the head (never below it: a dip there reads as a neck)
+  const crown = hpn(0.42, -0.60), hump = B(back[1][0], back[1][1]);
+  const nape = [(crown[0] + hump[0]) / 2, (crown[1] + hump[1]) / 2 - 0.035];
   const pts = [
-    hp(0.955, -0.02), hp(0.925, -0.24), hp(0.82, -0.43), hp(0.64, -0.565), hpn(0.40, -0.62),   // a round dome of a face: no mouse taper
-    ...back.map(([x, y]) => B(x, y)), B(-0.96, 0.24 + ry * 0.3),
+    hp(0.955, -0.02), hp(0.925, -0.24), hp(0.82, -0.43), hp(0.64, -0.545), crown,   // a round dome of a face: no mouse taper
+    nape, ...back.slice(1).map(([x, y]) => B(x, y)), B(-0.96, 0.24 + ry * 0.3),
     B(-0.74, 0.50), B(-0.42, 0.655), B(-0.15, 0.68), B(0.15, 0.63 - 0.10 * hu),
     // a notch where the pouch meets the chest, then the round pouch from behind, under and in front
     hp(0.32, 0.46 - 0.10 * hu),
@@ -362,7 +366,7 @@ function sideSpec(v, p) {
     const fh = hp(0.50, -0.43);
     blob(g, fh[0], fh[1], 0.24, 0.13, ha + 0.55, P.stripe, 0.9, 0.5);
     // (it runs straight along the spine and melts away over the hips: no hook down the rump)
-    const sp = [hp(0.66, -0.35), hpn(0.44, -0.485), ...back.slice(0, 3).map(([x, y]) => B(x, y + 0.125)), B(-0.82, -0.66 + ry - wig)];
+    const sp = [hp(0.66, -0.35), hpn(0.44, -0.47), [nape[0], nape[1] + 0.125], ...back.slice(1, 3).map(([x, y]) => B(x, y + 0.125)), B(-0.82, -0.66 + ry - wig)];
     const fade = (al) => {
       const lg2 = g.createLinearGradient(sp[0][0], 0, sp[sp.length - 1][0], 0);
       lg2.addColorStop(0, rgba(P.stripe, 0)); lg2.addColorStop(0.12, rgba(P.stripe, al)); lg2.addColorStop(0.70, rgba(P.stripe, al)); lg2.addColorStop(1, rgba(P.stripe, 0));
