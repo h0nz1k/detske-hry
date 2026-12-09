@@ -727,7 +727,18 @@ export class Game {
     const floor = (h) => h.free || h.state === 'sleep' || h.state === 'eat' || h.state === 'pant' || h.state === 'dizzy';
     const hs = this.hamsters.filter(floor);
     // (firmer in the newer worlds: in the dark two overlapping hamsters read as one blob)
-    const far = this.levelNum > 30, push = (far ? 170 : 46) * this.u * dt;
+    const far = this.levelNum > 30, push = (far ? 240 : 46) * this.u * dt;
+    // (there, whoever peeks out of a hiding place keeps his doorway clear as well)
+    if (far) for (const o of this.hamsters) {
+      if (o.state !== 'hiding' || o.peekTimer <= 0) continue;
+      for (const b of hs) {
+        if (b.state === 'eat') continue;
+        const dx = b.x - o.x || 1, dy = (b.y - o.y) * 1.5, d = Math.hypot(dx, dy), min = b.radius * 2.2;
+        if (d >= min) continue;
+        const k = push * 1.5 * (1 - d / min) / d, p = b._fit(b.x + dx * k, b.y + dy * k);
+        b.x = p.x; b.y = p.y;
+      }
+    }
     for (let i = 0; i < hs.length; i++) {
       const a = hs[i];
       for (let j = i + 1; j < hs.length; j++) {
@@ -737,7 +748,9 @@ export class Game {
         if (d >= min) continue;
         if (d < 0.01) { dx = a.id < b.id ? 1 : -1; dy = 0; }
         const k = push * (1 - d / min) / (Math.hypot(dx, dy) || 1);
-        const pa = a._fit(a.x - dx * k, a.y - dy * k), pb = b._fit(b.x + dx * k, b.y + dy * k);
+        // (who eats stays put: in the newer worlds the other one gives way twice as fast)
+        const ka = far && b.state === 'eat' ? k * 2 : k, kb = far && a.state === 'eat' ? k * 2 : k;
+        const pa = a._fit(a.x - dx * ka, a.y - dy * ka), pb = b._fit(b.x + dx * kb, b.y + dy * kb);
         if (a.state !== 'eat') { a.x = pa.x; a.y = pa.y; }
         if (b.state !== 'eat') { b.x = pb.x; b.y = pb.y; }
       }

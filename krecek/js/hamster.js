@@ -263,6 +263,17 @@ export class Hamster {
         this.inHouse = null; this.peekTimer = 0;
         if (s) {
           this.x = s.doorX; this.y = s.py + this.radius * 0.5; this._clamp();
+          if (g.levelNum > 30) {
+            // somebody stands on the doorstep: wait a moment, or climb out beside him
+            const y0 = this.y, gap = (x) => Math.min(...g.hamsters.filter(o => o !== this && o.state !== 'home' && o.isVisible()).map(o => Math.hypot(o.x - x, (o.y - y0) * 1.5)), 9999);
+            if (gap(this.x) < this.radius * 2.2) {
+              if ((this.doorWait = (this.doorWait || 0) + 1) <= 4) { this.inHouse = s; this.x = s.doorX; this.y = s.doorY; this.stateTimer = 0.5; return; }
+              let best = this.x, bd = gap(this.x);
+              for (const k of [-1.3, 1.3, -2.4, 2.4]) { const p = this._fit(s.doorX + k * this.radius, y0); const d = gap(p.x); if (d > bd) { bd = d; best = p.x; } }
+              this.x = best;
+            }
+            this.doorWait = 0;
+          }
           if (s.skin === 'foam') { this.foamT = 9; g.fx.bubbles(this.x, this.y - this.radius, 6, u); if (Math.random() < 0.5) g.say(this, 'foam'); }
         }
         this.escapedCooldown = 3;
@@ -532,6 +543,8 @@ export class Hamster {
       if (s.type === 'house') {
         const dx = this.x - s.doorX, dy = this.y - (s.py + r * 0.2);
         const rr = s.w * 0.42;
+        // (newer worlds: one at a time, two heads in one door read as one blob)
+        if (g.levelNum > 30 && g.hamsters.some(o => o.inHouse === s && o.state === 'hiding')) continue;
         if (dx * dx + dy * dy < rr * rr && Math.random() < dt * (this.type === 'utekar' ? 0.8 : 0.4)) {
           this.state = 'hiding'; this.inHouse = s; this.burst = false;
           this.x = s.doorX; this.y = s.doorY; this.lift = 0; this.vx = this.vy = 0;
@@ -632,6 +645,7 @@ export class Hamster {
       let best = null, bd = (glutton ? 300 : 26) * u;
       for (const f of g.foods) {
         if (f.amount <= 0) continue;
+        if (g.levelNum > 30 && g.hamsters.some(o => o !== this && o.state === 'eat' && o.food === f)) continue;   // newer worlds: one diner at a time
         const d = Math.hypot(f.x - this.x, f.y - this.y);
         if (d < bd) { bd = d; best = f; }
       }
