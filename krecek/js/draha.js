@@ -291,6 +291,8 @@ export function createCourseBuilder(root, back) {
     frame(performance.now());
   }
 
+  cheerBox.addEventListener('animationend', event => { if (event.animationName === 'draha-cheer-out') celebrate(false); });
+
   function stop() {
     cancelAnimationFrame(raf);
     celebrate(false);

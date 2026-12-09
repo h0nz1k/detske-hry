@@ -77,7 +77,7 @@
 #screen-draha .draha-cells button.draha-drop { background: #c4824759; box-shadow: inset 0 0 0 2px #a6653e; }
 /* the „Hotovo!“ moment */
 .draha-cheer {
-  --cheer: clamp(104px, 17vmin, 150px);
+  --cheer: clamp(104px, 26vmin, 210px);   /* height of the close-up: well above the hamster on the course */
   position: absolute;
   z-index: 3;
   inset: 4% 0 auto;
@@ -93,11 +93,12 @@
   box-shadow: 0 6px 18px #6a442455, 0 0 0 5px #fff6d899;
   white-space: nowrap;
   pointer-events: none;
-  animation: draha-cheer-in .6s cubic-bezier(.2, 1.5, .4, 1) both;
+  /* over the course it makes room again after a moment */
+  animation: draha-cheer-in .6s cubic-bezier(.2, 1.5, .4, 1) both, draha-cheer-out .45s ease-in 3.8s forwards;
 }
 .draha-cheer[data-side="low"] { top: auto; bottom: 11%; }
 .draha-cheer canvas { flex: none; width: calc(var(--cheer) * 1.1); height: var(--cheer); }
-.draha-cheer b { display: block; font-size: calc(var(--cheer) * .34); font-weight: 900; line-height: 1.05; color: #2c7a3d; text-shadow: 0 2px 0 #fff; }
+.draha-cheer b { display: block; font-size: min(calc(var(--cheer) * .34), 58px); font-weight: 900; line-height: 1.05; color: #2c7a3d; text-shadow: 0 2px 0 #fff; }
 .draha-cheer span { display: block; font-size: clamp(14px, calc(var(--cheer) * .15), 20px); font-weight: 760; }
 
 .draha-cheer .draha-cheer-stars { display: flex; margin-top: 2px; }
@@ -131,6 +132,7 @@
 .draha-sparks i:nth-child(3n) { background: #fff; }
 .draha-sparks i:nth-child(4n + 1) { background: #f59ab0; }
 @keyframes draha-cheer-in { from { opacity: 0; transform: scale(.5); } }
+@keyframes draha-cheer-out { to { opacity: 0; transform: translateY(-10px) scale(.92); } }
 @keyframes draha-twinkle { from { transform: scale(.7) rotate(-12deg); opacity: .75; } to { transform: scale(1.12) rotate(10deg); opacity: 1; } }
 @keyframes draha-spark {
   0% { transform: scale(.2); opacity: 1; }
@@ -138,7 +140,7 @@
   100% { transform: translate(var(--x), var(--y)) scale(1.15) rotate(140deg); opacity: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .draha-cheer, .draha-cheer::before, .draha-cheer::after { animation: none; }
+  #screen-draha .draha-cheer, .draha-cheer::before, .draha-cheer::after { animation: none; }
   .draha-sparks i { animation: none; }
 }
 .draha-actions { grid-area: run; display: flex; flex-wrap: wrap; gap: 5px; }
@@ -416,6 +418,7 @@
     --cheer: clamp(60px, calc(min(60.4dvh, 100dvh - 334px) - (100vw - 8px) * .81625 - 70px), 108px);
     top: 50px;
     bottom: auto;
+    animation: draha-cheer-in .6s cubic-bezier(.2, 1.5, .4, 1) both;   /* on the free wall it stays */
   }
   .draha-preview-card { background: none; }
   .draha-note-open { background: #fffaef; }
@@ -471,7 +474,11 @@
   @media (max-height: 700px) {
     .draha-workspace { gap: 4px; }
     .draha-board::before { flex-basis: 44px; }
-    .draha-cheer, .draha-cheer[data-side] { --cheer: 92px; top: 46px; }
+    .draha-cheer, .draha-cheer[data-side] {
+      --cheer: 92px;
+      top: 46px;
+      animation: draha-cheer-in .6s cubic-bezier(.2, 1.5, .4, 1) both, draha-cheer-out .45s ease-in 3.8s forwards;
+    }
     .draha-cheer[data-side="low"] { top: auto; bottom: 10%; }
     .draha-feedback { inset: 3px 4px auto; min-height: 36px; }
     .draha-status { font-size: 13.5px; }
