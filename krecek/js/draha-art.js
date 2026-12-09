@@ -8,8 +8,11 @@ import { sunSeed } from './fur.js';
 import { COLS, ROWS, FLOOR, BEDDING, rightRow, sampleRun, tileId } from './draha-physics.js';
 
 export const BOARD_HEIGHT = ROWS + 0.53;
-// The runner is always Semínko, a sapphire dwarf hamster.
-export const SEMINKO = VARIANTS.find(variant => variant.id === 'sapphire');
+// The runner is always Semínko, the blue-grey dwarf hamster. Next to all the
+// warm wood its sapphire coat read as plain grey-brown, so the cage has its own
+// cooler slate coat; the hamsters of the main game keep theirs.
+export const SEMINKO = { ...VARIANTS.find(variant => variant.id === 'sapphire'), id: 'slate',
+  fur: '#8C9DB6', furTop: '#667A97', band: '#CDD8E6', stripe: '#374458', line: '#586880', belly: '#F7FAFD' };
 const HAMSTER_RADIUS = 0.40;
 const HOUSE_EXIT_OFFSET = 1.16;
 const TAU = Math.PI * 2;
@@ -1145,8 +1148,9 @@ export function hamsterPose(run, tick, tiles) {
 }
 
 // Semínko is painted on a layer of its own first. Then it gets what the wooden
-// parts have: the warm lamp from the top left, a brown shade on the far side and
-// a soft shadow on the back wall, so the fur and the props sit in one light.
+// parts have: the lamp from the top left, a shade on the far side and a soft
+// shadow on the back wall, so the fur and the props sit in one light. The shade
+// is a cool slate, not the brown of the wood, to keep the coat blue-grey.
 let furLayer = null;
 let furCut = null;
 function litHamster(ctx, radius, o, flip) {
@@ -1189,9 +1193,9 @@ function litHamster(ctx, radius, o, flip) {
   cut.globalCompositeOperation = 'source-atop';
   const lamp = flip > 0 ? 0 : w;   // the lamp stays on the left of the cage when it turns round
   cut.fillStyle = grad(cut, lamp, h * 0.18, w - lamp, h * 0.92,
-    [[0, 'rgba(255,230,180,.30)'], [0.42, 'rgba(255,230,180,.05)'], [0.6, 'rgba(112,72,44,.04)'], [1, 'rgba(112,72,44,.30)']]);
+    [[0, 'rgba(255,244,222,.24)'], [0.42, 'rgba(255,244,222,.04)'], [0.6, 'rgba(48,62,92,.04)'], [1, 'rgba(48,62,92,.30)']]);
   cut.fillRect(0, 0, w, h);
-  cut.fillStyle = grad(cut, 0, h * 0.72, 0, h, [[0, 'rgba(112,72,44,0)'], [1, 'rgba(112,72,44,.16)']]);   // light bounced off the wood
+  cut.fillStyle = grad(cut, 0, h * 0.72, 0, h, [[0, 'rgba(96,78,74,0)'], [1, 'rgba(96,78,74,.10)']]);   // a little light bounced off the wood
   cut.fillRect(0, 0, w, h);
   const px = ctx.canvas.width / COLS;
   ctx.shadowColor = 'rgba(96,60,34,.3)';
