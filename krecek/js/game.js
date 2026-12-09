@@ -304,6 +304,16 @@ export class Game {
         radius: this.hamR,
       });
       h._clamp();
+      // (fitting it between the toys may have pushed it onto a neighbour: look for a better spot)
+      const near = () => Math.min(...hamsters.map(o => Math.hypot(o.x - h.x, o.y - h.y)), 9999);
+      let bx = h.x, by = h.y, bd = near();
+      for (let k = 0; k < 40 && bd < this.hamR * 2; k++) {
+        const p = this._freeSpot(this.hamR * 1.4);
+        h.x = p.x; h.y = p.y; h._clamp();
+        const d = near();
+        if (d > bd) { bd = d; bx = h.x; by = h.y; }
+      }
+      h.x = bx; h.y = by;
       hamsters.push(h);
     });
     return hamsters;
