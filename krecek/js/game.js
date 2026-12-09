@@ -727,7 +727,13 @@ export class Game {
       for (const s of this.structures) {
         const q = s.bbox, r = a.radius;
         if (a.x > q.x - r * 0.7 && a.x < q.x + q.w + r * 0.7 && a.y + r * 0.68 > q.y - r * 0.2 && a.y + r * 0.68 < s.sortY) {
-          const p = a._fit(a.x + (a.x < q.x + q.w / 2 ? -1 : 1) * push * 1.6, a.y);
+          // (stuffed cheeks are a sight: that one shuffles out into the open at once; 46 = the pace of levels 1–30)
+          const step = a.cheeks > 0.6 ? 46 * this.u * dt * 4.5 : push * 1.6;
+          // (to the nearer side, unless that would squeeze it against the wall)
+          const ar = this.area, left = q.x - r * 0.7 < ar.minX + r * 0.6 ? false : q.x + q.w + r * 0.7 > ar.maxX - r * 0.6 ? true : a.x < q.x + q.w / 2;
+          // (or just a step forward, in front of it, when that is the shorter way)
+          const front = s.sortY - r * 0.68 + 1, fwd = front <= ar.maxY && front - a.y < r * 1.2;
+          const p = fwd ? a._fit(a.x, Math.min(front, a.y + step)) : a._fit(a.x + (left ? -1 : 1) * step, a.y);
           a.x = p.x; a.y = p.y;
         }
       }
