@@ -48,6 +48,8 @@ export function drawMoonPatch(ctx, m, u, t, warn, carrying) {
   const g = ctx.createRadialGradient(0, 0, R * 0.1, 0, 0, R);
   g.addColorStop(0, 'rgba(226,236,255,0.50)'); g.addColorStop(0.75, 'rgba(206,222,255,0.34)'); g.addColorStop(1, 'rgba(206,222,255,0)');
   ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, R, 0, TAU); ctx.fill();
+  ctx.strokeStyle = 'rgba(214,228,255,0.38)'; ctx.lineWidth = 2 * u;
+  ctx.beginPath(); ctx.arc(0, 0, R * 0.9, 0, TAU); ctx.stroke();
   // the shadow of the window cross
   ctx.strokeStyle = 'rgba(70,70,130,0.20)'; ctx.lineWidth = 5 * u;
   ctx.beginPath(); ctx.moveTo(-R * 0.8, 0); ctx.lineTo(R * 0.8, 0); ctx.moveTo(0, -R * 0.8); ctx.lineTo(0, R * 0.8); ctx.stroke();
