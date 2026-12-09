@@ -1,7 +1,7 @@
 import { icon } from './icons.js';
 import { COLS, ROWS, PARTS, FREE_BUDGET, inside, emptyCourse, placementProblem,
   tileAt, tileId, partsUsed, rightRow, normalizeCourse, planCourse, sampleRun, outcomeText, TICK_MS } from './draha-physics.js';
-import { paintBoard, paintIcon, hamsterPose, flushCourseArt } from './draha-art.js';
+import { paintBoard, paintIcon, paintCheer, hamsterPose, flushCourseArt } from './draha-art.js';
 import { flushSprites } from './fur.js';
 import { CHALLENGES, challengeCourse, starsFor } from './draha-challenges.js';
 import { createCourseLibrary, challengeBest, saveChallengeBest } from './draha-library.js';
@@ -42,6 +42,12 @@ export function createCourseBuilder(root, back) {
           <div class="draha-cage">
             <canvas class="draha-scene" aria-hidden="true"></canvas>
             <div class="draha-cells" role="group" aria-label="Stavba dráhy"></div>
+          </div>
+          <div class="draha-sparks" hidden aria-hidden="true"></div>
+          <div class="draha-cheer" hidden aria-hidden="true">
+            <div class="draha-sparks"></div>
+            <canvas></canvas>
+            <p><b>Hotovo!</b><span>Dráha funguje!</span><span class="draha-cheer-stars"></span></p>
           </div>
         </div>
         <div class="draha-actions">
@@ -107,6 +113,8 @@ export function createCourseBuilder(root, back) {
   const libraryDialog = find('.draha-library');
   const helpDialog = find('.draha-help');
   const challengePanel = find('.draha-challenge');
+  const cheerBox = find('.draha-cheer');
+  const goalSparks = find('.draha-board > .draha-sparks');
   const paletteButtons = new Map();
   const cells = [];
   const history = [];
@@ -132,6 +140,7 @@ export function createCourseBuilder(root, back) {
   let elapsed = 0;
   let registeringOffline = false;
   let idleTimer = 0;
+  let cheerFrame = 0;
   const library = createCourseLibrary(libraryDialog, () => tiles, (course, name) => setCourse(course, `Otevřená dráha „${name}“.`));
   fillHelp(helpDialog);
 
@@ -250,8 +259,41 @@ export function createCourseBuilder(root, back) {
     draw();
   }
 
+  // The „Hotovo!“ moment: a close-up of the munching hamster on a card and a
+  // burst of sparkles, around the card and where the seed was. It stays until
+  // the next touch.
+  const sparkle = (count, reach) => Array.from({ length: count }, (_, i) => {
+    const angle = (i + (i % 2) * 0.35) / count * Math.PI * 2;
+    const far = reach * (0.62 + (i * 7 % 5) * 0.11);
+    return `<i style="--x:${(Math.cos(angle) * far).toFixed(1)}px;--y:${(Math.sin(angle) * far * 0.8).toFixed(1)}px;--late:${(i % 4) * 70}ms;--size:${10 + (i * 5 % 4) * 4}px"></i>`;
+  }).join('');
+  function celebrate(on) {
+    cancelAnimationFrame(cheerFrame);
+    if (cheerBox.hidden === !on) return;
+    cheerBox.hidden = goalSparks.hidden = !on;
+    if (!on) return;
+    const goal = tiles.find(tile => tile.type === 'goal');
+    const cell = grid.offsetWidth / COLS;
+    // beside the course the card keeps clear of the hamster at the seed
+    cheerBox.dataset.side = goal.y < 3 ? 'low' : 'high';
+    cheerBox.querySelector('.draha-cheer-stars').innerHTML = challenge ? stars(earned) : '';
+    cheerBox.querySelector('.draha-sparks').innerHTML = sparkle(12, Math.max(90, cheerBox.offsetWidth * 0.62));
+    goalSparks.style.left = `${(goal.x + 0.5) * cell}px`;
+    goalSparks.style.top = `${grid.offsetTop + (goal.y + 0.3) * cell}px`;
+    goalSparks.innerHTML = sparkle(10, cell * 0.95);
+    const canvas = cheerBox.querySelector('canvas');
+    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let last = -1000;
+    const frame = now => {
+      if (now - last >= 90) { last = now; paintCheer(canvas, now / 1000); }
+      if (!still) cheerFrame = requestAnimationFrame(frame);
+    };
+    frame(performance.now());
+  }
+
   function stop() {
     cancelAnimationFrame(raf);
+    celebrate(false);
     playing = false;
     run = null;
     tick = 0;
@@ -335,6 +377,7 @@ export function createCourseBuilder(root, back) {
       }
       say(outcomeText(run), run.outcome === 'success' ? 'good' : 'warn');
       refresh();
+      if (run.outcome === 'success') celebrate(true);
     } else {
       if (run.events.some(event => event.type === 'seed' && tick >= event.tick)) say('Mňam! Křeček si pochutnává na semínku.', 'good');
       draw();
@@ -371,7 +414,7 @@ export function createCourseBuilder(root, back) {
 
   // Chromium can suppress the click immediately after a touch drag. A fresh
   // touch on the board or toolbar still counts if it ends on the same button.
-  root.addEventListener('pointerdown', () => { handledTouch = null; }, { capture: true });
+  root.addEventListener('pointerdown', () => { handledTouch = null; celebrate(false); }, { capture: true });
   shell.addEventListener('pointerdown', event => {
     const button = event.target.closest('button');
     if (event.pointerType === 'touch' && event.isPrimary && button && !button.disabled) {
@@ -613,6 +656,7 @@ export function createCourseBuilder(root, back) {
           reason: !playing ? run?.reason : null,
           trace: run ? run.events.filter(event => event.tick <= tick).map(event => ({ ...event })) : [],
           activePart: highlighted ? tileId(highlighted) : null,
+          cheer: !cheerBox.hidden,
         };
       },
     },

@@ -75,6 +75,72 @@
 }
 #screen-draha .draha-cells button { border: 0; border-radius: 0; min-width: 0; min-height: 0; background: transparent; padding: 0; touch-action: none; }
 #screen-draha .draha-cells button.draha-drop { background: #c4824759; box-shadow: inset 0 0 0 2px #a6653e; }
+/* the „Hotovo!“ moment */
+.draha-cheer {
+  --cheer: clamp(104px, 17vmin, 150px);
+  position: absolute;
+  z-index: 3;
+  inset: 4% 0 auto;
+  width: max-content;
+  margin-inline: auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 22px 6px 10px;
+  border: 2px solid #e2ad45;
+  border-radius: 24px;
+  background: radial-gradient(circle at 24% 45%, #fffef6, #fff1c9 75%);
+  box-shadow: 0 6px 18px #6a442455, 0 0 0 5px #fff6d899;
+  white-space: nowrap;
+  pointer-events: none;
+  animation: draha-cheer-in .6s cubic-bezier(.2, 1.5, .4, 1) both;
+}
+.draha-cheer[data-side="low"] { top: auto; bottom: 11%; }
+.draha-cheer canvas { flex: none; width: calc(var(--cheer) * 1.1); height: var(--cheer); }
+.draha-cheer b { display: block; font-size: calc(var(--cheer) * .34); font-weight: 900; line-height: 1.05; color: #2c7a3d; text-shadow: 0 2px 0 #fff; }
+.draha-cheer span { display: block; font-size: clamp(14px, calc(var(--cheer) * .15), 20px); font-weight: 760; }
+
+.draha-cheer .draha-cheer-stars { display: flex; margin-top: 2px; }
+.draha-cheer .draha-cheer-stars:empty { display: none; }
+.draha-cheer-stars svg { width: 26px; height: 26px; }
+.draha-cheer > .draha-sparks { left: 50%; top: 50%; }
+.draha-cheer::before, .draha-cheer::after {
+  content: "";
+  position: absolute;
+  width: 22px;
+  aspect-ratio: 1;
+  top: -12px;
+  right: 14px;
+  background: #ffc83d;
+  clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
+  filter: drop-shadow(0 1px 0 #c98a12);
+  animation: draha-twinkle 1.5s ease-in-out infinite alternate;
+}
+.draha-cheer::after { width: 15px; top: auto; bottom: -8px; right: auto; left: 18px; animation-delay: -.7s; }
+.draha-sparks { position: absolute; z-index: 3; width: 0; height: 0; pointer-events: none; }
+.draha-sparks i {
+  position: absolute;
+  width: var(--size);
+  aspect-ratio: 1;
+  margin: calc(var(--size) / -2);
+  background: #ffcf4a;
+  clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
+  opacity: 0;
+  animation: draha-spark 1s cubic-bezier(.15, .7, .3, 1) var(--late) both;
+}
+.draha-sparks i:nth-child(3n) { background: #fff; }
+.draha-sparks i:nth-child(4n + 1) { background: #f59ab0; }
+@keyframes draha-cheer-in { from { opacity: 0; transform: scale(.5); } }
+@keyframes draha-twinkle { from { transform: scale(.7) rotate(-12deg); opacity: .75; } to { transform: scale(1.12) rotate(10deg); opacity: 1; } }
+@keyframes draha-spark {
+  0% { transform: scale(.2); opacity: 1; }
+  70% { opacity: 1; }
+  100% { transform: translate(var(--x), var(--y)) scale(1.15) rotate(140deg); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .draha-cheer, .draha-cheer::before, .draha-cheer::after { animation: none; }
+  .draha-sparks i { animation: none; }
+}
 .draha-actions { grid-area: run; display: flex; flex-wrap: wrap; gap: 5px; }
 .draha-run { flex: 1 1 130px; display: flex; gap: 5px; }
 #screen-draha .draha-run .draha-primary { flex: 1; min-width: 80px; }
@@ -344,6 +410,14 @@
   .draha-preview canvas { height: 86px; }
   .draha-preview p { font-size: 13.5px; }
   .draha-preview b { font-size: 16px; }
+  /* the „Hotovo!“ card hangs on the free wall above the course */
+  .draha-cheer, .draha-cheer[data-side] {
+    --cheer: clamp(60px, calc(min(60.4dvh, 100dvh - 334px) - (100vw - 8px) * .81625 - 70px), 108px);
+    top: 50px;
+    bottom: auto;
+  }
+  .draha-preview-card { background: none; }
+  .draha-note-open { background: #fffaef; }
   .draha-actions { flex-wrap: nowrap; }
   .draha-run { flex: 1 1 0; }
   .draha-edit { flex: 0 0 auto; }
@@ -394,6 +468,8 @@
   @media (max-height: 700px) {
     .draha-workspace { gap: 4px; }
     .draha-board::before { flex-basis: 44px; }
+    .draha-cheer, .draha-cheer[data-side] { --cheer: 92px; top: 46px; }
+    .draha-cheer[data-side="low"] { top: auto; bottom: 10%; }
     .draha-feedback { inset: 3px 4px auto; min-height: 36px; }
     .draha-status { font-size: 13.5px; }
     #screen-draha .draha-edit button, #screen-draha .draha-run button { min-height: 46px; }

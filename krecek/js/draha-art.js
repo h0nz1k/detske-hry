@@ -3,7 +3,7 @@
 // lit from the top left, every part casting a soft shadow on the back wall.
 // Parts are drawn in cell units (x right, y down, walking surface on y = 0),
 // rendered once into sprites and blitted; moving parts are redrawn per frame.
-import { drawHamster, VARIANTS } from './hamster.js';
+import { drawHamster, drawHamsterFront, VARIANTS } from './hamster.js';
 import { sunSeed } from './fur.js';
 import { COLS, ROWS, FLOOR, BEDDING, rightRow, sampleRun, tileId } from './draha-physics.js';
 
@@ -1379,6 +1379,26 @@ function paintHamster(ctx, tiles, run, tick, time, cellSize) {
         0.09 + (i % 3) * 0.02, phase * 5 * side + i, rand);
     }
   }
+}
+
+// The close-up for the „Hotovo!“ card: Semínko from the front, cheeks full,
+// still nibbling. time in seconds.
+export function paintCheer(canvas, time = 0) {
+  const style = getComputedStyle(canvas);
+  const width = parseFloat(style.width) || 0;
+  const height = parseFloat(style.height) || 0;
+  const dpr = Math.min(3, window.devicePixelRatio || 1);
+  if (!width || !height) return;
+  if (canvas.width !== Math.round(width * dpr) || canvas.height !== Math.round(height * dpr)) {
+    canvas.width = Math.round(width * dpr);
+    canvas.height = Math.round(height * dpr);
+  }
+  const ctx = canvas.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, width, height);
+  const radius = Math.min(width / 2.6, height / 2.3);
+  ctx.translate(width / 2, height * 0.52);
+  drawHamsterFront(ctx, SEMINKO, radius, time, { pose: 'nibble', cheeks: 1, eyes: time % 2.9 < 0.16 ? 'blink' : 'happy', shadow: true });
 }
 
 function bracket(ctx, x, y, w, h) {
