@@ -500,6 +500,14 @@ export class Hamster {
           this.targetX = p.x; this.targetY = p.y; this.nextTarget = null;
           this.stateTimer = Math.max(this.stateTimer, 0.5);
         }
+      } else if (v.mode === 2 && !v.rider && this.rideCd <= 0) {
+        // Vilda gone crazy is a merry-go-round: nobody runs away from an empty seat, whoever is near runs up to hop on
+        if (d < v.r + 130 * u && (this.state === 'wander' || this.state === 'run')) {
+          if (!(this.state === 'run' && this.chasing)) { this._go('run', 1.2); this.chasing = true; this.burst = false; }
+          const p = this._fit(v.x, v.y);
+          this.targetX = p.x; this.targetY = p.y; this.nextTarget = null; this.fleeing = false;
+          return false;
+        }
       } else if (d < v.r + 62 * u && !(this.state === 'run' && this.fleeing)) {
         const k = 1 / (d || 1);
         const p = this._fit(this.x + dx * k * 170 * u, this.y + dy * k * 170 * u);
@@ -509,7 +517,7 @@ export class Hamster {
         return false;
       }
     }
-    if (this.state !== 'run') this.fleeing = false;
+    if (this.state !== 'run') this.fleeing = this.chasing = false;
 
     // Pepper: a-a-achoo!
     const pp = g.pepper;

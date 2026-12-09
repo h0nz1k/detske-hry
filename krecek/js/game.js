@@ -918,7 +918,9 @@ export class Game {
       v.retarget = v.car ? 2.4 : v.mode === 2 ? 1.6 : 2.6;
       const free = this.hamsters.filter(h => h.free);
       let t;
+      const fans = v.car || v.rider ? [] : free.filter(h => h.rideCd <= 0);   // crazy Vilda offers a ride
       if (free.length && v.mode === 1 && Math.random() < 0.7) { const h = pick(free); t = { x: h.x, y: h.y }; }
+      else if (fans.length && Math.random() < 0.65) { const h = pick(fans); t = { x: h.x, y: h.y }; }
       else t = { x: a.minX + Math.random() * (a.maxX - a.minX), y: a.minY + Math.random() * (a.maxY - a.minY) };
       if (t.x > a.block.x0 && t.y < a.block.y1 + v.r) t.y = a.block.y1 + v.r;
       if (this.cat) { const c = this.cat; if (Math.hypot(t.x - c.x, t.y - c.y) < c.r * 2) t.y = c.y + c.r * 2.4; }
