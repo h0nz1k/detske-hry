@@ -587,9 +587,9 @@ function frontSpec(v, p) {
     }
     for (const d of [-1, 1]) { const [qx, qy, qrx, qry] = pouch(d); blob(g, qx, qy, qrx * 1.06, qry * 1.06, 0, P.pouch, 0.3); }   // the pouches themselves, warm cream
     blob(g, dx, 0.0 + fy, 0.19, 0.20, 0, P.belly, 0.6);   // the white muzzle between them
-    blob(g, hx + (dx - hx) * 0.4, -0.84 + hup + 0.05 * bow, 0.34, 0.20 + 0.06 * bow, 0, P.stripe, 0.9, 0.42);
+    blob(g, hx + (dx - hx) * 0.4, -0.84 + hup + 0.05 * bow, 0.34, 0.20 + 0.06 * bow, 0, P.stripe, 0.9, 0.55);
     const sg = g.createLinearGradient(0, -1.0 + hup, 0, -0.46 + fy);
-    sg.addColorStop(0, rgba(P.stripe, 0.95)); sg.addColorStop(0.6, rgba(P.stripe, 0.8)); sg.addColorStop(1, rgba(P.stripe, 0));
+    sg.addColorStop(0, rgba(P.stripe, 1)); sg.addColorStop(0.6, rgba(P.stripe, 0.9)); sg.addColorStop(1, rgba(P.stripe, 0));
     g.beginPath(); g.moveTo(hx + (dx - hx) * 0.2, -1.03 + hup); g.quadraticCurveTo(hx + (dx - hx) * 0.6, -0.75 + hup, dx * 0.97, -0.46 + fy);
     g.strokeStyle = sg; g.lineWidth = 0.07; g.lineCap = 'round'; g.stroke();
   };
