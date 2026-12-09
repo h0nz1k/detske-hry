@@ -289,7 +289,7 @@ function earFlap(ctx, P, x, y, rx, ry, rot, far) {
 // p: leg (walk phase), gallop (phase; -1 gathered … 1 stretched), headUp, cheeks,
 //    mouth, tongue, whisk, paw (front paw lifted), yawn, scratch
 
-const BK = 0.82;   // side view: rump pulled in, back raised (a round body)
+const BK = 0.70;   // side view: rump pulled in, back raised (a round body)
 function sideSpec(v, p) {
   const P = pal(v);
   // the pouches are always there (a hamster, not a mouse); stuffed ones bulge further
@@ -315,11 +315,11 @@ function sideSpec(v, p) {
   const B = (x, y) => [bx(x), (y - 0.655) * sy + 0.655 - lift];
 
   // a dome from the nape over the round rump (a hamster is a ball, not a loaf)
-  const back = [[0.10, -0.69 + wig], [-0.24, -0.85 + ry * 0.4], [-0.58, -0.83 + ry - wig], [-0.90, -0.58 + ry - wig], [-1.04, -0.13 + ry * 0.6]];
+  const back = [[0.10, -0.76 + wig], [-0.35, -0.89 + ry * 0.4], [-0.74, -0.73 + ry - wig], [-0.96, -0.45 + ry - wig], [-1.03, -0.10 + ry * 0.6]];
   const pts = [
     hp(0.975, -0.01), hp(0.955, -0.22), hp(0.86, -0.42), hp(0.68, -0.57), hpn(0.42, -0.64),   // a round, blunt face: no mouse taper
-    ...back.map(([x, y]) => B(x, y)), B(-0.97, 0.30 + ry * 0.3),
-    B(-0.82, 0.58), B(-0.50, 0.675), B(-0.15, 0.68), B(0.18, 0.62 - 0.10 * hu), B(0.29, 0.53 - 0.12 * hu),
+    ...back.map(([x, y]) => B(x, y)), B(-0.96, 0.24 + ry * 0.3),
+    B(-0.74, 0.50), B(-0.42, 0.655), B(-0.15, 0.68), B(0.18, 0.62 - 0.10 * hu), B(0.29, 0.53 - 0.12 * hu),
     // the round pouch hangs under the jaw as its own bag: a tuck behind it, a bulge below and in front
     ...[hp(0.36 - 0.05 * c, 0.40 + 0.06 * c), hp(0.43 - 0.06 * c, 0.58 + 0.07 * c), hp(0.62 - 0.03 * c, 0.66 + 0.05 * c), hp(0.84, 0.56 + 0.06 * c + 0.04 * mouth)].map(([x, y]) => [x, Math.min(y, 0.69)]),   // the jowl rests on the floor, never under it
     hp(0.95, 0.36 + 0.03 * c + 0.03 * mouth), hp(0.975, 0.15),
