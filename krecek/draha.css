@@ -412,8 +412,8 @@
   .draha-preview canvas { height: 86px; }
   .draha-preview p { font-size: 13.5px; }
   .draha-preview b { font-size: 16px; }
-  /* the „Hotovo!“ card: under the strip, or low when the seed is up there */
-  .draha-cheer { --cheer: 92px; top: 50px; }
+  /* the „Hotovo!“ card: a little under the strip, or low when the seed is up there */
+  .draha-cheer { --cheer: 92px; top: calc(var(--strip, 44px) + 16px); }   /* 5 px of it is the pale halo */
   .draha-cheer[data-side="low"] { top: auto; bottom: 10%; }
   .draha-preview-card { background: none; }
   .draha-note-open { background: #fffaef; }
@@ -495,7 +495,6 @@
   @media (max-height: 700px) {
     .draha-workspace { gap: 4px; }
     .draha-board::before { height: 46px; }
-    .draha-cheer[data-side="high"] { top: 46px; }
     .draha-feedback { inset: 3px 4px auto; min-height: 36px; }
     .draha-status { font-size: 13.5px; }
     #screen-draha .draha-edit button, #screen-draha .draha-run button { min-height: 46px; }

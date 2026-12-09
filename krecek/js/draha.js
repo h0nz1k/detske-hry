@@ -277,6 +277,8 @@ export function createCourseBuilder(root, back) {
     const cell = grid.offsetWidth / COLS;
     // beside the course the card keeps clear of the hamster at the seed
     cheerBox.dataset.side = goal.y < 3 ? 'low' : 'high';
+    // on the upright phone it hangs clear of the status strip above it
+    if (phone.matches) cheerBox.style.setProperty('--strip', `${feedback.offsetTop + feedback.offsetHeight}px`);
     cheerBox.querySelector('.draha-cheer-stars').innerHTML = challenge ? stars(earned) : '';
     cheerBox.querySelector('.draha-sparks').innerHTML = sparkle(12, Math.max(90, cheerBox.offsetWidth * 0.62));
     goalSparks.style.left = `${(goal.x + 0.5) * cell}px`;
