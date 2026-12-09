@@ -502,7 +502,7 @@ function frontSpec(v, p) {
     return [[hx, -0.98 + hup], [hx + d * 0.40 * w, -0.95 + hup], [hx + d * 0.68 * w, -0.76 + hup], [hx + d * (0.84 + 0.10 * cc) * w, -0.50 + hup],
       [hx + d * (0.88 + 0.32 * cc - 0.04 * rs) * w, -0.22 + hup + 0.02 * cc], [hx + d * (0.88 + 0.34 * cc - 0.05 * rs) * w, 0.07 + hup + 0.05 * cc],
       [hx + d * (0.76 + 0.22 * cc - 0.05 * rs) * w, 0.30 + hup + 0.05 * cc],
-      [hx * 0.6 + d * (0.72 + 0.03 * cc - 0.10 * rs), 0.42 + up * 0.62 + 0.04 * cc],   // tucked in under the round pouch
+      [hx * 0.6 + d * (0.78 + 0.03 * cc - 0.10 * rs), 0.43 + up * 0.62 + 0.04 * cc],   // tucked in under the round pouch
       [hx * 0.3 + d * (0.93 - 0.10 * rs), 0.60 + up * 0.30], [d * (0.82 + 0.20 * rs), 0.90 - 0.18 * rs], [d * (0.62 + 0.20 * rs), 0.98], [d * 0.26, 1.0]];
   };
   const outline = loop([...half(1), ...half(-1).slice(1).reverse()], 7);

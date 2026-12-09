@@ -219,8 +219,10 @@ button { font-family: inherit; color: inherit; }
 /* in the column layout the logo sits above the mascot */
 .title-wrap { position: relative; }
 .title-side { display: contents; }
-.title-wrap .logo { order: 0; }
-.title-hero { order: 1; }
+.title-wrap .logo { order: 0; position: relative; z-index: 1; }
+/* the canvas keeps head room for the hamster standing tall; let that room slide under the logo
+   (no empty band between the logo and the sitting mascot) */
+.title-hero { order: 1; margin-top: calc(-1 * clamp(24px, 10vh, 120px)); max-height: min(50vh, 560px); }
 .daily { order: 2; }
 .title-buttons { order: 3; }
 

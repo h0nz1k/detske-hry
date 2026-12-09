@@ -682,6 +682,7 @@ const SHOW = [   // [view, pose, seconds, speed (cycles per second for looping p
 ];
 export function mountTitleScene(canvas, getInfo = null, onTap = null) {
   let raf = 0, hopT = -9, seg = 0, segT0 = null, todo = [], job = null, todoKey = '';
+  let lastW = 0, lastH = 0, over = 0;
   const ctx = canvas.getContext('2d');
   canvas.addEventListener('pointerdown', () => {
     const now = performance.now() / 1000;
@@ -699,8 +700,10 @@ export function mountTitleScene(canvas, getInfo = null, onTap = null) {
     const info = getInfo ? getInfo() : {};
     const v = info.variant || VARIANTS[0], outfit = info.outfit || null;
     const big = outfit && (outfit.costume || outfit.hat);
-    // room for the whiskers at the side and for the hamster standing tall
-    const r = Math.min(w / (big ? 3.3 : 2.75), h / (big ? 3.05 : 2.7));
+    // room for the whiskers at the side and for the hamster standing tall; in portrait the top of
+    // the canvas slides under the logo (negative margin), so the sitting hamster fills the part below it
+    if (w !== lastW || h !== lastH) { lastW = w; lastH = h; over = Math.max(0, -parseFloat(getComputedStyle(canvas.parentElement).marginTop) || 0); }
+    const r = Math.min(w / (big ? 3.3 : 2.6), (h - over) / (big ? 2.5 : 2.12), h / (big ? 3.05 : 2.6));
     const fr = r * 0.9;
     const k = Math.min(1, (t - hopT) / 0.55);            // 0..1 during a jump
     const jump = k < 1 ? Math.sin(Math.PI * k) * r * 0.42 : 0;
@@ -736,8 +739,8 @@ export function mountTitleScene(canvas, getInfo = null, onTap = null) {
     // soft floor shadow + a few seeds
     const sk = 1 - jump / (r * 1.4);
     oval(ctx, cx, gy, r * 1.0 * sk, r * 0.10 * sk); ctx.fillStyle = 'rgba(150,90,80,0.16)'; ctx.fill();
-    ctx.save(); ctx.translate(cx + r * 1.30, gy - r * 0.02); ctx.rotate(0.5); drawIcon(ctx, 'seed', 0, 0, r * 0.26); ctx.restore();
-    ctx.save(); ctx.translate(cx - r * 1.22, gy + r * 0.03); ctx.rotate(-0.9); drawIcon(ctx, 'seed', 0, 0, r * 0.22); ctx.restore();
+    ctx.save(); ctx.translate(cx + r * 1.14, gy - r * 0.02); ctx.rotate(0.5); drawIcon(ctx, 'seed', 0, 0, r * 0.26); ctx.restore();
+    ctx.save(); ctx.translate(cx - r * 1.08, gy + r * 0.03); ctx.rotate(-0.9); drawIcon(ctx, 'seed', 0, 0, r * 0.22); ctx.restore();
     ctx.translate(cx, gy - jump);
     ctx.scale(1 - sq + pop, 1 + sq - pop);
     if (k < 1) {
