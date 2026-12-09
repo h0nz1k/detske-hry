@@ -224,7 +224,7 @@
   padding: 4px 8px;
   border-radius: 11px;
   background: #fffaef;
-  border: 1px dashed #dcb591;
+  border: 1px solid #dad5cd;
 }
 .draha-preview canvas { flex: none; height: min(100%, 132px); width: auto; aspect-ratio: 1; }
 .draha-preview p { min-width: 0; font-size: 13px; line-height: 1.25; font-weight: 650; }
