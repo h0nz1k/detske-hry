@@ -997,6 +997,34 @@ function shaving(ctx, x, y, size, angle, rand) {
   ctx.restore();
 }
 
+// A string of paper flags across the free wall above the course.
+const FLAGS = [['#e58d8a', '#c96a6c'], ['#f6d58a', '#dcae55'], ['#a9cbe2', '#7fa9c9'], ['#fbf0dc', '#e3cba6'], ['#b5d0a4', '#8cb07c']];
+function bunting(ctx, y) {
+  const pins = [-0.1, 2.75, 5.4, COLS + 0.1];
+  const sag = (x, a, b) => y + 0.34 * 4 * ((x - a) / (b - a)) * (1 - (x - a) / (b - a));
+  let n = 0;
+  for (let i = 0; i < pins.length - 1; i++) {
+    const [a, b] = [pins[i], pins[i + 1]];
+    const count = Math.round((b - a) / 0.56);
+    const at = k => { const x = a + (b - a) * k / count; return [x, sag(x, a, b)]; };
+    for (let k = 0; k < count; k++, n++) {
+      const [l, r] = [at(k + 0.12), at(k + 0.88)];
+      const tip = [(l[0] + r[0]) / 2 + (r[1] - l[1]) * -0.3, (l[1] + r[1]) / 2 + 0.4];
+      const [light, dark] = FLAGS[n % FLAGS.length];
+      ctx.save();
+      ctx.shadowColor = 'rgba(96,60,34,.22)';
+      ctx.shadowBlur = 0.05 * ctx.getTransform().a;
+      ctx.shadowOffsetX = 0.02 * ctx.getTransform().a;
+      ctx.shadowOffsetY = 0.04 * ctx.getTransform().a;
+      fill(ctx, [l, r, tip], grad(ctx, l[0], 0, r[0], 0, [[0, light], [1, dark]]));
+      ctx.restore();
+      line(ctx, [l, r, tip], 'rgba(92,58,34,.4)', 0.012, true);
+    }
+    rope(ctx, Array.from({ length: 25 }, (_, k) => { const x = a + (b - a) * k / 24; return [x, sag(x, a, b)]; }), 0.026);
+    if (i) nail(ctx, a, y, 0.03);
+  }
+}
+
 // head: free wall above the building grid (the upright phone), in cells
 function cage(ctx, head = 0) {
   // back wall: warm paper-pale wood, lit from the top left
@@ -1021,6 +1049,7 @@ function cage(ctx, head = 0) {
   light.addColorStop(1, 'rgba(255,253,240,0)');
   ctx.fillStyle = light;
   ctx.fillRect(0, -head, COLS, BOARD_HEIGHT + head);
+  if (head >= 2.6) bunting(ctx, 1.3 - head);
   // building grid: fine pencil lines with a dot on every corner
   for (let x = 1; x < COLS; x++) line(ctx, [[x, 0], [x, ROWS]], 'rgba(176,134,92,.26)', 0.012);
   for (let y = 1; y < ROWS; y++) line(ctx, [[0, y], [COLS, y]], 'rgba(176,134,92,.26)', 0.012);

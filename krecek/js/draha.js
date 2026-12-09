@@ -18,9 +18,11 @@ const GLYPHS = {
   trash: glyph('<path d="M4.5 7h15M9.5 3.8h5M6.6 7l1 13h8.8l1-13M10.2 10.8v5.6M13.8 10.8v5.6"/>'),
   clear: glyph('<rect x="3.5" y="3.5" width="17" height="17" rx="4.5"/><path d="M8.6 8.6l6.8 6.8M15.4 8.6l-6.8 6.8"/>'),
 };
-// the narrow upright phone: status and part preview hang on the cage wall
+// the narrow upright phone: the status is a slim strip on the cage wall,
+// the part preview unfolds from it with the „i“ button
 const PHONE = '(max-width: 699px) and (orientation: portrait)';
 // parts with a feminine name, for the hints
+const NOTE_KEY = 'krecek_draha_note';
 const FEMININE = new Set(['plank', 'block', 'gap', 'bridge', 'pipe', 'spring']);
 
 export function createCourseBuilder(root, back) {
@@ -53,6 +55,7 @@ export function createCourseBuilder(root, back) {
         </div>
         <div class="draha-feedback">
           <p class="draha-status" role="status"></p>
+          <button data-action="note" class="draha-note-toggle" aria-expanded="false" aria-label="Co umí vybraný díl" title="Co umí vybraný díl">i</button>
         </div>
         <aside class="draha-tools" aria-label="Stavění">
           <div class="draha-challenge" hidden>
@@ -136,6 +139,7 @@ export function createCourseBuilder(root, back) {
     button.dataset.part = type;
     button.innerHTML = `<canvas width="64" height="64" aria-hidden="true"></canvas><span>${part.name}</span><b hidden></b>`;
     button.setAttribute('aria-pressed', 'false');
+    if (part.name.includes(' ')) button.dataset.long = '';
     paintIcon(button.firstElementChild, type);
     palette.append(button);
     paletteButtons.set(type, button);
@@ -153,13 +157,15 @@ export function createCourseBuilder(root, back) {
     }
   }
 
-  // On the upright phone the status, the part counter and the preview move
-  // onto the cage wall above the course, so the palette keeps the whole bottom.
+  // On the upright phone the status and the part counter are one slim strip on
+  // the cage wall above the course, so the palette keeps the whole bottom.
+  // The preview of the chosen part stays folded until the „i“ is tapped.
   const phone = window.matchMedia(PHONE);
   function arrange() {
     if (phone.matches) {
       find('.draha-board').prepend(feedback);
-      feedback.append(count, preview);
+      action('note').before(count);
+      feedback.append(preview);
     } else {
       find('.draha-actions').after(feedback);
       find('.draha-palette-head').append(count);
@@ -168,8 +174,16 @@ export function createCourseBuilder(root, back) {
   }
   phone.addEventListener('change', () => { arrange(); draw(); });
   arrange();
-  // the preview joins the note only where the wall above the course is high enough
-  new ResizeObserver(() => feedback.classList.toggle('draha-roomy', phone.matches && feedback.clientHeight >= 112)).observe(feedback);
+  // folded or open: remembered until the tab is closed
+  let noteOpen = false;
+  try { noteOpen = sessionStorage.getItem(NOTE_KEY) === '1'; } catch { /* private mode */ }
+  function foldNote(open) {
+    noteOpen = open;
+    feedback.classList.toggle('draha-note-open', open);
+    action('note').setAttribute('aria-expanded', String(open));
+    try { sessionStorage.setItem(NOTE_KEY, open ? '1' : '0'); } catch { /* private mode */ }
+  }
+  foldNote(noteOpen);
 
   function say(message, tone = '') {
     if (status.dataset.tone === tone && status.textContent === message) return;
@@ -476,6 +490,7 @@ export function createCourseBuilder(root, back) {
     say('Zastaveno. Uprav dráhu a zkus to znovu.');
     refresh();
   });
+  action('note').addEventListener('click', () => foldNote(!noteOpen));
   action('speed').addEventListener('click', () => { speed = speed === 1 ? 2 : 1; refresh(); });
   action('trash').addEventListener('click', () => choose('trash'));
   action('undo').addEventListener('click', () => {

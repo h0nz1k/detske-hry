@@ -94,6 +94,7 @@
 @media (prefers-reduced-motion: reduce) { .draha-dragging [data-action="trash"] { animation: none; } }
 .draha-feedback { grid-area: status; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .draha-status { font-size: 15px; font-weight: 690; min-width: 0; min-height: 34px; overflow-wrap: anywhere; padding: 5px 8px; border-left: 3px solid #c3966a; }
+.draha-note-toggle { display: none; }
 .draha-status[data-tone="good"] { color: #305635; background: #e7efd2; border-color: #689460; }
 .draha-status[data-tone="warn"] { color: #803e33; background: #fff2d6; border-color: #bb7551; }
 .draha-tools {
@@ -277,48 +278,61 @@
   .draha-challenge h3 { font-size: 15px; }
 }
 @media (max-width: 699px) and (orientation: portrait) {
-  .draha-shell { padding-inline: max(4px, env(safe-area-inset-left)) max(4px, env(safe-area-inset-right)); }
+  .draha-shell {
+    --draha-bottom: max(4px, env(safe-area-inset-bottom));
+    padding-inline: max(4px, env(safe-area-inset-left)) max(4px, env(safe-area-inset-right));
+  }
   .draha-workspace {
     grid-template-columns: minmax(0, 1fr);
     grid-template-areas: "header" "board" "run" "tools";
     grid-template-rows: auto auto auto minmax(0, 1fr);
-    gap: 6px;
+    gap: 5px;
   }
-  /* The cage stays upright at full width and gets head room: the note with the
-     status and the chosen part hangs on its wall, the course stands below. */
+  /* The cage stays upright at full width and gets head room. The whole frame
+     belongs to the course: the status is one slim strip on the wall, and the
+     card of the chosen part unfolds from it over the free wall only when asked. */
   .draha-board {
     aspect-ratio: auto;
-    min-height: min(56dvh, calc(100dvh - 350px));
+    min-height: min(60.4dvh, calc(100dvh - 334px));
     display: flex;
     flex-direction: column;
   }
+  .draha-board::before { content: ""; flex: 1 0 48px; }
   .draha-scene { position: absolute; inset: 0; }
   .draha-cage { position: static; flex: none; aspect-ratio: 8 / 6.53; }
   .draha-cells { position: relative; inset: auto; }
   .draha-feedback {
-    position: relative;
-    z-index: 1;
-    flex: 1 1 auto;
-    min-height: 44px;
-    margin: 7px 7px 5px;
-    padding: 5px 7px;
+    position: absolute;
+    z-index: 2;
+    inset: 5px 5px auto;
+    min-height: 38px;
+    padding: 2px 3px 2px 6px;
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) auto auto;
     align-items: center;
-    gap: 3px 8px;
+    gap: 3px 6px;
     border: 1px solid #d9b48c;
     border-radius: 11px;
     background: #fffaefeb;
     box-shadow: 0 2px 5px #6a442433;
-    contain: size;
   }
-  .draha-status { min-height: 30px; max-height: 100%; overflow: hidden; padding-block: 3px; font-size: 14.5px; line-height: 1.2; display: flex; align-items: center; }
+  .draha-status { min-height: 32px; max-height: 38px; overflow: hidden; padding-block: 2px; font-size: 14px; line-height: 1.2; display: flex; align-items: center; }
   .draha-count { font-size: 12px; padding: 3px 7px; border-radius: 9px; background: #f3dfbd; }
-  .draha-preview { display: none; grid-column: 1 / -1; align-self: stretch; min-height: 0; container-type: normal; }
-  .draha-roomy .draha-preview { display: block; }
-  .draha-preview-card { padding: 0 2px; border: 0; background: none; gap: 9px; }
-  .draha-preview canvas { height: min(100%, 92px); }
+  #screen-draha .draha-note-toggle {
+    display: grid;
+    place-items: center;
+    min-width: 44px;
+    min-height: 34px;
+    border-radius: 17px;
+    border-color: #b9925f;
+    background: #fff;
+    font: italic 800 19px/1 Georgia, "Times New Roman", serif;
+  }
+  #screen-draha .draha-note-toggle[aria-expanded="true"] { background: #ffe2aa; border-color: #9c603a; }
+  .draha-preview { display: none; grid-column: 1 / -1; height: 92px; container-type: normal; }
+  .draha-note-open .draha-preview { display: block; }
+  .draha-preview-card { padding: 0 2px 2px; border: 0; background: none; gap: 9px; }
+  .draha-preview canvas { height: 86px; }
   .draha-preview p { font-size: 13.5px; }
   .draha-preview b { font-size: 16px; }
   .draha-actions { flex-wrap: nowrap; }
@@ -341,7 +355,7 @@
   }
   #screen-draha .draha-palette button {
     --row: clamp(52px, calc((100cqh - 8px) / 3), 88px);
-    --tile: clamp(40px, min(var(--row) - 27px, 100cqw / 6 - 12px), 64px);
+    --tile: clamp(40px, min(var(--row) - 17px, 100cqw / 6 - 12px), 64px);
     min-width: 0;
     min-height: 0;
     height: var(--row);
@@ -352,6 +366,8 @@
     letter-spacing: -.02em;
     overflow: hidden;
   }
+  /* a name on two lines leaves a little less room for its picture */
+  #screen-draha .draha-palette button[data-long] { --tile: clamp(40px, min(var(--row) - 27px, 100cqw / 6 - 12px), 64px); }
   .draha-palette canvas { width: var(--tile); height: var(--tile); flex: none; }
   .draha-palette b { top: 1px; right: 1px; font-size: 11px; }
   @container (max-height: 196px) {
@@ -368,7 +384,8 @@
   /* a short screen (the browser bars are showing): everything a little tighter */
   @media (max-height: 700px) {
     .draha-workspace { gap: 4px; }
-    .draha-feedback { margin: 4px 5px 3px; min-height: 36px; padding-block: 2px; }
+    .draha-board::before { flex-basis: 44px; }
+    .draha-feedback { inset: 3px 4px auto; min-height: 36px; }
     .draha-status { font-size: 13.5px; }
     #screen-draha .draha-edit button, #screen-draha .draha-run button { min-height: 46px; }
     .draha-palette { overflow: hidden auto; }
