@@ -314,6 +314,7 @@ function sideSpec(v, p) {
   // part of the head. It stands out of the outline: a notch between it and the muzzle,
   // another one under it (the chest is tucked in below, the pouch hangs free of the floor)
   const pcx = 0.70 - 0.01 * (c - 1), pcy = 0.15 + 0.02 * (c - 1), prx = 0.32 + 0.10 * (c - 1), pry = 0.275 + 0.07 * (c - 1);
+  const pale = sstep(150, 215, (P.fur[0] + P.fur[1] + P.fur[2]) / 3);   // pearl, mandarin: little contrast between coat and pouch
   const EX = 0.62, EY = -0.255;   // the eye: over the middle of the pouch, well behind the muzzle
   // squash & stretch around the belly line: long and low in full flight, bunched up when gathered
   const sx = 1 + 0.17 * s, sy = 1 - 0.11 * s, ry = -0.24 * yawn;
@@ -411,7 +412,7 @@ function sideSpec(v, p) {
     blob(g, pcx + 0.02, pcy - 0.08, prx * 0.72, pry * 0.62, 0, [255, 255, 255], 1, 0.34 + 0.12 * c);
     for (let i = 0; i < 9; i++) {
       const t = 3.55 - i * 0.36, rr = 1.04;
-      blob(g, pcx + Math.cos(t) * prx * rr, pcy + Math.sin(t) * pry * rr, 0.08, 0.09, t, [70, 46, 36], 1, i > 1 && i < 7 ? 0.30 : 0.16);
+      blob(g, pcx + Math.cos(t) * prx * rr, pcy + Math.sin(t) * pry * rr, 0.08, 0.09, t, [70, 46, 36], 1, (i > 1 && i < 7 ? 0.30 : 0.16) * (1 + 0.35 * pale));
     }
     blob(g, pcx - 0.02, pcy + pry * 0.78, prx * 0.8, 0.07, 0, [70, 46, 36], 1, 0.16);
     blob(g, 0.85, -0.07 + 0.03 * mouth, 0.09, 0.035, 0.12, [70, 46, 36], 1, 0.30);    // the crease where the muzzle sits on the pouch
@@ -456,6 +457,12 @@ function sideSpec(v, p) {
       // near ear, close behind the eye, its base sunk in the fur
       earFlap(g, P, 0.35, -0.595, 0.105, 0.125, -0.30, false);
       furPatch(g, R, rand, 0.41, -0.48, 0.12, 0.075, mixc(P.fur, P.top, 0.5), Math.PI + 0.9, Math.round(clamp(R * 0.3, 8, 40)), 0.9);
+      // the rim of the pouch: a soft grey line round its back, belly and front (open under the eye),
+      // stronger on the pale coats, where white lies on white
+      for (const [w, a] of [[2.6, 0.30], [1, 0.75]]) {
+        g.beginPath(); g.ellipse(pcx, pcy, prx * 0.985, pry * 0.985, 0, -0.3, 3.75);
+        g.strokeStyle = rgba(mixc(P.line, INK, 0.3), a * (0.26 + 0.34 * pale)); g.lineWidth = Math.max(0.016, 0.8 / R) * w; g.lineCap = 'round'; g.stroke();
+      }
       // a small round button of a nose on the blunt front; the mouth is shut: one fine line under it
       g.translate(0, -0.04); const nt = p.nose ? -0.012 : 0;   // a twitch of the nose
       oval(g, 0.952, -0.118 + nt, 0.047, 0.052, 0.1); g.fillStyle = rgba(NOSE_S); g.fill();
