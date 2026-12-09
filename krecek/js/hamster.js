@@ -133,6 +133,9 @@ export class Hamster {
         p = this._fit(st.doorX, st.py + r * 0.3);
       } else if (st.type === 'wheel' && !st.occupied) {
         p = this._fit(st.px, st.py + r * 0.2);
+      } else if (st.type === 'belt') {
+        // hop on where the belt starts
+        p = this._fit(st.dir > 0 ? st.x0 + r : st.x1 - r, st.y - r * 0.68);
       } else if (st.type === 'tube') {
         const d = Math.random() < 0.5 ? -1 : 1, out = r * 0.6;
         p = this._fit((d < 0 ? st.px1 : st.px2) + d * Math.cos(st.angle) * out,
@@ -481,11 +484,19 @@ export class Hamster {
     if (v && v.off <= 0) {
       const dx = this.x - v.x, dy = this.y - v.y, d = Math.hypot(dx, dy);
       if (v.mode === 2 && !v.rider && this.rideCd <= 0 && d < v.r + r * 0.9) {
-        v.rider = this; this._go('riding', 4 + Math.random() * 3); this.lift = 0;
-        g.say(this, 'ride'); g.discover('m_jezdec'); g.sfx('boing');
+        v.rider = this; this._go('riding', 4 + Math.random() * 3); this.lift = 0; this.burst = false;
+        if (v.car) { g.say(this, 'drive'); g.discover('m_ridic'); } else { g.say(this, 'ride'); g.discover('m_jezdec'); }
+        g.sfx('boing');
         return true;
       }
-      if (d < v.r + 62 * u && !(this.state === 'run' && this.fleeing)) {
+      if (v.car) {
+        // the toy car: whoever sees it empty runs after it for a ride
+        if (!v.rider && this.rideCd <= 0 && this.state === 'wander' && d < (v.car === 2 ? 260 : 170) * u) {
+          const p = this._fit(v.x, v.y);
+          this.targetX = p.x; this.targetY = p.y; this.nextTarget = null;
+          this.stateTimer = Math.max(this.stateTimer, 0.5);
+        }
+      } else if (d < v.r + 62 * u && !(this.state === 'run' && this.fleeing)) {
         const k = 1 / (d || 1);
         const p = this._fit(this.x + dx * k * 170 * u, this.y + dy * k * 170 * u);
         this.targetX = p.x; this.targetY = p.y; this.nextTarget = null;
@@ -745,7 +756,8 @@ export class Hamster {
     const v = this.g.vacuum;
     this.stateTimer -= dt;
     if (!v || v.rider !== this) { this._wander(); return; }
-    this.x = v.x; this.y = v.y - v.r * 0.2;
+    if (v.car) { this.x = v.x - v.dir * v.r * 0.1; this.y = v.y - v.r * 0.5; this.facingRight = v.dir > 0; }
+    else { this.x = v.x; this.y = v.y - v.r * 0.2; }
     if (this.stateTimer <= 0 || v.off > 0) this.hopOff();
   }
   hopOff() {

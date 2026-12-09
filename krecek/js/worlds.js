@@ -171,7 +171,7 @@ export function drawCar(ctx, v, u, t, rider) {
   ctx.beginPath(); ctx.ellipse(v.x, v.y + r * 0.46, r * 1.2, r * 0.26, 0, 0, TAU); ctx.fill();
   ctx.translate(v.x, v.y + (on ? Math.sin(t * 26) * 0.7 * u : 0));
   ctx.scale(v.dir < 0 ? -1 : 1, 1);
-  const RED = v.mode === 2 ? '#F2679B' : '#EF6B4A', DARK = v.mode === 2 ? '#C2255C' : '#B8422A';
+  const RED = v.car === 2 ? '#F2679B' : '#EF6B4A', DARK = v.car === 2 ? '#C2255C' : '#B8422A';   // the racing one is pink
   // aerial with a little flag
   ctx.strokeStyle = '#6E7B90'; ctx.lineWidth = 1.6 * u;
   ctx.beginPath(); ctx.moveTo(-r * 0.86, -r * 0.1); ctx.lineTo(-r * 0.98, -r * 0.95); ctx.stroke();

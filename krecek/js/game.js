@@ -9,7 +9,7 @@ import {
 } from './render.js';
 import { drawCat, drawVacuum, drawBall, drawToy, drawPepper, drawFood, drawBubble, drawCard, drawBanner, drawCombo, drawMound } from './scene.js';
 import { drawRoomBackground } from './rooms.js';
-import { drawDarkness, drawFlashlight, drawMoonPatch, drawOwl, drawOwlPerch } from './worlds.js';
+import { drawDarkness, drawFlashlight, drawMoonPatch, drawOwl, drawOwlPerch, drawCar, drawBelt } from './worlds.js';
 import { Fx } from './fx.js';
 import { LINES, HAMSTER_NAMES, GREY_NAME, GREY_VARIANT, pick } from './texts.js';
 import { playSqueek, playCoin, playHome, playRelease, playWin, unlockAudio, sfx } from './audio.js';
@@ -141,11 +141,11 @@ export class Game {
   _layoutStructures() {
     const lv = this.level;
     // the cat and the toy corner take a floor cell each, like the structures
-    let types = [...(lv.cat ? ['cat'] : []), ...(lv.moon > 0 ? Array(lv.moon).fill('moon') : []), ...(lv.toys ? ['toys'] : []), ...lv.structures];
+    let types = [...(lv.cat ? ['cat'] : []), ...(lv.moon > 0 ? Array(lv.moon).fill('moon') : []), ...(lv.toys ? ['toys'] : []), ...(lv.belt ? ['belt'] : []), ...lv.structures];
     this.cat = null; this.toys = null; this.pepper = null; this.moons = []; this.owl = null;
     const W = this.W, H = this.H, u = this.u, block = this.area.block;
     const rng = seededRng(this.levelNum * 7919);
-    const cellsFor = (list) => list.reduce((n, t) => n + (t === 'tube' ? 2 : 1), 0);
+    const cellsFor = (list) => list.reduce((n, t) => n + (t === 'tube' || t === 'belt' ? 2 : 1), 0);
 
     // Grid of cells over the floor; columns under the home start lower
     const x0 = 10 * u, x1 = W - 10 * u;
@@ -186,10 +186,10 @@ export class Game {
 
     const out = [];
     // The cat first (it wants the middle), then tubes: they span two neighbouring cells
-    const rank = (t) => (t === 'cat' || t === 'moon' ? 3 : t === 'tube' ? 2 : t === 'toys' ? 1 : 0);
+    const rank = (t) => (t === 'cat' || t === 'moon' ? 3 : t === 'belt' ? 2.5 : t === 'tube' ? 2 : t === 'toys' ? 1 : 0);
     const ordered = [...types].sort((a, b) => rank(b) - rank(a));
     for (const type of ordered) {
-      if (type === 'tube') {
+      if (type === 'tube' || type === 'belt') {
         const pairs = [];
         for (let c = 0; c + 1 < cols; c++) for (const a of grid[c]) {
           if (a.used) continue;
@@ -202,6 +202,16 @@ export class Game {
         const [a, b] = pickBest(pairs, ([p, q]) => Math.min(gap(mid(p)), gap(mid(q))));
         a.used = b.used = true;
         taken.push(mid(a), mid(b));
+        if (type === 'belt') {
+          // conveyor belt: a flat strip that carries whoever stands on it sideways
+          const hgt = 58 * u, y = (a.y + a.h / 2 + b.y + b.h / 2) / 2, bx0 = a.x + 16 * u, bx1 = b.x + b.w - 16 * u;
+          out.push({
+            type, x0: bx0, x1: bx1, y, hgt, dir: this.levelNum % 2 ? 1 : -1, speed: (lv.belt === 2 ? 84 : 56) * u, phase: 0,
+            sortY: y - hgt * 2,
+            bbox: { x: bx0 - 5 * u, y: y - hgt / 2 - 4 * u, w: bx1 - bx0 + 10 * u, h: hgt + 8 * u },
+          });
+          continue;
+        }
         const tr = 31 * u, pad = 58 * u;
         const px1 = a.x + pad, px2 = b.x + b.w - pad;
         const py1 = a.y + a.h / 2 + jit(14 * u), py2 = b.y + b.h / 2 + jit(14 * u);
@@ -290,7 +300,11 @@ export class Game {
     if (lv.vacuum && !this.vacuum) {
       this.vacuum = { x: this.area.minX + 30 * u, y: this.area.maxY - 30 * u, r: 33 * u, tx: 0, ty: 0, retarget: 0, off: 0, rider: null, mode: lv.vacuum };
     }
-    if (this.vacuum) this.vacuum.r = 33 * u;
+    // Remote-control car: drives around like Vilda, but nobody is afraid of it — everybody wants a ride
+    if (lv.car && !this.vacuum) {
+      this.vacuum = { car: lv.car, x: this.area.minX + 40 * u, y: this.area.maxY - 30 * u, r: 40 * u, tx: 0, ty: 0, retarget: 0, off: 0, rider: null, mode: 2, dir: 1 };
+    }
+    if (this.vacuum) this.vacuum.r = (this.vacuum.car ? 40 : 33) * u;
     return out;
   }
 
@@ -301,7 +315,8 @@ export class Game {
     lv.ham.forEach((type, i) => {
       // everybody gets some elbow room: the candidate farthest from the others wins
       let x = 0, y = 0, bestD = -1;
-      for (let k = 0; k < 14; k++) {
+      // (on a crowded floor a few more tries, so that nobody starts on top of somebody else)
+      for (let k = 0; k < 14 || (k < 60 && bestD < this.hamR * 1.9); k++) {
         const p = this._freeSpot(this.hamR * 1.4);
         const d = Math.min(...hamsters.map(o => Math.hypot(o.x - p.x, o.y - p.y)), 9999);
         if (d > bestD) { bestD = d; x = p.x; y = p.y; }
@@ -369,6 +384,7 @@ export class Game {
       if (h.state !== 'grabbed') { h._clamp(); if (h.free) h._pick(false); }
     }
     for (const f of this.foods) { const p = this._freeSpot(30 * this.u); f.x = p.x; f.y = p.y; }
+    if (this.light) this.light.R = 150 * this.u * this.level.dark;
     if (this.vacuum) { const v = this.vacuum; v.x = clamp(v.x, this.area.minX, this.area.maxX); v.y = clamp(v.y, this.area.minY, this.area.maxY); v.retarget = 0; }
   }
 
@@ -549,6 +565,8 @@ export class Game {
     this.fx.update(dt);
     this.time += dt;
     for (const b of this.bubbles) b.age += dt;
+    // the attic: the light goes out a moment after the start and comes back on when the level is over
+    if (this.light) this.darkK = clamp(this.darkK + (this.won || this.failed || this.time < 0.7 ? -1 : 1) * dt * 1.3, 0, 1);
     this.bubbles = this.bubbles.filter(b => b.age < b.dur && (!b.h || b.h.state !== 'home' || b.age < b.dur));
     if (this.won || this.failed) {
       for (const h of this.hamsters) if (h.state === 'home') h.update(dt);
@@ -652,6 +670,7 @@ export class Game {
       this.hold.vx *= 1 - Math.min(1, dt * 6); this.hold.vy *= 1 - Math.min(1, dt * 6);
     }
     for (const h of this.hamsters) h.update(dt);
+    if (!frozen) this._updateBelts(dt);
     this._spread(dt);
 
     // ---- Idle chatter: now and then somebody says something silly ----
@@ -863,7 +882,7 @@ export class Game {
     v.retarget -= dt;
     const dx0 = v.tx - v.x, dy0 = v.ty - v.y;
     if (v.retarget <= 0 || dx0 * dx0 + dy0 * dy0 < 100) {
-      v.retarget = v.mode === 2 ? 1.6 : 2.6;
+      v.retarget = v.car ? 2.4 : v.mode === 2 ? 1.6 : 2.6;
       const free = this.hamsters.filter(h => h.free);
       let t;
       if (free.length && v.mode === 1 && Math.random() < 0.7) { const h = pick(free); t = { x: h.x, y: h.y }; }
@@ -873,10 +892,36 @@ export class Game {
       v.tx = clamp(t.x, a.minX, a.maxX); v.ty = clamp(t.y, a.minY + v.r * 0.4, a.maxY);
     }
     const dx = v.tx - v.x, dy = v.ty - v.y, d = Math.hypot(dx, dy) || 1;
-    const sp = (v.mode === 2 ? 118 : 60) * u;
+    const sp = (v.car ? (v.car === 2 ? 138 : 98) : v.mode === 2 ? 118 : 60) * u;
     v.x += dx / d * sp * dt; v.y += dy / d * sp * dt;
+    if (v.car) { if (Math.abs(dx) > 6 * u) v.dir = dx > 0 ? 1 : -1; return; }
     // sucks up crumbs on the way
     for (const f of this.foods) if (f.kind === 'crumb' && Math.hypot(f.x - v.x, f.y - v.y) < v.r) { f.amount = 0; this.fx.dust(f.x, f.y, 3, u); }
+  }
+
+  // Conveyor belts carry whoever stands on them; at the end a little hop off
+  _updateBelts(dt) {
+    const u = this.u, slow = this.activePowerUp && this.activePowerUp.type === 'slowmo' ? 0.3 : 1;
+    for (const s of this.structures) {
+      if (s.type !== 'belt') continue;
+      const step = s.dir * s.speed * dt * slow;
+      s.phase += step;
+      for (const h of this.hamsters) {
+        const st = h.state, fy = h.y + h.radius * 0.68;
+        const on = (h.free || st === 'sleep' || st === 'pant' || st === 'dizzy' || st === 'conjure' || st === 'dig') && h.lift < 4 &&
+          h.x > s.x0 && h.x < s.x1 && fy > s.y - s.hgt / 2 - 2 * u && fy < s.y + s.hgt / 2 + 5 * u;
+        if (!on) { if (h.onBelt === s) h.onBelt = null; continue; }
+        if (h.onBelt !== s) { h.onBelt = s; h.beltT = 0; this.say(h, 'belt'); }
+        h.beltT += dt;
+        h.x = h._fit(h.x + step, h.y).x;
+        if (h.free && (s.dir > 0 ? h.x > s.x1 - 8 * u : h.x < s.x0 + 8 * u)) {
+          h.onBelt = null;
+          if (h.beltT > 1.5) this.discover('m_pas');
+          h.launch(h.x + s.dir * 56 * u, h.y, { T: 0.38, H: 26, next: 'wander' });
+          this.sfx('boing');
+        }
+      }
+    }
   }
 
   _freeSpot(margin) {
@@ -1038,7 +1083,11 @@ export class Game {
     // The robot vacuum switches off for a while
     const v = this.vacuum;
     if (v && (x - v.x) ** 2 + (y - v.y) ** 2 < (v.r + 10 * u) ** 2) {
-      if (v.off <= 0) { v.off = 4.5; this.sfx('beep'); this.sayAt(v.x, v.y - v.r, 'Píp. Vilda spinká.'); this.fx.ring(v.x, v.y, u); }
+      if (v.off <= 0) {
+        v.off = 4.5; this.fx.ring(v.x, v.y, u);
+        if (v.car) { this.sfx('honk'); this.sayAt(v.x, v.y - v.r, 'Cvak. Autíčko stojí.'); }
+        else { this.sfx('beep'); this.sayAt(v.x, v.y - v.r, 'Píp. Vilda spinká.'); }
+      }
       return false;
     }
 
@@ -1177,6 +1226,7 @@ export class Game {
     for (const f of this.foods) drawFood(ctx, f, u);
     const owl = this.owl;
     for (const m of this.moons) drawMoonPatch(ctx, m, u, t, owl ? owl.warn : 0, grabbed ? 1 : 0);
+    for (const s of this.structures) if (s.type === 'belt') drawBelt(ctx, s, u, t);
 
     // Home with the hamsters living inside
     drawHomeBack(ctx, this.home, lv.homeType, u);
@@ -1207,7 +1257,9 @@ export class Game {
     if (this.cat) items.push({ y: this.cat.y + this.cat.r * 0.5, draw: () => drawCat(ctx, this.cat, u, t, grabbed ? 1 : 0.35) });
     if (this.vacuum) {
       const v = this.vacuum;
-      items.push({ y: v.y + v.r * 0.5, draw: () => { drawVacuum(ctx, v, u, t); if (v.rider && v.rider !== grabbed) v.rider.draw(ctx, outfit, 0.9); } });
+      const rider = v.rider && v.rider !== grabbed ? v.rider : null;
+      if (v.car) items.push({ y: v.y + v.r * 0.5, draw: () => { if (rider) rider.draw(ctx, outfit, 0.78); drawCar(ctx, v, u, t, rider); } });   // the driver sits inside
+      else items.push({ y: v.y + v.r * 0.5, draw: () => { drawVacuum(ctx, v, u, t); if (rider) rider.draw(ctx, outfit, 0.9); } });
     }
     for (const h of this.hamsters) {
       if (h === grabbed) continue;
@@ -1239,7 +1291,6 @@ export class Game {
     // The attic at night: everything is dark but the flashlight, the moonlight and a glow at home
     if (this.light) {
       const L = this.light, hm = this.home;
-      this.darkK += ((this.won || this.failed || this.time < 0.7 ? 0 : 1) - this.darkK) * 0.07;
       const holes = [{ x: L.x, y: L.y, rx: L.R, ry: L.R, k: 1 }, { x: hm.x + hm.w / 2, y: hm.y + hm.h * 0.5, rx: hm.w * 0.82, ry: hm.h * 0.95, k: 0.62 }];
       for (const m of this.moons) holes.push({ x: m.x, y: m.y, rx: m.rx * 1.08, ry: m.ry * 1.08, k: 0.74 });
       // whoever is out in the dark can just about be made out (a fair chance to find him)

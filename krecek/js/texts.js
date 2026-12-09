@@ -73,6 +73,8 @@ export const LINES = {
   freeze:     ['Ani hnout!', 'Jsem socha.', 'Nedýchám…'],
   vacuum:     ['Vysavač! Utíkej!', 'Vilda jede!', 'Nechci být uklizený!'],
   ride:       ['Jízda zdarma!', 'Taxi, do pelíšku ne!', 'Juchů, kolotoč!'],
+  drive:      ['Brm brm!', 'Šlápni na to!', 'Řídím já!', 'Kde má tohle blinkr?'],
+  belt:       ['Jé, pojízdný chodník!', 'Vezu se!', 'Další stanice: pelíšek. Ne!'],
   slide:      ['Klouže tooo!', 'Bruslím!', 'Kde jsou brzdy?'],
   foam:       ['Mám vousy!', 'Jsem sněhulák!', 'Bublinky!'],
   gift:       ['Překvapení!', 'Veselé Vánoce!', 'Já jsem dárek!'],
@@ -161,6 +163,8 @@ export const MOMENTS = {
   m_koule:    { name: 'Prasklá bublina',  hint: 'Ťukni na křečka, který se koulí v kouli.', fact: 'Koule udělala puk a křeček koukal, kam se poděla.' },
   m_kocka:    { name: 'Probuzená kočka',  hint: 'Co se stane, když vzbudíš kočku?',       fact: 'Kočka Micka jen mňoukla a spala dál. Křečci utíkali ještě hodinu.' },
   m_sova:     { name: 'Hu-Hu se dívá',    hint: 'Na půdě někdo hlídá měsíční světlo…',    fact: 'Sova Hu-Hu chtěla jen pozdravit. Křeček pro jistotu zmizel ve tmě.' },
+  m_ridic:    { name: 'Řidič závodník',   hint: 'V dílně jezdí autíčko. Kdo si sedne za volant?', fact: 'Řidičák nemá, bezpečnostní pás taky ne. Zato má helmu z ořechové skořápky.' },
+  m_pas:      { name: 'Pojízdný chodník', hint: 'Nech křečka svézt se na pásu až na konec.', fact: 'Dojel na konec pásu a chtěl ještě jednou. A ještě jednou.' },
   m_pena:     { name: 'Pěnový vous',      hint: 'Dones domů křečka s pěnou na hlavě.',    fact: 'S pěnovým vousem vypadal jako křeččí dědeček.' },
 };
 

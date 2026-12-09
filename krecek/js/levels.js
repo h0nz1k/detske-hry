@@ -14,6 +14,7 @@ export const ROOMS = [
   { id: 'koupelna', name: 'Koupelna',        stars: 28, home: 'aquarium',  hide: 'foam',  hideName: 'pěnu' },
   { id: 'vanoce',   name: 'Vánoční obývák',  stars: 40, home: 'terrarium', hide: 'gift',  hideName: 'dárek' },
   { id: 'puda',     name: 'Půda za tmy',     stars: 40, home: 'terrarium', hide: 'suitcase', hideName: 'kufr' },
+  { id: 'dilna',    name: 'Dílna',           stars: 40, home: 'aquarium',  hide: 'bucket', hideName: 'kbelík' },
 ];
 export const LEVELS_PER_ROOM = 6;
 
@@ -71,6 +72,14 @@ const L = [
   { ham: ['obyc', 'sprinter', 'zvedavec', 'jedlik', 'spac', 'kouzelnik'], speed: 1.05, structs: ['hide', 'tube'], dark: 0.92, moon: 'move',
     event: 'moon', title: 'Úplněk na půdě!', hint: 'Měsíční světlo putuje. Počkej, až přejde!' },
   { ham: ['kouzelnik', 'utekar', 'sprinter', 'jedlik', 'zvedavec', 'spac'], speed: 1.1, structs: ['hide', 'hide', 'tube'], dark: 0.85, moon: 2, balls: 1 },
+  // ── Dílna ── car: remote-control toy car (2 = racing); belt: conveyor belt (2 = fast)
+  { ham: ['kopac', 'obyc', 'jedlik', 'spac'], speed: 1.05, structs: ['hide'], crumbs: 2, hint: 'Kopáč se zavrtá do pilin. Chyť ho, až vykoukne!' },
+  { ham: ['obyc', 'sprinter', 'zvedavec', 'spac', 'jedlik'], speed: 1.1, structs: ['hide', 'bridge'], belt: 1, hint: 'Pás vozí křečky. Chytej je za jízdy!' },
+  { ham: ['kopac', 'jedlik', 'sprinter', 'obyc', 'zvedavec'], speed: 1.1, structs: ['hide', 'tube'], car: 1, crumbs: 2, hint: 'Křečci se vozí v autíčku. Ťukni na něj a zastaví!' },
+  { ham: ['kouzelnik', 'kopac', 'zvedavec', 'spac', 'obyc', 'sprinter'], speed: 1.15, structs: ['hide', 'wheel'], belt: 1, car: 1 },
+  { ham: ['sprinter', 'sprinter', 'obyc', 'zvedavec', 'jedlik', 'kopac', 'spac'], speed: 1.15, structs: ['hide'], belt: 2, car: 2, crumbs: 2,
+    event: 'race', title: 'Velká cena dílny!', hint: 'Autíčko jede naplno a všichni chtějí řídit!' },
+  { ham: ['kouzelnik', 'kopac', 'utekar', 'sprinter', 'jedlik', 'zvedavec', 'spac', 'obyc'], speed: 1.2, structs: ['hide', 'hide', 'wheel'], belt: 1, car: 1, balls: 1 },
 ];
 
 // Time limit and star thresholds in seconds [limit, 3 stars, 2 stars] —
@@ -84,7 +93,8 @@ const TIMES = [
   [60, 15, 29], [60, 18, 31], [95, 34, 62], [80, 23, 41], [75, 20, 44], [75, 26, 47],
   [60, 17, 32], [90, 36, 60], [60, 19, 33], [70, 24, 45], [80, 25, 49], [85, 28, 59],
   [75, 24, 45], [75, 25, 51], [75, 26, 46], [80, 31, 52], [85, 30, 61], [105, 40, 71],
-  [60, 15, 30], [65, 18, 34], [65, 18, 35], [75, 24, 44], [90, 29, 52], [95, 29, 55],
+  [60, 13, 28], [65, 16, 32], [65, 16, 34], [75, 20, 39], [90, 25, 53], [100, 27, 60],
+  [60, 13, 27], [60, 16, 27], [65, 15, 31], [70, 19, 35], [80, 21, 40], [100, 25, 53],
 ];
 
 export const MAX_LEVELS = L.length;

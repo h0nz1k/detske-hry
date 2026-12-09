@@ -324,9 +324,9 @@ export function drawHouse(ctx, s, u, occupants, t, outfit) {
   ctx.save();
   ctx.translate(px, py); ctx.rotate(wob); ctx.translate(-px, -py);
 
-  if (skin === 'foam' || skin === 'gift' || skin === 'suitcase') {
+  if (skin === 'foam' || skin === 'gift' || skin === 'suitcase' || skin === 'bucket') {
     // the hamster pops out of the top
-    const topY = skin === 'foam' ? py - h * 0.62 : skin === 'suitcase' ? py - h * 0.50 : py - h * 0.60;
+    const topY = skin === 'foam' ? py - h * 0.62 : skin === 'suitcase' ? py - h * 0.50 : skin === 'bucket' ? py - h * 0.70 : py - h * 0.60;
     const fr = w * 0.24;
     const hamster = () => {
       if (!peeking) return;
@@ -336,7 +336,37 @@ export function drawHouse(ctx, s, u, occupants, t, outfit) {
       peeking.drawPeek(ctx, outfit, fr, t);
       ctx.restore();
     };
-    if (skin === 'suitcase') {
+    if (skin === 'bucket') {
+      // tin bucket: whoever hides inside pops up over the rim
+      const tw = w * 0.74, bw = w * 0.54, bh = h * 0.72, rimY = py - bh;
+      const TIN = '#A9C3DA', DARK = '#5F7F9E', LIGHT = '#D6E6F2';
+      // the far side of the rim and the dark inside
+      ctx.beginPath(); ctx.ellipse(px, rimY, tw / 2, 7 * u, 0, 0, Math.PI * 2);
+      ctx.fillStyle = '#4A5F78'; ctx.fill(); ctx.strokeStyle = DARK; ctx.lineWidth = 2 * u; ctx.stroke();
+      if (occupants.length && !peeking && !blink) {   // two eyes just over the rim
+        ctx.fillStyle = '#FFFFFF';
+        for (const d of [-1, 1]) { ctx.beginPath(); ctx.arc(px + d * tw * 0.11, rimY - 1.5 * u + Math.abs(Math.sin(t * 5 + px)) * 1.5 * u, 2.4 * u, 0, Math.PI * 2); ctx.fill(); }
+      }
+      hamster();
+      // the body in front
+      ctx.beginPath();
+      ctx.moveTo(px - tw / 2, rimY); ctx.lineTo(px - bw / 2, py - 5 * u); ctx.quadraticCurveTo(px, py + 5 * u, px + bw / 2, py - 5 * u); ctx.lineTo(px + tw / 2, rimY);
+      ctx.quadraticCurveTo(px, rimY + 14 * u, px - tw / 2, rimY); ctx.closePath();
+      const bg = ctx.createLinearGradient(px - tw / 2, 0, px + tw / 2, 0);
+      bg.addColorStop(0, TIN); bg.addColorStop(0.3, LIGHT); bg.addColorStop(0.62, TIN); bg.addColorStop(1, '#8FAAC4');
+      ctx.fillStyle = bg; ctx.fill(); ctx.strokeStyle = DARK; ctx.lineWidth = 2 * u; ctx.stroke();
+      // hoops, the handle hanging down in front, a paint drip
+      ctx.strokeStyle = 'rgba(95,127,158,0.6)'; ctx.lineWidth = 1.6 * u;
+      for (const k of [0.3, 0.72]) {
+        const yy = rimY + bh * k, ww = tw / 2 + (bw / 2 - tw / 2) * k;
+        ctx.beginPath(); ctx.moveTo(px - ww, yy); ctx.quadraticCurveTo(px, yy + 10 * u, px + ww, yy); ctx.stroke();
+      }
+      ctx.strokeStyle = '#7C8BA8'; ctx.lineWidth = 2.6 * u;
+      ctx.beginPath(); ctx.moveTo(px - tw / 2 + 2 * u, rimY + 3 * u); ctx.quadraticCurveTo(px, rimY + bh * 0.72, px + tw / 2 - 2 * u, rimY + 3 * u); ctx.stroke();
+      ctx.fillStyle = '#C98A4E'; roundRect(ctx, px - 9 * u, rimY + bh * 0.33, 18 * u, 7 * u, 3.5 * u); ctx.fill(); ctx.strokeStyle = '#8E6238'; ctx.lineWidth = 1.2 * u; ctx.stroke();
+      ctx.fillStyle = '#E8743B';
+      ctx.beginPath(); ctx.moveTo(px + tw * 0.2, rimY + 5 * u); ctx.quadraticCurveTo(px + tw * 0.26, rimY + 26 * u, px + tw * 0.3, rimY + 4 * u); ctx.quadraticCurveTo(px + tw * 0.36, rimY + 15 * u, px + tw * 0.4, rimY + 2.5 * u); ctx.closePath(); ctx.fill();
+    } else if (skin === 'suitcase') {
       // old travel suitcase: the lid opens when somebody peeks out
       const bw = w * 0.92, bh = h * 0.50, lh = h * 0.17, lift = rise * h * 0.42 + (occupants.length && !peeking ? Math.abs(Math.sin(t * 7 + px)) * 2.5 * u : 0);
       const LEATHER = '#B9794A', DARK = '#7E4E2C', TRIM = '#E9C98F';
