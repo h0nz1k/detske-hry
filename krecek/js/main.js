@@ -59,6 +59,7 @@ mountTitleScene($('title-mascot'),
 mountMascot($('complete-mascot'), VARIANTS[0], () => mood);
 mountMascot($('fail-mascot'), VARIANTS[1], () => mood);
 mountMascot($('levels-mascot'), VARIANTS[1], () => ({ eyes: 'happy', mouth: 'grin', seed: false, shadow: false, outfit: outfitFrom(progress.equipped) }));
+mountMascot($('levels-head-mascot'), VARIANTS[0], () => ({ seed: false, shadow: false }));
 $('daily-name').textContent = `${daily.name} (${TYPES[daily.type].name})`;
 $('daily-fact').textContent = daily.fact;
 setMuteIcon(isMuted());
