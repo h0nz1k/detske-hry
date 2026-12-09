@@ -14,7 +14,13 @@ import { Fx } from './fx.js';
 import { LINES, HAMSTER_NAMES, GREY_NAME, GREY_VARIANT, pick } from './texts.js';
 import { playSqueek, playCoin, playHome, playRelease, playWin, unlockAudio, sfx } from './audio.js';
 
-export const HUD_H = 64;
+// the HUD strip: 64 px, plus the notch on phones that have one (it grows by --sat, see style.css)
+export let HUD_H = 64;
+let _sat = null;
+function safeTop() {
+  if (!_sat) { _sat = document.createElement('div'); _sat.style.cssText = 'position:fixed;left:0;top:0;width:0;visibility:hidden;pointer-events:none;height:var(--sat)'; document.body.appendChild(_sat); }
+  return _sat.offsetHeight || 0;
+}
 const HOME_SCALE = 0.46;   // hamsters inside the home are drawn smaller (further away)
 const POWERUP_TIME = 8;
 const COMBO_TIME = 7;      // seconds to bring the next one home and keep the streak
@@ -113,6 +119,7 @@ export class Game {
   _layout() {
     const W = this.W, H = this.H;
     const u = this.u = clamp(Math.min(W, H) / 400, 0.9, 1.5);
+    HUD_H = 64 + safeTop();
     const playH = H - HUD_H;
     const wallH = clamp(playH * 0.26, 96, 215);
     const floorY = this.floorY = HUD_H + wallH;
@@ -337,6 +344,16 @@ export class Game {
         radius: this.hamR,
       });
       h._clamp();
+      // (fitting it between the toys may have pushed it onto a neighbour: look for a better spot)
+      const gap = () => Math.min(...hamsters.map(o => Math.hypot(o.x - h.x, o.y - h.y)), 9999);
+      let bx = h.x, by = h.y, bd = gap();
+      for (let k = 0; k < 40 && bd < this.hamR * 2; k++) {
+        const p = this._freeSpot(this.hamR * 1.4);
+        h.x = p.x; h.y = p.y; h._clamp();
+        const d = gap();
+        if (d > bd) { bd = d; bx = h.x; by = h.y; }
+      }
+      h.x = bx; h.y = by;
       for (let k = 0; k < 12 && near(h.x, h.y); k++) { h.x += this.hamR * 0.8; if (h.x > a.maxX) h.x = a.minX; h._clamp(); }
       hamsters.push(h);
     });

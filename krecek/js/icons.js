@@ -50,6 +50,12 @@ export const ICONS = {
     { d: 'M9.3 11C9 14 9.4 16.5 10 18.5', s: '#F4E9D8', w: 1.1 },
     { d: 'M14.7 11C15 14 14.6 16.5 14 18.5', s: '#F4E9D8', w: 1.1 },
   ],
+  seedpale: [   // title screen: a soft warm beige seed (a dark one in the air reads as a bug)
+    { d: SEED_D, f: '#C4AE93', s: '#AB957B', w: 0.9 },
+    { d: 'M12 6.5C12.8 10 12.8 15 12 19', s: '#F8F0E2', w: 1.4 },
+    { d: 'M9.3 11C9 14 9.4 16.5 10 18.5', s: '#F8F0E2', w: 1.1 },
+    { d: 'M14.7 11C15 14 14.6 16.5 14 18.5', s: '#F8F0E2', w: 1.1 },
+  ],
   coin: [
     { d: circ(12, 12, 10.2), f: '#F9C846', s: '#D99A1B', w: 1.5 },
     { d: circ(12, 12, 7.6), s: '#FCE59A', w: 1.2 },
@@ -68,7 +74,7 @@ export const ICONS = {
     { d: starPath(12, 15.6, 3.4, 1.6), f: '#FFF3C4' },
   ],
   star:      [{ d: STAR_D, f: '#FFC83D', s: '#E59E0B', w: 1.5 }],
-  starEmpty: [{ d: STAR_D, f: '#F1E6DA', s: '#D9C8B6', w: 1.5 }],
+  starEmpty: [{ d: STAR_D, f: '#FFFDF8', s: '#A07850', w: 2 }],   // an empty slot: a clear outline
   clock: [
     { d: 'M10 2.6H14M12 2.6V4.6', s: INK, w: 2 },
     { d: circ(12, 13, 8.3), f: '#FFFDF8', s: INK, w: 2 },

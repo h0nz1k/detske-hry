@@ -12,6 +12,10 @@
   --cream: #FFFDF8;
   --line: #F1C9B4;
   --hud-h: 64px;
+  /* notch / rounded corners (viewport-fit=cover); the game reads --sat for the top of the play area */
+  --sat: env(safe-area-inset-top, 0px);
+  --sal: env(safe-area-inset-left, 0px);
+  --sar: env(safe-area-inset-right, 0px);
 }
 
 html, body {
@@ -80,12 +84,12 @@ button { font-family: inherit; color: inherit; }
 .hud {
   position: fixed;
   top: 0; left: 0; right: 0;
-  height: var(--hud-h);
+  height: calc(var(--hud-h) + var(--sat));
   background: rgba(255,247,240,0.96);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 max(8px, env(safe-area-inset-right)) 4px max(8px, env(safe-area-inset-left));
+  padding: var(--sat) max(8px, var(--sar)) 4px max(8px, var(--sal));
   z-index: 150;
   border-bottom: 3px solid #F6CFC0;
   gap: 6px;
@@ -184,11 +188,11 @@ button { font-family: inherit; color: inherit; }
     radial-gradient(circle at 10% 88%, rgba(183,154,224,0.28) 0 64px, transparent 65px),
     linear-gradient(160deg, #FFDCE9 0%, #FFEFD9 55%, #DFF1FF 100%);
   justify-content: center;
-  padding: 16px 20px;
+  padding: 16px max(20px, var(--sar)) 16px max(20px, var(--sal));
   /* portrait: the logo starts under the seed counter */
-  padding-top: calc(max(12px, env(safe-area-inset-top)) + 46px);
+  padding-top: calc(max(12px, var(--sat)) + 46px);
 }
-.title-coins { position: absolute; top: max(12px, env(safe-area-inset-top)); right: 14px; }
+.title-coins { position: absolute; top: max(12px, var(--sat)); right: max(14px, var(--sar)); }
 .title-wrap {
   display: flex; flex-direction: column; align-items: center; justify-content: center;
   gap: clamp(6px, 1.6vh, 18px);
@@ -219,8 +223,10 @@ button { font-family: inherit; color: inherit; }
 /* in the column layout the logo sits above the mascot */
 .title-wrap { position: relative; }
 .title-side { display: contents; }
-.title-wrap .logo { order: 0; }
-.title-hero { order: 1; }
+.title-wrap .logo { order: 0; position: relative; z-index: 1; }
+/* the canvas keeps head room for the hamster standing tall; let that room slide under the logo
+   (no empty band between the logo and the sitting mascot) */
+.title-hero { order: 1; margin-top: calc(-1 * clamp(24px, 12.5vh, 150px)); max-height: min(50vh, 560px); }
 .daily { order: 2; }
 .title-buttons { order: 3; }
 
@@ -245,7 +251,7 @@ button { font-family: inherit; color: inherit; }
 
 /* Landscape / desktop: mascot on the left, logo + buttons on the right */
 @media (min-aspect-ratio: 11/10) {
-  #screen-title { padding-top: 16px; }
+  #screen-title { padding-top: max(16px, var(--sat)); }
   .title-wrap { flex-direction: row; gap: clamp(16px, 5vw, 70px); }
   .title-side { display: flex; width: auto; flex: 0 1 460px; }
   .title-hero { width: auto; margin: 0; max-width: none; flex: 0 1 auto; height: min(74vh, 520px); max-height: none; aspect-ratio: 1.18 / 1; min-width: 0; order: 0; }
@@ -272,7 +278,7 @@ button { font-family: inherit; color: inherit; }
 .screen-header {
   width: 100%; flex: none;
   display: flex; align-items: center; justify-content: space-between; gap: 10px;
-  padding: max(10px, env(safe-area-inset-top)) 14px 10px;
+  padding: max(10px, var(--sat)) max(14px, var(--sar)) 10px max(14px, var(--sal));
   background: #FFF7F0;   /* opaque: the list scrolls under it and must not show through */
   border-bottom: 3px solid #F6CFC0;
   position: sticky; top: 0; z-index: 10;
@@ -364,29 +370,49 @@ button { font-family: inherit; color: inherit; }
   transition: transform 0.08s;
   touch-action: manipulation;
   min-width: 48px; min-height: 48px;
+  position: relative;
 }
 .level-btn:active { transform: translateY(3px); box-shadow: none; }
 /* boss / event levels: a cool silver medal (gold is only for the level to play next) */
 .level-btn.event { border-color: #A9B4C6; background: linear-gradient(180deg, #FAFBFD, #DCE2EC); color: #515D78; box-shadow: 0 4px 0 #8E9AB0; }
-.level-btn.locked { background: #FBF1E6; border-color: #EBD6BF; color: #B59A84; cursor: not-allowed; box-shadow: 0 4px 0 #E3CDB4; }
-.level-btn.locked .ic { opacity: 0.75; }
-/* the level to play next: bright, glowing, hopping */
-.level-btn.next {
-  position: relative; z-index: 1; background: linear-gradient(180deg, #FFF9D6, #FFE08A); border-color: #F5A623; color: #C2255C;
-  animation: nextHop 1.5s ease-in-out infinite;
+/* (normal palette + a small purple "!" badge: orange is not to be mistaken for the "play next" tile) */
+.level-btn.event::before {
+  content: '!'; position: absolute; top: -8px; left: 3px; width: 20px; height: 20px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center; font-size: 14px; line-height: 1; font-weight: 900;
+  color: #fff; background: #8A5BC8; border: 2px solid #fff; box-shadow: 0 1px 0 #6A3FA6;
 }
-.level-btn.next .lvl-stars { display: none; }
+.level-btn.event.locked::before { background: #B9A3D6; box-shadow: none; }
+.level-btn.locked { background: #FBF1E6; border-color: #EBD6BF; color: #B59A84; cursor: not-allowed; box-shadow: 0 4px 0 #E3CDB4; }
+.level-btn.locked .lvl-lock .ic { opacity: 0.75; }
+/* the level to play next: the one tile with a pulsing ring and a bobbing arrow tag (the palette stays normal) */
+.level-btn.next {
+  position: relative; z-index: 1; border-color: var(--pink); color: #C2255C;
+  animation: nextRing 1.4s ease-out infinite;
+}
+/* the "Hraj!" tag sits on the top edge, so the tile keeps its number and its three star slots */
 .lvl-go {
+  position: absolute; top: -15px; left: 50%; transform: translateX(-50%); white-space: nowrap; box-shadow: 0 2px 0 #9E1C49;
   font-size: 12px; line-height: 1; font-weight: 900; color: #fff; background: var(--pink);
   border-radius: 99px; padding: 3px 7px; letter-spacing: 0.02em;
+  animation: nextBob 1.4s ease-in-out infinite;
 }
-@keyframes nextHop {
-  0%, 100% { transform: translateY(0) scale(1); box-shadow: 0 4px 0 #E0912A, 0 0 0 0 rgba(255,184,28,0.75); }
-  50% { transform: translateY(-5px) scale(1.07); box-shadow: 0 9px 0 #E0912A, 0 0 16px 9px rgba(255,184,28,0.55); }
+.lvl-go::after {   /* the arrow: a tail pointing down into the tile */
+  content: ''; position: absolute; left: 50%; bottom: -6px; transform: translateX(-50%);
+  border: 6px solid transparent; border-bottom: 0; border-top-color: var(--pink);
 }
+@keyframes nextRing {
+  0% { box-shadow: 0 4px 0 #E88FAB, 0 0 0 0 rgba(233,69,128,0.65); }
+  80%, 100% { box-shadow: 0 4px 0 #E88FAB, 0 0 0 11px rgba(233,69,128,0); }
+}
+@keyframes nextBob { 0%, 100% { transform: translate(-50%, 0); } 50% { transform: translate(-50%, -4px); } }
+@media (prefers-reduced-motion: reduce) { .level-btn.next, .lvl-go { animation: none; } .level-btn.next { box-shadow: 0 4px 0 #E88FAB, 0 0 0 4px rgba(233,69,128,0.45); } }
 .lvl-num { font-size: 21px; line-height: 1; }
 .lvl-stars { display: flex; gap: 0; }
-.lvl-lock { display: flex; }
+.lvl-stars .ic { width: 15px; height: 15px; display: block; }
+/* locked: the empty slots keep a clear outline (> 3:1 on the beige tile) */
+.level-btn.locked .lvl-stars path { stroke: #8C6A4E; fill: #FFFDF8; }
+.lvl-lock { display: flex; position: absolute; top: -8px; right: -6px; padding: 2px; border-radius: 50%; background: #FBF1E6; border: 2px solid #EBD6BF; }
+.level-btn.locked .lvl-lock .ic { opacity: 1; }
 
 /* ===== Album ===== */
 #screen-album { background: linear-gradient(160deg, #F3EBFF 0%, #FFE9F3 100%); }
@@ -581,9 +607,9 @@ button { font-family: inherit; color: inherit; }
 
 /* ===== Small phones ===== */
 @media (max-width: 430px) {
-  .screen-header { padding-left: 10px; padding-right: 10px; gap: 6px; }
+  .screen-header { padding-left: max(10px, var(--sal)); padding-right: max(10px, var(--sar)); gap: 6px; }
   .screen-header h2 { font-size: 22px; gap: 6px; white-space: nowrap; }
-  .hud { gap: 4px; padding-left: 6px; padding-right: 6px; }
+  .hud { gap: 4px; padding-left: max(6px, var(--sal)); padding-right: max(6px, var(--sar)); }
   .hud-level { min-width: 40px; }
   .hud-stats { gap: 4px; }
   .hud-buttons { gap: 5px; }
@@ -614,9 +640,10 @@ button { font-family: inherit; color: inherit; }
   .levels-bubble { font-size: 19px; padding: 12px 18px; }
   .lvl-go { font-size: 14px; padding: 4px 10px; }
   .lvl-num { font-size: 26px; }
+  .lvl-stars .ic { width: 20px; height: 20px; }
   .stat { font-size: 19px; padding: 5px 13px 5px 7px; }
   .hud-stats { gap: 12px; }
-  .hud { padding-left: 16px; padding-right: 16px; }
+  .hud { padding-left: max(16px, var(--sal)); padding-right: max(16px, var(--sar)); }
 }
 /* wide screens: the worlds stand two abreast instead of one narrow column */
 @media (min-width: 1024px) {

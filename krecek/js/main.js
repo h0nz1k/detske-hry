@@ -178,11 +178,12 @@ function buildLevelSelect(keepScroll = null) {
       const stars = progress.levelStars[n] || 0;
       if (!isUnlocked(n, progress)) {
         btn.classList.add('locked');
-        btn.innerHTML = `<span class="lvl-num">${n}</span><span class="lvl-lock">${icon('lock', 20)}</span>`;
+        // three empty star slots wait here too: every level is worth up to three stars
+        btn.innerHTML = `<span class="lvl-lock">${icon('lock', 14)}</span><span class="lvl-num">${n}</span><span class="lvl-stars">${starsHtml(0, 15)}</span>`;
         btn.disabled = true;
         btn.setAttribute('aria-label', `Úroveň ${n}, zamčeno`);
       } else {
-        btn.innerHTML = `<span class="lvl-num">${n}</span><span class="lvl-stars">${starsHtml(stars, 14)}</span>`;
+        btn.innerHTML = `<span class="lvl-num">${n}</span><span class="lvl-stars">${starsHtml(stars, 15)}</span>`;
         if (n === nextN) { btn.classList.add('next'); btn.insertAdjacentHTML('beforeend', `<span class="lvl-go">${LEVELS_GO}</span>`); }
         btn.setAttribute('aria-label', `Úroveň ${n}${lv.title ? ', ' + lv.title : ''}, hvězdičky: ${stars}`);
         btn.addEventListener('click', () => { unlockAudio(); startLevel(n); });

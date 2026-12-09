@@ -80,7 +80,10 @@ function drawEyes(ctx, m, r, mood) {
 // the canvas into that frame for the pose of the sprite (head lifted, turned,
 // body standing tall…), so hats and scarves stay where they belong.
 function inHead(ctx, m, r) {
-  if (m.view === 'side') { const h = m.H; ctx.translate((h.px + h.dx) * r, (h.py + h.dy) * r); ctx.rotate(h.a); ctx.translate(-h.px * r, -h.py * r); }
+  if (m.view === 'side') {
+    const h = m.H; ctx.translate((h.px + h.dx) * r, (h.py + h.dy) * r); ctx.rotate(h.a);
+    ctx.translate((h.qx - h.px) * r, (h.qy - h.py) * r); ctx.scale(h.kx, h.ky); ctx.translate(-h.qx * r, -h.qy * r);
+  }
   else ctx.translate(m.dx * r, m.up * r);
 }
 function inBody(ctx, m, r) {
@@ -88,7 +91,7 @@ function inBody(ctx, m, r) {
 }
 
 // [x, y, rx, ry, rot] of the face opening of a hood; hat [x, y, rot, scale]; bow [x, y, rot]
-const SIDE  = { face: [0.77, 0.03, 0.33, 0.45, 0.12], hat: [0.50, -0.585, 0.52, 0.80], bow: [0.20, -0.72, -0.5] };
+const SIDE  = { face: [0.70, 0.04, 0.33, 0.45, 0.12], hat: [0.46, -0.60, 0.52, 0.80], bow: [0.20, -0.72, -0.5] };
 const FRONT = { face: [0, -0.20, 0.70, 0.56, 0], hat: [0, -0.97, 0, 1.1], bow: [0.50, -0.86, 0.35] };
 const CURL  = { face: [0.7, 0.5, 0.3, 0.3, 0], hat: [0.44, 0.0, 0.9, 0.75], bow: [0.2, -0.1, 0] };
 const anchors = (m) => (m.view === 'side' ? SIDE : m.view === 'curl' ? CURL : FRONT);
@@ -325,7 +328,7 @@ function drawBow(ctx, item, r, m) {
 
 // Lenses: [x, y, radius] in the head frame. In profile the near lens sits on
 // the eye, the far one peeks over the bridge of the nose.
-const LENS = { side: [[0.70, -0.115, 0.15], [0.94, -0.20, 0.075]], front: [[-0.42, -0.36, 0.19], [0.42, -0.36, 0.19]] };
+const LENS = { side: [[0.64, -0.235, 0.14], [0.905, -0.31, 0.07]], front: [[-0.42, -0.36, 0.19], [0.42, -0.36, 0.19]] };
 const lenses = (m) => LENS[m.view === 'side' ? 'side' : 'front'];
 
 function drawGlasses(ctx, item, r, m) {
@@ -358,8 +361,8 @@ function drawGlasses(ctx, item, r, m) {
 function scarfCurve(ctx, r, m) {
   ctx.beginPath();
   if (m.view === 'side') {
-    ctx.moveTo(0.06*r, -0.90*r);
-    ctx.bezierCurveTo(0.26*r, -0.40*r, 0.20*r, 0.25*r, 0.36*r, 0.76*r);
+    ctx.moveTo(-0.02*r, -0.90*r);
+    ctx.bezierCurveTo(0.16*r, -0.40*r, 0.12*r, 0.25*r, 0.26*r, 0.76*r);
   } else {
     ctx.moveTo(-0.98*r, 0.10*r);
     ctx.quadraticCurveTo(0, 0.46*r, 0.98*r, 0.10*r);
@@ -380,7 +383,7 @@ function scarfBand(ctx, item, r, m) {
 }
 function scarfKnot(ctx, item, r, m) {
   const c = item.color, dark = shade(c, -0.3), side = m.view === 'side';
-  const kx = (side ? 0.245 : 0.40) * r, ky = (side ? 0.30 : 0.24) * r;
+  const kx = (side ? 0.17 : 0.40) * r, ky = (side ? 0.32 : 0.24) * r;
   ctx.save(); inBody(ctx, m, r);
   ctx.fillStyle = c; ctx.strokeStyle = dark; ctx.lineWidth = Math.max(1, 0.035*r);
   for (const [a, len] of side ? [[0.75, 0.34], [0.25, 0.30]] : [[0.5, 0.36], [0.05, 0.30]]) {
@@ -398,7 +401,7 @@ function scarfKnot(ctx, item, r, m) {
 // Funny glasses with a big nose and a moustache (master of disguise)
 function drawDisguise(ctx, r, m) {
   const side = m.view === 'side', L = lenses(m);
-  const nx = (side ? 1.03 : 0) * r, ny = (side ? 0.04 : -0.17) * r;
+  const nx = (side ? 1.03 : 0) * r, ny = (side ? -0.15 : -0.17) * r;
   ctx.save(); inHead(ctx, m, r);
   ctx.strokeStyle = '#3A2E2A'; ctx.lineWidth = 0.06*r; ctx.fillStyle = 'rgba(255,255,255,0.35)';
   for (const [x, y, R] of L) { oval(ctx, x*r, y*r, R*r, R*r); ctx.fill(); ctx.stroke(); }
@@ -424,7 +427,7 @@ function drawDisguise(ctx, r, m) {
 function drawFoam(ctx, r, m) {
   const side = m.view === 'side';
   const [hx, hy] = anchors(m).hat;
-  const bx = side ? 0.84 : 0, by = side ? 0.42 : 0.12;
+  const bx = side ? 0.86 : 0, by = side ? 0.24 : 0.12;
   ctx.save(); inHead(ctx, m, r);
   ctx.fillStyle = '#FFFFFF'; ctx.strokeStyle = '#BFDDEE'; ctx.lineWidth = Math.max(1, 0.035*r);
   const blobs = [[hx - 0.16, hy - 0.02, 0.17], [hx + 0.14, hy - 0.02, 0.16], [hx, hy - 0.17, 0.19],
@@ -611,8 +614,8 @@ function costumeFace(ctx, id, r, m) {
   ctx.fillStyle = '#2F4FA8';
   if (m.view === 'side') {
     ctx.beginPath();
-    ctx.moveTo(0.40*r, -0.30*r); ctx.quadraticCurveTo(0.66*r, -0.42*r, 0.93*r, -0.20*r);
-    ctx.lineTo(0.97*r, -0.06*r); ctx.quadraticCurveTo(0.72*r, 0.16*r, 0.42*r, -0.04*r);
+    ctx.moveTo(0.42*r, -0.39*r); ctx.quadraticCurveTo(0.68*r, -0.52*r, 0.95*r, -0.32*r);
+    ctx.lineTo(0.98*r, -0.20*r); ctx.quadraticCurveTo(0.74*r, 0.02*r, 0.44*r, -0.13*r);
     ctx.closePath(); ctx.fill();
   } else {
     const x0 = -0.70*r, x1 = 0.70*r, y = -0.37*r;
@@ -638,7 +641,7 @@ function costumeFront(ctx, id, r, m, t, hasHat) {
     ctx.fillStyle = '#C9B03A'; ctx.fill(); ctx.strokeStyle = '#8A6A1E'; ctx.lineWidth = Math.max(1, 0.04*r); ctx.stroke();
   } else if (id === 'kuchar') {
     // curly moustache under the nose
-    const nx = (side ? 0.99 : 0)*r, ny = (side ? 0.17 : -0.12)*r;
+    const nx = (side ? 0.99 : 0)*r, ny = (side ? -0.07 : -0.12)*r;
     ctx.strokeStyle = '#4A3B33'; ctx.lineWidth = 0.055*r;
     for (const d of side ? [-1] : [-1, 1]) {
       ctx.beginPath(); ctx.moveTo(nx, ny);
@@ -713,8 +716,13 @@ const SHOW = [   // [view, pose, seconds, speed (cycles per second for looping p
   ['side', 'rest', 2.2, 1.1], ['side', 'sniff', 2.2, 1.6], ['front', 'stand', 3.0], ['front', 'nibble', 3.2, 1.5],
   ['side', 'rest', 1.6, 1.1], ['front', 'wash', 2.6, 1.7], ['side', 'scratch', 1.5, 3], ['side', 'rest', 1.4, 1.1], ['side', 'yawn', 1.6],
 ];
+const AIR = [   // [x -1..1, y 0..1 in the band, size, seed rotation | 0 = sparkle]
+  [-0.66, 0.62, 0.22, -0.5], [0.72, 0.42, 0.20, 0.7], [0.06, 0.30, 0.17, 0.2],
+  [-0.96, 0.18, 0.075, 0], [-0.32, 0.22, 0.06, 0], [0.40, 0.72, 0.055, 0], [1.0, 0.80, 0.08, 0], [0.44, 0.08, 0.05, 0], [-0.30, 0.86, 0.045, 0],
+];
 export function mountTitleScene(canvas, getInfo = null, onTap = null) {
   let raf = 0, hopT = -9, seg = 0, segT0 = null, todo = [], job = null, todoKey = '';
+  let lastW = 0, lastH = 0, over = 0;
   const ctx = canvas.getContext('2d');
   canvas.addEventListener('pointerdown', () => {
     const now = performance.now() / 1000;
@@ -732,9 +740,11 @@ export function mountTitleScene(canvas, getInfo = null, onTap = null) {
     const info = getInfo ? getInfo() : {};
     const v = info.variant || VARIANTS[0], outfit = info.outfit || null;
     const big = outfit && (outfit.costume || outfit.hat);
-    // room for the whiskers at the side and for the hamster standing tall
-    const r = Math.min(w / (big ? 3.3 : 2.75), h / (big ? 3.05 : 2.7));
-    const fr = r * 0.9;
+    // room for the whiskers at the side and for the hamster standing tall; in portrait the top of
+    // the canvas slides under the logo (negative margin), so the sitting hamster fills the part below it
+    if (w !== lastW || h !== lastH) { lastW = w; lastH = h; over = Math.max(0, -parseFloat(getComputedStyle(canvas.parentElement).marginTop) || 0); }
+    const r = Math.min(w / (big ? 3.3 : 2.6), (h - over) / (big ? 2.5 : 2.12), h / (big ? 3.05 : 2.6));
+    const fr = r * 0.85;
     const k = Math.min(1, (t - hopT) / 0.55);            // 0..1 during a jump
     const jump = k < 1 ? Math.sin(Math.PI * k) * r * 0.42 : 0;
     const sq = k < 1 ? Math.sin(Math.PI * 2 * k) * 0.07 : Math.sin(t * 2.4) * 0.02;   // jumping; breathing
@@ -759,7 +769,7 @@ export function mountTitleScene(canvas, getInfo = null, onTap = null) {
         if (seen.has(vw + ps)) continue;
         seen.add(vw + ps);
         const n = (vw === 'side' ? SIDE_POSES : FRONT_POSES)[ps].n;
-        for (let f = 0; f < n; f++) todo.push(() => spriteSteps(vw, v, ps, (f + 0.5) / n, {}, vw === 'side' ? R : R * 0.9));
+        for (let f = 0; f < n; f++) todo.push(() => spriteSteps(vw, v, ps, (f + 0.5) / n, {}, vw === 'side' ? R : R * 0.85));
       }
     }
     frameBudget(0);
@@ -769,8 +779,26 @@ export function mountTitleScene(canvas, getInfo = null, onTap = null) {
     // soft floor shadow + a few seeds
     const sk = 1 - jump / (r * 1.4);
     oval(ctx, cx, gy, r * 1.0 * sk, r * 0.10 * sk); ctx.fillStyle = 'rgba(150,90,80,0.16)'; ctx.fill();
-    ctx.save(); ctx.translate(cx + r * 1.30, gy - r * 0.02); ctx.rotate(0.5); drawIcon(ctx, 'seed', 0, 0, r * 0.26); ctx.restore();
-    ctx.save(); ctx.translate(cx - r * 1.22, gy + r * 0.03); ctx.rotate(-0.9); drawIcon(ctx, 'seed', 0, 0, r * 0.22); ctx.restore();
+    ctx.save(); ctx.translate(cx + r * 1.14, gy - r * 0.02); ctx.rotate(0.5); drawIcon(ctx, 'seedpale', 0, 0, r * 0.26); ctx.restore();
+    ctx.save(); ctx.translate(cx - r * 1.08, gy + r * 0.03); ctx.rotate(-0.9); drawIcon(ctx, 'seedpale', 0, 0, r * 0.22); ctx.restore();
+    // seeds and sparkles drift in the air between the logo and the resting hamster
+    // (they make way when it stands up into that room)
+    const up = k >= 1 && pose === 'stand' ? Math.max(0, Math.min(1, el / 0.3, (dur - el) / 0.3)) : 0;
+    const a0 = over - r * 0.02, a1 = gy - r * 1.68;
+    if (a1 - a0 > r * 0.18 && up < 1) {
+      ctx.save(); ctx.globalAlpha = 1 - up;
+      AIR.forEach(([fx, fy, size, seed], i) => {
+        const x = cx + r * 0.12 + fx * r * 1.12 + Math.sin(t * 0.7 + i * 2.1) * r * 0.03;
+        const y = a0 + (a1 - a0) * fy + Math.sin(t * 1.3 + i * 1.7) * r * 0.035;
+        if (seed) { ctx.save(); ctx.translate(x, y); ctx.rotate(seed + Math.sin(t * 0.9 + i) * 0.25); drawIcon(ctx, 'seedpale', 0, 0, r * size); ctx.restore(); return; }
+        const q = r * size * (0.7 + 0.3 * Math.sin(t * 2.3 + i * 1.9));
+        ctx.beginPath();
+        for (let j = 0; j < 8; j++) { const a = j * Math.PI / 4, d = j % 2 ? q * 0.34 : q; ctx.lineTo(x + Math.cos(a) * d, y + Math.sin(a) * d); }
+        ctx.closePath(); ctx.fillStyle = '#FFC83D'; ctx.fill();
+        ctx.lineWidth = Math.max(1, q * 0.16); ctx.lineJoin = 'round'; ctx.strokeStyle = '#fff'; ctx.stroke();
+      });
+      ctx.restore();
+    }
     ctx.translate(cx, gy - jump);
     ctx.scale(1 - sq + pop, 1 + sq - pop);
     if (k < 1) {
