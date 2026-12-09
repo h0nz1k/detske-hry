@@ -312,7 +312,7 @@ function sideSpec(v, p) {
   const H = (g) => { g.translate(px + hdx, py + hdy); g.rotate(ha); g.translate(qx - px, qy - py); g.scale(hk * HS, HS); g.translate(-qx, -qy); };
   // the cheek pouch: a round bag below and behind the eye, the widest part of the head;
   // it breaks the jaw line downwards (a notch behind it, its belly below the chin)
-  const pcx = 0.60 - 0.03 * (c - 1), pcy = 0.355 + 0.04 * (c - 1), prx = 0.265 + 0.11 * (c - 1), pry = 0.215 + 0.09 * (c - 1);
+  const pcx = 0.665 - 0.02 * (c - 1), pcy = 0.38 + 0.03 * (c - 1), prx = 0.30 + 0.10 * (c - 1), pry = 0.235 + 0.07 * (c - 1);
   // squash & stretch around the belly line: long and low in full flight, bunched up when gathered
   const sx = 1 + 0.17 * s, sy = 1 - 0.11 * s, ry = -0.24 * yawn;
   const wig = walk !== null ? Math.sin(walk) * 0.02 : 0;   // shoulders and hips take turns
@@ -327,17 +327,18 @@ function sideSpec(v, p) {
   const crown = hpn(0.42, -0.60), hump = B(back[1][0], back[1][1]);
   const nape = [(crown[0] + hump[0]) / 2, (crown[1] + hump[1]) / 2 - 0.035];
   const pts = [
-    hp(0.955, -0.02), hp(0.925, -0.24), hp(0.82, -0.43), hp(0.64, -0.545), crown,   // a round dome of a face: no mouse taper
+    hp(0.95, -0.04), hp(0.925, -0.24), hp(0.82, -0.43), hp(0.64, -0.545), crown,   // a round dome of a face: no mouse taper
     nape, ...back.slice(1).map(([x, y]) => B(x, y)), B(-0.96, 0.24 + ry * 0.3),
     B(-0.74, 0.50), B(-0.42, 0.655), B(-0.15, 0.68), B(0.15, 0.63 - 0.10 * hu),
     // a notch where the pouch meets the chest, then the round pouch from behind, under and in front
     hp(0.32, 0.46 - 0.10 * hu),
-    ...[2.55, 2.05, 1.6, 1.15, 0.65, 0.15].map(t => hp(pcx + Math.cos(t) * prx, pcy + Math.sin(t) * pry)).map(([x, y]) => [x, Math.min(y, 0.69)]),   // it rests on the floor, never under it
-    // the short blunt muzzle: chin tucked in above the pouch, the nose low on the round front
-    hp(0.895, 0.235 + 0.04 * mouth), hp(0.945, 0.135),
+    ...[2.55, 2.05, 1.6, 1.15, 0.65, 0.15, -0.35].map(t => hp(pcx + Math.cos(t) * prx, pcy + Math.sin(t) * pry)).map(([x, y]) => [x, Math.min(y, 0.69)]),   // it rests on the floor, never under it
+    // the pouch swells out in front as well: the chin is a notch above it, and the short
+    // muzzle over the notch is narrower than the pouch
+    hp(0.865, 0.165 + 0.03 * mouth), hp(0.93, 0.085),
   ];
   const outline = loop(pts, 7);
-  const nose = hp(0.94, 0.13);
+  const nose = hp(0.92, 0.07);
 
   const coat = (g) => {
     g.fillStyle = rgba(P.fur); g.fillRect(-2, -2, 4, 4);
@@ -355,7 +356,7 @@ function sideSpec(v, p) {
       blob(g, bx(-0.78), 0.44 - lift, 0.20 + grow, 0.30 + grow, -0.12, col, 0.6);
       g.save(); H(g);
       blob(g, pcx, pcy + 0.02, prx + 0.05 + grow, pry + 0.06 + grow, -0.08, col, 0.4);   // cheek pouch
-      blob(g, 0.86, 0.15, 0.13 + grow * 0.5, 0.15 + grow * 0.5, 0, col, 0.55);         // muzzle
+      blob(g, 0.86, 0.06, 0.13 + grow * 0.5, 0.14 + grow * 0.5, 0, col, 0.55);         // muzzle
       g.restore();
     }
     // the neck behind the pouch stays in the darker side colour, so the white pouch reads as a ball of its own
@@ -411,6 +412,7 @@ function sideSpec(v, p) {
       blob(g, pcx + Math.cos(t) * prx * rr, pcy + Math.sin(t) * pry * rr, 0.08, 0.09, t, [70, 46, 36], 1, i > 1 && i < 7 ? 0.30 : 0.16);
     }
     blob(g, pcx - 0.02, pcy + pry * 0.78, prx * 0.8, 0.07, 0, [70, 46, 36], 1, 0.16);
+    blob(g, 0.83, 0.165 + 0.03 * mouth, 0.10, 0.04, 0.12, [70, 46, 36], 1, 0.30);    // the crease where the muzzle sits on the pouch
     blob(g, 0.575, -0.15, 0.16, 0.16, 0, [255, 255, 255], 1, 0.16);       // pale ring around the eye
     g.restore();
   };
@@ -452,25 +454,25 @@ function sideSpec(v, p) {
       earFlap(g, P, 0.35, -0.595, 0.105, 0.125, -0.30, false);
       furPatch(g, R, rand, 0.41, -0.48, 0.12, 0.075, mixc(P.fur, P.top, 0.5), Math.PI + 0.9, Math.round(clamp(R * 0.3, 8, 40)), 0.9);
       // pink nose on the blunt front, small split lip
-      g.translate(-0.068, 0.05);   // (the nose sits low on the round front)
+      g.translate(-0.085, -0.015);   // (the nose sits low on the round front, above the pouch)
       if (p.nose) g.translate(0.008, -0.014);   // a twitch of the nose
       oval(g, 1.012, 0.085, 0.05, 0.06, 0.1); g.fillStyle = rgba(NOSE); g.fill();
       oval(g, 1.022, 0.062, 0.016, 0.016); g.fillStyle = 'rgba(255,255,255,0.55)'; g.fill();
       if (mouth > 0.05) {
-        g.beginPath(); g.moveTo(0.995, 0.16); g.lineTo(0.84, 0.28); g.quadraticCurveTo(0.90, 0.33 + 0.16 * mouth, 0.965, 0.27 + 0.10 * mouth); g.closePath();
+        g.beginPath(); g.moveTo(0.99, 0.15); g.lineTo(0.83, 0.20); g.quadraticCurveTo(0.87, 0.25 + 0.14 * mouth, 0.955, 0.22 + 0.08 * mouth); g.closePath();
         g.fillStyle = '#6E3340'; g.fill();
-        if (mouth > 0.4) { oval(g, 0.92, 0.30 + 0.07 * mouth, 0.045, 0.03 + 0.03 * mouth, 0.3); g.fillStyle = '#EE8C9C'; g.fill(); }
-        g.fillStyle = '#FFFDF4'; g.fillRect(0.955, 0.18, 0.028, 0.05);
+        if (mouth > 0.4) { oval(g, 0.90, 0.215 + 0.06 * mouth, 0.045, 0.025 + 0.03 * mouth, 0.2); g.fillStyle = '#EE8C9C'; g.fill(); }
+        g.fillStyle = '#FFFDF4'; g.fillRect(0.945, 0.16, 0.028, 0.045);
       } else {
-        g.beginPath(); g.moveTo(1.0, 0.145); g.quadraticCurveTo(0.975, 0.21, 0.95, 0.265); g.quadraticCurveTo(0.91, 0.305, 0.86, 0.295);
+        g.beginPath(); g.moveTo(1.0, 0.14); g.quadraticCurveTo(0.985, 0.18, 0.95, 0.185); g.quadraticCurveTo(0.90, 0.19, 0.86, 0.215);
         g.strokeStyle = rgba(INK, 0.7); g.lineWidth = Math.max(0.02, 0.9 / R); g.lineCap = 'round'; g.stroke();
       }
-      if (p.tongue) { oval(g, 0.915, 0.34, 0.04, 0.07, 0.35); g.fillStyle = '#EE8C9C'; g.fill(); }
+      if (p.tongue) { oval(g, 0.925, 0.25, 0.04, 0.07, 0.35); g.fillStyle = '#EE8C9C'; g.fill(); }
       const wq = p.whisk || 0;
       // short whiskers: long ones stretch the muzzle into a mouse
       for (const [a, l, b] of [[-0.85, 0.21, 0.02], [-0.45, 0.26, 0.02], [-0.10, 0.27, 0.01], [0.28, 0.24, -0.015], [1.25, 0.17, -0.02], [1.95, 0.19, -0.03], [2.5, 0.21, -0.03]]) {
         if (R < 64 && (a === -0.45 || a === 0.28 || a === 1.95)) continue;   // small hamster: fewer whiskers
-        whisker(g, R, 0.90, 0.17, a + wq * (a < 1 ? 1 : -0.6), l, b);
+        whisker(g, R, 0.935, 0.115, a + wq * (a < 1 ? 1 : -0.6), l, b);
       }
       g.restore();
       if (scr !== null) {   // hind leg folded up, the foot scratching behind the ear
