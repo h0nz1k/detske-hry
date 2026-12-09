@@ -275,8 +275,8 @@ export function drawFood(ctx, f, u) {
 }
 
 // ───── Speech bubble ─────
-// (x, y) = point above the speaker's head. k: 0..1 pop-in / fade.
-export function drawBubble(ctx, x, y, text, u, k, W, minY) {
+// Where a bubble for (x, y) = point above the speaker's head would sit (the font must fit the unit u).
+export function bubbleBox(ctx, x, y, text, u, W, minY) {
   const fs = Math.max(16, Math.round(15.5 * u));
   ctx.save();
   ctx.font = `800 ${fs}px ${FONT}`;
@@ -292,9 +292,18 @@ export function drawBubble(ctx, x, y, text, u, k, W, minY) {
     lines = [words.slice(0, best).join(' '), words.slice(best).join(' ')];
   }
   const tw = Math.max(...lines.map(l => ctx.measureText(l).width));
+  ctx.restore();
   const bw = tw + fs * 1.3, bh = lines.length * fs * 1.22 + fs * 0.75, tail = 9 * u;
   const bx = Math.max(6, Math.min(W - bw - 6, x - bw / 2));
   const by = Math.max(minY + 4, y - bh - tail);
+  return { fs, lines, bw, bh, tail, bx, by };
+}
+// k: 0..1 pop-in / fade. lift: the bubble sits this much higher (the tail grows) to make room for another one.
+export function drawBubble(ctx, x, y, text, u, k, W, minY, lift = 0) {
+  const { fs, lines, bw, bh, tail: tail0, bx, by: by0 } = bubbleBox(ctx, x, y, text, u, W, minY);
+  const by = by0 - lift, tail = tail0 + lift;
+  ctx.save();
+  ctx.font = `800 ${fs}px ${FONT}`;
   const s = k < 1 ? 0.6 + 0.4 * (1 - (1 - k) ** 3) : 1;
   ctx.globalAlpha = Math.min(1, k * 1.5);
   ctx.translate(x, by + bh + tail); ctx.scale(s, s); ctx.translate(-x, -(by + bh + tail));

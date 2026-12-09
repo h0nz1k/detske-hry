@@ -7,7 +7,7 @@ import {
   drawTube, drawHouse, drawWheel, drawBridge,
   drawCoin, drawBonus, drawTutorialArrow, homeLabelBox, drawHint, drawPowerUpGlow, drawPowerUpBadge, FONT,
 } from './render.js';
-import { drawCat, drawVacuum, drawBall, drawToy, drawPepper, drawFood, drawBubble, drawCard, drawBanner, drawCombo, drawMound } from './scene.js';
+import { drawCat, drawVacuum, drawBall, drawToy, drawPepper, drawFood, drawBubble, bubbleBox, drawCard, drawBanner, drawCombo, drawMound } from './scene.js';
 import { drawRoomBackground } from './rooms.js';
 import { drawDarkness, drawFlashlight, drawMoonPatch, drawOwl, drawOwlPerch, drawCar, drawBelt } from './worlds.js';
 import { Fx } from './fx.js';
@@ -564,7 +564,7 @@ export class Game {
   update(dt) {
     this.fx.update(dt);
     this.time += dt;
-    for (const b of this.bubbles) b.age += dt;
+    for (const b of this.bubbles) if (!b.wait) b.age += dt;
     // the attic: the light goes out a moment after the start and comes back on when the level is over
     if (this.light) this.darkK = clamp(this.darkK + (this.won || this.failed || this.time < 0.7 ? -1 : 1) * dt * 1.3, 0, 1);
     this.bubbles = this.bubbles.filter(b => b.age < b.dur && (!b.h || b.h.state !== 'home' || b.age < b.dur));
@@ -1330,16 +1330,35 @@ export class Game {
       drawCard(ctx, c.h, 10 * u, HUD_H + 10 * u, u, Math.min(1, c.t * 3, Math.max(0, (c.dur - c.t) * 3) + (grabbed === c.h ? 1 : 0)), W);
     }
 
-    // Speech bubbles
+    // Speech bubbles: two at once never cover each other — the newer one climbs above the older
+    const placed = [];
     for (const b of this.bubbles) {
-      const k = Math.min(1, b.age * 6, (b.dur - b.age) * 4);
       const h = b.h;
+      let x = b.x, y = b.y;
+      b.wait = false;
       if (h) {
         if (h.state === 'hiding' && h.peekTimer <= 0 || h.state === 'in_tube' || h.state === 'burrow') continue;
         const home = h.state === 'home';
         const top = h.state === 'hiding' ? h.inHouse.py - h.inHouse.h * 0.9 : home ? this.home.y - 2 * u : h.topY;
-        drawBubble(ctx, h.x, top - 4 * u, b.text, u, k, W, HUD_H);
-      } else drawBubble(ctx, b.x, b.y, b.text, u, k, W, HUD_H);
+        x = h.x; y = top - 4 * u;
+      }
+      const box = bubbleBox(ctx, x, y, b.text, u, W, HUD_H), gap = 6 * u;
+      let lift = 0, free = false;
+      for (let n = 0; n <= placed.length && !free; n++) {
+        const hit = placed.find(p => box.bx < p.bx + p.bw + gap && p.bx < box.bx + box.bw + gap && box.by - lift < p.by + p.bh + gap && p.by < box.by - lift + box.bh + gap);
+        if (hit) lift = box.by + box.bh + gap - hit.by; else free = true;
+      }
+      // no room left under the HUD: it waits (unseen, its time not running) until the other one is gone
+      b.wait = !free || box.by - lift < HUD_H + 4;
+      if (b.wait) continue;
+      b.lift = b.lift === undefined ? lift : b.lift + (lift - b.lift) * 0.3;
+      box.by -= lift;
+      placed.push({ b, x, y, ...box });
+    }
+    // the highest first: its long tail runs behind the bubbles below
+    for (const p of placed.sort((p, q) => q.b.lift - p.b.lift)) {
+      const b = p.b;
+      drawBubble(ctx, p.x, p.y, b.text, u, Math.min(1, b.age * 6, (b.dur - b.age) * 4), W, HUD_H, b.lift);
     }
     this.fx.drawTexts(ctx, FONT, W);
     ctx.translate(-sh.x, -sh.y);
