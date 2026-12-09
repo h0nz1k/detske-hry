@@ -314,7 +314,7 @@ function sideSpec(v, p) {
   // part of the head. It stands out of the outline: a notch between it and the muzzle,
   // another one under it (the chest is tucked in below, the pouch hangs free of the floor)
   const pcx = 0.70 - 0.01 * (c - 1), pcy = 0.15 + 0.02 * (c - 1), prx = 0.32 + 0.10 * (c - 1), pry = 0.275 + 0.07 * (c - 1);
-  const EX = 0.565, EY = -0.20;   // the eye: over the middle of the pouch, well behind the muzzle
+  const EX = 0.62, EY = -0.255;   // the eye: over the middle of the pouch, well behind the muzzle
   // squash & stretch around the belly line: long and low in full flight, bunched up when gathered
   const sx = 1 + 0.17 * s, sy = 1 - 0.11 * s, ry = -0.24 * yawn;
   const wig = walk !== null ? Math.sin(walk) * 0.02 : 0;   // shoulders and hips take turns
