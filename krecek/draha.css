@@ -148,7 +148,8 @@
 #screen-draha .draha-run .draha-primary { flex: 1; min-width: 80px; }
 .draha-run button { display: flex; align-items: center; justify-content: center; gap: 5px; padding: 0 6px; }
 /* three different jobs, three different looks: step back (plain), rub out one
-   part (a firm outline and a bin), wipe everything (the only red button) */
+   part (a firm outline and a bin), wipe everything (the only red one: a red
+   outline, the filled red is kept for the „Ano“ of its question) */
 .draha-edit { flex: 1 1 auto; display: flex; gap: 5px; }
 #screen-draha .draha-edit button {
   flex: 1 0 auto;
@@ -166,6 +167,7 @@
 #screen-draha [data-action="trash"] { border: 2px solid #8a6a52; color: #543624; background: #fffdf6; }
 #screen-draha [data-action="trash"][aria-pressed="true"] { background: #5d4030; border-color: #3f2a1e; color: #fff; box-shadow: 0 0 0 3px #e3c39a; }
 #screen-draha .draha-danger { background: #b3283a; border: 2px solid #861c2b; color: #fff; }
+#screen-draha [data-action="clear"] { background: #fffaf6; border-color: #c2283c; color: #a81f33; }
 .draha-dragging [data-action="trash"] { background: #ffe2aa; animation: draha-bin .7s ease-in-out infinite alternate; }
 @keyframes draha-bin { to { transform: scale(1.08); box-shadow: 0 0 0 4px #c9a06c80; } }
 @media (prefers-reduced-motion: reduce) { .draha-dragging [data-action="trash"] { animation: none; } }
