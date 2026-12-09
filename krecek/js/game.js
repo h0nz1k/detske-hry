@@ -709,13 +709,13 @@ export class Game {
     const floor = (h) => h.free || h.state === 'sleep' || h.state === 'eat' || h.state === 'pant' || h.state === 'dizzy';
     const hs = this.hamsters.filter(floor);
     // (firmer in the newer worlds: in the dark two overlapping hamsters read as one blob)
-    const push = (this.levelNum > 30 ? 120 : 46) * this.u * dt;
+    const far = this.levelNum > 30, push = (far ? 170 : 46) * this.u * dt;
     for (let i = 0; i < hs.length; i++) {
       const a = hs[i];
       for (let j = i + 1; j < hs.length; j++) {
         const b = hs[j];
         let dx = b.x - a.x, dy = (b.y - a.y) * 1.5;
-        const d = Math.hypot(dx, dy), min = a.radius * 1.9;
+        const d = Math.hypot(dx, dy), min = a.radius * (far ? 2.6 : 1.9);
         if (d >= min) continue;
         if (d < 0.01) { dx = a.id < b.id ? 1 : -1; dy = 0; }
         const k = push * (1 - d / min) / (Math.hypot(dx, dy) || 1);
