@@ -50,6 +50,12 @@ export const ICONS = {
     { d: 'M9.3 11C9 14 9.4 16.5 10 18.5', s: '#F4E9D8', w: 1.1 },
     { d: 'M14.7 11C15 14 14.6 16.5 14 18.5', s: '#F4E9D8', w: 1.1 },
   ],
+  seedpale: [   // title screen: a soft warm beige seed (a dark one in the air reads as a bug)
+    { d: SEED_D, f: '#C4AE93', s: '#AB957B', w: 0.9 },
+    { d: 'M12 6.5C12.8 10 12.8 15 12 19', s: '#F8F0E2', w: 1.4 },
+    { d: 'M9.3 11C9 14 9.4 16.5 10 18.5', s: '#F8F0E2', w: 1.1 },
+    { d: 'M14.7 11C15 14 14.6 16.5 14 18.5', s: '#F8F0E2', w: 1.1 },
+  ],
   coin: [
     { d: circ(12, 12, 10.2), f: '#F9C846', s: '#D99A1B', w: 1.5 },
     { d: circ(12, 12, 7.6), s: '#FCE59A', w: 1.2 },

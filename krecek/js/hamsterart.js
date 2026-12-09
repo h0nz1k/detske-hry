@@ -746,8 +746,8 @@ export function mountTitleScene(canvas, getInfo = null, onTap = null) {
     // soft floor shadow + a few seeds
     const sk = 1 - jump / (r * 1.4);
     oval(ctx, cx, gy, r * 1.0 * sk, r * 0.10 * sk); ctx.fillStyle = 'rgba(150,90,80,0.16)'; ctx.fill();
-    ctx.save(); ctx.translate(cx + r * 1.14, gy - r * 0.02); ctx.rotate(0.5); drawIcon(ctx, 'seed', 0, 0, r * 0.26); ctx.restore();
-    ctx.save(); ctx.translate(cx - r * 1.08, gy + r * 0.03); ctx.rotate(-0.9); drawIcon(ctx, 'seed', 0, 0, r * 0.22); ctx.restore();
+    ctx.save(); ctx.translate(cx + r * 1.14, gy - r * 0.02); ctx.rotate(0.5); drawIcon(ctx, 'seedpale', 0, 0, r * 0.26); ctx.restore();
+    ctx.save(); ctx.translate(cx - r * 1.08, gy + r * 0.03); ctx.rotate(-0.9); drawIcon(ctx, 'seedpale', 0, 0, r * 0.22); ctx.restore();
     // seeds and sparkles drift in the air between the logo and the resting hamster
     // (they make way when it stands up into that room)
     const up = k >= 1 && pose === 'stand' ? Math.max(0, Math.min(1, el / 0.3, (dur - el) / 0.3)) : 0;
@@ -757,7 +757,7 @@ export function mountTitleScene(canvas, getInfo = null, onTap = null) {
       AIR.forEach(([fx, fy, size, seed], i) => {
         const x = cx + r * 0.12 + fx * r * 1.12 + Math.sin(t * 0.7 + i * 2.1) * r * 0.03;
         const y = a0 + (a1 - a0) * fy + Math.sin(t * 1.3 + i * 1.7) * r * 0.035;
-        if (seed) { ctx.save(); ctx.translate(x, y); ctx.rotate(seed + Math.sin(t * 0.9 + i) * 0.25); drawIcon(ctx, 'seed', 0, 0, r * size); ctx.restore(); return; }
+        if (seed) { ctx.save(); ctx.translate(x, y); ctx.rotate(seed + Math.sin(t * 0.9 + i) * 0.25); drawIcon(ctx, 'seedpale', 0, 0, r * size); ctx.restore(); return; }
         const q = r * size * (0.7 + 0.3 * Math.sin(t * 2.3 + i * 1.9));
         ctx.beginPath();
         for (let j = 0; j < 8; j++) { const a = j * Math.PI / 4, d = j % 2 ? q * 0.34 : q; ctx.lineTo(x + Math.cos(a) * d, y + Math.sin(a) * d); }
