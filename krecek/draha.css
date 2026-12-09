@@ -365,16 +365,15 @@
     grid-template-rows: auto auto auto minmax(0, 1fr);
     gap: 5px;
   }
-  /* The cage stays upright at full width and gets head room. The whole frame
-     belongs to the course: the status is one slim strip on the wall, and the
-     card of the chosen part unfolds from it over the free wall only when asked. */
+  /* The cage stays upright at full width. Above the course there is only the
+     slim status strip and a narrow band of wall with the string of flags; the
+     room that is left goes to the parts. */
   .draha-board {
     aspect-ratio: auto;
-    min-height: min(60.4dvh, calc(100dvh - 334px));
     display: flex;
     flex-direction: column;
   }
-  .draha-board::before { content: ""; flex: 1 0 48px; }
+  .draha-board::before { content: ""; flex: none; height: 73px; }
   .draha-scene { position: absolute; inset: 0; }
   .draha-cage { position: static; flex: none; aspect-ratio: 8 / 6.53; }
   .draha-cells { position: relative; inset: auto; }
@@ -413,13 +412,9 @@
   .draha-preview canvas { height: 86px; }
   .draha-preview p { font-size: 13.5px; }
   .draha-preview b { font-size: 16px; }
-  /* the „Hotovo!“ card hangs on the free wall above the course */
-  .draha-cheer, .draha-cheer[data-side] {
-    --cheer: clamp(60px, calc(min(60.4dvh, 100dvh - 334px) - (100vw - 8px) * .81625 - 70px), 108px);
-    top: 50px;
-    bottom: auto;
-    animation: draha-cheer-in .6s cubic-bezier(.2, 1.5, .4, 1) both;   /* on the free wall it stays */
-  }
+  /* the „Hotovo!“ card: under the strip, or low when the seed is up there */
+  .draha-cheer { --cheer: 92px; top: 50px; }
+  .draha-cheer[data-side="low"] { top: auto; bottom: 10%; }
   .draha-preview-card { background: none; }
   .draha-note-open { background: #fffaef; }
   .draha-actions { flex-wrap: nowrap; }
@@ -442,8 +437,10 @@
     overflow: hidden;
   }
   #screen-draha .draha-palette button {
-    --row: clamp(52px, calc((100cqh - 8px) / 3), 88px);
-    --tile: clamp(40px, min(var(--row) - 17px, 100cqw / 6 - 12px), 64px);
+    --rows: 3;
+    --columns: 6;
+    --row: clamp(52px, calc((100cqh - (var(--rows) - 1) * 4px) / var(--rows)), 88px);
+    --tile: clamp(40px, min(var(--row) - 17px, 100cqw / var(--columns) - 12px), 64px);
     min-width: 0;
     min-height: 0;
     height: var(--row);
@@ -455,7 +452,7 @@
     overflow: hidden;
   }
   /* a name on two lines leaves a little less room for its picture */
-  #screen-draha .draha-palette button[data-long] { --tile: clamp(40px, min(var(--row) - 27px, 100cqw / 6 - 12px), 64px); }
+  #screen-draha .draha-palette button[data-long] { --tile: clamp(40px, min(var(--row) - 27px, 100cqw / var(--columns) - 12px), 64px); }
   .draha-palette canvas { width: var(--tile); height: var(--tile); flex: none; }
   .draha-palette b { top: 1px; right: 1px; font-size: 11px; }
   @container (max-height: 196px) {
@@ -465,6 +462,30 @@
   /* a challenge offers only a few parts: one row of bigger ones */
   .draha-challenge:not([hidden]) ~ .draha-palette { flex: 0 0 86px; }
   #screen-draha .draha-challenge:not([hidden]) ~ .draha-palette button { --row: 86px; --tile: 56px; font-size: 10.5px; }
+  /* a tall screen: four rows of five bigger parts, and the unfolded card of the
+     chosen part pushes the course down instead of covering it */
+  @media (min-height: 800px) {
+    .draha-noted .draha-board::before { height: 168px; }
+    .draha-shell:not(.draha-noted) .draha-challenge[hidden] ~ .draha-palette { grid-template-columns: repeat(10, minmax(0, 1fr)); }
+    #screen-draha .draha-shell:not(.draha-noted) .draha-challenge[hidden] ~ .draha-palette button { --rows: 4; --columns: 5; grid-column-end: span 2; font-size: 11px; }
+    /* the last three stand in the middle of their row */
+    #screen-draha .draha-shell:not(.draha-noted) .draha-challenge[hidden] ~ .draha-palette button:nth-child(16) { grid-column-start: 3; }
+  }
+  /* … and the few parts of a challenge grow into the room under its text */
+  @media (min-height: 800px) {
+    .draha-challenge:not([hidden]) ~ .draha-palette {
+      flex: 0 1 150px;
+      display: flex;
+      justify-content: center;
+      gap: 6px;
+    }
+    #screen-draha .draha-challenge:not([hidden]) ~ .draha-palette button { --row: clamp(86px, 100cqh, 150px); flex: 0 1 104px; font-size: 13px; gap: 3px; }
+    .draha-challenge:not([hidden]) ~ .draha-palette canvas { width: min(100% - 12px, var(--row) - 36px, 84px); height: auto; aspect-ratio: 1; }
+    .draha-challenge:not([hidden]) ~ .draha-palette b { top: 3px; right: 3px; font-size: 13px; min-width: 20px; }
+    .draha-challenge h3 { font-size: 19px; }
+    .draha-challenge p, .draha-rating small { font-size: 14.5px; line-height: 1.35; }
+    .draha-challenge { padding-bottom: 8px; display: grid; gap: 3px; }
+  }
   @media (max-width: 379px) {
     #screen-draha .draha-edit button { padding-inline: 3px; font-size: 10.5px; }
     #screen-draha .draha-run .draha-primary { min-width: 66px; font-size: 15px; gap: 3px; padding-inline: 2px; }
@@ -473,13 +494,8 @@
   /* a short screen (the browser bars are showing): everything a little tighter */
   @media (max-height: 700px) {
     .draha-workspace { gap: 4px; }
-    .draha-board::before { flex-basis: 44px; }
-    .draha-cheer, .draha-cheer[data-side] {
-      --cheer: 92px;
-      top: 46px;
-      animation: draha-cheer-in .6s cubic-bezier(.2, 1.5, .4, 1) both, draha-cheer-out .45s ease-in 3.8s forwards;
-    }
-    .draha-cheer[data-side="low"] { top: auto; bottom: 10%; }
+    .draha-board::before { height: 46px; }
+    .draha-cheer[data-side="high"] { top: 46px; }
     .draha-feedback { inset: 3px 4px auto; min-height: 36px; }
     .draha-status { font-size: 13.5px; }
     #screen-draha .draha-edit button, #screen-draha .draha-run button { min-height: 46px; }

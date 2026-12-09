@@ -191,6 +191,7 @@ export function createCourseBuilder(root, back) {
   function foldNote(open) {
     noteOpen = open;
     feedback.classList.toggle('draha-note-open', open);
+    shell.classList.toggle('draha-noted', open);
     action('note').setAttribute('aria-expanded', String(open));
     try { sessionStorage.setItem(NOTE_KEY, open ? '1' : '0'); } catch { /* private mode */ }
   }
