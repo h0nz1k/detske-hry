@@ -129,6 +129,8 @@ export const LEVELS_HELLO = ['Kam dnes poběžíme?', 'Křečci už se těší!'
 export const LEVELS_NEXT = (n) => `Zkus úroveň ${n}!`;
 export const LEVELS_WAIT = '6 dalších úrovní';
 export const LEVELS_GO = 'Hraj!';
+export const LEVELS_FIRST = (n) => `Nejdřív dokonči úroveň ${n}`;
+export const LEVELS_SOON = 'Křečci už hledají další skrýše…';
 export const HINT_NEED_STARS = (n) => `Ještě ${n} ${n === 1 ? 'hvězdička' : n < 5 ? 'hvězdičky' : 'hvězdiček'}`;
 
 // Coat colours (album)

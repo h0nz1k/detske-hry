@@ -342,6 +342,8 @@ button { font-family: inherit; color: inherit; }
 .room-gate-text b { grid-column: 1 / -1; font-size: 14px; font-weight: 900; color: #7A5A3C; line-height: 1.1; }
 .room-gate-bar { width: 84px; height: 8px; border-radius: 99px; background: #F1E3D0; overflow: hidden; }
 .room-gate-bar i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, #FFD34D, #FFAE1A); min-width: 6px; }
+.room-gate-text small.room-gate-first { grid-column: 1 / -1; color: #7A5A3C; }
+.rooms-soon { margin: 2px 0 0; text-align: center; font-size: 15px; font-weight: 800; color: #A9856A; }
 .room-gate-text small { display: inline-flex; align-items: center; gap: 2px; font-size: 13px; font-weight: 900; color: #8A5A00; font-variant-numeric: tabular-nums; }
 @keyframes lockWiggle { 0%, 82%, 100% { transform: rotate(0); } 86% { transform: rotate(-14deg); } 90% { transform: rotate(12deg); } 94% { transform: rotate(-7deg); } }
 .room-levels { display: grid; grid-template-columns: repeat(6, 1fr); gap: 7px; padding: 10px 9px 12px; }

@@ -1,6 +1,10 @@
-// Level definitions: 5 rooms × 6 levels, an event level every 5 levels.
+// Level definitions: worlds (rooms) × 6 levels, an event level every 5 levels.
 // Structures are listed by type only; the game lays them out on the floor
 // so they fit any screen (see Game._layout).
+//
+// A new world = one more line in ROOMS, six more lines in L and one more row
+// in TIMES (plus its wall and floor in rooms.js). Nothing else counts rooms
+// or levels: the level select, the gates and the album follow these tables.
 
 // stars: total stars needed to enter the room
 export const ROOMS = [
@@ -81,7 +85,9 @@ export function getLevel(n) {
   n = Math.max(1, Math.min(MAX_LEVELS, n));
   if (_cache[n]) return _cache[n];
   const d = L[n - 1], room = ROOMS[roomIndexOf(n)], [limit, s3, s2] = TIMES[n - 1];
-  const t = (n - 1) / (MAX_LEVELS - 1);
+  // coins and bonuses get livelier up to level 30 and stay there (the first
+  // thirty levels keep their pace no matter how many worlds follow)
+  const t = Math.min(1, (n - 1) / 29);
   return _cache[n] = {
     n, room,
     ham: d.ham, hamsterCount: d.ham.length, hamsterSpeed: d.speed,
@@ -89,6 +95,7 @@ export function getLevel(n) {
     structures: d.structs.map(s => (s === 'hide' ? 'house' : s)),
     toys: d.toys || 0, balls: d.balls || 0, vacuum: d.vacuum || 0, cat: d.cat || null,
     pepper: !!d.pepper, crumbs: d.crumbs || 0, slippery: !!d.slippery,
+    dark: d.dark || 0, moon: d.moon || 0, car: d.car || 0, belt: d.belt || 0,
     event: d.event || null, title: d.title || null, hint: d.hint || null, tutorial: !!d.tutorial,
     hasLid: d.ham.includes('utekar'), homeType: room.home,
     coinInterval: 6 - 2.5 * t, bonusChance: n < 3 ? 0 : 0.25 + 0.3 * t,
@@ -106,4 +113,14 @@ export function isUnlocked(n, progress) {
   if (n === 1) return true;
   if (!progress.levelStars[n - 1]) return false;
   return totalStars(progress) >= ROOMS[roomIndexOf(n)].stars;
+}
+
+// Why a room is still closed: { stars: how many are missing } or { level: the
+// one to finish first }; null when its first level can be played
+export function roomGate(ri, progress) {
+  const first = ri * LEVELS_PER_ROOM + 1;
+  const missing = ROOMS[ri].stars - totalStars(progress);
+  if (missing > 0) return { stars: missing };
+  if (first > 1 && !progress.levelStars[first - 1]) return { level: first - 1 };
+  return null;
 }

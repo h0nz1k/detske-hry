@@ -1,6 +1,6 @@
 // Main entry — screen management, HUD, level select, album, test hook
 import { loadProgress, saveProgress } from './storage.js';
-import { getLevel, MAX_LEVELS, ROOMS, LEVELS_PER_ROOM, roomIndexOf, totalStars, isUnlocked } from './levels.js';
+import { getLevel, MAX_LEVELS, ROOMS, LEVELS_PER_ROOM, roomIndexOf, totalStars, isUnlocked, roomGate } from './levels.js';
 import { Game } from './game.js';
 import { Shop } from './shop.js';
 import { toggleMute, isMuted, unlockAudio, playSqueek, sfx } from './audio.js';
@@ -11,7 +11,7 @@ import { flushSprites } from './fur.js';
 import { SHOP_ITEMS, outfitFrom } from './items.js';
 import {
   TYPES, MOMENTS, COAT_FACTS, ALBUM_HINTS, FACTS, WIN_TITLES, WIN_LINES, FAIL_TITLE, FAIL_LINES,
-  HINT_NEED_STARS, LEVELS_HELLO, LEVELS_HELLO_FIRST, LEVELS_NEXT, LEVELS_WAIT, LEVELS_GO, hamsterOfTheDay, pick,
+  HINT_NEED_STARS, LEVELS_HELLO, LEVELS_HELLO_FIRST, LEVELS_NEXT, LEVELS_WAIT, LEVELS_GO, LEVELS_FIRST, LEVELS_SOON, hamsterOfTheDay, pick,
 } from './texts.js';
 
 // ── DOM refs ──────────────────────────────────────────────────────────────────
@@ -139,30 +139,37 @@ function sizeCanvas(c, w, h) {
   return ctx;
 }
 
-function buildLevelSelect() {
+// keepScroll: stay where the list was (window resized); otherwise the current world is shown
+function buildLevelSelect(keepScroll = null) {
   const grid = $('level-grid');
   grid.innerHTML = '';
   const total = totalStars(progress);
   $('levels-stars').textContent = total;
   const nextN = nextLevelToPlay();
   $('levels-bubble').innerHTML = (total ? pick(LEVELS_HELLO) : LEVELS_HELLO_FIRST) + ` <b>${LEVELS_NEXT(nextN)}</b>`;
+  let current = null;
   ROOMS.forEach((room, ri) => {
     const first = ri * LEVELS_PER_ROOM + 1;
-    const open = total >= room.stars;
+    const gate = roomGate(ri, progress), open = !gate;
     const got = Array.from({ length: LEVELS_PER_ROOM }, (_, i) => progress.levelStars[first + i] || 0).reduce((a, b) => a + b, 0);
     const sec = document.createElement('section');
     sec.className = 'room' + (open ? '' : ' room-locked');
     sec.dataset.room = room.id;
     const badge = open
       ? `<span class="room-badge">${icon('star', 18)}${got}/${LEVELS_PER_ROOM * 3}</span>`
-      : `<span class="room-badge room-need">${icon('lock', 18)}${HINT_NEED_STARS(room.stars - total)}</span>`;
+      : gate.stars ? `<span class="room-badge room-need">${icon('lock', 18)}${HINT_NEED_STARS(gate.stars)}</span>` : '';
     // a locked room is a promise, not a dead end: a padlock, what waits inside and how far it is
-    const gate = open ? '' : `<div class="room-gate"><span class="room-gate-lock">${icon('lock', 30)}</span>` +
-      `<span class="room-gate-text"><b>${LEVELS_WAIT}</b><span class="room-gate-bar"><i style="width:${Math.round(Math.min(1, total / room.stars) * 100)}%"></i></span>` +
-      `<small>${icon('star', 15)}${total}/${room.stars}</small></span></div>`;
-    sec.innerHTML = `<div class="room-head"><canvas class="room-thumb" aria-hidden="true"></canvas>${gate}<h3>${room.name}</h3>${badge}</div><div class="room-levels"></div>`;
+    // (and no rows of grey buttons: with ten worlds the list stays short)
+    const how = open ? '' : gate.stars
+      ? `<span class="room-gate-bar"><i style="width:${Math.round(Math.min(1, total / room.stars) * 100)}%"></i></span><small>${icon('star', 15)}${total}/${room.stars}</small>`
+      : `<small class="room-gate-first">${LEVELS_FIRST(gate.level)}</small>`;
+    const lock = open ? '' : `<div class="room-gate"><span class="room-gate-lock">${icon('lock', 30)}</span>` +
+      `<span class="room-gate-text"><b>${LEVELS_WAIT}</b>${how}</span></div>`;
+    sec.innerHTML = `<div class="room-head"><canvas class="room-thumb" aria-hidden="true"></canvas>${lock}<h3>${room.name}</h3>${badge}</div>` +
+      (open ? '<div class="room-levels"></div>' : '');
     const row = sec.querySelector('.room-levels');
-    for (let n = first; n < first + LEVELS_PER_ROOM; n++) {
+    if (nextN >= first && nextN < first + LEVELS_PER_ROOM) current = sec;
+    for (let n = first; row && n < first + LEVELS_PER_ROOM; n++) {
       const btn = document.createElement('button');
       const lv = getLevel(n);
       btn.className = 'level-btn' + (lv.event ? ' event' : '');
@@ -187,6 +194,13 @@ function buildLevelSelect() {
     const ctx = sizeCanvas(c, w, h);
     drawRoomBackground(ctx, room.id, w, h, 0, h * 0.66, 0.55, 3);
   });
+  grid.insertAdjacentHTML('beforeend', `<p class="rooms-soon">${LEVELS_SOON}</p>`);
+  // the world with the level to play next is the one on the screen
+  if (current && keepScroll === null) {
+    const scr = screens.levels, head = scr.querySelector('.screen-header').offsetHeight;
+    const top = current.offsetTop - head - 10;
+    scr.scrollTop = top + current.offsetHeight > scr.clientHeight - head ? top : 0;
+  } else if (keepScroll !== null) screens.levels.scrollTop = keepScroll;
 }
 
 // ── Album ─────────────────────────────────────────────────────────────────────
@@ -460,7 +474,7 @@ let resizeT = 0;
 window.addEventListener('resize', () => {
   if (currentGame) currentGame.relayout();
   clearTimeout(resizeT);
-  resizeT = setTimeout(() => { if (currentScreen === 'levels') buildLevelSelect(); }, 150);
+  resizeT = setTimeout(() => { if (currentScreen === 'levels') buildLevelSelect(screens.levels.scrollTop); }, 150);
 });
 
 // ── Test hook ─────────────────────────────────────────────────────────────────
