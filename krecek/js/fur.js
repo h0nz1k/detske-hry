@@ -317,7 +317,7 @@ function sideSpec(v, p) {
   // a dome from the nape over the round rump (a hamster is a ball, not a loaf)
   const back = [[0.10, -0.69 + wig], [-0.24, -0.85 + ry * 0.4], [-0.58, -0.83 + ry - wig], [-0.90, -0.58 + ry - wig], [-1.04, -0.13 + ry * 0.6]];
   const pts = [
-    hp(0.95, -0.01), hp(0.895, -0.21), hp(0.72, -0.45), hpn(0.42, -0.61),   // blunt, domed muzzle: no mouse taper
+    hp(0.975, -0.01), hp(0.955, -0.22), hp(0.86, -0.42), hp(0.68, -0.57), hpn(0.42, -0.64),   // a round, blunt face: no mouse taper
     ...back.map(([x, y]) => B(x, y)), B(-0.97, 0.30 + ry * 0.3),
     B(-0.82, 0.58), B(-0.50, 0.675), B(-0.15, 0.68), B(0.18, 0.62 - 0.10 * hu), B(0.29, 0.53 - 0.12 * hu),
     // the round pouch hangs under the jaw as its own bag: a tuck behind it, a bulge below and in front
@@ -393,7 +393,12 @@ function sideSpec(v, p) {
     blob(g, 0.62 - 0.05 * c, 0.24 + 0.06 * c, 0.20 + 0.08 * c, 0.15 + 0.07 * c, 0, [255, 255, 255], 1, 0.30 + 0.2 * c);
     // …and a soft shadow where the round pouch meets the neck (blobs only: a stroke here reads as a collar)
     blob(g, 0.33 - 0.05 * c, 0.42 + 0.03 * c, 0.085, 0.20, 0.25, [70, 46, 36], 1, 0.16);
-    blob(g, 0.66, -0.12, 0.17, 0.17, 0, [255, 255, 255], 1, 0.16);       // pale ring around the eye
+    blob(g, 0.65, -0.155, 0.17, 0.17, 0, [255, 255, 255], 1, 0.16);       // pale ring around the eye
+    // the full pouch is a ball of its own: a soft crescent of shadow behind it, from under the ear to the jaw
+    for (let i = 0; i < 7; i++) {
+      const t = 1.75 + i * 0.30, cx = 0.62 - 0.04 * c, cy = 0.30 + 0.03 * c, rr = 0.30 + 0.06 * c;
+      blob(g, cx + Math.cos(t) * rr, cy + Math.sin(t) * rr * 0.95, 0.07, 0.10, t, [70, 46, 36], 1, 0.11);
+    }
     g.restore();
   };
 
@@ -422,9 +427,6 @@ function sideSpec(v, p) {
   return {
     box: [gal !== null ? -1.68 : -1.34, -1.24, gal !== null ? 1.86 : 1.72, 0.84],
     under(g, R, rand) {
-      // the stubby tail
-      const tl = B(-0.96, 0.24 + ry * 0.4);
-      furLimb(g, R, rand, tl[0] + 0.06, tl[1] - 0.03, 0.075, tl[0] - 0.085, tl[1] + 0.045, 0.042, mixc(P.band, P.fur, 0.35), rgba(mixc(P.line, INK, 0.35), 0.4));
       for (const [hx, hy, hr, x, y, l, rot, far] of legs) {
         if (hr) furLimb(g, R, rand, hx, hy, hr, x, y - 0.03, gal !== null ? 0.07 : 0.058, far ? mixc(P.band, P.fur, 0.5) : P.belly, far ? null : rgba(INK, 0.22));
         paw(g, R, x + Math.cos(rot) * l * 0.75, y + Math.sin(rot) * l * 0.75, l, 0.046, rot, far);
@@ -434,8 +436,8 @@ function sideSpec(v, p) {
     over(g, R, rand) {
       g.save(); H(g);
       // near ear, close behind the eye, its base sunk in the fur
-      earFlap(g, P, 0.375, -0.515, 0.13, 0.18, -0.42, false);
-      furPatch(g, R, rand, 0.44, -0.385, 0.13, 0.085, mixc(P.fur, P.top, 0.5), Math.PI + 0.9, Math.round(clamp(R * 0.3, 8, 40)), 0.9);
+      earFlap(g, P, 0.40, -0.585, 0.11, 0.135, -0.30, false);
+      furPatch(g, R, rand, 0.46, -0.47, 0.12, 0.075, mixc(P.fur, P.top, 0.5), Math.PI + 0.9, Math.round(clamp(R * 0.3, 8, 40)), 0.9);
       // pink nose on the blunt front, small split lip
       g.translate(-0.062, 0.0);
       if (p.nose) g.translate(0.008, -0.014);   // a twitch of the nose
@@ -472,8 +474,8 @@ function sideSpec(v, p) {
           for (const q of [0, 1]) { g.beginPath(); g.arc(e[0] - 0.02, e[1] - 0.02, 0.22 + q * 0.07, -2.5 + j * 4, -1.9 + j * 4); g.stroke(); } }
       }
     },
-    meta: { view: 'side', H: { px, py, a: ha, dx: hdx, dy: hdy }, eyes: [[...hp(0.665, -0.125), 0.092, 1]], outline, lift, sx,
-      ears: [[...hp(0.375, -0.515), 0.13, 0.18, -0.42 + ha]] },
+    meta: { view: 'side', H: { px, py, a: ha, dx: hdx, dy: hdy }, eyes: [[...hp(0.655, -0.16), 0.10, 1]], outline, lift, sx,
+      ears: [[...hp(0.40, -0.585), 0.11, 0.135, -0.30 + ha]] },
   };
 }
 
@@ -496,10 +498,12 @@ function frontSpec(v, p) {
   const fy = hup + 0.07 * bow - 0.04 * rs;           // face: down to the paws, or nose in the air
   const half = (d) => {
     const w = 1 - 0.13 * d * look, cc = c + (chew * d > 0 ? 0.14 : 0);
-    return [[hx, -1.0 + hup], [hx + d * 0.40 * w, -0.95 + hup], [hx + d * 0.70 * w, -0.72 + hup], [hx + d * 0.84 * w, -0.42 + hup],
-      [hx + d * (0.84 + 0.30 * cc - 0.04 * rs) * w, -0.17 + hup + 0.02 * cc], [hx + d * (0.85 + 0.32 * cc - 0.05 * rs) * w, 0.07 + hup + 0.05 * cc],
-      [hx * 0.6 + d * (0.79 + 0.07 * cc - 0.12 * rs), 0.33 + up * 0.62 + 0.04 * cc],   // tucked in under the round pouch
-      [hx * 0.3 + d * (0.95 - 0.10 * rs), 0.50 + up * 0.30], [d * (0.82 + 0.20 * rs), 0.90 - 0.18 * rs], [d * (0.62 + 0.20 * rs), 0.98], [d * 0.26, 1.0]];
+    // a wide head: the round pouches puff out past the eyes and overhang the shoulders
+    return [[hx, -0.98 + hup], [hx + d * 0.40 * w, -0.95 + hup], [hx + d * 0.68 * w, -0.76 + hup], [hx + d * (0.84 + 0.10 * cc) * w, -0.50 + hup],
+      [hx + d * (0.88 + 0.32 * cc - 0.04 * rs) * w, -0.22 + hup + 0.02 * cc], [hx + d * (0.88 + 0.34 * cc - 0.05 * rs) * w, 0.07 + hup + 0.05 * cc],
+      [hx + d * (0.76 + 0.22 * cc - 0.05 * rs) * w, 0.30 + hup + 0.05 * cc],
+      [hx * 0.6 + d * (0.72 + 0.03 * cc - 0.10 * rs), 0.42 + up * 0.62 + 0.04 * cc],   // tucked in under the round pouch
+      [hx * 0.3 + d * (0.93 - 0.10 * rs), 0.60 + up * 0.30], [d * (0.82 + 0.20 * rs), 0.90 - 0.18 * rs], [d * (0.62 + 0.20 * rs), 0.98], [d * 0.26, 1.0]];
   };
   const outline = loop([...half(1), ...half(-1).slice(1).reverse()], 7);
   const fcx = dx, fcy = -0.15 + fy;
@@ -550,7 +554,7 @@ function frontSpec(v, p) {
     g.lineCap = 'round';
     for (const d of [-1, 1]) {
       blob(g, dx + d * (0.50 + 0.16 * c), -0.04 + fy, 0.22 + 0.12 * c, 0.16 + 0.05 * c, 0, [255, 255, 255], 1, 0.16 + 0.2 * c);
-      blob(g, hx + d * (0.66 + 0.16 * c), 0.25 + hup + 0.04 * c, 0.30, 0.075, d * 0.5, [70, 46, 36], 1, 0.20);
+      blob(g, hx + d * (0.70 + 0.18 * c), 0.33 + hup + 0.05 * c, 0.34, 0.085, d * 0.35, [70, 46, 36], 1, 0.26);
       g.beginPath(); g.ellipse(d * 0.58 * hipW, 0.84 - 0.08 * rs, 0.30 + 0.05 * rs, 0.26 + 0.10 * rs, 0, d > 0 ? Math.PI * 0.95 : Math.PI * 1.45, d > 0 ? Math.PI * 1.55 : Math.PI * 2.05);
       g.strokeStyle = `rgba(70,46,36,${0.05 + 0.02 * rs})`; g.lineWidth = 0.13; g.stroke();
       g.strokeStyle = `rgba(70,46,36,${0.05 + 0.02 * rs})`; g.lineWidth = 0.05; g.stroke();
@@ -562,10 +566,8 @@ function frontSpec(v, p) {
   return {
     box: [-1.5, -1.36 + up, 1.5, 1.2],
     under(g, R, rand) {
-      // standing tall, the stubby tail peeks out behind a hip
-      if (rs > 0.4 && legs === 'sit') { const tx = -(0.80 + 0.20 * rs); furLimb(g, R, rand, tx + 0.10, 0.90, 0.07, tx - 0.06, 0.945, 0.042, mixc(P.band, P.fur, 0.35), rgba(mixc(P.line, INK, 0.35), 0.4)); }
       for (const d of [-1, 1]) {
-        earFlap(g, P, hx + d * 0.60 - look * 0.06, -0.775 + hup + 0.05 * bow, 0.155 * (1 - 0.3 * Math.max(0, d * look)), 0.195 - 0.03 * bow, d * 0.55, false);
+        earFlap(g, P, hx + d * 0.56 - look * 0.06, -0.83 + hup + 0.05 * bow, 0.125 * (1 - 0.3 * Math.max(0, d * look)), 0.15 - 0.03 * bow, d * 0.45, false);
         if (legs === 'dangle') {   // short legs, pink feet paddling
           const k = Math.sin(legK * TAU + (d > 0 ? Math.PI : 0));
           furLimb(g, R, rand, d * 0.36, 0.86, 0.20, d * (0.36 + 0.03 * k), 1.02 + 0.05 * k, 0.12, P.belly, rgba(INK, 0.25));
@@ -587,7 +589,7 @@ function frontSpec(v, p) {
     layers: [{ outline, coat, flow, len, shade, warp, rest: [-1.25, -1.1, 1.25, 1.05], jitter: 1.1, felt: !!p.toy, contour: rgba(mixc(P.line, INK, 0.35), 0.5) }],
     over(g, R, rand) {
       // ear bases sunk in the fur
-      for (const d of [-1, 1]) furPatch(g, R, rand, hx + d * 0.53 - look * 0.06, -0.665 + hup + 0.05 * bow, 0.14, 0.08, mixc(P.fur, P.top, 0.7), -Math.PI / 2 + d * 0.5, Math.round(clamp(R * 0.25, 6, 36)), 0.9);
+      for (const d of [-1, 1]) furPatch(g, R, rand, hx + d * 0.50 - look * 0.06, -0.735 + hup + 0.05 * bow, 0.12, 0.07, mixc(P.fur, P.top, 0.7), -Math.PI / 2 + d * 0.5, Math.round(clamp(R * 0.25, 6, 36)), 0.9);
       if (p.toy) {   // plush decoy: stitches, a patch, button eyes
         g.strokeStyle = 'rgba(90,60,50,0.55)'; g.lineWidth = 0.035; g.setLineDash([0.06, 0.07]);
         g.beginPath(); g.moveTo(0, 0.22); g.lineTo(0, 1.0); g.stroke();
@@ -651,7 +653,7 @@ function frontSpec(v, p) {
     },
     meta: {
       view: 'front', up: fy, dx, bup, nar: 1 - 0.10 * rs, outline,
-      ears: [-1, 1].map(d => [hx + d * 0.60 - look * 0.06, -0.775 + hup + 0.05 * bow, 0.155 * (1 - 0.3 * Math.max(0, d * look)), 0.195 - 0.03 * bow, d * 0.55]),
+      ears: [-1, 1].map(d => [hx + d * 0.56 - look * 0.06, -0.83 + hup + 0.05 * bow, 0.125 * (1 - 0.3 * Math.max(0, d * look)), 0.15 - 0.03 * bow, d * 0.45]),
       eyes: [[-0.46 + dx, -0.37 + fy, 0.118, 1 - 0.28 * Math.max(0, -look)], [0.46 + dx, -0.37 + fy, 0.118, 1 - 0.28 * Math.max(0, look)]],
     },
   };
