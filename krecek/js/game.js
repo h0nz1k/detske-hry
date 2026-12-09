@@ -13,7 +13,13 @@ import { Fx } from './fx.js';
 import { LINES, HAMSTER_NAMES, GREY_NAME, GREY_VARIANT, pick } from './texts.js';
 import { playSqueek, playCoin, playHome, playRelease, playWin, unlockAudio, sfx } from './audio.js';
 
-export const HUD_H = 64;
+// the HUD strip: 64 px, plus the notch on phones that have one (it grows by --sat, see style.css)
+export let HUD_H = 64;
+let _sat = null;
+function safeTop() {
+  if (!_sat) { _sat = document.createElement('div'); _sat.style.cssText = 'position:fixed;left:0;top:0;width:0;visibility:hidden;pointer-events:none;height:var(--sat)'; document.body.appendChild(_sat); }
+  return _sat.offsetHeight || 0;
+}
 const HOME_SCALE = 0.46;   // hamsters inside the home are drawn smaller (further away)
 const POWERUP_TIME = 8;
 const COMBO_TIME = 7;      // seconds to bring the next one home and keep the streak
@@ -108,6 +114,7 @@ export class Game {
   _layout() {
     const W = this.W, H = this.H;
     const u = this.u = clamp(Math.min(W, H) / 400, 0.9, 1.5);
+    HUD_H = 64 + safeTop();
     const playH = H - HUD_H;
     const wallH = clamp(playH * 0.26, 96, 215);
     const floorY = this.floorY = HUD_H + wallH;
