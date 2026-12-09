@@ -295,7 +295,7 @@ function drawBow(ctx, item, r, m) {
 
 // Lenses: [x, y, radius] in the head frame. In profile the near lens sits on
 // the eye, the far one peeks over the bridge of the nose.
-const LENS = { side: [[0.585, -0.13, 0.14], [0.88, -0.21, 0.07]], front: [[-0.42, -0.36, 0.19], [0.42, -0.36, 0.19]] };
+const LENS = { side: [[0.585, -0.18, 0.14], [0.90, -0.26, 0.07]], front: [[-0.42, -0.36, 0.19], [0.42, -0.36, 0.19]] };
 const lenses = (m) => LENS[m.view === 'side' ? 'side' : 'front'];
 
 function drawGlasses(ctx, item, r, m) {
@@ -368,7 +368,7 @@ function scarfKnot(ctx, item, r, m) {
 // Funny glasses with a big nose and a moustache (master of disguise)
 function drawDisguise(ctx, r, m) {
   const side = m.view === 'side', L = lenses(m);
-  const nx = (side ? 1.03 : 0) * r, ny = (side ? 0.04 : -0.17) * r;
+  const nx = (side ? 1.03 : 0) * r, ny = (side ? -0.15 : -0.17) * r;
   ctx.save(); inHead(ctx, m, r);
   ctx.strokeStyle = '#3A2E2A'; ctx.lineWidth = 0.06*r; ctx.fillStyle = 'rgba(255,255,255,0.35)';
   for (const [x, y, R] of L) { oval(ctx, x*r, y*r, R*r, R*r); ctx.fill(); ctx.stroke(); }
@@ -394,7 +394,7 @@ function drawDisguise(ctx, r, m) {
 function drawFoam(ctx, r, m) {
   const side = m.view === 'side';
   const [hx, hy] = anchors(m).hat;
-  const bx = side ? 0.84 : 0, by = side ? 0.42 : 0.12;
+  const bx = side ? 0.86 : 0, by = side ? 0.24 : 0.12;
   ctx.save(); inHead(ctx, m, r);
   ctx.fillStyle = '#FFFFFF'; ctx.strokeStyle = '#BFDDEE'; ctx.lineWidth = Math.max(1, 0.035*r);
   const blobs = [[hx - 0.16, hy - 0.02, 0.17], [hx + 0.14, hy - 0.02, 0.16], [hx, hy - 0.17, 0.19],
@@ -581,8 +581,8 @@ function costumeFace(ctx, id, r, m) {
   ctx.fillStyle = '#2F4FA8';
   if (m.view === 'side') {
     ctx.beginPath();
-    ctx.moveTo(0.40*r, -0.30*r); ctx.quadraticCurveTo(0.66*r, -0.42*r, 0.93*r, -0.20*r);
-    ctx.lineTo(0.97*r, -0.06*r); ctx.quadraticCurveTo(0.72*r, 0.16*r, 0.42*r, -0.04*r);
+    ctx.moveTo(0.42*r, -0.39*r); ctx.quadraticCurveTo(0.68*r, -0.52*r, 0.95*r, -0.32*r);
+    ctx.lineTo(0.98*r, -0.20*r); ctx.quadraticCurveTo(0.74*r, 0.02*r, 0.44*r, -0.13*r);
     ctx.closePath(); ctx.fill();
   } else {
     const x0 = -0.70*r, x1 = 0.70*r, y = -0.37*r;
@@ -608,7 +608,7 @@ function costumeFront(ctx, id, r, m, t, hasHat) {
     ctx.fillStyle = '#C9B03A'; ctx.fill(); ctx.strokeStyle = '#8A6A1E'; ctx.lineWidth = Math.max(1, 0.04*r); ctx.stroke();
   } else if (id === 'kuchar') {
     // curly moustache under the nose
-    const nx = (side ? 0.99 : 0)*r, ny = (side ? 0.17 : -0.12)*r;
+    const nx = (side ? 0.99 : 0)*r, ny = (side ? -0.07 : -0.12)*r;
     ctx.strokeStyle = '#4A3B33'; ctx.lineWidth = 0.055*r;
     for (const d of side ? [-1] : [-1, 1]) {
       ctx.beginPath(); ctx.moveTo(nx, ny);
