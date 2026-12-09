@@ -413,7 +413,7 @@ function sideSpec(v, p) {
     }
     blob(g, pcx - 0.02, pcy + pry * 0.78, prx * 0.8, 0.07, 0, [70, 46, 36], 1, 0.16);
     blob(g, 0.83, 0.165 + 0.03 * mouth, 0.10, 0.04, 0.12, [70, 46, 36], 1, 0.30);    // the crease where the muzzle sits on the pouch
-    blob(g, 0.575, -0.15, 0.16, 0.16, 0, [255, 255, 255], 1, 0.16);       // pale ring around the eye
+    blob(g, 0.565, -0.155, 0.145, 0.145, 0, [255, 255, 255], 1, 0.16);       // pale ring around the eye
     g.restore();
   };
 
@@ -490,7 +490,7 @@ function sideSpec(v, p) {
           for (const q of [0, 1]) { g.beginPath(); g.arc(e[0] - 0.02, e[1] - 0.02, 0.22 + q * 0.07, -2.5 + j * 4, -1.9 + j * 4); g.stroke(); } }
       }
     },
-    meta: { view: 'side', H: { px, py, a: ha, dx: hdx, dy: hdy, qx, qy, kx: hk * HS, ky: HS }, eyes: [[...hp(0.575, -0.15), 0.10 * HS, 1]], outline, lift, sx,
+    meta: { view: 'side', H: { px, py, a: ha, dx: hdx, dy: hdy, qx, qy, kx: hk * HS, ky: HS }, eyes: [[...hp(0.565, -0.155), 0.085 * HS, 1]], outline, lift, sx,
       ears: [[...hp(0.35, -0.595), 0.105 * HS, 0.125 * HS, -0.30 + ha]] },
   };
 }
