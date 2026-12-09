@@ -8,28 +8,28 @@ const TIPS = [
   [['bridge', 'seesaw'], 'Lávka a houpačka', 'Lávka se pod tlapkami prohne. Na houpačku křeček vleze shora. Uprostřed ji sklopí k dolní řadě.'],
   [['ladder', 'wheel', 'lift'], 'O dvě řady výš', 'Po žebříku leze jen nahoru. Kolečko dej těsně před výtah k jeho spodní plošině. Křeček roztočí kolečko a výtah ho pak vyveze.'],
   [['tunnel', 'bend', 'pipe'], 'Tunel, oblouk a trubka', 'Papírovým tunelem i průhlednou trubkou křeček proleze z obou stran, proutěný oblouk přeběhne. Směr určuje šipka na domečku.'],
-  [['goal'], 'Semínko a výzvy', 'Když dojde k cíli, sní semínko. Ve výzvách je domeček i semínko na pevném místě. Čím méně dílů použiješ, tím víc hvězd získáš.'],
+  [['goal'], 'Semínko a výzvy', 'Když křeček dojde k cíli, sní semínko. Ve výzvách je domeček i semínko na pevném místě. Čím méně dílů použiješ, tím víc hvězd získáš.'],
 ];
 
 // One line about each part for the preview next to the palette.
 export const PART_HINTS = {
   plank: 'Rovná cesta pro křečka.',
   ramp: 'Vede o jednu řadu výš nebo níž.',
-  steep: 'O dvě řady. Nahoru jen s rozjezdem z kopce.',
+  steep: 'Vede o dvě řady. Nahoru jen s rozjezdem z kopce.',
   stairs: 'Schůdky o jednu řadu výš nebo níž.',
   block: 'Bedna stojí v cestě. Tudy křeček neprojde.',
   gap: 'Díra v cestě. Jedno prázdné pole křeček přeskočí.',
-  ladder: 'O dvě řady výš. Leze se jen nahoru.',
+  ladder: 'Vede o dvě řady výš. Leze se po něm jen nahoru.',
   tunnel: 'Papírový tunel. Křeček jím proleze.',
   bend: 'Proutěný můstek. Křeček ho přeběhne.',
   bridge: 'Provazová lávka se pod tlapkami prohne.',
   seesaw: 'Křeček na ni vleze shora, převáží ji a seběhne o řadu níž.',
-  wheel: 'Když stojí těsně před výtahem, roztočí ho.',
-  lift: 'Vyveze o dvě řady výš. Potřebuje kolečko před sebou.',
-  slide: 'Sjede o řadu níž a přeskočí i dvě pole.',
+  wheel: 'Dej ho těsně před výtah. Křeček kolečko roztočí a výtah se rozjede.',
+  lift: 'Vyveze křečka o dvě řady výš. Potřebuje před sebou kolečko.',
+  slide: 'Křeček sjede o řadu níž a pak přeskočí i dvě pole.',
   pipe: 'Průhledná trubka. Křeček jí rychle proběhne.',
   spring: 'Vyhodí křečka dál a třeba i o řadu výš.',
-  start: 'Tady Semínko bydlí. Šipka ukazuje, kam vyběhne.',
+  start: 'Tady křeček bydlí. Šipka ukazuje, kam vyběhne.',
   goal: 'Cíl cesty. Tady čeká slunečnicové semínko.',
 };
 

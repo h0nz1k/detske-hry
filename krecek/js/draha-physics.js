@@ -72,7 +72,7 @@ const solid = tile => tile.type !== 'gap' && tile.type !== 'block';
 const REASONS = {
   gap: 'Mezera je moc široká.',
   drop: 'Schůdek dolů je moc vysoký.',
-  steep: 'Do strmé rampy chybí rozjezd.',
+  steep: 'Před strmou rampou chybí rozjezd.',
   block: 'V cestě stojí překážka.',
   step: 'Tady je díl moc vysoko.',
   edge: 'Dráha končí před semínkem.',
@@ -269,5 +269,5 @@ export function sampleRun(run, tick) {
   };
 }
 
-export const outcomeText = run => run.outcome === 'success' ? 'Mňam! Semínko došlo k semínku!'
-  : `${run.outcome === 'fell' ? 'Semínko spadlo do hoblin. ' : ''}${REASONS[run.reason]} Tudy to nejde, zkus to jinak.`;
+export const outcomeText = run => run.outcome === 'success' ? 'Hotovo! Křeček došel k semínku.'
+  : `${run.outcome === 'fell' ? 'Křeček spadl do hoblin. ' : ''}${REASONS[run.reason]} Tudy to nejde, zkus to jinak.`;

@@ -25,6 +25,7 @@ const PHONE = '(max-width: 699px) and (orientation: portrait)';
 // parts with a feminine name, for the hints
 const NOTE_KEY = 'krecek_draha_note';
 const FEMININE = new Set(['plank', 'block', 'gap', 'bridge', 'pipe', 'spring']);
+const PLURAL = new Set(['stairs']);
 
 export function createCourseBuilder(root, back) {
   root.innerHTML = `
@@ -272,7 +273,7 @@ export function createCourseBuilder(root, back) {
     const base = tiles.filter(other => other !== previous);
     const issue = placementProblem(base, tile, challenge?.limit, challenge?.stock);
     if (issue) { say(issue, 'warn'); return false; }
-    update([...base, tile], PARTS[tile.type].name + ' je na místě.', tile);
+    update([...base, tile], `${PARTS[tile.type].name} ${PLURAL.has(tile.type) ? 'jsou' : 'je'} na místě.`, tile);
     return true;
   }
 
@@ -335,7 +336,7 @@ export function createCourseBuilder(root, back) {
       say(outcomeText(run), run.outcome === 'success' ? 'good' : 'warn');
       refresh();
     } else {
-      if (run.events.some(event => event.type === 'seed' && tick >= event.tick)) say('Mňam! Semínko si pochutnává.', 'good');
+      if (run.events.some(event => event.type === 'seed' && tick >= event.tick)) say('Mňam! Křeček si pochutnává na semínku.', 'good');
       draw();
     }
   }
@@ -358,7 +359,7 @@ export function createCourseBuilder(root, back) {
     highlighted = null;
     elapsed = 0;
     lastTime = 0;
-    say('Semínko zkouší dráhu.');
+    say('Křeček zkouší dráhu.');
     refresh();
     raf = requestAnimationFrame(animate);
     return true;
@@ -578,7 +579,7 @@ export function createCourseBuilder(root, back) {
     show() {
       active = true;
       refresh();
-      // Semínko blinks and twitches its whiskers while it waits.
+      // The hamster blinks and twitches its whiskers while it waits.
       clearInterval(idleTimer);
       idleTimer = setInterval(() => { if (!playing) draw(); }, 110);
       if (!registeringOffline && 'serviceWorker' in navigator) {
