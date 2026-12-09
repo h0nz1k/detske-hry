@@ -868,7 +868,9 @@ export class Hamster {
   }
   drawGlow(ctx) {
     ctx.save(); ctx.translate(this.x, this.y - this.lift);
-    drawCatchGlow(ctx, this.radius, this.t + this.id * 1.9);
+    // (dark attic: the halo is the colour of the mandarin coat and, lit through the darkness, made that
+    // hamster look see-through; there only a faint disc stays, the sparkles do the pointing)
+    drawCatchGlow(ctx, this.radius, this.t + this.id * 1.9, this.g.light ? 0.3 : 1);
     ctx.restore();
   }
 
@@ -1042,12 +1044,12 @@ export class Hamster {
 }
 
 // Golden-amber aura under a catchable hamster and a ring of sparkles around it
-export function drawCatchGlow(ctx, r, t) {
+export function drawCatchGlow(ctx, r, t, disc = 1) {
   const k = 0.5 + 0.5 * Math.sin(t * 3.4), R = r * (1.62 + 0.12 * k);
   const gr = ctx.createRadialGradient(0, 0, r * 0.3, 0, 0, R);
-  gr.addColorStop(0, `rgba(255,240,170,${0.62 + 0.14 * k})`);
-  gr.addColorStop(0.5, `rgba(255,208,84,${0.40 + 0.14 * k})`);
-  gr.addColorStop(0.8, `rgba(255,186,48,${0.16 + 0.08 * k})`);
+  gr.addColorStop(0, `rgba(255,240,170,${(0.62 + 0.14 * k) * disc})`);
+  gr.addColorStop(0.5, `rgba(255,208,84,${(0.40 + 0.14 * k) * disc})`);
+  gr.addColorStop(0.8, `rgba(255,186,48,${(0.16 + 0.08 * k) * disc})`);
   gr.addColorStop(1, 'rgba(255,170,30,0)');
   ctx.save();
   ctx.translate(0, r * 0.08); ctx.scale(1, 0.84);
