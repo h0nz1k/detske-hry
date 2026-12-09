@@ -68,7 +68,7 @@ export const ICONS = {
     { d: starPath(12, 15.6, 3.4, 1.6), f: '#FFF3C4' },
   ],
   star:      [{ d: STAR_D, f: '#FFC83D', s: '#E59E0B', w: 1.5 }],
-  starEmpty: [{ d: STAR_D, f: '#F1E6DA', s: '#D9C8B6', w: 1.5 }],
+  starEmpty: [{ d: STAR_D, f: '#FFFDF8', s: '#C7A584', w: 1.9 }],   // an empty slot: a clear outline
   clock: [
     { d: 'M10 2.6H14M12 2.6V4.6', s: INK, w: 2 },
     { d: circ(12, 13, 8.3), f: '#FFFDF8', s: INK, w: 2 },

@@ -359,6 +359,7 @@ button { font-family: inherit; color: inherit; }
   transition: transform 0.08s;
   touch-action: manipulation;
   min-width: 48px; min-height: 48px;
+  position: relative;
 }
 .level-btn:active { transform: translateY(3px); box-shadow: none; }
 /* boss / event levels */
@@ -370,8 +371,9 @@ button { font-family: inherit; color: inherit; }
   position: relative; z-index: 1; background: linear-gradient(180deg, #FFF9D6, #FFE08A); border-color: #F5A623; color: #C2255C;
   animation: nextHop 1.5s ease-in-out infinite;
 }
-.level-btn.next .lvl-stars { display: none; }
+/* the "Hraj!" tag sits on the top edge, so the tile keeps its number and its three star slots */
 .lvl-go {
+  position: absolute; top: -15px; left: 50%; transform: translateX(-50%); white-space: nowrap; box-shadow: 0 2px 0 #9E1C49;
   font-size: 12px; line-height: 1; font-weight: 900; color: #fff; background: var(--pink);
   border-radius: 99px; padding: 3px 7px; letter-spacing: 0.02em;
 }
@@ -381,7 +383,10 @@ button { font-family: inherit; color: inherit; }
 }
 .lvl-num { font-size: 21px; line-height: 1; }
 .lvl-stars { display: flex; gap: 0; }
-.lvl-lock { display: flex; }
+.lvl-stars .ic { width: 15px; height: 15px; display: block; }
+.level-btn.locked .lvl-stars { opacity: 0.6; }
+.lvl-lock { display: flex; position: absolute; top: -8px; right: -6px; padding: 2px; border-radius: 50%; background: #FBF1E6; border: 2px solid #EBD6BF; }
+.level-btn.locked .lvl-lock .ic { opacity: 1; }
 
 /* ===== Album ===== */
 #screen-album { background: linear-gradient(160deg, #F3EBFF 0%, #FFE9F3 100%); }
@@ -608,6 +613,7 @@ button { font-family: inherit; color: inherit; }
   .levels-bubble { font-size: 19px; padding: 12px 18px; }
   .lvl-go { font-size: 14px; padding: 4px 10px; }
   .lvl-num { font-size: 26px; }
+  .lvl-stars .ic { width: 20px; height: 20px; }
   .stat { font-size: 19px; padding: 5px 13px 5px 7px; }
   .hud-stats { gap: 12px; }
   .hud { padding-left: 16px; padding-right: 16px; }
