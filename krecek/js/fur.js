@@ -321,13 +321,13 @@ function sideSpec(v, p) {
   const B = (x, y) => [bx(x), (y - 0.655) * sy + 0.655 - lift];
 
   // a dome from the nape over the round rump (a hamster is a ball, not a loaf)
-  const back = [[0.10, -0.665 + wig], [-0.16, -0.84 + ry * 0.3], [-0.40, -0.89 + ry * 0.4], [-0.74, -0.73 + ry - wig], [-0.96, -0.45 + ry - wig], [-1.03, -0.10 + ry * 0.6]];
+  const back = [[0.10, -0.665 + wig], [-0.16, -0.875 + ry * 0.3], [-0.40, -0.89 + ry * 0.4], [-0.74, -0.73 + ry - wig], [-0.96, -0.45 + ry - wig], [-1.03, -0.10 + ry * 0.6]];
   // one unbroken line from the rump over the crown: the shoulder point lies on the arc
   // between the back and the top of the head (never below it: a dip there reads as a neck)
   const crown = hpn(0.42, -0.60), hump = B(back[1][0], back[1][1]);
   const nape = [(crown[0] + hump[0]) / 2, (crown[1] + hump[1]) / 2 - 0.035];
   const pts = [
-    hp(0.95, -0.04), hp(0.925, -0.24), hp(0.82, -0.43), hp(0.64, -0.545), crown,   // a round dome of a face: no mouse taper
+    hp(0.972, -0.07), hp(0.955, -0.25), hp(0.87, -0.435), hp(0.66, -0.555), crown,   // a round dome of a face: no mouse taper
     nape, ...back.slice(1).map(([x, y]) => B(x, y)), B(-0.96, 0.24 + ry * 0.3),
     B(-0.74, 0.50), B(-0.42, 0.655), B(-0.15, 0.68), B(0.15, 0.63 - 0.10 * hu),
     // a notch where the pouch meets the chest, then the round pouch from behind, under and in front
@@ -335,10 +335,10 @@ function sideSpec(v, p) {
     ...[2.55, 2.05, 1.6, 1.15, 0.65, 0.15, -0.35].map(t => hp(pcx + Math.cos(t) * prx, pcy + Math.sin(t) * pry)).map(([x, y]) => [x, Math.min(y, 0.69)]),   // it rests on the floor, never under it
     // the pouch swells out in front as well: the chin is a notch above it, and the short
     // muzzle over the notch is narrower than the pouch
-    hp(0.865, 0.165 + 0.03 * mouth), hp(0.93, 0.085),
+    hp(0.885, 0.175 + 0.03 * mouth), hp(0.955, 0.095),
   ];
   const outline = loop(pts, 7);
-  const nose = hp(0.92, 0.07);
+  const nose = hp(0.895, 0.08);
 
   const coat = (g) => {
     g.fillStyle = rgba(P.fur); g.fillRect(-2, -2, 4, 4);
@@ -454,10 +454,10 @@ function sideSpec(v, p) {
       earFlap(g, P, 0.35, -0.595, 0.105, 0.125, -0.30, false);
       furPatch(g, R, rand, 0.41, -0.48, 0.12, 0.075, mixc(P.fur, P.top, 0.5), Math.PI + 0.9, Math.round(clamp(R * 0.3, 8, 40)), 0.9);
       // pink nose on the blunt front, small split lip
-      g.translate(-0.085, -0.015);   // (the nose sits low on the round front, above the pouch)
+      g.translate(-0.118, -0.005);   // (the nose sits low on the round front, above the pouch)
       if (p.nose) g.translate(0.008, -0.014);   // a twitch of the nose
-      oval(g, 1.012, 0.085, 0.05, 0.06, 0.1); g.fillStyle = rgba(NOSE); g.fill();
-      oval(g, 1.022, 0.062, 0.016, 0.016); g.fillStyle = 'rgba(255,255,255,0.55)'; g.fill();
+      oval(g, 1.012, 0.085, 0.04, 0.05, 0.1); g.fillStyle = rgba(NOSE); g.fill();
+      oval(g, 1.018, 0.066, 0.013, 0.013); g.fillStyle = 'rgba(255,255,255,0.55)'; g.fill();
       if (mouth > 0.05) {
         g.beginPath(); g.moveTo(0.99, 0.15); g.lineTo(0.83, 0.20); g.quadraticCurveTo(0.87, 0.25 + 0.14 * mouth, 0.955, 0.22 + 0.08 * mouth); g.closePath();
         g.fillStyle = '#6E3340'; g.fill();
