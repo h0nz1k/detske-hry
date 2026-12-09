@@ -1053,11 +1053,11 @@ function cage(ctx, head = 0) {
   ctx.fillStyle = light;
   ctx.fillRect(0, -head, COLS, BOARD_HEIGHT + head);
   if (head >= 1.3) bunting(ctx, -0.57);
-  // building grid: fine pencil lines with a dot on every corner
-  for (let x = 1; x < COLS; x++) line(ctx, [[x, 0], [x, ROWS]], 'rgba(176,134,92,.26)', 0.012);
-  for (let y = 1; y < ROWS; y++) line(ctx, [[0, y], [COLS, y]], 'rgba(176,134,92,.26)', 0.012);
-  for (let x = 1; x < COLS; x++) for (let y = head ? 0 : 1; y < ROWS; y++) oval(ctx, x, y, 0.024, 0.024, 'rgba(160,116,76,.42)');
-  if (head) line(ctx, [[0, 0], [COLS, 0]], 'rgba(176,134,92,.26)', 0.012);
+  // building grid: fine pencil lines with a clear dot on every corner
+  for (let x = 1; x < COLS; x++) line(ctx, [[x, 0], [x, ROWS]], 'rgba(170,126,84,.36)', 0.013);
+  for (let y = 1; y < ROWS; y++) line(ctx, [[0, y], [COLS, y]], 'rgba(170,126,84,.36)', 0.013);
+  for (let x = 1; x < COLS; x++) for (let y = head ? 0 : 1; y < ROWS; y++) oval(ctx, x, y, 0.034, 0.034, 'rgba(142,98,60,.62)');
+  if (head) line(ctx, [[0, 0], [COLS, 0]], 'rgba(170,126,84,.36)', 0.013);
   // shadow the walls cast into the cage
   ctx.fillStyle = grad(ctx, 0, -head, 0, 0.5 - head, [[0, 'rgba(120,80,44,.16)'], [1, 'rgba(120,80,44,0)']]);
   ctx.fillRect(0, -head, COLS, 0.5);
