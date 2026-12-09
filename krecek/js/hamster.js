@@ -618,7 +618,9 @@ export class Hamster {
 
     // Food: gluttons go for it from far away, the others only nibble when passing by
     const glutton = this.type === 'jedlik' || g.costume === 'kuchar';
-    if (g.foods.length && this.cheeks < (this.type === 'jedlik' ? 1 : 0.3) && this.state !== 'run') {
+    // (the magician taking his bow and the digger fresh out of the hole stand still: that is the moment to catch them)
+    const bowing = (this.type === 'kouzelnik' || this.type === 'kopac') && this.state === 'sniff' && this.act === 'stand';
+    if (g.foods.length && !bowing && this.cheeks < (this.type === 'jedlik' ? 1 : 0.3) && this.state !== 'run') {
       let best = null, bd = (glutton ? 300 : 26) * u;
       for (const f of g.foods) {
         if (f.amount <= 0) continue;
