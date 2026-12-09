@@ -295,7 +295,7 @@ function drawBow(ctx, item, r, m) {
 
 // Lenses: [x, y, radius] in the head frame. In profile the near lens sits on
 // the eye, the far one peeks over the bridge of the nose.
-const LENS = { side: [[0.60, -0.12, 0.14], [0.88, -0.21, 0.07]], front: [[-0.42, -0.36, 0.19], [0.42, -0.36, 0.19]] };
+const LENS = { side: [[0.585, -0.13, 0.14], [0.88, -0.21, 0.07]], front: [[-0.42, -0.36, 0.19], [0.42, -0.36, 0.19]] };
 const lenses = (m) => LENS[m.view === 'side' ? 'side' : 'front'];
 
 function drawGlasses(ctx, item, r, m) {
