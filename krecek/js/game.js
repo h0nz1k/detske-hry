@@ -306,7 +306,7 @@ export class Game {
     }
     // Robot vacuum
     if (lv.vacuum && !this.vacuum) {
-      this.vacuum = { x: this.area.minX + 30 * u, y: this.area.maxY - 30 * u, r: 33 * u, tx: 0, ty: 0, retarget: 0, off: 0, rider: null, mode: lv.vacuum };
+      this.vacuum = { x: this.area.minX + 30 * u, y: this.area.maxY - 30 * u, r: 33 * u, tx: 0, ty: 0, retarget: 0, off: 0, rider: null, mode: lv.vacuum, base: lv.vacuum, crazyIn: 25 + Math.random() * 15, crazyT: 0 };
     }
     // Remote-control car: drives around like Vilda, but nobody is afraid of it — everybody wants a ride
     if (lv.car && !this.vacuum) {
@@ -910,6 +910,14 @@ export class Game {
     const v = this.vacuum;
     if (!v) return;
     const u = this.u, a = this.area;
+    // every now and then plain Vilda goes crazy for a while: faster, pink, and somebody gets a ride
+    if (v.base === 1) {
+      if (v.crazyT > 0) { v.crazyT -= dt; if (v.crazyT <= 0) { v.mode = 1; v.crazyIn = 25 + Math.random() * 15; } }
+      else if ((v.crazyIn -= dt) <= 0) {
+        v.mode = 2; v.crazyT = 8; v.retarget = 0;
+        this.sfx('beep'); this.sayAt(v.x, v.y - v.r, 'Vilda se zbláznil!');
+      }
+    }
     if (v.held) return;   // in the hand
     if (v.off > 0) { v.off -= dt; return; }
     v.retarget -= dt;
