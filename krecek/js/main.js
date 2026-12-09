@@ -158,7 +158,8 @@ function buildLevelSelect(keepScroll = null) {
     sec.dataset.room = room.id;
     const badge = open
       ? `<span class="room-badge">${icon('star', 18)}${got}/${LEVELS_PER_ROOM * 3}</span>`
-      : gate.stars ? `<span class="room-badge room-need">${icon('lock', 18)}${HINT_NEED_STARS(gate.stars)}</span>` : '';
+      : gate.stars ? `<span class="room-badge room-need">${icon('lock', 18)}${HINT_NEED_STARS(gate.stars)}</span>`
+        : `<span class="room-badge room-wait">${icon('star', 18)}${got}/${LEVELS_PER_ROOM * 3}</span>`;
     // a locked room is a promise, not a dead end: a padlock, what waits inside and how far it is
     // (and no rows of grey buttons: with ten worlds the list stays short)
     const how = open ? '' : gate.stars
@@ -166,7 +167,7 @@ function buildLevelSelect(keepScroll = null) {
       : `<small class="room-gate-first">${LEVELS_FIRST(gate.level)}</small>`;
     const lock = open ? '' : `<div class="room-gate"><span class="room-gate-lock">${icon('lock', 30)}</span>` +
       `<span class="room-gate-text"><b>${LEVELS_WAIT}</b>${how}</span></div>`;
-    sec.innerHTML = `<div class="room-head"><canvas class="room-thumb" aria-hidden="true"></canvas>${lock}<h3>${room.name}</h3>${badge}</div>` +
+    sec.innerHTML = `<div class="room-head"><canvas class="room-thumb" aria-hidden="true"></canvas><h3>${room.name}</h3>${badge}${lock}</div>` +
       (open ? '<div class="room-levels"></div>' : '');
     const row = sec.querySelector('.room-levels');
     if (nextN >= first && nextN < first + LEVELS_PER_ROOM) current = sec;
