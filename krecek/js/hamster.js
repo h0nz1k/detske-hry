@@ -131,6 +131,8 @@ export class Hamster {
         this.nextTarget = this._fit(ends[1].x, ends[1].y);
       } else if (st.type === 'house') {
         p = this._fit(st.doorX, st.py + r * 0.3);
+        // (newer worlds: no queue at the door, two hamsters squeezed there read as one blob)
+        if (this.g.levelNum > 30 && (this.g.hamsters || []).some(o => o !== this && o.free && Math.hypot(o.targetX - p.x, o.targetY - p.y) < r * 1.6)) p = null;
       } else if (st.type === 'wheel' && !st.occupied) {
         p = this._fit(st.px, st.py + r * 0.2);
       } else if (st.type === 'belt') {

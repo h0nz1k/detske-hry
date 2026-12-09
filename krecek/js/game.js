@@ -132,7 +132,8 @@ export class Game {
     const r = this.hamR;
     this.area = {
       minX: r + 8 * u, maxX: W - r - 8 * u,
-      minY: floorY + r * 0.1, maxY: H - r * 0.68 - 12 * u,
+      // (the lowest spot leaves the whole hamster, feet and shadow, clear of the bottom edge)
+      minY: floorY + r * 0.1, maxY: H - r - Math.max(8, 8 * u),
       block: { x0: this.home.x - r - 10 * u, y1: this.home.y + hh + 44 * u },
     };
     this.structures = this._layoutStructures();
@@ -322,6 +323,10 @@ export class Game {
         if (d > bestD) { bestD = d; x = p.x; y = p.y; }
         if (d > this.hamR * 4) break;
       }
+      // still shoulder to shoulder with somebody (a tiny, crowded floor): a few more picks, then a step to the right
+      const near = (px, py) => hamsters.some(o => Math.hypot(o.x - px, o.y - py) < this.hamR * 1.5);
+      for (let k = 0; k < 10 && near(x, y); k++) { const p = this._freeSpot(this.hamR * 1.4); x = p.x; y = p.y; }
+      for (let k = 0; k < 12 && near(x, y); k++) { x += this.hamR * 0.8; if (x > a.maxX) { x = a.minX; y = clamp(y - this.hamR, a.minY, a.maxY); } }
       const variant = VARIANTS[(i + this.levelNum) % VARIANTS.length];
       // the grey hamster is always Semínko (the first grey one in a level; extras keep a normal name)
       const isSeminko = variant.id === GREY_VARIANT && !hamsters.some(o => o.name === GREY_NAME);
@@ -332,6 +337,7 @@ export class Game {
         radius: this.hamR,
       });
       h._clamp();
+      for (let k = 0; k < 12 && near(h.x, h.y); k++) { h.x += this.hamR * 0.8; if (h.x > a.maxX) h.x = a.minX; h._clamp(); }
       hamsters.push(h);
     });
     return hamsters;
@@ -702,7 +708,8 @@ export class Game {
   _spread(dt) {
     const floor = (h) => h.free || h.state === 'sleep' || h.state === 'eat' || h.state === 'pant' || h.state === 'dizzy';
     const hs = this.hamsters.filter(floor);
-    const push = 46 * this.u * dt;
+    // (firmer in the newer worlds: in the dark two overlapping hamsters read as one blob)
+    const push = (this.levelNum > 30 ? 120 : 46) * this.u * dt;
     for (let i = 0; i < hs.length; i++) {
       const a = hs[i];
       for (let j = i + 1; j < hs.length; j++) {
