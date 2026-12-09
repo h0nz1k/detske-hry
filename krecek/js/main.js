@@ -219,14 +219,14 @@ const MOMENT_LOOK = {
 };
 const TYPE_LOOK = {
   spac: { pose: 'sleep' }, jedlik: { cheeks: 1 }, zvedavec: { eyes: 'wide' }, utekar: { eyes: 'happy', mouth: 'grin' },
-  prevlek: { disguise: true }, kral: { crown: true }, sprinter: { side: true, mouth: 'tongue' },
+  prevlek: { disguise: true }, kral: { crown: true }, kouzelnik: { wizard: true, eyes: 'happy', mouth: 'grin' }, kopac: { miner: true }, sprinter: { side: true, mouth: 'tongue' },
 };
 
 function albumCards() {
   const cards = [];
   Object.keys(TYPES).forEach((id, i) => cards.push({
     id: 't_' + id, group: 'Povahy', name: TYPES[id].name, fact: TYPES[id].fact, hint: ALBUM_HINTS.type,
-    variant: VARIANTS[i % 4], look: TYPE_LOOK[id] || {},
+    variant: VARIANTS[i % 4], look: TYPE_LOOK[id] || {}, tall: id === 'kouzelnik',
   }));
   VARIANTS.forEach(v => cards.push({
     id: 'c_' + v.id, group: 'Barvy kožíšku', name: v.name, fact: COAT_FACTS[v.id], hint: ALBUM_HINTS.coat, variant: v, look: { side: true },

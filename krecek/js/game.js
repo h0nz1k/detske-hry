@@ -7,7 +7,7 @@ import {
   drawTube, drawHouse, drawWheel, drawBridge,
   drawCoin, drawBonus, drawTutorialArrow, homeLabelBox, drawHint, drawPowerUpGlow, drawPowerUpBadge, FONT,
 } from './render.js';
-import { drawCat, drawVacuum, drawBall, drawToy, drawPepper, drawFood, drawBubble, drawCard, drawBanner, drawCombo } from './scene.js';
+import { drawCat, drawVacuum, drawBall, drawToy, drawPepper, drawFood, drawBubble, drawCard, drawBanner, drawCombo, drawMound } from './scene.js';
 import { drawRoomBackground } from './rooms.js';
 import { Fx } from './fx.js';
 import { LINES, HAMSTER_NAMES, GREY_NAME, GREY_VARIANT, pick } from './texts.js';
@@ -342,9 +342,9 @@ export class Game {
       h.speed *= this.u / u0;
       h.radius = this.hamR;
       if (h.state === 'home') { this._seatAtHome(h, h.homeSlot, true); continue; }
-      if (['hiding', 'in_tube', 'in_wheel', 'riding', 'disguise', 'fly', 'eat'].includes(h.state)) {
+      if (['hiding', 'in_tube', 'in_wheel', 'riding', 'disguise', 'fly', 'eat', 'burrow', 'dig', 'conjure'].includes(h.state)) {
         if (this.vacuum && this.vacuum.rider === h) this.vacuum.rider = null;
-        h.state = 'wander'; h.inHouse = h.inWheel = h.tunnelData = h.fly = h.food = null; h.lift = 0; h.rot = 0;
+        h.state = 'wander'; h.inHouse = h.inWheel = h.tunnelData = h.fly = h.food = h.burrow = null; h.lift = 0; h.rot = 0;
       }
       if (h.state !== 'grabbed') { h._clamp(); if (h.free) h._pick(false); }
     }
@@ -1126,7 +1126,13 @@ export class Game {
     for (const h of this.hamsters) {
       if (h === grabbed) continue;
       const st = h.state;
+      // the digger's heap of sawdust: over the hole he digs, travelling with him, where he climbs out
+      if (st === 'burrow' || st === 'dig' || h.riseT > 0) {
+        const k = st === 'dig' ? clamp(1.3 - h.stateTimer / 0.7, 0.3, 1) : st === 'burrow' ? 1 : clamp(h.riseT / 0.3, 0, 1);
+        items.push({ y: h.y + h.radius * 0.68 + 1, draw: () => drawMound(ctx, h.x, h.y + h.radius * 0.7, h.radius, u, t, k) });
+      }
       if (st === 'in_ball') items.push({ y: h.y + h.radius * 0.68, draw: () => drawBall(ctx, h, u, outfit) });
+      else if (st === 'burrow') continue;
       else if (st !== 'home' && st !== 'hiding' && st !== 'in_tube' && st !== 'in_wheel' && st !== 'riding') {
         // (the one in disguise is exactly as big as the toys around it)
         items.push({ y: h.y + h.radius * 0.68 + (st === 'fly' ? 400 : 0), draw: () => h.draw(ctx, outfit, st === 'disguise' && this.toys ? this.toys.r / h.radius : 1) });
@@ -1177,7 +1183,7 @@ export class Game {
       const k = Math.min(1, b.age * 6, (b.dur - b.age) * 4);
       const h = b.h;
       if (h) {
-        if (h.state === 'hiding' && h.peekTimer <= 0 || h.state === 'in_tube') continue;
+        if (h.state === 'hiding' && h.peekTimer <= 0 || h.state === 'in_tube' || h.state === 'burrow') continue;
         const home = h.state === 'home';
         const top = h.state === 'hiding' ? h.inHouse.py - h.inHouse.h * 0.9 : home ? this.home.y - 2 * u : h.topY;
         drawBubble(ctx, h.x, top - 4 * u, b.text, u, k, W, HUD_H);

@@ -149,6 +149,12 @@ const SFX = {
   no:     ac => { tone(ac, { f0: 300, f1: 240, dur: 0.12, vol: 0.14, type: 'triangle' }); tone(ac, { f0: 240, f1: 180, dur: 0.16, vol: 0.14, type: 'triangle', at: 0.13 }); },
   fanfare: ac => [392, 523.25, 659.25, 783.99].forEach((f, i) => tone(ac, { f0: f, dur: 0.22, vol: 0.14, type: 'triangle', at: i * 0.09 })),
   fail:   ac => [392, 349.2, 311.1, 261.6].forEach((f, i) => tone(ac, { f0: f, dur: 0.26, vol: 0.13, type: 'triangle', at: i * 0.16 })),
+  spell:  ac => [880, 1108.7, 1318.5].forEach((f, i) => tone(ac, { f0: f, f1: f * 1.5, dur: 0.16, vol: 0.07, at: i * 0.12 })),
+  magic:  ac => { tone(ac, { f0: 700, f1: 2100, dur: 0.22, vol: 0.12 }); tone(ac, { f0: 1568, dur: 0.25, vol: 0.09, type: 'triangle', at: 0.2 }); },
+  dig:    ac => { noise(ac, { dur: 0.16, vol: 0.14, freq: 600 }); noise(ac, { dur: 0.16, vol: 0.12, freq: 500, at: 0.22 }); },
+  hoot:   ac => { tone(ac, { f0: 392, f1: 370, dur: 0.22, vol: 0.13, type: 'triangle' }); tone(ac, { f0: 330, f1: 300, dur: 0.4, vol: 0.13, type: 'triangle', at: 0.28 }); },
+  swoop:  ac => { noise(ac, { dur: 0.3, vol: 0.14, freq: 1200 }); tone(ac, { f0: 520, f1: 260, dur: 0.3, vol: 0.08, type: 'triangle' }); },
+  honk:   ac => { tone(ac, { f0: 494, dur: 0.09, vol: 0.1, type: 'square' }); tone(ac, { f0: 494, dur: 0.14, vol: 0.1, type: 'square', at: 0.13 }); },
   tick:   ac => tone(ac, { f0: 1000, dur: 0.04, vol: 0.06, type: 'square' }),
 };
 

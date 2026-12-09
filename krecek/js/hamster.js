@@ -8,7 +8,7 @@ const BASE_SPEED = 68; // px/s at scale 1
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const FREE = new Set(['wander', 'run', 'sniff']);
 // standing on the floor without walking
-const STILL = new Set(['sleep', 'eat', 'pant', 'sneeze', 'dizzy', 'disguise']);
+const STILL = new Set(['sleep', 'eat', 'pant', 'sneeze', 'dizzy', 'disguise', 'conjure', 'dig']);
 
 // What a hamster does when it stops for a moment (state 'sniff'). Each act
 // is a short animation: [seconds, view]. 'sniff' and 'freeze' last as long
@@ -33,7 +33,11 @@ const ACT_BIAS = {
   utekar:   [3, 3, 3, 1, 1, 1, 0],
   prevlek:  [3, 2, 2, 1, 2, 1, 1],
   kral:     [2, 0, 3, 2, 3, 1, 1],
+  kouzelnik: [2, 1, 4, 1, 2, 0, 1],
+  kopac:    [4, 1, 2, 2, 1, 3, 0],
 };
+const SAWDUST = 'rgba(226,190,128,0.6)';
+const RISE_T = 0.3;
 const ACT_SAY = { stand: 'actStand', nibble: 'actNibble', wash: 'actWash', yawn: 'actYawn' };
 
 export class Hamster {
@@ -75,6 +79,10 @@ export class Hamster {
     this.fly = null;        // { x0,y0,x1,y1,t,T,H,next,spin }
     this.food = null;
     this.ball = null;       // { vx, vy, ang, hits }
+    this.magicCd = 4 + Math.random() * 3;   // the magician: seconds to the next vanishing trick
+    this.digCd = 4 + Math.random() * 3;     // the digger: seconds to the next tunnel
+    this.burrow = null;     // { x0,y0,x1,y1,t,T } travelling underground
+    this.riseT = 0;         // climbing out of the hole
     this.frozen = false;
     this.act = 'sniff'; this.actT = 1; this.yawnT = 0;   // what it is doing while stopped, and for how long
     this._pick(false);
@@ -184,6 +192,7 @@ export class Hamster {
     this.t += dt;
     if (this.escapedCooldown > 0) this.escapedCooldown -= dt;
     if (this.foamT > 0) this.foamT -= dt;
+    if (this.riseT > 0) this.riseT -= dt;
     this.sayCd -= dt; this.fxCd -= dt; this.dodgeCd -= dt; this.sneezeCd -= dt; this.curiousCd -= dt; this.rideCd -= dt;
     // squash & stretch spring
     this.sqv += (-220 * this.sq - 14 * this.sqv) * dt; this.sq += this.sqv * dt;
@@ -240,6 +249,7 @@ export class Hamster {
     this.stateTimer -= dt;
 
     if (this.state === 'in_tube') { this._updateTube(dt); return; }
+    if (this.state === 'burrow') { this._updateBurrow(dt); return; }
 
     if (this.state === 'hiding') {
       if (this.peekTimer > 0) this.peekTimer -= dt;
@@ -407,7 +417,58 @@ export class Hamster {
       if (this.stateTimer <= 0) this._wander();
     } else if (this.state === 'disguise') {
       this.freeTime = 0;
+    } else if (this.state === 'conjure') {
+      // glitter gathers… and he is gone
+      if (this.fxCd <= 0) { this.fxCd = 0.08; g.fx.sparkle(this.x + (Math.random() - 0.5) * r * 1.8, this.y - Math.random() * r * 1.2, 1, u * 0.8, '#C9A6FF'); }
+      if (this.stateTimer <= 0) this._vanish();
+    } else if (this.state === 'dig') {
+      if (this.fxCd <= 0) { this.fxCd = 0.1; g.fx.dust(this.x, this.y + r * 0.55, 2, u, SAWDUST); }
+      if (this.stateTimer <= 0) {
+        const p = this._farSpot(r * 4), d = Math.hypot(p.x - this.x, p.y - this.y);
+        this.burrow = { x0: this.x, y0: this.y, x1: p.x, y1: p.y, t: 0, T: clamp(d / (150 * u), 1.3, 2.2) };
+        this.state = 'burrow'; this.vx = this.vy = 0;
+      }
     }
+  }
+
+  // A free spot well away from here (for the magician and the digger)
+  _farSpot(minD) {
+    let best = null, bd = -1;
+    for (let i = 0; i < 8; i++) {
+      const p = this.g._freeSpot(this.radius * 1.4), d = Math.hypot(p.x - this.x, p.y - this.y);
+      if (d > bd) { bd = d; best = p; }
+      if (d > minD) break;
+    }
+    return this._fit(best.x, best.y);
+  }
+
+  // The magician: a puff of glitter here, another one over there
+  _vanish() {
+    const g = this.g, u = g.u, r = this.radius;
+    g.fx.sparkle(this.x, this.y - r * 0.2, 14, u, '#C9A6FF'); g.fx.ring(this.x, this.y, u, 'rgba(201,166,255,0.9)');
+    const p = this._farSpot(r * 5);
+    this.x = p.x; this.y = p.y; this.vx = this.vy = 0; this.lift = 0;
+    g.fx.sparkle(this.x, this.y - r * 0.2, 12, u, '#FFE27A'); g.fx.ring(this.x, this.y, u, 'rgba(255,226,122,0.9)');
+    g.sfx('magic');
+    this.magicCd = 6.5 + Math.random() * 3; this.escapedCooldown = 1.5;
+    this._idle(1.3, 'stand'); this.sqv = 8;     // takes a bow: a fair moment to catch him
+    g.say(this, 'magic');
+  }
+
+  // The digger travels under the floor (the game draws the moving heap) and pops up
+  _updateBurrow(dt) {
+    const b = this.burrow, g = this.g, u = g.u;
+    if (!b) { this._wander(); return; }
+    b.t += dt;
+    const k = clamp(b.t / b.T, 0, 1);
+    this.x = b.x0 + (b.x1 - b.x0) * k; this.y = b.y0 + (b.y1 - b.y0) * k;
+    if (this.fxCd <= 0) { this.fxCd = 0.14; g.fx.dust(this.x, this.y + this.radius * 0.55, 1, u, SAWDUST); }
+    if (k < 1) return;
+    this.burrow = null; this._clamp();
+    this.digCd = 6 + Math.random() * 3; this.escapedCooldown = 1.5; this.riseT = RISE_T;
+    this._idle(1.8, 'stand');                   // looks around first: the moment to catch him
+    g.fx.dust(this.x, this.y + this.radius * 0.55, 8, u, SAWDUST); g.sfx('pop');
+    g.say(this, 'popup');
   }
 
   // Things on the floor a free hamster can bump into. Returns true when the state changed.
@@ -495,6 +556,18 @@ export class Hamster {
     if (this.type === 'spac') {
       this.sleepCd -= dt;
       if (this.sleepCd <= 0 && this.state !== 'run') { this._go('sleep', 5 + Math.random() * 2.5); this.yawnT = 1.1; g.say(this, 'sleep'); return; }
+    }
+    if (this.type === 'kouzelnik') {
+      this.magicCd -= dt;
+      if (this.magicCd <= 0 && this.lift < 2) {   // the telegraph: 0.6 s of gathering glitter
+        this._go('conjure', 0.6); this.burst = false; this.sqv = 4;
+        g.sfx('spell'); g.say(this, 'conjure');
+        return;
+      }
+    }
+    if (this.type === 'kopac') {
+      this.digCd -= dt;
+      if (this.digCd <= 0 && this.lift < 2) { this._go('dig', 0.7); this.burst = false; g.sfx('dig'); return; }
     }
     if (this.type === 'sprinter') {
       this.sprintCd -= dt;
@@ -693,14 +766,14 @@ export class Hamster {
     this.state = 'grabbed';
     this.x = x; this.y = y; this.px = x; this.lift = 0; this.rot = 0;
     this.vx = this.vy = 0; this.swing = 0; this.swingV = 0;
-    this.inHouse = null; this.inWheel = null; this.tunnelData = null; this.fly = null; this.food = null;
+    this.inHouse = null; this.inWheel = null; this.tunnelData = null; this.fly = null; this.food = null; this.burrow = null; this.riseT = 0;
     this.peekTimer = 0; this.burst = false; this.flyT = 0;
     this.sqv = 9;
     this.fist = !this.asleep && Math.random() < 0.4;
     if (this.asleep) g.say(this, 'grabSpac');
     else if (this.cheeks > 0.6) g.say(this, 'grabJedlik');
     else {
-      const key = { sprinter: 'grabSprinter', zvedavec: 'grabZvedavec', utekar: 'grabUtekar', kral: 'grabKral', prevlek: 'grabPrevlek' }[this.type];
+      const key = { sprinter: 'grabSprinter', zvedavec: 'grabZvedavec', utekar: 'grabUtekar', kral: 'grabKral', prevlek: 'grabPrevlek', kouzelnik: 'grabKouzelnik', kopac: 'grabKopac' }[this.type];
       g.say(this, key && Math.random() < 0.6 ? key : 'grab');
     }
   }
@@ -717,6 +790,7 @@ export class Hamster {
     this.vx = clamp(vx, -500, 500) * (g.level.slippery ? 0.9 : 0.25);
     this.vy = clamp(vy, -500, 500) * (g.level.slippery ? 0.9 : 0.25);
     this.escapedCooldown = 0.5; this.freeTime = 0;
+    this.magicCd = Math.max(this.magicCd, 2.5); this.digCd = Math.max(this.digCd, 2.5);   // no trick right out of the hand
     this.sqv = -8; this.lift = 0;
     g.fx.dust(this.x, this.y + this.radius * 0.6, 5, g.u);
     if (this.asleep > 0) { this._go('sleep', this.asleep + 1.5); this.asleep = 0; return; }
@@ -743,6 +817,7 @@ export class Hamster {
       return !!td && (td.along < 0 || td.along > td.tube.length);
     }
     if (this.state === 'hiding' && this.peekTimer <= 0) return false;
+    if (this.state === 'burrow') return false;
     return true;
   }
 
@@ -781,7 +856,7 @@ export class Hamster {
   // ------------------------------------------------------------------ drawing
 
   _opts(outfit) {
-    return { outfit, cheeks: this.cheeks, crown: this.type === 'kral', disguise: this.masked, foam: this.foamT > 0, t: this.t };
+    return { outfit, cheeks: this.cheeks, crown: this.type === 'kral', wizard: this.type === 'kouzelnik', miner: this.type === 'kopac', disguise: this.masked, foam: this.foamT > 0, t: this.t };
   }
 
   // Free-standing hamster (on the floor, grabbed, at home, in the wheel)
@@ -812,6 +887,15 @@ export class Hamster {
 
     const sx = 1 - this.sq * 0.5, sy = 1 + this.sq * 0.5;
 
+    // the digger sinks into the floor / climbs out of it
+    const sink = st === 'dig' ? clamp(1 - this.stateTimer / 0.7, 0, 1) : this.riseT > 0 && st !== 'grabbed' ? this.riseT / RISE_T : 0;
+    if (sink > 0) {
+      ctx.beginPath(); ctx.rect(-r * 2, -r * 4, r * 4, r * 4.68); ctx.clip();
+      ctx.translate(0, sink * r * 1.5);
+    }
+    // the magician fades into glitter at the end of the spell
+    if (st === 'conjure') ctx.globalAlpha = clamp(this.stateTimer / 0.18, 0, 1);
+
     if (st === 'grabbed') {
       // dangling from the hand, legs paddling
       ctx.translate(0, -r * 0.9); ctx.rotate(this.swing); ctx.translate(0, r * 0.9);
@@ -823,7 +907,7 @@ export class Hamster {
     }
     const act = st === 'sniff' ? this.act : null;
     const actK = act ? clamp(1 - this.stateTimer / this.actT, 0, 0.999) : 0;
-    const wantFront = st === 'home' || (st === 'sleep' && !(this.yawnT > 0)) || st === 'eat' || st === 'dizzy' || st === 'disguise' || st === 'riding' || st === 'fly' || !!(act && ACTS[act][1] === 'front' && !this.frozen);
+    const wantFront = st === 'home' || (st === 'sleep' && !(this.yawnT > 0)) || st === 'eat' || st === 'dizzy' || st === 'disguise' || st === 'riding' || st === 'fly' || st === 'conjure' || st === 'dig' || !!(act && ACTS[act][1] === 'front' && !this.frozen);
     // turning between profile and facing us: a quick squeeze, the view swaps half-way
     if (this._front !== wantFront) {
       this._turnAt = this._front === undefined || st === 'home' || st === 'fly' || st === 'riding' || st === 'in_wheel' || st === 'tumble' ? -9 : this.t;
@@ -852,6 +936,8 @@ export class Hamster {
       else if (st === 'riding') { fo.eyes = 'happy'; fo.mouth = 'grin'; hop = Math.abs(Math.sin(this.t * 9)) * r * 0.08; }
       else if (st === 'fly') { fo.pose = 'held'; fo.phase = this.footPhase; ctx.rotate(this.rot); }
       else if (st === 'disguise') { hop = Math.max(0, Math.sin(this.t * 1.6 + this.id)) ** 20 * r * 0.10; }   // a tiny tell-tale wiggle
+      else if (st === 'conjure') { fo.pose = 'stand'; fo.k = 0.5; fo.eyes = 'happy'; hop = Math.abs(Math.sin(this.t * 14)) * r * 0.06; }
+      else if (st === 'dig') { fo.pose = 'wash'; fo.k = this.t * 7; fo.eyes = 'squint'; }
       else if (act === 'stand') { fo.pose = 'stand'; fo.k = actK; }
       else if (act === 'nibble') { fo.pose = 'nibble'; fo.k = actK * this.actT * 1.6; }
       else if (act === 'wash') { fo.pose = 'wash'; fo.k = actK * this.actT * 1.7; }

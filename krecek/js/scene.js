@@ -154,6 +154,26 @@ export function drawVacuum(ctx, v, u, t) {
   }
 }
 
+// ───── The digger's heap of sawdust (travels over the floor while he is underneath) ─────
+export function drawMound(ctx, x, y, r, u, t, k = 1) {
+  ctx.save();
+  ctx.translate(x, y); ctx.lineJoin = 'round';
+  const w = r * 0.95 * k, h = r * 0.46 * k * (1 + Math.sin(t * 17) * 0.07);
+  shadow(ctx, 0, r * 0.03, w * 1.1, r * 0.11, 0.14);
+  ctx.beginPath();
+  ctx.moveTo(-w, 0);
+  ctx.bezierCurveTo(-w * 0.72, -h * 0.55, -w * 0.42, -h * 1.05, 0, -h);
+  ctx.bezierCurveTo(w * 0.45, -h * 1.02, w * 0.7, -h * 0.5, w, 0);
+  ctx.closePath();
+  ctx.fillStyle = '#EBCB92'; ctx.fill(); ctx.strokeStyle = '#B98A4E'; ctx.lineWidth = 1.8 * u; ctx.stroke();
+  ctx.fillStyle = '#C9A064';
+  for (let i = 0; i < 7; i++) {
+    const a = rnd(i + 3) * Math.PI, q = 0.25 + rnd(i + 11) * 0.6;
+    ctx.beginPath(); ctx.ellipse(Math.cos(a) * w * q * 0.9, -Math.sin(a) * h * q * 0.8 - h * 0.06, 2.2 * u, 1.1 * u, rnd(i) * 3, 0, TAU); ctx.fill();
+  }
+  ctx.restore();
+}
+
 // ───── Hamster ball ─────
 export function drawBall(ctx, h, u, outfit) {
   const R = h.radius * 1.34, cy = h.y - h.radius * 0.28;
@@ -316,7 +336,7 @@ export function drawCard(ctx, h, x, y, u, k, W) {
   ctx.beginPath(); ctx.arc(cx, cy, pr, 0, TAU); ctx.fillStyle = '#FFE9F1'; ctx.fill();
   ctx.save(); ctx.beginPath(); ctx.arc(cx, cy, pr, 0, TAU); ctx.clip();
   ctx.translate(cx, cy + pr * 0.42);
-  drawHamsterFront(ctx, h.variant, pr * 0.98, 1, { shadow: false, seed: false, crown: h.type === 'kral', disguise: h.type === 'prevlek', cheeks: h.type === 'jedlik' ? 0.7 : 0, pose: h.type === 'spac' ? 'sleep' : 'sit' });
+  drawHamsterFront(ctx, h.variant, pr * 0.98, 1, { shadow: false, seed: false, crown: h.type === 'kral', wizard: h.type === 'kouzelnik', miner: h.type === 'kopac', disguise: h.type === 'prevlek', cheeks: h.type === 'jedlik' ? 0.7 : 0, pose: h.type === 'spac' ? 'sleep' : 'sit' });
   ctx.restore();
   ctx.beginPath(); ctx.arc(cx, cy, pr, 0, TAU); ctx.strokeStyle = '#F2A3BD'; ctx.lineWidth = 2; ctx.stroke();
   // text

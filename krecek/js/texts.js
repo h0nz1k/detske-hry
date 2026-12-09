@@ -21,6 +21,8 @@ export const TYPES = {
   utekar:   { name: 'Útěkář',         tip: 'Umí otevřít víko! Ťukni na domov a zavři.', fact: 'Zámky, víka, zipy… nic ho nezastaví. Jen dobré semínko.' },
   prevlek:  { name: 'Mistr převleků', tip: 'Schovává se mezi hračkami.',                fact: 'Jeho brýle s knírkem ještě nikdy nikoho neoklamaly. On si myslí opak.' },
   kral:     { name: 'Král Křeček I.', tip: 'Jde domů první. Ostatní až po něm!',        fact: 'Vládne celému teráriu. Hlavně misce se semínky.' },
+  kouzelnik: { name: 'Kouzelník',     tip: 'Čáry máry… a je jinde! Chyť ho, než dočaruje.', fact: 'Umí nechat zmizet semínko. Nejčastěji ve vlastní tvářičce.' },
+  kopac:    { name: 'Kopáč',          tip: 'Zavrtá se a vykoukne jinde. Chyť ho nahoře!', fact: 'Hledá poklad. Zatím vykopal knoflík, dvě piliny a vlastní ocásek.' },
 };
 
 // Speech bubbles — short, kind, silly. Picked at random per situation.
@@ -39,6 +41,11 @@ export const LINES = {
   grabUtekar: ['Tohle jsem neplánoval.', 'Stejně uteču. Asi.', 'Plán B! Jaký byl plán B?'],
   grabKral:   ['Opatrně, jsem král!', 'Neste mě důstojně!', 'Kde mám nosítka?'],
   grabPrevlek: ['Já jsem plyšák! Píp.', 'Nejsem křeček. Jsem… lampa.', 'Jak jsi mě poznala?!'],
+  grabKouzelnik: ['Kouzlo se nepovedlo!', 'Abraka… jejda.', 'Počkej, ještě králík z klobouku!'],
+  grabKopac:  ['Ještě jsem nedokopal!', 'Byl jsem skoro v Austrálii!', 'Pozor, mám helmu!'],
+  conjure:    ['Čáry máry…', 'Abraka dabra…', 'Hokus pokus…'],
+  magic:      ['Tadá!', 'A jsem tady!', 'Potlesk, prosím!'],
+  popup:      ['Kuk!', 'Tady poklad není?', 'Uf, čerstvý vzduch!'],
   drop:       ['Svoboda!', 'Tak zase příště!', 'Jupí, zpátky na výlet!', 'Nechytíš, nechytíš!'],
   home:       ['Doma je doma.', 'Jupí, pelíšek!', 'Uf, to byl den.', 'Kde je večeře?', 'Tak jo, bylo to fajn.', 'Dobrou!'],
   homeJedlik: ['Vysypat tvářičky… hotovo!', 'Zásoby na zimu doručeny!'],

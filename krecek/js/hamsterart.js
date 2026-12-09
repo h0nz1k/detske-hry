@@ -116,6 +116,7 @@ function wear(ctx, v, r, s, o, eyes, t) {
   if (!o.toy) drawEyes(ctx, m, r, eyes);
   if (!dressed) {
     if (o.crown) drawHat(ctx, { id: 'korunka', color: '#FFC83D' }, r, m, 1.1);
+    else if (typeHat(o)) drawHat(ctx, typeHat(o), r, m, 1.1);
     else if (outfit && outfit.hat) drawHat(ctx, outfit.hat, r, m);
     return;
   }
@@ -125,11 +126,16 @@ function wear(ctx, v, r, s, o, eyes, t) {
     if (outfit.scarf) scarfKnot(ctx, outfit.scarf, r, m);
     if (outfit.glasses && !o.disguise) drawGlasses(ctx, outfit.glasses, r, m);
   }
-  if (costume) costumeFront(ctx, costume, r, m, t, !!((outfit && outfit.hat) || o.crown));
+  if (costume) costumeFront(ctx, costume, r, m, t, !!((outfit && outfit.hat) || o.crown || typeHat(o)));
   if (o.crown) drawHat(ctx, { id: 'korunka', color: '#FFC83D' }, r, m, 1.15);
+  else if (typeHat(o)) drawHat(ctx, typeHat(o), r, m, 1.12);
   else if (outfit && outfit.hat) drawHat(ctx, outfit.hat, r, m);
   if (outfit && outfit.bow) drawBow(ctx, outfit.bow, r, m);
 }
+
+// Hats that belong to a personality (the magician, the digger) and win over the shop hat
+const WIZARD_HAT = { id: 'carodej', color: '#7A5BD0' }, MINER_HAT = { id: 'helma', color: '#FFC83D' };
+function typeHat(o) { return o.wizard ? WIZARD_HAT : o.miner ? MINER_HAT : null; }
 
 const MOUTH = { o: 0.5, grin: 1 };
 
@@ -215,6 +221,33 @@ function drawHat(ctx, item, r, m, k = 1) {
         oval(ctx, gx*r, gy*r, 0.06*r, 0.06*r); ctx.fillStyle = col; ctx.fill();
       }
       oval(ctx, 0, -0.12*r, 0.055*r, 0.055*r); ctx.fillStyle = '#F2679B'; ctx.fill();
+      break;
+    case 'carodej': { // the magician's pointed hat with stars, its tip flopped over
+      ctx.beginPath();
+      ctx.moveTo(-0.27*r, -0.02*r);
+      ctx.quadraticCurveTo(-0.10*r, -0.52*r, 0.06*r, -0.78*r);
+      ctx.quadraticCurveTo(0.24*r, -0.86*r, 0.36*r, -0.66*r);
+      ctx.quadraticCurveTo(0.20*r, -0.70*r, 0.17*r, -0.56*r);
+      ctx.quadraticCurveTo(0.20*r, -0.26*r, 0.27*r, -0.02*r);
+      ctx.closePath(); ctx.fillStyle = c; ctx.fill(); ctx.stroke();
+      oval(ctx, 0, 0, 0.41*r, 0.085*r); ctx.fillStyle = shade(c, 0.12); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#FFD75E';
+      for (const [sx, sy, sr] of [[-0.06, -0.24, 0.085], [0.10, -0.47, 0.055], [-0.14, -0.10, 0.04]]) {
+        ctx.beginPath();
+        for (let i = 0; i < 10; i++) {
+          const a = i * Math.PI / 5 - Math.PI / 2, q = (i % 2 ? 0.45 : 1) * sr * r;
+          i ? ctx.lineTo(sx*r + Math.cos(a) * q, sy*r + Math.sin(a) * q) : ctx.moveTo(sx*r + Math.cos(a) * q, sy*r + Math.sin(a) * q);
+        }
+        ctx.closePath(); ctx.fill();
+      }
+      break; }
+    case 'helma': // the digger's hard hat with a lamp
+      ctx.beginPath(); ctx.ellipse(0, -0.03*r, 0.33*r, 0.34*r, 0, Math.PI, 0); ctx.closePath();
+      ctx.fillStyle = c; ctx.fill(); ctx.strokeStyle = '#C98A0C'; ctx.stroke();
+      rrect(ctx, -0.045*r, -0.38*r, 0.09*r, 0.34*r, 0.04*r); ctx.fillStyle = shade(c, 0.3); ctx.fill();
+      rrect(ctx, -0.42*r, -0.08*r, 0.84*r, 0.10*r, 0.05*r); ctx.fillStyle = c; ctx.fill(); ctx.stroke();
+      oval(ctx, 0, -0.17*r, 0.17*r, 0.17*r); ctx.fillStyle = 'rgba(255,246,190,0.45)'; ctx.fill();
+      oval(ctx, 0, -0.17*r, 0.10*r, 0.10*r); ctx.fillStyle = '#FFF8D6'; ctx.fill(); ctx.strokeStyle = '#8A7A66'; ctx.stroke();
       break;
     case 'klobouk': // witch hat
       ctx.beginPath();
