@@ -9,6 +9,7 @@ import {
 } from './render.js';
 import { drawCat, drawVacuum, drawBall, drawToy, drawPepper, drawFood, drawBubble, drawCard, drawBanner, drawCombo, drawMound } from './scene.js';
 import { drawRoomBackground } from './rooms.js';
+import { drawDarkness, drawFlashlight, drawMoonPatch, drawOwl, drawOwlPerch } from './worlds.js';
 import { Fx } from './fx.js';
 import { LINES, HAMSTER_NAMES, GREY_NAME, GREY_VARIANT, pick } from './texts.js';
 import { playSqueek, playCoin, playHome, playRelease, playWin, unlockAudio, sfx } from './audio.js';
@@ -52,7 +53,11 @@ export class Game {
     this.foods = []; this.bubbles = []; this.newCards = [];
     this.cat = null; this.vacuum = null; this.pepper = null; this.toys = null;
     this.structures = [];
+    this.moons = []; this.owl = null;          // the attic: moonlight on the floor, the owl Hu-Hu
     this._layout();
+    // the attic at night: the flashlight shines where the finger (the mouse) is
+    this.light = this.level.dark ? { x: this.W * 0.42, y: (this.floorY + this.H) / 2, R: 150 * this.u * this.level.dark } : null;
+    this.darkK = 0;
     this.hamsters = this._initHamsters();
 
     this.coins      = [];
@@ -136,8 +141,8 @@ export class Game {
   _layoutStructures() {
     const lv = this.level;
     // the cat and the toy corner take a floor cell each, like the structures
-    let types = [...(lv.cat ? ['cat'] : []), ...(lv.toys ? ['toys'] : []), ...lv.structures];
-    this.cat = null; this.toys = null; this.pepper = null;
+    let types = [...(lv.cat ? ['cat'] : []), ...(lv.moon > 0 ? Array(lv.moon).fill('moon') : []), ...(lv.toys ? ['toys'] : []), ...lv.structures];
+    this.cat = null; this.toys = null; this.pepper = null; this.moons = []; this.owl = null;
     const W = this.W, H = this.H, u = this.u, block = this.area.block;
     const rng = seededRng(this.levelNum * 7919);
     const cellsFor = (list) => list.reduce((n, t) => n + (t === 'tube' ? 2 : 1), 0);
@@ -161,7 +166,7 @@ export class Game {
     }
     // Small screens: rather fewer structures than a crowded floor
     const capacity = grid.flat().length - 1;   // always keep one cell free to run around
-    if (cellsFor(types) > capacity) types = types.filter((t, i) => types.indexOf(t) === i);
+    if (cellsFor(types) > capacity) types = types.filter((t, i) => types.indexOf(t) === i || t === 'moon');
     while (cellsFor(types) > capacity) types = types.slice(0, -1);
     const free = () => grid.flat().filter(c => !c.used);
     const jit = (amp) => (rng() - 0.5) * 2 * amp;
@@ -181,7 +186,7 @@ export class Game {
 
     const out = [];
     // The cat first (it wants the middle), then tubes: they span two neighbouring cells
-    const rank = (t) => (t === 'cat' ? 3 : t === 'tube' ? 2 : t === 'toys' ? 1 : 0);
+    const rank = (t) => (t === 'cat' || t === 'moon' ? 3 : t === 'tube' ? 2 : t === 'toys' ? 1 : 0);
     const ordered = [...types].sort((a, b) => rank(b) - rank(a));
     for (const type of ordered) {
       if (type === 'tube') {
@@ -211,7 +216,7 @@ export class Game {
       }
       const cells = free();
       if (!cells.length) break;
-      const cell = type === 'cat'
+      const cell = type === 'cat' || (type === 'moon' && !this.moons.length)
         ? pickBest(cells, (c) => -Math.hypot(mid(c).x - centre.x, mid(c).y - centre.y))
         : pickBest(cells, (c) => gap(mid(c)));
       cell.used = true;
@@ -221,6 +226,10 @@ export class Game {
         const r = Math.min(46 * u, cell.w * 0.26, cell.h * 0.36);
         this.cat = { x: cx, y: cy, r, zone: r * 2.25, mode: lv.cat, state: 'sleep', timer: 6 + rng() * 2, purr: 0,
           bbox: { x: cx - r * 1.2, y: cy - r * 0.9, w: r * 2.4, h: r * 1.7 } };
+      } else if (type === 'moon') {
+        // a patch of moonlight: hamsters walk through it, but nobody may be carried through
+        const rx = Math.min(cell.w * 0.45, 104 * u), ry = Math.min(cell.h * 0.38, rx * 0.6);
+        this.moons.push({ x: cx, y: cy, rx, ry });
       } else if (type === 'toys') {
         // the plush toys are as big as a hamster where the cell allows, smaller where it does not
         const n = lv.toys + 1, perRow = Math.min(n, 3), rows = Math.ceil(n / perRow);
@@ -265,6 +274,17 @@ export class Game {
       const c = cells.length ? pickBest(cells, (c) => gap(mid(c))) : null;
       const p = c ? mid(c) : { x: W * 0.3, y: H - 80 * u };
       this.pepper = { x: p.x, y: p.y, r: Math.min(46 * u, c ? c.w * 0.3 : 46 * u) };
+    }
+    if (lv.moon) {
+      if (lv.moon === 'move') {
+        // the full moon: one beam wanders slowly from side to side across the floor
+        const a = this.area, rx = Math.min(W * 0.2, 92 * u), amp = Math.max(0, (a.maxX - a.minX) / 2 - rx * 0.8);
+        this.moons.push({ move: true, cx: (a.minX + a.maxX) / 2, amp, w: Math.min(0.42, 46 * u / (amp || 1)), ph: (this.moonPh || 0),
+          x: (a.minX + a.maxX) / 2, y: (Math.max(block.y1, this.floorY) + H) / 2 + 10 * u, rx, ry: rx * 0.56 });
+      }
+      // Hu-Hu sits on her beam by the left wall, just above the floor
+      const r = clamp((this.floorY - HUD_H) * 0.2, 19 * u, 27 * u), px = 16 * u + r * 1.7, py = this.floorY - 18 * u - r * 1.05;
+      this.owl = { x: px, y: py, px, py, r, state: 'sit', t: 0, warn: 0, cd: 1.5, watch: false, look: null, hoot: 0 };
     }
     // Robot vacuum
     if (lv.vacuum && !this.vacuum) {
@@ -546,6 +566,11 @@ export class Game {
     }
     if (this.pointer.hover > 0) this.pointer.hover -= dt;
     this.pointer.active = this.pointer.down || this.pointer.hover > 0;
+    if (this.light && this.pointer.x > -900) {
+      // the flashlight follows the finger and stays where it was lifted
+      const L = this.light, k = Math.min(1, dt * 16);
+      L.x += (this.pointer.x - L.x) * k; L.y += (this.pointer.y + (this.hold ? this.hold.oy * 0.5 : 0) - L.y) * k;
+    }
 
     // ---- Opening scene: the great escape ----
     if (this.intro) {
@@ -602,7 +627,7 @@ export class Game {
 
     this._updateHomeLife(dt);
     this._updateLid(dt);
-    if (!frozen) { this._updateCat(dt); this._updateVacuum(dt); }
+    if (!frozen) { this._updateCat(dt); this._updateVacuum(dt); this._updateOwl(dt); }
     if (this.toys) for (const it of this.toys.items) if (it.wob > 0) it.wob -= dt;
 
     // ---- Wheels spin while somebody runs in them ----
@@ -776,6 +801,58 @@ export class Game {
         h._go('run', 2 + Math.random()); h._pick(true); h.burst = false;
       }
     }
+  }
+
+  // The owl Hu-Hu watches the moonlight. A hamster carried through it wakes
+  // her: her eyes light up and a ring fills for a second (time to get back
+  // into the dark); then she swoops and the hamster wriggles free.
+  _updateOwl(dt) {
+    const o = this.owl;
+    if (!o) return;
+    const g = this.grabbedHamster, u = this.u;
+    for (const m of this.moons) if (m.move) { m.ph += dt; this.moonPh = m.ph; m.x = m.cx + Math.sin(m.ph * m.w) * m.amp; }
+    if (o.hoot > 0) o.hoot -= dt;
+    if (o.cd > 0) o.cd -= dt;
+    o.watch = !!g; o.look = g ? { x: g.x, y: g.y } : this.light;
+    if (o.state !== 'sit') {
+      o.t += dt;
+      const T = o.state === 'swoop' ? 0.45 : 0.85, k = Math.min(1, o.t / T), e = k * k * (3 - 2 * k);
+      if (o.state === 'swoop' && g) { o.to.x = g.x; o.to.y = g.y - g.radius * 1.2; }
+      o.x = o.from.x + (o.to.x - o.from.x) * e; o.y = o.from.y + (o.to.y - o.from.y) * e - Math.sin(Math.PI * k) * 26 * u;
+      if (k < 1) return;
+      if (o.state === 'swoop') { this._owlCatch(); o.state = 'back'; o.t = 0; o.from = { x: o.x, y: o.y }; o.to = { x: o.px, y: o.py }; }
+      else { o.state = 'sit'; o.cd = 1.5; o.x = o.px; o.y = o.py; }
+      return;
+    }
+    const lit = g && o.cd <= 0 && this.moons.some(m => ((g.x - m.x) / m.rx) ** 2 + ((g.y - m.y) / m.ry) ** 2 < 0.81);
+    if (lit) {
+      if (o.warn <= 0) {
+        this.sfx('hoot');
+        this.fx.text(g.x, g.y - g.radius * 1.5, 'Rychle do tmy!', { col: '#E0742B', size: 20 * u, life: 1.2 });
+      }
+      o.warn += dt;
+      if (o.warn >= 1) {
+        o.warn = 0; o.state = 'swoop'; o.t = 0; o.from = { x: o.x, y: o.y }; o.to = { x: g.x, y: g.y - g.radius * 1.2 };
+        this.sfx('swoop');
+      }
+    } else if (o.warn > 0) o.warn = Math.max(0, o.warn - dt * 2);
+  }
+
+  // Hu-Hu arrived: the carried hamster drops and runs for the dark
+  _owlCatch() {
+    const o = this.owl, g = this.grabbedHamster, u = this.u;
+    if (!g) { this.sayAt(o.x, o.y - o.r * 1.2, 'Hú? Kde je?'); return; }
+    this.grabbedHamster = null; this.hold = null; this.drops++;
+    this.combo = 0; this.comboT = 0;
+    this.sfx('boing'); this.fx.shake(4 * u, 0.25);
+    this.sayAt(o.x, o.y - o.r * 1.2, pick(LINES.owlSays));
+    this.discover('m_sova');
+    let m = this.moons[0], md = Infinity;
+    for (const q of this.moons) { const d = Math.hypot(g.x - q.x, g.y - q.y); if (d < md) { md = d; m = q; } }
+    const dx = g.x - m.x || 1, dy = g.y - m.y, d = Math.hypot(dx, dy) || 1;
+    g.y = clamp(g.y, this.area.minY, this.area.maxY);
+    g.launch(g.x + dx / d * 130 * u, g.y + dy / d * 90 * u, { T: 0.5, H: 50, next: 'run', nextT: 2.2 });
+    this.say(g, 'owl', true);
   }
 
   _updateVacuum(dt) {
@@ -965,6 +1042,13 @@ export class Game {
       return false;
     }
 
+    // The owl likes a hello
+    const o = this.owl;
+    if (o && o.state === 'sit' && (x - o.x) ** 2 + (y - o.y) ** 2 < (o.r * 1.5) ** 2) {
+      if (o.hoot <= 0) { o.hoot = 1.2; this.sfx('hoot'); this.sayAt(o.x + o.r, o.y - o.r * 1.1, 'Hú-hú!'); }
+      return false;
+    }
+
     // Stroking the cat
     const c = this.cat;
     if (c && (x - c.x) ** 2 + ((y - c.y) * 1.4) ** 2 < (c.r * 1.2) ** 2) {
@@ -1091,6 +1175,8 @@ export class Game {
     }
     if (this.pepper) drawPepper(ctx, this.pepper, u, t);
     for (const f of this.foods) drawFood(ctx, f, u);
+    const owl = this.owl;
+    for (const m of this.moons) drawMoonPatch(ctx, m, u, t, owl ? owl.warn : 0, grabbed ? 1 : 0);
 
     // Home with the hamsters living inside
     drawHomeBack(ctx, this.home, lv.homeType, u);
@@ -1149,6 +1235,21 @@ export class Game {
     for (const c of this.coins) drawCoin(ctx, c, u);
     for (const b of this.bonuses) drawBonus(ctx, b, u);
     this.fx.draw(ctx, FONT);
+
+    // The attic at night: everything is dark but the flashlight, the moonlight and a glow at home
+    if (this.light) {
+      const L = this.light, hm = this.home;
+      this.darkK += ((this.won || this.failed || this.time < 0.7 ? 0 : 1) - this.darkK) * 0.07;
+      const holes = [{ x: L.x, y: L.y, rx: L.R, ry: L.R, k: 1 }, { x: hm.x + hm.w / 2, y: hm.y + hm.h * 0.5, rx: hm.w * 0.82, ry: hm.h * 0.95, k: 0.62 }];
+      for (const m of this.moons) holes.push({ x: m.x, y: m.y, rx: m.rx * 1.08, ry: m.ry * 1.08, k: 0.74 });
+      // whoever is out in the dark can just about be made out (a fair chance to find him)
+      for (const h of this.hamsters) {
+        if (h !== grabbed && h.state !== 'home' && h.isVisible()) holes.push({ x: h.x, y: h.y - h.lift - h.radius * 0.1, rx: h.radius * 1.05, ry: h.radius * 0.95, k: 0.3 });
+      }
+      drawDarkness(ctx, W, H, HUD_H - 8, 0.87 * this.darkK, holes);
+      drawFlashlight(ctx, L.x, L.y, L.R);
+    }
+    if (owl) { drawOwlPerch(ctx, owl, u); drawOwl(ctx, owl, u, t); }
 
     // Power-up tint + badge
     if (this.activePowerUp) {

@@ -216,6 +216,7 @@ const MOMENT_LOOK = {
   m_koule:    { eyes: 'dizzy' },
   m_kocka:    { eyes: 'wide', mouth: 'o', pose: 'held' },
   m_pena:     { foam: true },
+  m_sova:     { eyes: 'wide', mouth: 'o', pose: 'held' },
 };
 const TYPE_LOOK = {
   spac: { pose: 'sleep' }, jedlik: { cheeks: 1 }, zvedavec: { eyes: 'wide' }, utekar: { eyes: 'happy', mouth: 'grin' },

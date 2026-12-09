@@ -324,9 +324,9 @@ export function drawHouse(ctx, s, u, occupants, t, outfit) {
   ctx.save();
   ctx.translate(px, py); ctx.rotate(wob); ctx.translate(-px, -py);
 
-  if (skin === 'foam' || skin === 'gift') {
+  if (skin === 'foam' || skin === 'gift' || skin === 'suitcase') {
     // the hamster pops out of the top
-    const topY = skin === 'foam' ? py - h * 0.62 : py - h * 0.60;
+    const topY = skin === 'foam' ? py - h * 0.62 : skin === 'suitcase' ? py - h * 0.50 : py - h * 0.60;
     const fr = w * 0.24;
     const hamster = () => {
       if (!peeking) return;
@@ -336,7 +336,38 @@ export function drawHouse(ctx, s, u, occupants, t, outfit) {
       peeking.drawPeek(ctx, outfit, fr, t);
       ctx.restore();
     };
-    if (skin === 'gift') {
+    if (skin === 'suitcase') {
+      // old travel suitcase: the lid opens when somebody peeks out
+      const bw = w * 0.92, bh = h * 0.50, lh = h * 0.17, lift = rise * h * 0.42 + (occupants.length && !peeking ? Math.abs(Math.sin(t * 7 + px)) * 2.5 * u : 0);
+      const LEATHER = '#B9794A', DARK = '#7E4E2C', TRIM = '#E9C98F';
+      hamster();
+      roundRect(ctx, px - bw / 2, py - bh, bw, bh, 7 * u);
+      ctx.fillStyle = LEATHER; ctx.fill(); ctx.strokeStyle = DARK; ctx.lineWidth = 2 * u; ctx.stroke();
+      // straps, corner caps and travel stickers
+      ctx.fillStyle = TRIM;
+      for (const d of [-1, 1]) ctx.fillRect(px + d * bw * 0.27 - bw * 0.04, py - bh + 1 * u, bw * 0.08, bh - 2 * u);
+      ctx.fillStyle = DARK;
+      for (const d of [-1, 1]) { ctx.beginPath(); ctx.moveTo(px + d * bw / 2, py - 10 * u); ctx.quadraticCurveTo(px + d * bw / 2, py, px + d * (bw / 2 - 10 * u), py); ctx.lineTo(px + d * bw / 2, py); ctx.closePath(); ctx.fill(); }
+      ctx.beginPath(); ctx.arc(px - bw * 0.06, py - bh * 0.42, 7 * u, 0, Math.PI * 2); ctx.fillStyle = '#7CC4F0'; ctx.fill(); ctx.strokeStyle = '#FFFDF8'; ctx.lineWidth = 1.5 * u; ctx.stroke();
+      ctx.save(); ctx.translate(px + bw * 0.1, py - bh * 0.5); ctx.rotate(0.2); roundRect(ctx, -6 * u, -4.5 * u, 15 * u, 10 * u, 2 * u); ctx.fillStyle = '#F58FB0'; ctx.fill(); ctx.stroke(); ctx.restore();
+      drawIcon(ctx, 'star', px - bw * 0.06, py - bh * 0.42, 9 * u);
+      // lid with the handle (hinged at the back, flies up)
+      ctx.save();
+      ctx.translate(px + rise * bw * 0.30, py - bh - lift); ctx.rotate(rise * 0.45);
+      ctx.strokeStyle = DARK; ctx.lineWidth = 3.4 * u;
+      ctx.beginPath(); ctx.arc(0, -lh, bw * 0.13, Math.PI, 0); ctx.stroke();
+      roundRect(ctx, -bw / 2 - 2 * u, -lh, bw + 4 * u, lh + 1 * u, 6 * u);
+      ctx.fillStyle = '#C98A58'; ctx.fill(); ctx.lineWidth = 2 * u; ctx.stroke();
+      ctx.fillStyle = TRIM;
+      for (const d of [-1, 1]) ctx.fillRect(d * bw * 0.27 - bw * 0.04, -lh + 1 * u, bw * 0.08, lh - 1 * u);
+      ctx.fillStyle = '#F2C84B'; ctx.strokeStyle = '#B5892A'; ctx.lineWidth = 1.2 * u;
+      for (const d of [-1, 1]) { roundRect(ctx, d * bw * 0.27 - 4 * u, -5 * u, 8 * u, 7 * u, 1.5 * u); ctx.fill(); ctx.stroke(); }
+      ctx.restore();
+      if (occupants.length && !peeking) {   // eyes in the gap under the lid
+        ctx.fillStyle = '#3A2418'; ctx.fillRect(px - bw * 0.3, py - bh - lift - 1 * u, bw * 0.6, lift + 2 * u);
+        if (!blink && lift > 1.5 * u) { ctx.fillStyle = '#fff'; for (const d of [-1, 1]) { ctx.beginPath(); ctx.arc(px + d * bw * 0.12, py - bh - lift / 2, 1.6 * u, 0, Math.PI * 2); ctx.fill(); } }
+      }
+    } else if (skin === 'gift') {
       const bw = w * 0.80, bh = h * 0.60, lift = rise * h * 0.50 + (occupants.length && !peeking ? Math.abs(Math.sin(t * 7 + px)) * 2.5 * u : 0);
       hamster();
       roundRect(ctx, px - bw / 2, py - bh, bw, bh, 5 * u);

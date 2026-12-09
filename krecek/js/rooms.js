@@ -1,10 +1,10 @@
-// Room backgrounds — five themed scenes painted with plain Canvas 2D.
+// Room backgrounds — themed scenes painted with plain Canvas 2D (one wall and one floor per world).
 // Wall decor is drawn in "design units" (wall strip ≈ 120 units tall, origin on the
 // floor line) so it scales with the wall height; floors are drawn in CSS px × u.
 // The static scene is rendered once per (room, size) into a cached canvas; each frame
 // is one blit plus a few small animated details (lights, snow, bubbles, clouds…).
 
-export const ROOM_IDS = ['pokoj', 'kuchyn', 'zahrada', 'koupelna', 'vanoce'];
+export const ROOM_IDS = ['pokoj', 'kuchyn', 'zahrada', 'koupelna', 'vanoce', 'puda', 'dilna'];
 
 const PALETTES = {
   pokoj:    { wall: '#FFE9E1', floor: '#EBC99B', floorDark: '#C99B66', accent: '#F4A0B9', ink: '#8A5A4A' },
@@ -12,6 +12,8 @@ const PALETTES = {
   zahrada:  { wall: '#BDE6FB', floor: '#C6E8A8', floorDark: '#8FC777', accent: '#F7C948', ink: '#4E7F45' },
   koupelna: { wall: '#D5F1F2', floor: '#ECF8F8', floorDark: '#A9D6DB', accent: '#57C3CC', ink: '#4B8A93' },
   vanoce:   { wall: '#D4877D', floor: '#EDCBA0', floorDark: '#C2946A', accent: '#5FB07A', ink: '#8A4A44' },
+  puda:     { wall: '#5A5488', floor: '#7A6A86', floorDark: '#5B4E6C', accent: '#FFE27A', ink: '#2E2A52' },
+  dilna:    { wall: '#F4E6CC', floor: '#E8D3AC', floorDark: '#C4A777', accent: '#E8743B', ink: '#7A5A3C' },
 };
 
 export function roomPalette(roomId) {
@@ -805,16 +807,164 @@ function animVanoce(c, L, t) {
     box(c, 194, -8, 32, 6, 3, '#B98557', '#8E6238'); box(c, 199, -11.5, 22, 5, 2.5, '#C99668', '#8E6238', 0.9);
   }
 }
+
+// ───── Půda za tmy (the attic at night) ─────
+function floorPuda(c, w, h, floorY, u) {
+  plankFloor(c, w, h, floorY, u, '#84738F', '#6C5D7C', 'rgba(40,30,70,0.30)');
+  // knots in the old boards
+  c.fillStyle = 'rgba(52,40,80,0.22)';
+  for (let i = 0; i < 16; i++) {
+    c.beginPath(); c.ellipse(rnd(i + 40) * w, floorY + (0.06 + rnd(i + 70) * 0.92) * (h - floorY), (3 + rnd(i) * 4) * u, (1.6 + rnd(i + 9) * 1.6) * u, 0, 0, TAU); c.fill();
+  }
+  topShadow(c, w, floorY, u, '30,24,70', 0.34);
+}
+function wallPuda(c, L) {
+  const { W, T, avail } = L;
+  // boards of the gable wall, rafters leaning under the roof
+  c.strokeStyle = 'rgba(34,28,74,0.22)'; c.lineWidth = 1; c.beginPath();
+  for (let x = 11; x < W; x += 22) { c.moveTo(x, T); c.lineTo(x, 0); }
+  c.stroke();
+  for (let x = -30, i = 0; x < W + 60; x += 118, i++) {
+    c.beginPath(); c.moveTo(x, 0); c.lineTo(x + 9, 0); c.lineTo(x + 9 + 46, T); c.lineTo(x + 46, T); c.closePath();
+    paint(c, '#4B4276', '#3A335F', 1);
+  }
+  box(c, -4, T - 2, W + 8, 11, 0, '#4B4276', '#3A335F', 1);
+  box(c, -4, -6, W + 8, 6, 0, '#4B4276', '#3A335F', 1);
+
+  // round window: the moon and a few stars
+  const wr = Math.min(31, -T * 0.27), wx = 112, wy = T + 20 + wr;
+  disc(c, wx, wy, wr, '#27356F');
+  c.save(); c.beginPath(); c.arc(wx, wy, wr, 0, TAU); c.clip();
+  c.fillStyle = vgrad(c, wy - wr, wy + wr, '#1F2B63', '#3A4D92'); c.fillRect(wx - wr, wy - wr, wr * 2, wr * 2);
+  disc(c, wx + wr * 0.28, wy - wr * 0.2, wr * 0.5, 'rgba(255,244,190,0.16)');
+  disc(c, wx + wr * 0.28, wy - wr * 0.2, wr * 0.36, '#FFF2B8');
+  disc(c, wx + wr * 0.16, wy - wr * 0.3, wr * 0.07, 'rgba(226,200,130,0.55)'); disc(c, wx + wr * 0.38, wy - wr * 0.08, wr * 0.05, 'rgba(226,200,130,0.55)');
+  c.fillStyle = '#FFFBE0';
+  for (const [sx, sy, sr] of [[-0.55, -0.4, 2.6], [-0.3, 0.35, 2], [-0.7, 0.1, 1.6], [0.5, 0.55, 1.8], [-0.1, -0.7, 1.5]]) { star(c, wx + sx * wr, wy + sy * wr, sr); c.fill(); }
+  c.restore();
+  disc(c, wx, wy, wr, null, '#8D7FB8', 4.5);
+  line(c, wx - wr, wy, wx + wr, wy, '#8D7FB8', 2.6); line(c, wx, wy - wr, wx, wy + wr, '#8D7FB8', 2.6);
+  disc(c, wx, wy, wr + 2.6, null, '#3A335F', 1);
+
+  // cobweb in the corner
+  c.strokeStyle = 'rgba(226,222,255,0.42)'; c.lineWidth = 0.8; c.beginPath();
+  for (let i = 0; i < 4; i++) { const a = 0.12 + i * 0.44; c.moveTo(0, T + 9); c.lineTo(Math.cos(a) * 34, T + 9 + Math.sin(a) * 34); }
+  for (const q of [12, 22, 32]) c.arc(0, T + 9, q, 0.12, 1.44);
+  c.stroke();
+
+  if (avail >= 270) {
+    c.save(); c.translate(22, 0);
+    // boxes of old things, a lampshade, a rolled-up carpet
+    box(c, 150, -39, 46, 33, 2.5, '#A98463', '#6F5340'); box(c, 150, -39, 46, 8, 2, '#BC9874', '#6F5340');
+    line(c, 173, -39, 173, -6, 'rgba(111,83,64,0.6)', 1);
+    box(c, 158, -60, 30, 21, 2, '#B79A6E', '#6F5340'); line(c, 158, -52, 188, -52, 'rgba(111,83,64,0.6)', 1);
+    c.beginPath(); c.moveTo(205, -6); c.lineTo(211, -30); c.lineTo(229, -30); c.lineTo(235, -6); c.closePath(); paint(c, '#D98D86', '#8F4F55');
+    line(c, 220, -30, 220, -40, '#8F6F58', 2); disc(c, 220, -42, 3, '#E0B95A', '#8F6F58');
+    box(c, 244, -18, 12, 12, 6, '#7F9AD0', '#4E5F95'); box(c, 248, -76, 4, 60, 0, '#7F9AD0', '#4E5F95'); disc(c, 250, -12, 3.4, '#C9D6F2');
+    c.restore();
+  }
+  if (avail >= 395) {
+    // rocking horse and a string of forgotten pennants
+    const hx = 340, hy = -6;
+    c.beginPath(); c.moveTo(hx - 30, hy - 4); c.quadraticCurveTo(hx, hy + 6, hx + 30, hy - 4); paint(c, null, '#8F6F58', 3.4);
+    line(c, hx - 14, hy - 2, hx - 10, hy - 22, '#B08A66', 3.2); line(c, hx + 14, hy - 2, hx + 10, hy - 22, '#B08A66', 3.2);
+    oval(c, hx, hy - 27, 19, 9, '#C9A27A', '#8F6F58');
+    c.beginPath(); c.moveTo(hx + 12, hy - 30); c.lineTo(hx + 20, hy - 50); c.lineTo(hx + 33, hy - 44); c.lineTo(hx + 31, hy - 38); c.lineTo(hx + 22, hy - 38); c.lineTo(hx + 19, hy - 26); c.closePath(); paint(c, '#C9A27A', '#8F6F58');
+    c.beginPath(); c.moveTo(hx + 20, hy - 50); c.lineTo(hx + 17, hy - 56); c.lineTo(hx + 24, hy - 52); c.closePath(); paint(c, '#C9A27A', '#8F6F58');
+    disc(c, hx + 25, hy - 45, 1.3, '#3A2E2A');
+    c.beginPath(); c.moveTo(hx - 18, hy - 30); c.quadraticCurveTo(hx - 30, hy - 26, hx - 27, hy - 14); paint(c, null, '#E9D9B8', 3);
+    box(c, hx - 7, hy - 37, 14, 6, 2.5, '#D98D86', '#8F4F55');
+    const gy = T + 20, cols = ['#D98D86', '#E0C36A', '#7F9AD0', '#8FBF9A'];
+    c.beginPath(); c.moveTo(296, gy); c.quadraticCurveTo(346, gy + 18, 398, gy + 2); paint(c, null, 'rgba(226,222,255,0.5)', 1);
+    for (let i = 0; i < 5; i++) {
+      const q = (i + 0.5) / 5, x = 296 + 102 * q, y = gy + 18 * 2 * q * (1 - q) + 1;
+      c.beginPath(); c.moveTo(x - 5.5, y); c.lineTo(x + 5.5, y); c.lineTo(x, y + 12); c.closePath(); paint(c, cols[i % 4], 'rgba(30,24,70,0.4)', 0.9);
+    }
+  }
+}
+function animPuda(c, L, t) {
+  // the stars in the round window twinkle
+  const { T } = L, wr = Math.min(31, -T * 0.27), wx = 112, wy = T + 20 + wr;
+  c.fillStyle = '#FFFFFF';
+  [[-0.55, -0.4], [-0.3, 0.35], [0.5, 0.55]].forEach(([sx, sy], i) => {
+    c.globalAlpha = 0.25 + 0.6 * Math.max(0, Math.sin(t * 2.2 + i * 2.1));
+    disc(c, wx + sx * wr, wy + sy * wr, 1.3, '#FFFFFF');
+  });
+  c.globalAlpha = 1;
+}
+
+// ───── Dílna (the workshop) ─────
+function floorDilna(c, w, h, floorY, u) {
+  plankFloor(c, w, h, floorY, u, '#EFDDB8', '#E0C693', 'rgba(150,110,60,0.22)');
+  // sawdust and a few curly shavings
+  for (let i = 0; i < 60; i++) {
+    c.fillStyle = i % 3 ? 'rgba(201,160,100,0.5)' : 'rgba(255,244,214,0.75)';
+    c.beginPath(); c.ellipse(rnd(i + 5) * w, floorY + (0.04 + rnd(i + 90) * 0.94) * (h - floorY), (1.4 + rnd(i) * 1.8) * u, (0.8 + rnd(i + 3) * 0.8) * u, rnd(i + 1) * 3, 0, TAU); c.fill();
+  }
+  c.strokeStyle = 'rgba(190,140,80,0.6)'; c.lineWidth = 1.6 * u; c.lineCap = 'round';
+  for (let i = 0; i < 7; i++) {
+    const x = rnd(i + 200) * w, y = floorY + (0.1 + rnd(i + 300) * 0.85) * (h - floorY), r = (4 + rnd(i + 17) * 3) * u;
+    c.beginPath(); c.arc(x, y, r, rnd(i) * 6, rnd(i) * 6 + 4.4); c.stroke();
+  }
+  topShadow(c, w, floorY, u, '140,100,50', 0.20);
+}
+function wallDilna(c, L) {
+  const { W, T, avail } = L, edge = '#CDB086';
+  baseboard(c, W, 8, '#D9BD8F', '#B5925E');
+  // pegboard with tools
+  const bw = Math.min(124, avail - 16), bh = Math.min(74, -T - 44), bx = 14, by = T + (-T - 8 - bh) * 0.36;
+  box(c, bx, by, bw, bh, 4, '#E7CFA2', '#B5925E', 1.6);
+  c.fillStyle = 'rgba(150,110,60,0.32)'; c.beginPath();
+  for (let y = by + 7; y < by + bh - 3; y += 9) for (let x = bx + 7; x < bx + bw - 3; x += 9) { c.moveTo(x + 0.9, y); c.arc(x, y, 0.9, 0, TAU); }
+  c.fill();
+  c.lineCap = 'round';
+  // hammer
+  line(c, bx + 20, by + 22, bx + 20, by + bh - 12, '#C98A4E', 4); box(c, bx + 9, by + 12, 22, 10, 2.5, '#9AA6B8', '#6E7B90');
+  // saw
+  c.beginPath(); c.moveTo(bx + 42, by + 18); c.lineTo(bx + 92, by + 26); c.lineTo(bx + 92, by + 32); c.lineTo(bx + 42, by + 36); c.closePath(); paint(c, '#DCE3EC', '#8A96A8');
+  c.beginPath(); for (let x = bx + 46; x < bx + 92; x += 5) { c.moveTo(x, by + 35.6 - (x - bx - 42) * 0.076); c.lineTo(x + 2.5, by + 39 - (x - bx - 42) * 0.076); c.lineTo(x + 5, by + 35.2 - (x - bx - 42) * 0.076); } paint(c, null, '#8A96A8', 0.9);
+  box(c, bx + 32, by + 14, 14, 26, 5, '#E8743B', '#B5521F'); box(c, bx + 36, by + 20, 6, 13, 3, '#E7CFA2', '#B5521F', 0.9);
+  // wrench and screwdriver
+  if (bw > 110) {
+    line(c, bx + 104, by + 20, bx + 104, by + bh - 14, '#9AA6B8', 4.2); disc(c, bx + 104, by + 17, 6, '#9AA6B8', '#6E7B90'); disc(c, bx + 104, by + 14.5, 2.6, '#E7CFA2');
+    if (bh > 60) { line(c, bx + 58, by + 50, bx + 84, by + 50, '#8A96A8', 2.2); box(c, bx + 44, by + 46, 16, 8, 4, '#5FA8D8', '#3E7FAE'); }
+  }
+
+  if (avail >= 270) {
+    // workbench with a vice, a shelf with paint tins
+    const tx = 152, tw = 108;
+    box(c, tx, -34, tw, 7, 2, '#C99668', '#8E6238'); box(c, tx + 6, -27, 7, 21, 1, '#B98557', '#8E6238'); box(c, tx + tw - 13, -27, 7, 21, 1, '#B98557', '#8E6238');
+    box(c, tx + 13, -20, tw - 26, 5, 1, '#B98557', '#8E6238');
+    box(c, tx + 10, -46, 20, 12, 2, '#7C8BA8', '#566380'); box(c, tx + 14, -52, 5, 8, 1, '#9AA6B8', '#566380'); box(c, tx + 22, -52, 5, 8, 1, '#9AA6B8', '#566380');
+    line(c, tx + 30, -40, tx + 40, -40, '#566380', 2); disc(c, tx + 41, -40, 2, '#E8743B');
+    box(c, tx + 56, -43, 34, 9, 1.5, '#EBCB92', '#B98A4E'); box(c, tx + 62, -50, 30, 7, 1.5, '#F3DDB0', '#B98A4E');
+    const sy = T * 0.56;
+    box(c, tx + 8, sy, 92, 5, 2, '#C99668', '#8E6238');
+    [['#E8743B', 0], ['#5FA8D8', 1], ['#7CCB8F', 2], ['#FFC83D', 3]].forEach(([col, i]) => {
+      const x = tx + 14 + i * 21, hgt = 15 + (i % 2) * 4;
+      box(c, x, sy - hgt, 15, hgt, 2, '#E8ECF2', '#8A96A8'); box(c, x, sy - hgt * 0.72, 15, hgt * 0.42, 0, col, null);
+      c.beginPath(); c.arc(x + 7.5, sy - hgt, 6, Math.PI, 0); paint(c, null, '#8A96A8', 1);
+    });
+  }
+  if (avail >= 395) {
+    // window to the yard and a wall clock
+    dayWindow(c, 292, T + (-T - 8) * 0.2, 70, Math.min(64, -T - 44), edge);
+    const cx = 392, cy = T + (-T) * 0.34;
+    disc(c, cx, cy, 13, '#FFFDF8', '#E8743B', 3); line(c, cx, cy, cx, cy - 8, '#7A5A3C', 1.6); line(c, cx, cy, cx + 6, cy + 3, '#7A5A3C', 1.6); disc(c, cx, cy, 1.5, '#7A5A3C');
+  }
+}
+
 const FLAMES = [[202, 20, '#FF9F4A', 0], [218, 18, '#FF9F4A', 2], [210, 26, '#FFB84A', 1], [210, 14, '#FFE27A', 3]];
 
 // ───── Public entry ─────
 const WALL_FILL = {
   pokoj: ['#FFEFE6', '#FFE3DC'], kuchyn: ['#E4F5EB', '#D5EEDF'], zahrada: ['#A9DDF9', '#E6F7FF'],
   koupelna: ['#DDF4F4', '#CCEDEE'], vanoce: ['#DB9087', '#CE7C73'],
+  puda: ['#5E588E', '#514A80'], dilna: ['#F8ECD6', '#F1E0C2'],
 };
-const WALLS = { pokoj: wallPokoj, kuchyn: wallKuchyn, zahrada: wallZahrada, koupelna: wallKoupelna, vanoce: wallVanoce };
-const FLOORS = { pokoj: floorPokoj, kuchyn: floorKuchyn, zahrada: floorZahrada, koupelna: floorKoupelna, vanoce: floorVanoce };
-const ANIMS = { kuchyn: animKuchyn, zahrada: animZahrada, koupelna: animKoupelna, vanoce: animVanoce };
+const WALLS = { pokoj: wallPokoj, kuchyn: wallKuchyn, zahrada: wallZahrada, koupelna: wallKoupelna, vanoce: wallVanoce, puda: wallPuda, dilna: wallDilna };
+const FLOORS = { pokoj: floorPokoj, kuchyn: floorKuchyn, zahrada: floorZahrada, koupelna: floorKoupelna, vanoce: floorVanoce, puda: floorPuda, dilna: floorDilna };
+const ANIMS = { kuchyn: animKuchyn, zahrada: animZahrada, koupelna: animKoupelna, vanoce: animVanoce, puda: animPuda };
 const LAYOUT = { W: 0, T: 0, avail: 0, d: 1 };
 
 // Design-unit scale: the wall strip is at least 120 units tall, the left half at least 135 wide

@@ -68,6 +68,8 @@ export const LINES = {
   vip:        ['Až po králi!', 'Král má přednost!', 'Nejdřív Jeho Chlupatost!'],
   kralHome:   ['Děkuji, poddaná!', 'Královský pelíšek!'],
   cat:        ['Kočka!', 'Zdrhej!', 'Mňau? To ne!'],
+  owl:        ['Sova! Zdrhej!', 'Hú-hú? Ne-ne!', 'Jé, ta má oči!'],
+  owlSays:    ['Hú! Jen jsem chtěla pozdravit.', 'Hú-hú! Kdo to tu šustí?', 'Hú? Ty jsi ale chlupatý!'],
   freeze:     ['Ani hnout!', 'Jsem socha.', 'Nedýchám…'],
   vacuum:     ['Vysavač! Utíkej!', 'Vilda jede!', 'Nechci být uklizený!'],
   ride:       ['Jízda zdarma!', 'Taxi, do pelíšku ne!', 'Juchů, kolotoč!'],
@@ -158,6 +160,7 @@ export const MOMENTS = {
   m_vylet:    { name: 'Výlet z kolečka',  hint: 'Sprintér to v kolečku občas přežene.',   fact: 'Roztočil kolečko tak, že z něj vyletěl. Přistání: měkké. Hlava: točí se.' },
   m_koule:    { name: 'Prasklá bublina',  hint: 'Ťukni na křečka, který se koulí v kouli.', fact: 'Koule udělala puk a křeček koukal, kam se poděla.' },
   m_kocka:    { name: 'Probuzená kočka',  hint: 'Co se stane, když vzbudíš kočku?',       fact: 'Kočka Micka jen mňoukla a spala dál. Křečci utíkali ještě hodinu.' },
+  m_sova:     { name: 'Hu-Hu se dívá',    hint: 'Na půdě někdo hlídá měsíční světlo…',    fact: 'Sova Hu-Hu chtěla jen pozdravit. Křeček pro jistotu zmizel ve tmě.' },
   m_pena:     { name: 'Pěnový vous',      hint: 'Dones domů křečka s pěnou na hlavě.',    fact: 'S pěnovým vousem vypadal jako křeččí dědeček.' },
 };
 

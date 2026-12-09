@@ -13,6 +13,7 @@ export const ROOMS = [
   { id: 'zahrada',  name: 'Zahrada',         stars: 17, home: 'terrarium', hide: 'pot',   hideName: 'květináč' },
   { id: 'koupelna', name: 'Koupelna',        stars: 28, home: 'aquarium',  hide: 'foam',  hideName: 'pěnu' },
   { id: 'vanoce',   name: 'Vánoční obývák',  stars: 40, home: 'terrarium', hide: 'gift',  hideName: 'dárek' },
+  { id: 'puda',     name: 'Půda za tmy',     stars: 40, home: 'terrarium', hide: 'suitcase', hideName: 'kufr' },
 ];
 export const LEVELS_PER_ROOM = 6;
 
@@ -61,6 +62,15 @@ const L = [
   { ham: ['kral', 'prevlek', 'utekar', 'sprinter', 'jedlik', 'zvedavec', 'spac'], speed: 1.2, structs: ['hide', 'tube', 'wheel'], toys: 3, balls: 1 },
   { ham: ['kral', 'prevlek', 'utekar', 'sprinter', 'sprinter', 'jedlik', 'zvedavec', 'spac', 'obyc'], speed: 1.2, structs: ['hide', 'hide', 'tube', 'wheel'], toys: 3, balls: 1, crumbs: 2,
     event: 'finale', title: 'Velké vánoční finále!', hint: 'Všichni naráz. Král jde první!' },
+  // ── Půda za tmy ── dark: how big the circle of the flashlight is; moon: patches of
+  // moonlight watched by the owl Hu-Hu ('move' = one beam wandering across the floor)
+  { ham: ['obyc', 'spac', 'zvedavec'], speed: 0.95, structs: ['hide'], dark: 1, hint: 'Tma jako v pytli! Posviť si prstem na křečky.' },
+  { ham: ['kouzelnik', 'obyc', 'jedlik', 'spac'], speed: 1.0, structs: ['hide', 'tube'], dark: 1, hint: 'Kouzelník zmizí a objeví se jinde. Chyť ho včas!' },
+  { ham: ['obyc', 'sprinter', 'zvedavec', 'jedlik'], speed: 1.0, structs: ['hide', 'bridge'], dark: 1, moon: 1, hint: 'Sova Hu-Hu hlídá měsíční světlo. Nos křečky tmou!' },
+  { ham: ['kouzelnik', 'sprinter', 'spac', 'obyc', 'jedlik'], speed: 1.05, structs: ['hide', 'wheel'], dark: 0.92, moon: 1, crumbs: 2 },
+  { ham: ['obyc', 'sprinter', 'zvedavec', 'jedlik', 'spac', 'kouzelnik'], speed: 1.05, structs: ['hide', 'tube'], dark: 0.92, moon: 'move',
+    event: 'moon', title: 'Úplněk na půdě!', hint: 'Měsíční světlo putuje. Počkej, až přejde!' },
+  { ham: ['kouzelnik', 'utekar', 'sprinter', 'jedlik', 'zvedavec', 'spac'], speed: 1.1, structs: ['hide', 'hide', 'tube'], dark: 0.85, moon: 2, balls: 1 },
 ];
 
 // Time limit and star thresholds in seconds [limit, 3 stars, 2 stars] —
@@ -74,6 +84,7 @@ const TIMES = [
   [60, 15, 29], [60, 18, 31], [95, 34, 62], [80, 23, 41], [75, 20, 44], [75, 26, 47],
   [60, 17, 32], [90, 36, 60], [60, 19, 33], [70, 24, 45], [80, 25, 49], [85, 28, 59],
   [75, 24, 45], [75, 25, 51], [75, 26, 46], [80, 31, 52], [85, 30, 61], [105, 40, 71],
+  [60, 15, 30], [65, 18, 34], [65, 18, 35], [75, 24, 44], [90, 29, 52], [95, 29, 55],
 ];
 
 export const MAX_LEVELS = L.length;
