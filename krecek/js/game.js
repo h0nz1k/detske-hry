@@ -743,7 +743,8 @@ export class Game {
       const a = hs[i];
       for (let j = i + 1; j < hs.length; j++) {
         const b = hs[j];
-        let dx = b.x - a.x, dy = (b.y - a.y) * 1.5;
+        // (newer worlds: more room up and down as well, a sitting hamster is as tall as it is wide)
+        let dx = b.x - a.x, dy = (b.y - a.y) * (far ? 1.25 : 1.5);
         const d = Math.hypot(dx, dy), min = a.radius * (far ? 2.6 : 1.9);
         if (d >= min) continue;
         if (d < 0.01) { dx = a.id < b.id ? 1 : -1; dy = 0; }

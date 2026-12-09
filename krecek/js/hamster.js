@@ -451,11 +451,15 @@ export class Hamster {
 
   // A free spot well away from here (for the magician and the digger)
   _farSpot(minD) {
-    let best = null, bd = -1;
-    for (let i = 0; i < 8; i++) {
-      const p = this.g._freeSpot(this.radius * 1.4), d = Math.hypot(p.x - this.x, p.y - this.y);
-      if (d > bd) { bd = d; best = p; }
-      if (d > minD) break;
+    // (far from where it was, and not on top of anybody else)
+    const g = this.g, room = this.radius * 2.6, others = g.hamsters.filter(o => o !== this && o.state !== 'home' && o.isVisible());
+    let best = null, bs = -1;
+    for (let i = 0; i < 16; i++) {
+      const p = g._freeSpot(this.radius * 1.4), d = Math.hypot(p.x - this.x, p.y - this.y);
+      const gap = Math.min(...others.map(o => Math.hypot(o.x - p.x, (o.y - p.y) * 1.25)), 9999);
+      const sc = Math.min(d / minD, 1) + Math.min(gap / room, 1);
+      if (sc > bs) { bs = sc; best = p; }
+      if (sc >= 2) break;
     }
     return this._fit(best.x, best.y);
   }

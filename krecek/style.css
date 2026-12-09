@@ -377,7 +377,7 @@ button { font-family: inherit; color: inherit; }
 .level-btn.event { border-color: #A9B4C6; background: linear-gradient(180deg, #FAFBFD, #DCE2EC); color: #515D78; box-shadow: 0 4px 0 #8E9AB0; }
 /* (normal palette + a small purple "!" badge: orange is not to be mistaken for the "play next" tile) */
 .level-btn.event::before {
-  content: '!'; position: absolute; top: -8px; left: 3px; width: 20px; height: 20px; border-radius: 50%;
+  content: '!'; position: absolute; top: -9px; left: -6px; width: 20px; height: 20px; border-radius: 50%;
   display: flex; align-items: center; justify-content: center; font-size: 14px; line-height: 1; font-weight: 900;
   color: #fff; background: #8A5BC8; border: 2px solid #fff; box-shadow: 0 1px 0 #6A3FA6;
 }
