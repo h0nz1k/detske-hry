@@ -568,6 +568,7 @@ function frontSpec(v, p) {
   const hipW = 1 + 0.22 * rs;
   // the pouches as balls beside the muzzle: [x, y, rx, ry] for side d
   const pouch = (d) => { const cc = c + (chew * d > 0 ? 0.14 : 0); return [hx + (dx - hx) * 0.6 + d * (0.50 + 0.28 * cc), 0.0 + fy + 0.01 * cc, 0.21 + 0.21 * cc, 0.17 + 0.14 * cc]; };
+  const paleFront = sstep(150, 215, (P.fur[0] + P.fur[1] + P.fur[2]) / 3);   // pearl, mandarin: little contrast between coat and pouch
 
   const coat = (g) => {
     g.fillStyle = rgba(P.fur); g.fillRect(-2, -3, 4, 6);
@@ -612,11 +613,17 @@ function frontSpec(v, p) {
     g.fillStyle = sh; g.fillRect(-2, -3, 4, 6);
     blob(g, hx + (dx - hx) * 0.5, 0.31 + up * 0.9 + 0.08 * bow, 0.60, 0.10 + 0.03 * bow, 0, [70, 46, 36], 1, 0.10 + 0.06 * bow);       // under the chin
     blob(g, hx - 0.2, -0.70 + hup, 0.5, 0.25, 0, [255, 255, 255], 1, 0.10);
-    // round cheek pouches; the thighs it sits on
+    // round cheek pouches (a stronger shadow and a fine rim on the pale coats, where cream lies on white); the thighs it sits on
     g.lineCap = 'round';
     for (const d of [-1, 1]) {
       const [qx, qy, qrx, qry] = pouch(d);
-      pouchShade(g, qx, qy, qrx, qry, d > 0 ? 0.08 * Math.PI : 0.22 * Math.PI, d > 0 ? 0.78 * Math.PI : 0.92 * Math.PI, 0.9 + 0.1 * c, P.pouch);
+      pouchShade(g, qx, qy, qrx, qry, d > 0 ? 0.08 * Math.PI : 0.22 * Math.PI, d > 0 ? 0.78 * Math.PI : 0.92 * Math.PI, 0.9 + 0.1 * c + 0.4 * paleFront, P.pouch);
+      if (paleFront > 0.3) {
+        for (const [w, a] of [[2.0, 0.28], [0.8, 0.65]]) {
+          g.beginPath(); g.ellipse(qx, qy, qrx * 0.985, qry * 0.985, 0, 0, Math.PI * 2);
+          g.strokeStyle = rgba(mixc(P.line, INK, 0.3), a * paleFront); g.lineWidth = 0.016 * w; g.stroke();
+        }
+      }
       blob(g, hx + d * (0.70 + 0.18 * c), 0.33 + hup + 0.05 * c, 0.34, 0.085, d * 0.35, [70, 46, 36], 1, 0.26);
       g.beginPath(); g.ellipse(d * 0.58 * hipW, 0.84 - 0.08 * rs, 0.30 + 0.05 * rs, 0.26 + 0.10 * rs, 0, d > 0 ? Math.PI * 0.95 : Math.PI * 1.45, d > 0 ? Math.PI * 1.55 : Math.PI * 2.05);
       g.strokeStyle = `rgba(70,46,36,${0.05 + 0.02 * rs})`; g.lineWidth = 0.13; g.stroke();
