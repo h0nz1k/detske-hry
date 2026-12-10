@@ -338,13 +338,14 @@ function sideSpec(v, p) {
   // the back of the head turns only half as much, so the nape never folds
   const hpn = (x, y) => { const a = ha * 0.5, c2 = Math.cos(a), s2 = Math.sin(a); [x, y] = hs(x, y); return [px + (x - px) * c2 - (y - py) * s2 + hdx, py + (x - px) * s2 + (y - py) * c2 + hdy]; };
   const H = (g) => { g.translate(px + hdx, py + hdy); g.rotate(ha); g.translate(qx - px, qy - py); g.scale(hk * HS, HS); g.translate(-qx, -qy); };
-  // the cheek pouch: a big round cream ball, the whole puffed cheek: its middle level with the
-  // nose, its top up at the eye, its front right behind the nose. Its belly and front stand out of
-  // the outline: a small notch under the nose, a deep one under it, where the white chest begins
-  // (a stuffed one grows back and down: its front stays behind the nose)
-  const pcx = 0.70 - 0.08 * (c - 1), pcy = -0.13 + 0.04 * (c - 1), prx = 0.265 + 0.09 * (c - 1), pry = 0.225 + 0.07 * (c - 1);
+  // the cheek pouch: a big round cream ball, the whole puffed cheek: its top under the eye (the eye
+  // stays clear of it: an eye inside the cream reads as a mask), the nose on its upper front. Its
+  // belly and front stand out of the outline: a small notch under the nose, a deep one under it,
+  // where the white chest begins (a stuffed one grows back and down: its top stays where it is,
+  // its front behind the nose)
+  const pcx = 0.70 - 0.08 * (c - 1), pcy = -0.05 + 0.07 * (c - 1), prx = 0.265 + 0.09 * (c - 1), pry = 0.225 + 0.07 * (c - 1);
   const pale = sstep(150, 215, (P.fur[0] + P.fur[1] + P.fur[2]) / 3);   // pearl, mandarin: little contrast between coat and pouch
-  const EX = 0.62, EY = -0.255;   // the eye: over the middle of the pouch, well behind the muzzle
+  const EX = 0.62, EY = -0.385;   // the eye: clear above the pouch (fur between them), well behind the muzzle
   // squash & stretch around the belly line: long and low in full flight, bunched up when gathered
   const sx = 1 + 0.17 * s, sy = 1 - 0.11 * s, ry = -0.24 * yawn;
   const wig = walk !== null ? Math.sin(walk) * 0.02 : 0;   // shoulders and hips take turns
@@ -404,7 +405,7 @@ function sideSpec(v, p) {
     const fh = hp(0.50, -0.43);
     blob(g, fh[0], fh[1], 0.24, 0.13, ha + 0.55, P.stripe, 0.9, 0.5);
     // (it runs straight along the spine and melts away over the hips: no hook down the rump)
-    const sp = [hp(0.66, -0.35), hpn(0.44, -0.47), [nape[0], nape[1] + 0.125], ...back.slice(1, 3).map(([x, y]) => B(x, y + 0.125)), B(-0.82, -0.66 + ry - wig)];
+    const sp = [hp(0.58, -0.48), hpn(0.44, -0.47), [nape[0], nape[1] + 0.125], ...back.slice(1, 3).map(([x, y]) => B(x, y + 0.125)), B(-0.82, -0.66 + ry - wig)];
     const fade = (al) => {
       const lg2 = g.createLinearGradient(sp[0][0], 0, sp[sp.length - 1][0], 0);
       lg2.addColorStop(0, rgba(P.stripe, 0)); lg2.addColorStop(0.12, rgba(P.stripe, al)); lg2.addColorStop(0.70, rgba(P.stripe, al)); lg2.addColorStop(1, rgba(P.stripe, 0));
