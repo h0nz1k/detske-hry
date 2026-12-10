@@ -320,18 +320,22 @@ export class Game {
     const hamsters = [];
     const a = this.area, lv = this.level;
     const off = this.levelNum * 3;
+    // (the toy car is parked on the floor too: nobody starts on top of it, it is seen from the first moment)
+    const park = this.vacuum && this.vacuum.car ? this.vacuum : null;
+    const others = () => (park ? [...hamsters, { x: park.x, y: park.y - park.r * 0.3 }] : hamsters);
     lv.ham.forEach((type, i) => {
       // everybody gets some elbow room: the candidate farthest from the others wins
       let x = 0, y = 0, bestD = -1;
       // (on a crowded floor a few more tries, so that nobody starts on top of somebody else)
-      for (let k = 0; k < 14 || (k < 60 && bestD < this.hamR * 1.9); k++) {
+      for (let k = 0; k < 14 || (k < 160 && bestD < this.hamR * 2.7); k++) {
         const p = this._freeSpot(this.hamR * 1.4);
-        const d = Math.min(...hamsters.map(o => Math.hypot(o.x - p.x, o.y - p.y)), 9999);
+        // (a hamster is wider than tall, and one standing just above another hides it: height counts for more)
+        const d = Math.min(...others().map(o => Math.hypot(o.x - p.x, (o.y - p.y) * 1.4)), 9999);
         if (d > bestD) { bestD = d; x = p.x; y = p.y; }
         if (d > this.hamR * 4) break;
       }
       // still shoulder to shoulder with somebody (a tiny, crowded floor): a few more picks, then a step to the right
-      const near = (px, py) => hamsters.some(o => Math.hypot(o.x - px, o.y - py) < this.hamR * 1.5);
+      const near = (px, py) => others().some(o => Math.hypot(o.x - px, o.y - py) < this.hamR * 1.5);
       for (let k = 0; k < 10 && near(x, y); k++) { const p = this._freeSpot(this.hamR * 1.4); x = p.x; y = p.y; }
       for (let k = 0; k < 12 && near(x, y); k++) { x += this.hamR * 0.8; if (x > a.maxX) { x = a.minX; y = clamp(y - this.hamR, a.minY, a.maxY); } }
       const variant = VARIANTS[(i + this.levelNum) % VARIANTS.length];
@@ -345,9 +349,9 @@ export class Game {
       });
       h._clamp();
       // (fitting it between the toys may have pushed it onto a neighbour: look for a better spot)
-      const gap = () => Math.min(...hamsters.map(o => Math.hypot(o.x - h.x, o.y - h.y)), 9999);
+      const gap = () => Math.min(...others().map(o => Math.hypot(o.x - h.x, (o.y - h.y) * 1.4)), 9999);
       let bx = h.x, by = h.y, bd = gap();
-      for (let k = 0; k < 40 && bd < this.hamR * 2; k++) {
+      for (let k = 0; k < 60 && bd < this.hamR * 2.6; k++) {
         const p = this._freeSpot(this.hamR * 1.4);
         h.x = p.x; h.y = p.y; h._clamp();
         const d = gap();
@@ -1345,7 +1349,8 @@ export class Game {
     if (this.vacuum) {
       const v = this.vacuum;
       const rider = v.rider && v.rider !== grabbed ? v.rider : null;
-      if (v.car) items.push({ y: v.y + v.r * 0.5, draw: () => { if (rider) rider.draw(ctx, outfit, 0.78); drawCar(ctx, v, u, t, rider); } });   // the driver sits inside
+      // (the car stays in front of the hamsters crowding round it: only one standing clearly nearer covers it)
+      if (v.car) items.push({ y: v.y + v.r * 1.25, draw: () => { if (rider) rider.draw(ctx, outfit, 0.78); drawCar(ctx, v, u, t, rider); } });   // the driver sits inside
       else items.push({ y: v.y + v.r * 0.5, draw: () => { drawVacuum(ctx, v, u, t); if (rider) rider.draw(ctx, outfit, 0.9); } });
     }
     for (const h of this.hamsters) {
