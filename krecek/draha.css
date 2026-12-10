@@ -556,14 +556,16 @@
 .draha-camera-on .draha-cells { position: absolute; inset: 0 0 auto; }
 .draha-camera-controls {
   display: flex;
-  align-items: stretch;
+  align-items: center;
   justify-content: center;
   gap: 5px;
+  /* as tall as the map even when the map is away, so the course never jumps */
+  min-height: 76px;
   padding: 3px 6px 5px;
   background: #f3ddbc;
 }
 #screen-draha .draha-camera-controls button {
-  min-height: 48px;
+  min-height: 52px;
   min-width: 48px;
   padding: 0 8px;
   font-size: 13px;
@@ -634,8 +636,9 @@
   }
   .draha-workspace:has(.draha-camera-on) .draha-palette canvas { width: 34px; height: 34px; }
 }
+/* fingers of a ten-year-old: 52 px for everything that drives the course, 48 px in the header */
 #screen-draha .draha-header button { min-width: 48px; min-height: 48px; }
-#screen-draha :is(.draha-run, .draha-edit) button { min-width: 48px; min-height: 48px; }
+#screen-draha :is(.draha-run, .draha-edit) button { min-width: 48px; min-height: 52px; }
 
 @media (max-width: 699px) and (orientation: portrait) {
   .draha-workspace:has(.draha-camera-on) .draha-challenge:not([hidden]) ~ .draha-palette {
