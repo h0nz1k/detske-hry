@@ -337,7 +337,7 @@ function sideSpec(v, p) {
   // and the whiskers sticks out in front of it. A stuffed one is a heavy drop: it grows back and down,
   // sags (most at its back) and is a little lumpy with the grain in it; its belly hangs out of the
   // outline in front of the chest, with a pinch where it meets the neck
-  const pcx = 0.615 - 0.145 * st, pcy = -0.03 + 0.025 * st, prx = 0.215 + 0.135 * st, pry = 0.185 + 0.08 * st, sag = 0.06 * st;
+  const pcx = 0.615 - 0.145 * st, pcy = -0.03 + 0.045 * st, prx = 0.215 + 0.135 * st, pry = 0.185 + 0.10 * st, sag = 0.065 * st;
   const pp = (t) => {
     const sn = Math.sin(t), cs = Math.cos(t);
     // (lumpy with grain; its lower front is full and round: a drop that hangs, not a slope from the chin to the paws)
@@ -367,10 +367,10 @@ function sideSpec(v, p) {
     nape, ...back.slice(1).map(([x, y]) => B(x, y)), B(-0.96, 0.24 + ry * 0.3),
     B(-0.74, 0.50), B(-0.42, 0.655), B(-0.15, 0.68), B(0.20, 0.675), B(0.42, 0.66), B(0.56, 0.635),
     // the chest, a pinch where the pouch hangs over it, then the belly and front of the pouch
-    hp(0.575 - 0.005 * st, 0.53 + 0.02 * st - 0.03 * hu), hp(0.60 - 0.075 * st, 0.36 + 0.10 * st - 0.03 * hu), hp(...pin),
+    hp(0.575 - 0.01 * st, 0.53 + 0.05 * st - 0.03 * hu), hp(0.60 - 0.085 * st, 0.36 + 0.145 * st - 0.03 * hu), hp(...pin),
     ...[tb, 1.3, 0.95, 0.6, 0.25 + 0.07 * st].map(t => hp(...pp(t))).map(([x, y]) => [x, Math.min(y, 0.69)]),   // never under the floor
     // the jaw in front of the pouch, the lip, the underside of the nose
-    hp(0.85 - 0.045 * st, 0.005 + 0.02 * st + 0.02 * mouth), hp(0.96, -0.05 + 0.02 * mouth), hp(1.024, -0.106),
+    hp(0.85 - 0.04 * st, 0.005 + 0.02 * st + 0.02 * mouth), hp(0.96, -0.05 + 0.02 * mouth), hp(1.024, -0.106),
   ];
   const outline = loop(pts, 7);
   const nose = hp(0.95, -0.15), fan = hp(pcx + 0.7 * prx, pcy - 0.6 * pry), pc = hp(pcx, pcy + sag * 0.5);
@@ -392,6 +392,7 @@ function sideSpec(v, p) {
     g.save(); H(g);
     blob(g, pcx - prx - 0.02, pcy + 0.08, 0.09, pry + 0.10, 0.12, mixc(P.top, P.fur, 0.45), 0.9, 0.55);
     blob(g, pcx, pcy - 0.05 * pry, prx * 1.02, pry * 1.0, 0, P.cheek, 0.4, 0.95);
+    blob(g, pcx + 0.12 * prx, pcy - 0.30 * pry, prx * 0.75, pry * 0.6, -0.2, mixc(P.fur, P.belly, 0.34), 1, 0.4 * st);   // stretched a shade paler on its upper front
     g.restore();
     for (const [grow, col] of [[0.085, P.band], [0, P.belly]]) {
       blob(g, bx(-0.25), 0.84 - lift, 1.3 * (1 + BK) / 2, 0.48 + grow, 0, col, 0.3);
@@ -459,10 +460,10 @@ function sideSpec(v, p) {
     // back, the fur pinched in the shadow where it meets the neck, its own shadow on the chest under it
     const pk = (0.75 + 0.45 * st) * (1 + 0.6 * pale);
     for (let i = 0; i <= 10; i++) {   // the pinch behind and under it: one thin crescent that hugs its back and belly
-      const a = Math.PI * (0.50 + 0.72 * i / 10), e = Math.sin(Math.PI * (i + 1) / 12), ca = Math.cos(a), sa = Math.sin(a);
-      blob(g, pcx + ca * prx * 1.03, pcy + sa * pry * 1.03 + sag * Math.max(0, sa) * (1 - 0.5 * ca), 0.36 * Math.hypot(sa * prx, ca * pry), 0.045, Math.atan2(ca * pry, -sa * prx), SHADOW, 1, (0.03 + 0.13 * e) * (0.35 + 0.65 * st) * (1 - 0.25 * pale));
+      const a = Math.PI * (0.50 + 0.62 * i / 10), e = Math.sin(Math.PI * (i + 1) / 12), ca = Math.cos(a), sa = Math.sin(a);
+      blob(g, pcx + ca * prx * 1.03, pcy + sa * pry * 1.03 + sag * Math.max(0, sa) * (1 - 0.5 * ca), 0.36 * Math.hypot(sa * prx, ca * pry), 0.045, Math.atan2(ca * pry, -sa * prx), SHADOW, 1, (0.03 + 0.13 * e) * (0.35 + 0.65 * st) * (1 - 0.5 * pale));
     }
-    pouchForm(g, pcx, pcy + sag * 0.5, prx, pry + sag * 0.5, 0.30 * Math.PI, 1.05 * Math.PI, pk * 0.6, -0.20, -0.44, (0.18 + 0.16 * st) * (1 + 0.4 * pale), st * (1 - 0.6 * pale));
+    pouchForm(g, pcx, pcy + sag * 0.5, prx, pry + sag * 0.5, 0.30 * Math.PI, 1.05 * Math.PI, pk * 0.6 * (1 - 0.45 * pale), 0.05, -0.44, (0.18 + 0.16 * st) * (1 + 0.4 * pale), st * (1 - 0.6 * pale));
     blob(g, pcx + 0.80 * prx, pcy - 0.50 * pry, 0.05, 0.12, 0.45, SHADOW, 1, 0.07 + 0.06 * st);   // the crease behind the whisker pad
     blob(g, pin[0] + 0.10, pin[1] + 0.05, 0.22, 0.065 + 0.02 * st, -0.12 + 0.2 * st, SHADOW, 1, 0.28 + 0.22 * st);   // the chest in the shadow of the pouch
     // the muzzle: a wedge of its own, lit on its bridge, the whisker pad puffed out, a shadow under the jaw
@@ -580,19 +581,20 @@ function frontSpec(v, p) {
   const half = (d) => {
     const w = 1 - 0.13 * d * look, cc = c + (chew * d > 0 ? 0.14 : 0);
     // a wide head: the pouches puff out behind and below the eyes. Stuffed, head and pouches are ONE wide
-    // pear, widest at the mouth, that runs on into the neck and the shoulders in one smooth S: no notch under the pouches
-    return [[hx, -0.98 + hup], [hx + d * 0.40 * w, -0.95 + hup], [hx + d * 0.68 * w, -0.76 + hup], [hx + d * (0.84 + 0.10 * cc - 0.22 * st) * w, -0.50 + hup],
-      [hx + d * (1.055 - 0.045 * st + 0.2 * (cc - c)) * w, -0.36 + hup + 0.085 * st],   // under the eye the pouch begins: a round lobe of its own
-      [hx + d * (0.88 + 0.32 * cc - 0.04 * rs - 0.046 * st) * w, -0.22 + hup + 0.02 * cc + 0.105 * st], [hx + d * (0.88 + 0.34 * cc - 0.05 * rs + 0.018 * st) * w, 0.07 + hup + 0.05 * cc - 0.055 * st],
-      [hx + d * (0.76 + 0.22 * cc - 0.05 * rs + 0.245 * st) * w, 0.30 + hup + 0.05 * cc - 0.065 * st],
-      [hx * 0.6 + d * (0.81 + 0.03 * cc + 0.08 * rs + 0.28 * st), 0.43 + up * 0.62 + 0.04 * cc + 0.02 * st],   // empty: tucked in under the cheek; stuffed: the pouch runs on into the shoulder
-      [hx * 0.3 + d * (0.93 + 0.12 * rs + 0.06 * st), 0.60 + up * 0.30 + 0.08 * st], [d * (0.82 + 0.24 * rs + 0.02 * st), 0.90 - 0.10 * rs], [d * (0.62 + 0.22 * rs), 0.98], [d * 0.26, 1.0]];   // standing: a squat pear, the round belly widest
+    // pear, widest at the mouth; the bellies of the pouches slope into the shoulders in one smooth S (no hook, no
+    // sharp notch under them), so the cheeks still read as cheeks and not as a wide body
+    return [[hx, -0.98 + hup], [hx + d * 0.40 * w, -0.95 + hup], [hx + d * 0.68 * w, -0.76 + hup], [hx + d * (0.84 + 0.10 * cc - 0.21 * st) * w, -0.50 + hup],
+      [hx + d * (1.055 - 0.015 * st + 0.2 * (cc - c)) * w, -0.36 + hup + 0.08 * st],   // under the eye the pouch begins: a round lobe of its own
+      [hx + d * (0.88 + 0.32 * cc - 0.04 * rs - 0.036 * st) * w, -0.22 + hup + 0.02 * cc + 0.084 * st], [hx + d * (0.88 + 0.34 * cc - 0.05 * rs + 0.018 * st) * w, 0.07 + hup + 0.05 * cc - 0.05 * st],
+      [hx + d * (0.76 + 0.22 * cc - 0.05 * rs + 0.224 * st) * w, 0.30 + hup + 0.05 * cc - 0.075 * st],
+      [hx * 0.6 + d * (0.81 + 0.03 * cc + 0.08 * rs + 0.20 * st), 0.43 + up * 0.62 + 0.04 * cc - 0.04 * st],   // empty: tucked in under the cheek; stuffed: the belly of the pouch slopes into the shoulder
+      [hx * 0.3 + d * (0.93 + 0.12 * rs + 0.01 * st), 0.60 + up * 0.30 + 0.01 * st], [d * (0.82 + 0.24 * rs), 0.90 - 0.10 * rs], [d * (0.62 + 0.22 * rs), 0.98], [d * 0.26, 1.0]];   // standing: a squat pear, the round belly widest
   };
   const outline = loop([...half(1), ...half(-1).slice(1).reverse()], 7);
   const fcx = dx, fcy = -0.15 + fy;
   const hipW = 1 + 0.22 * rs;
   // the pouches, behind the muzzle and under the eyes: [x, y, rx, ry] for side d (a stuffed one hangs lower)
-  const pouch = (d) => { const cc = c + (chew * d > 0 ? 0.14 : 0); return [hx + (dx - hx) * 0.6 + d * (0.50 + 0.28 * cc), 0.0 + fy + 0.01 * cc + 0.06 * st, 0.21 + 0.21 * cc, 0.17 + 0.14 * cc + 0.02 * st]; };
+  const pouch = (d) => { const cc = c + (chew * d > 0 ? 0.14 : 0); return [hx + (dx - hx) * 0.6 + d * (0.50 + 0.28 * cc), 0.0 + fy + 0.01 * cc + 0.07 * st, 0.21 + 0.21 * cc, 0.17 + 0.14 * cc + 0.02 * st]; };
   const paleFront = sstep(150, 215, (P.fur[0] + P.fur[1] + P.fur[2]) / 3);   // pearl, mandarin: little contrast between coat and pouch
 
   const coat = (g) => {
@@ -649,11 +651,11 @@ function frontSpec(v, p) {
     const pk = (0.8 + 0.6 * st) * (1 + 0.25 * paleFront);
     for (const d of [-1, 1]) {
       const [qx, qy, qrx, qry] = pouch(d);
-      pouchForm(g, qx, qy, qrx, qry, d > 0 ? 0.0 : 0.3 * Math.PI, d > 0 ? 0.7 * Math.PI : Math.PI, pk * 0.5, -0.22, -0.42, (0.16 + 0.12 * st) * (1 + 0.5 * paleFront), st * 0.3 * (1 - 0.6 * paleFront));
+      pouchForm(g, qx, qy, qrx, qry, d > 0 ? 0.0 : 0.3 * Math.PI, d > 0 ? 0.7 * Math.PI : Math.PI, pk * 0.25, -0.22, -0.42, (0.09 + 0.07 * st) * (1 + 0.8 * paleFront), st * 0.3 * (1 - 0.6 * paleFront));
       blob(g, hx + d * (0.80 + 0.06 * c), -0.42 + hup + 0.06 * st, 0.16, 0.09, d * 0.7, SHADOW, 1, 0.13 * st);   // where the stuffed pouch comes out from behind the skull
       for (let i = 0; i <= 8; i++) {   // (short and soft, right under its belly, following its round)
         const a = Math.PI * (0.5 + d * 0.06 + 0.36 * (i / 4 - 1)), e = Math.sin(Math.PI * i / 8), ca = Math.cos(a), sa = Math.sin(a);
-        blob(g, qx + ca * qrx * 1.07, qy + sa * qry * 1.10, 0.36 * Math.hypot(sa * qrx, ca * qry), 0.06, Math.atan2(ca * qry, -sa * qrx), SHADOW, 1, 0.16 * e * (0.6 + 0.6 * st) * (1 - 0.15 * paleFront));
+        blob(g, qx + ca * qrx * 1.07, qy + sa * qry * 1.10, 0.36 * Math.hypot(sa * qrx, ca * qry), 0.06, Math.atan2(ca * qry, -sa * qrx), SHADOW, 1, 0.14 * e * (0.6 + 0.6 * st) * (1 - 0.15 * paleFront));
       }
       // the muzzle stands out in front of the pouches: a shadow down each of its sides (deeper away from the lamp)
       blob(g, dx + d * 0.33, -0.01 + fy, 0.085, 0.24, -d * 0.22, SHADOW, 1, (d > 0 ? 0.30 : 0.22) * (0.7 + 0.5 * st));
