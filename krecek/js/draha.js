@@ -5,13 +5,14 @@ import { boardHeight, paintBoard, paintIcon, paintCheer, hamsterPose, flushCours
 import { flushSprites } from './fur.js';
 import { CHALLENGES, challengeCourse, starsFor } from './draha-challenges.js';
 import { createCourseLibrary, challengeBest, saveChallengeBest } from './draha-library.js';
+import { createCamera } from './draha-camera.js';
 import { fillHelp, PART_HINTS } from './draha-help.js';
 
 const sameTile = (a, b) => a && b && a.x === b.x && a.y === b.y;
 const coord = cell => ({ x: Number(cell.dataset.x), y: Number(cell.dataset.y) });
 const arrow = () => icon('back', 22);
 const stars = n => Array.from({ length: 3 }, (_, i) => icon(i < n ? 'star' : 'starEmpty', 18)).join('');
-const DRAG_SLOP = 8;
+const DRAG_SLOP = 10;
 const glyph = paths => `<svg class="ic" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
 const GLYPHS = {
   undo: glyph('<path d="M9.5 5.5L4.5 10.5L9.5 15.5"/><path d="M5 10.5h9a5 5 0 0 1 0 10h-3.5"/>'),
@@ -40,10 +41,21 @@ export function createCourseBuilder(root, back) {
         </header>
         <div class="draha-board">
           <div class="draha-cage">
-            <canvas class="draha-scene" aria-hidden="true"></canvas>
-            <div class="draha-cells" role="group" aria-label="Stavba dráhy"></div>
+            <div class="draha-stage">
+              <canvas class="draha-scene" aria-hidden="true"></canvas>
+              <div class="draha-cells" role="group" aria-label="Stavba dráhy"></div>
+              <div class="draha-sparks draha-goal-sparks" hidden aria-hidden="true"></div>
+            </div>
           </div>
-          <div class="draha-sparks" hidden aria-hidden="true"></div>
+          <div class="draha-camera-controls" role="group" aria-label="Pohled na dráhu" hidden>
+            <button type="button" data-action="zoom-out" aria-label="Oddálit">−</button>
+            <button type="button" data-action="zoom-in" aria-label="Přiblížit">+</button>
+            <button type="button" data-action="overview">Ukaž celou dráhu</button>
+            <button type="button" data-action="follow" hidden>Sleduj křečka</button>
+            <button type="button" class="draha-map" aria-label="Přesuň pohled na mapě">
+              <canvas aria-hidden="true"></canvas><span aria-hidden="true"></span>
+            </button>
+          </div>
           <div class="draha-cheer" hidden aria-hidden="true">
             <div class="draha-sparks"></div>
             <canvas></canvas>
@@ -114,7 +126,21 @@ export function createCourseBuilder(root, back) {
   const helpDialog = find('.draha-help');
   const challengePanel = find('.draha-challenge');
   const cheerBox = find('.draha-cheer');
-  const goalSparks = find('.draha-board > .draha-sparks');
+  const goalSparks = find('.draha-goal-sparks');
+  const viewport = find('.draha-cage');
+  const camera = createCamera(viewport, find('.draha-stage'), find('.draha-camera-controls'), {
+    canPan(event) {
+      const cell = targetCell(event);
+      if (playing || !cell) return true;
+      const { x, y } = coord(cell);
+      return !tileAt(course.tiles, x, y);
+    },
+    onGesture() {
+      touchTap = null;
+      clearDrag();
+    },
+    onZoomTap: () => say('Přibliž si to, ať se trefíš'),
+  });
   const paletteButtons = new Map();
   const cells = [];
   const history = [];
@@ -141,6 +167,7 @@ export function createCourseBuilder(root, back) {
   let registeringOffline = false;
   let idleTimer = 0;
   let cheerFrame = 0;
+  let mappedCourse = null;
   const library = createCourseLibrary(libraryDialog, () => course, (course, name) => setCourse(course, `Otevřená dráha „${name}“.`));
   fillHelp(helpDialog);
 
@@ -230,7 +257,13 @@ export function createCourseBuilder(root, back) {
   }
 
   function refresh() {
+    const newSize = grid.dataset.cols !== String(course.cols) || grid.dataset.rows !== String(course.rows);
     buildGrid();
+    if (active) camera.setField(course, newSize);
+    if (mappedCourse !== course) {
+      camera.showTiles(course);
+      mappedCourse = course;
+    }
     showPreview();
     const budget = challenge?.limit || FREE_BUDGET;
     count.textContent = `${budget - partsUsed(course.tiles)} / ${budget} zbývá`;
@@ -311,6 +344,7 @@ export function createCourseBuilder(root, back) {
 
   function stop() {
     cancelAnimationFrame(raf);
+    if (run) camera.stop();
     celebrate(false);
     playing = false;
     run = null;
@@ -393,10 +427,12 @@ export function createCourseBuilder(root, back) {
           saveChallengeBest(challengeIndex, earned);
         }
       }
+      camera.finish(run.marker || sampleRun(run, tick));
       say(outcomeText(run), run.outcome === 'success' ? 'good' : 'warn');
       refresh();
       if (run.outcome === 'success') celebrate(true);
     } else {
+      camera.follow(sampleRun(run, tick), run.dir);
       if (run.events.some(event => event.type === 'seed' && tick >= event.tick)) say('Křeček si pochutnává na semínku.', 'good');
       draw();
     }
@@ -420,6 +456,7 @@ export function createCourseBuilder(root, back) {
     highlighted = null;
     elapsed = 0;
     lastTime = 0;
+    camera.start(sampleRun(run, 0), run.dir);
     say('Křeček zkouší dráhu.');
     refresh();
     raf = requestAnimationFrame(animate);
@@ -435,7 +472,7 @@ export function createCourseBuilder(root, back) {
   root.addEventListener('pointerdown', () => { handledTouch = null; celebrate(false); }, { capture: true });
   shell.addEventListener('pointerdown', event => {
     const button = event.target.closest('button');
-    if (event.pointerType === 'touch' && event.isPrimary && button && !button.disabled) {
+    if (event.pointerType === 'touch' && event.isPrimary && button && !button.disabled && !button.matches('.draha-map')) {
       touchTap = { button, id: event.pointerId, x: event.clientX, y: event.clientY };
     }
   });
@@ -493,13 +530,17 @@ export function createCourseBuilder(root, back) {
     drag.over?.classList.add('draha-drop');
   });
 
-  function endDrag(event) {
-    if (!drag || drag.id !== event.pointerId) return;
-    const { cell, tile, moved, over } = drag;
-    const target = dropTarget(event);
-    over?.classList.remove('draha-drop');
+  function clearDrag() {
+    drag?.over?.classList.remove('draha-drop');
     shell.classList.remove('draha-dragging');
     drag = null;
+  }
+
+  function endDrag(event) {
+    if (!drag || drag.id !== event.pointerId) return;
+    const { cell, tile, moved } = drag;
+    const target = dropTarget(event);
+    clearDrag();
     if (!moved || event.type === 'pointercancel') return;
     ignoreClick = true;
     if (target && target !== cell) {
@@ -520,13 +561,18 @@ export function createCourseBuilder(root, back) {
     if (ignoreClick && event.detail) { ignoreClick = false; return; }
     if (!cell || playing) return;
     const { x, y } = coord(cell);
-    tap(x, y);
+    const keyboard = event.isTrusted && !event.detail;
+    if (keyboard || !camera.zoomForTap(x, y)) tap(x, y);
   });
 
   grid.addEventListener('focusin', event => {
     const cell = targetCell(event);
     if (!cell) return;
     for (const button of cells) button.tabIndex = button === cell ? 0 : -1;
+    if (cell.matches(':focus-visible')) {
+      const { x, y } = coord(cell);
+      camera.reveal(x, y);
+    }
   });
 
   grid.addEventListener('keydown', event => {
@@ -537,7 +583,14 @@ export function createCourseBuilder(root, back) {
     event.preventDefault();
     const { x, y } = coord(cell);
     const [dx, dy] = delta;
-    if (inside(course, x + dx, y + dy)) cells[(y + dy) * course.cols + x + dx].focus();
+    if (inside(course, x + dx, y + dy)) cells[(y + dy) * course.cols + x + dx].focus({ preventScroll: true });
+  });
+
+  document.addEventListener('keydown', event => {
+    if (!active || root.querySelector('dialog[open]')) return;
+    if (event.ctrlKey || event.metaKey || event.altKey || !['+', '-', '−'].includes(event.key)) return;
+    event.preventDefault();
+    camera.zoomBy(event.key === '+' ? 1.28 : 1 / 1.28);
   });
 
   palette.addEventListener('click', event => {
@@ -587,6 +640,7 @@ export function createCourseBuilder(root, back) {
     earned = 0;
     highlighted = null;
     selected = null;
+    if (active) camera.setField(course, true);
     say(next ? 'Postav cestu od domečku k semínku.' : 'Vyber díl a ťukni na volné pole.');
     refresh();
   }
@@ -608,6 +662,9 @@ export function createCourseBuilder(root, back) {
     challengeDialog.close();
   });
 
+  new ResizeObserver(() => {
+    if (active) camera.setField(course);
+  }).observe(viewport);
   new ResizeObserver(draw).observe(scene);
   // GPU reset: every canvas and every cached part or fur sprite comes back blank.
   // The event does not bubble, so it is caught on the way down; paint all anew, once.
@@ -639,6 +696,7 @@ export function createCourseBuilder(root, back) {
   return {
     show() {
       active = true;
+      camera.setField(course, true);
       refresh();
       // The hamster blinks and twitches its whiskers while it waits.
       clearInterval(idleTimer);
@@ -651,6 +709,7 @@ export function createCourseBuilder(root, back) {
     },
     hide() {
       active = false;
+      camera.stop();
       clearInterval(idleTimer);
       stop();
       for (const modal of [dialog, challengeDialog, libraryDialog, helpDialog]) if (modal.open) modal.close();

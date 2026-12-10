@@ -1,0 +1,302 @@
+import { boardHeight } from './draha-art.js';
+import { rightRow, SMALL_FIELD } from './draha-physics.js';
+
+const CELL = 64;
+const BUILD_CELL = 40;
+const GESTURE_SLOP = 10;
+const clamp = (n, low, high) => Math.max(low, Math.min(n, high));
+const mix = (from, to, amount) => from + (to - from) * amount;
+
+export function createCamera(viewport, stage, controls, { canPan, onGesture, onZoomTap }) {
+  const overview = controls.querySelector('[data-action="overview"]');
+  const closer = controls.querySelector('[data-action="zoom-in"]');
+  const farther = controls.querySelector('[data-action="zoom-out"]');
+  const followButton = controls.querySelector('[data-action="follow"]');
+  const map = controls.querySelector('.draha-map');
+  const mapArt = map.querySelector('canvas');
+  const outline = map.querySelector('span');
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const pointers = new Map();
+  let field = null;
+  let enabled = false;
+  let width = 0;
+  let height = 0;
+  let fit = 0;
+  let max = 0;
+  let view = { x: 0, y: 0, cell: CELL };
+  let paintFrame = 0;
+  let animation = 0;
+  let following = false;
+  let lastHamster = null;
+  let gesture = false;
+  let suppressClick = false;
+
+  function limit(x, y, cell) {
+    const axis = (position, window, span) => span <= window ? (window - span) / 2 : clamp(position, window - span, 0);
+    return { x: axis(x, width, field.cols * cell), y: axis(y, height, boardHeight(field) * cell), cell };
+  }
+
+  function paint() {
+    paintFrame = 0;
+    if (!enabled) return;
+    const { x, y, cell } = view;
+    stage.style.transform = `translate3d(${x}px, ${y}px, 0) scale(${cell / CELL})`;
+    const whole = cell <= fit + 0.05;
+    closer.disabled = cell >= max - 0.05;
+    farther.disabled = overview.disabled = whole;
+    map.hidden = whole;
+    if (whole) return;
+    const frame = (offset, size, span) => {
+      const start = clamp(-offset / span, 0, 1);
+      const end = clamp((size - offset) / span, 0, 1);
+      return [start * 100, (end - start) * 100];
+    };
+    const [left, across] = frame(x, width, field.cols * cell);
+    const [top, down] = frame(y, height, boardHeight(field) * cell);
+    Object.assign(outline.style, { left: left + '%', top: top + '%', width: across + '%', height: down + '%' });
+  }
+
+  function setView(next) {
+    view = next;
+    if (!paintFrame) paintFrame = requestAnimationFrame(paint);
+  }
+
+  function animateTo(next) {
+    cancelAnimationFrame(animation);
+    if (reducedMotion.matches) { setView(next); return; }
+    const from = view;
+    const start = performance.now();
+    function frame(now) {
+      const fraction = Math.min(1, (now - start) / 200);
+      const t = 1 - (1 - fraction) ** 3;
+      setView(limit(mix(from.x, next.x, t), mix(from.y, next.y, t), mix(from.cell, next.cell, t)));
+      if (fraction < 1) animation = requestAnimationFrame(frame);
+    }
+    animation = requestAnimationFrame(frame);
+  }
+
+  function centered(x, y, cell = view.cell) {
+    return limit(width / 2 - x * cell, height / 2 - y * cell, cell);
+  }
+
+  function setField(course, reset = false) {
+    field = course;
+    const wasEnabled = enabled;
+    enabled = course.cols > SMALL_FIELD.cols || course.rows > SMALL_FIELD.rows
+      || viewport.clientWidth / course.cols < 44;
+    controls.hidden = !enabled;
+    viewport.parentElement.classList.toggle('draha-camera-on', enabled);
+    if (!enabled) {
+      cancelAnimationFrame(animation);
+      stage.style.removeProperty('transform');
+      pointers.clear();
+      gesture = suppressClick = false;
+      return;
+    }
+    reset ||= !wasEnabled;
+    const nextWidth = viewport.clientWidth;
+    const nextHeight = viewport.clientHeight;
+    if (!nextWidth || !nextHeight || (!reset && nextWidth === width && nextHeight === height)) return;
+    cancelAnimationFrame(animation);
+    const before = { x: (width / 2 - view.x) / view.cell, y: (height / 2 - view.y) / view.cell };
+    const fitted = view.cell <= fit + 0.05;
+    width = nextWidth;
+    height = nextHeight;
+    fit = Math.min(width / course.cols, height / boardHeight(course));
+    max = Math.max(CELL, fit * 1.65);
+    const start = course.tiles.find(tile => tile.type === 'start');
+    setView(reset
+      ? centered((start?.x ?? 0) + 0.5, (start?.y ?? 0) + 0.5, max)
+      : centered(before.x, before.y, fitted ? fit : clamp(view.cell, fit, max)));
+  }
+
+  function showTiles(course) {
+    const unit = 10;
+    mapArt.width = course.cols * unit;
+    mapArt.height = Math.round(boardHeight(course) * unit);
+    const ctx = mapArt.getContext('2d');
+    ctx.fillStyle = '#f9e6c6';
+    ctx.fillRect(0, 0, mapArt.width, mapArt.height);
+    ctx.fillStyle = '#d6ab76';
+    ctx.fillRect(0, course.rows * unit, mapArt.width, mapArt.height);
+    for (const tile of course.tiles) {
+      ctx.fillStyle = tile.type === 'start' ? '#3d816d' : tile.type === 'goal' ? '#9a6a13'
+        : tile.type === 'block' ? '#9c3d44' : tile.fixed ? '#796452' : '#bd8854';
+      const other = rightRow(tile);
+      ctx.fillRect(tile.x * unit + 1, Math.min(tile.y, other) * unit + 2, unit - 2, Math.abs(tile.y - other) * unit + unit - 4);
+    }
+  }
+
+  function manual() {
+    cancelAnimationFrame(animation);
+    if (!following) return;
+    following = false;
+    followButton.hidden = !lastHamster;
+  }
+
+  function zoomAt(cell, x, y, animate) {
+    manual();
+    cell = clamp(cell, fit, max);
+    const ratio = cell / view.cell;
+    const next = limit(x - (x - view.x) * ratio, y - (y - view.y) * ratio, cell);
+    if (animate) animateTo(next);
+    else setView(next);
+  }
+
+  function zoomBy(factor) {
+    if (enabled) zoomAt(view.cell * factor, width / 2, height / 2, true);
+  }
+
+  closer.addEventListener('click', () => zoomBy(1.28));
+  farther.addEventListener('click', () => zoomBy(1 / 1.28));
+  overview.addEventListener('click', () => {
+    manual();
+    animateTo(centered(field.cols / 2, boardHeight(field) / 2, fit));
+  });
+
+  function follow(frame, dir, snap = false) {
+    lastHamster = { frame, dir };
+    if (!enabled || !following) return;
+    const { cell } = view;
+    const target = centered(frame.x + dir * 0.6, frame.y - 0.45);
+    const t = snap || reducedMotion.matches ? 1 : 0.22;
+    const marginX = Math.min(width / 2, cell * 0.85);
+    const marginY = Math.min(height / 2, cell * 0.85);
+    const x = clamp(mix(view.x, target.x, t), marginX - frame.x * cell, width - marginX - frame.x * cell);
+    const y = clamp(mix(view.y, target.y, t), marginY - frame.y * cell, height - marginY - frame.y * cell);
+    setView(limit(x, y, cell));
+  }
+
+  followButton.addEventListener('click', () => {
+    if (!lastHamster) return;
+    cancelAnimationFrame(animation);
+    following = true;
+    followButton.hidden = true;
+    follow(lastHamster.frame, lastHamster.dir, true);
+  });
+
+  function stop() {
+    cancelAnimationFrame(animation);
+    lastHamster = null;
+    following = false;
+    followButton.hidden = true;
+  }
+
+  function finish(point) {
+    stop();
+    if (enabled) animateTo(centered(point.x, point.y - 0.45));
+  }
+
+  function local(event, element = viewport) {
+    const rect = element.getBoundingClientRect();
+    return { x: event.clientX - rect.left, y: event.clientY - rect.top };
+  }
+
+  viewport.addEventListener('wheel', event => {
+    if (!enabled || !event.deltaY) return;
+    event.preventDefault();
+    const { x, y } = local(event);
+    const delta = event.deltaMode ? Math.sign(event.deltaY) * 80 : clamp(event.deltaY, -160, 160);
+    zoomAt(view.cell * Math.exp(-delta * 0.0035), x, y, false);
+  }, { passive: false });
+
+  function beginGesture() {
+    gesture = suppressClick = true;
+    manual();
+    onGesture();
+    for (const id of pointers.keys()) viewport.setPointerCapture(id);
+  }
+
+  viewport.addEventListener('pointerdown', event => {
+    if (!enabled || event.button !== 0 || pointers.size >= 2) return;
+    if (!pointers.size) gesture = suppressClick = false;
+    const point = local(event);
+    pointers.set(event.pointerId, { ...point, origin: point, pan: canPan(event) });
+    if (pointers.size === 2) beginGesture();
+  }, true);
+
+  viewport.addEventListener('pointermove', event => {
+    const previous = pointers.get(event.pointerId);
+    if (!previous) return;
+    const point = local(event);
+    if (pointers.size === 2) {
+      const other = [...pointers.entries()].find(([id]) => id !== event.pointerId)[1];
+      const distance = Math.hypot(previous.x - other.x, previous.y - other.y);
+      const nextDistance = Math.hypot(point.x - other.x, point.y - other.y);
+      const cell = clamp(view.cell * nextDistance / Math.max(1, distance), fit, max);
+      const ratio = cell / view.cell;
+      const x = (point.x + other.x) / 2 - ((previous.x + other.x) / 2 - view.x) * ratio;
+      const y = (point.y + other.y) / 2 - ((previous.y + other.y) / 2 - view.y) * ratio;
+      setView(limit(x, y, cell));
+    } else {
+      const { origin, pan } = previous;
+      const wasGesture = gesture;
+      if (!gesture && pan && Math.hypot(point.x - origin.x, point.y - origin.y) >= GESTURE_SLOP) beginGesture();
+      if (gesture) {
+        const from = wasGesture ? previous : origin;
+        setView(limit(view.x + point.x - from.x, view.y + point.y - from.y, view.cell));
+      }
+    }
+    Object.assign(previous, point);
+  }, true);
+
+  function release(event) {
+    pointers.delete(event.pointerId);
+    if (enabled && gesture) event.stopPropagation();
+  }
+  viewport.addEventListener('pointerup', release, true);
+  viewport.addEventListener('pointercancel', release, true);
+  viewport.addEventListener('pointerleave', event => {
+    if (event.target === viewport && !viewport.hasPointerCapture(event.pointerId)) pointers.delete(event.pointerId);
+  });
+
+  viewport.addEventListener('click', event => {
+    if (enabled && suppressClick && event.detail) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    }
+  }, true);
+
+  function moveOnMap(event) {
+    manual();
+    const { x, y } = local(event, map);
+    setView(centered(x / map.clientWidth * field.cols, y / map.clientHeight * boardHeight(field)));
+  }
+
+  map.addEventListener('pointerdown', event => {
+    if (event.button !== 0) return;
+    map.setPointerCapture(event.pointerId);
+    moveOnMap(event);
+  });
+  map.addEventListener('pointermove', event => {
+    if (map.hasPointerCapture(event.pointerId)) moveOnMap(event);
+  });
+  map.addEventListener('click', event => {
+    if (event.detail) return;
+    manual();
+    setView(centered(field.cols / 2, boardHeight(field) / 2));
+  });
+
+  return {
+    setField, showTiles, zoomBy, follow, stop, finish,
+    start(frame, dir) {
+      cancelAnimationFrame(animation);
+      following = true;
+      follow(frame, dir, true);
+    },
+    zoomForTap(x, y) {
+      if (!enabled || view.cell >= BUILD_CELL) return false;
+      const { cell } = view;
+      zoomAt(Math.min(max, 56), view.x + (x + 0.5) * cell, view.y + (y + 0.5) * cell, true);
+      onZoomTap();
+      return true;
+    },
+    reveal(x, y) {
+      if (!enabled) return;
+      const { cell } = view;
+      const left = clamp(view.x, -(x * cell), width - (x + 1) * cell);
+      const top = clamp(view.y, -(y * cell), height - (y + 1) * cell);
+      if (left !== view.x || top !== view.y) setView(limit(left, top, cell));
+    },
+  };
+}

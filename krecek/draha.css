@@ -74,6 +74,7 @@
   touch-action: none;
 }
 #screen-draha .draha-cells button { border: 0; border-radius: 0; min-width: 0; min-height: 0; background: transparent; padding: 0; touch-action: none; }
+#screen-draha .draha-cells button:disabled { pointer-events: none; }
 #screen-draha .draha-cells button.draha-drop { background: #c4824759; box-shadow: inset 0 0 0 2px #a6653e; }
 /* the „Hotovo!“ moment */
 .draha-cheer {
@@ -503,3 +504,92 @@
     .draha-palette { overflow: hidden auto; }
   }
 }
+
+/* The board keeps its frame and the view moves inside it. The controls and
+   minimap get a strip of their own so they never cover the building cells. */
+.draha-stage { display: contents; }
+.draha-cage { touch-action: none; }
+.draha-camera-on {
+  display: flex;
+  flex-direction: column;
+  aspect-ratio: 8 / 6.53;
+}
+.draha-camera-on .draha-cage {
+  position: relative;
+  inset: auto;
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: clip;
+  aspect-ratio: auto;
+  background: #e7c9a2;
+}
+.draha-camera-on .draha-stage {
+  display: block;
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: calc(64px * var(--cols));
+  height: calc(64px * var(--course-height));
+  transform-origin: 0 0;
+  will-change: transform;
+}
+.draha-camera-on .draha-scene { position: absolute; inset: 0; pointer-events: none; }
+.draha-camera-on .draha-cells { position: absolute; inset: 0 0 auto; }
+.draha-camera-controls {
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  gap: 5px;
+  padding: 3px 6px 5px;
+  background: #f3ddbc;
+}
+#screen-draha .draha-camera-controls button {
+  min-height: 48px;
+  min-width: 48px;
+  padding: 0 8px;
+  font-size: 13px;
+  line-height: 1.1;
+}
+#screen-draha .draha-camera-controls :is([data-action="zoom-out"], [data-action="zoom-in"]) {
+  width: 48px;
+  padding: 0;
+  font-size: 23px;
+}
+#screen-draha .draha-camera-controls .draha-map {
+  position: relative;
+  width: 76px;
+  flex: 0 0 76px;
+  overflow: hidden;
+  padding: 0;
+  border-radius: 8px;
+  touch-action: none;
+}
+.draha-map canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.draha-map span {
+  position: absolute;
+  border: 2px solid #603b50;
+  box-shadow: inset 0 0 0 1px #fff8e6;
+  pointer-events: none;
+}
+.draha-camera-on .draha-cheer { --cheer: 90px; }
+@media (max-width: 699px) and (orientation: portrait) {
+  .draha-camera-on { aspect-ratio: auto; }
+  .draha-camera-on .draha-cage { flex: 0 0 auto; aspect-ratio: 8 / 5.85; }
+  #screen-draha .draha-note-toggle { min-width: 48px; min-height: 48px; }
+  .draha-camera-on .draha-cheer[data-side="low"] { bottom: 60px; }
+}
+@media (orientation: landscape) and (max-height: 515px) {
+  .draha-workspace:has(.draha-camera-on) .draha-palette {
+    grid-template-columns: repeat(6, minmax(48px, 1fr));
+    grid-auto-rows: 54px;
+    gap: 4px;
+  }
+  #screen-draha .draha-workspace:has(.draha-camera-on) .draha-palette button {
+    min-height: 48px;
+    min-width: 48px;
+    padding: 1px;
+    font-size: 9px;
+  }
+  .draha-workspace:has(.draha-camera-on) .draha-palette canvas { width: 34px; height: 34px; }
+}
+#screen-draha .draha-header button { min-width: 48px; min-height: 48px; }
+#screen-draha :is(.draha-run, .draha-edit) button { min-width: 48px; min-height: 48px; }
