@@ -50,6 +50,10 @@ export function createCamera(viewport, stage, controls, { canPan, onGesture, onZ
     const whole = cell <= fit + 0.05;
     closer.disabled = cell >= max - 0.05;
     farther.disabled = overview.disabled = whole;
+    // a button that is off says why
+    closer.title = closer.disabled ? 'Blíž už to nejde' : 'Přiblížit';
+    farther.title = whole ? 'Celá dráha se vejde do okna' : 'Oddálit';
+    overview.title = whole ? 'Celá dráha se vejde do okna' : 'Ukaž celou dráhu';
     map.hidden = whole;
     if (whole) return;
     const frame = (offset, size, span) => {

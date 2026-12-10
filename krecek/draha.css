@@ -617,6 +617,14 @@
   box-shadow: inset 0 0 0 1px #fff, 0 0 0 1px #fff, 0 0 0 120px #4a2f1c1c;
   pointer-events: none;
 }
+/* switched off, yet still readable: dark ink (5 : 1) on a flat, sunken face */
+#screen-draha .draha-camera-controls button:disabled {
+  opacity: 1;
+  color: #6f5846;
+  background: #f1e3cb;
+  border-color: #e0cdb0;
+  box-shadow: inset 0 1px 2px #6a44241f;
+}
 /* the two worded ones give way when the follow button joins the row */
 #screen-draha .draha-camera-controls :is([data-action="overview"], [data-action="follow"]) { flex: 0 1 auto; padding: 0 6px; }
 .draha-camera-on .draha-cheer { --cheer: 78px; }
