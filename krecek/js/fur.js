@@ -536,7 +536,7 @@ function sideSpec(v, p) {
       // short ones: long ones stretch the muzzle into a mouse
       const wq = p.whisk || 0, wx = 0.945, wy = -0.118;
       if (R >= 64) { g.fillStyle = rgba(INK, 0.32); for (const [x, y] of [[-0.018, -0.02], [0.012, -0.004], [-0.022, 0.012], [0.006, 0.026]]) { oval(g, wx + x, wy + y, 0.0065, 0.0065); g.fill(); } }
-      for (const [a, l, b] of [[-0.85, 0.20, 0.02], [-0.45, 0.25, 0.02], [-0.10, 0.27, 0.01], [0.28, 0.25, -0.015], [0.72, 0.21, -0.02], [1.2, 0.16, -0.02]]) {
+      for (const [a, l, b] of [[-0.85, 0.17, 0.02], [-0.45, 0.21, 0.02], [-0.10, 0.22, 0.01], [0.28, 0.21, -0.015], [0.72, 0.18, -0.02], [1.2, 0.15, -0.02]]) {
         if (R < 64 && (a === -0.45 || a === 0.28 || a === 1.2)) continue;   // small hamster: fewer whiskers
         whisker(g, R, wx, wy, a + wq * (a < 0.5 ? 1 : -0.6), l, b);
       }
