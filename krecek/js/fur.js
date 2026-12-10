@@ -316,6 +316,7 @@ function earFlap(ctx, P, x, y, rx, ry, rot, far) {
 //    mouth, tongue, whisk, paw (front paw lifted), yawn, scratch
 
 const BK = 0.70;   // side view: rump pulled in, back raised (a round body)
+const FLANK = 0.45;   // side view, dark coats: how much paler the flank under the dark back is
 function sideSpec(v, p) {
   const P = pal(v);
   // the pouches are always there (a hamster, not a mouse); stuffed ones bulge further
@@ -375,6 +376,9 @@ function sideSpec(v, p) {
     const lg = g.createLinearGradient(0, -0.88 - lift, 0, -0.08 - lift);
     lg.addColorStop(0, rgba(P.top, 1)); lg.addColorStop(1, rgba(P.top, 0));
     g.fillStyle = lg; g.fillRect(-2, -2, 4, 2.3);
+    // the dark coats: the flank under the dark back is a shade paler (the pale of the band reaching up),
+    // so the body still stands out of the floor in the dark attic
+    if (pale < 0.9) blob(g, bx(0.02), -0.20 - lift, 0.44, 0.27, 0, P.band, 1, FLANK * (1 - pale));
     // darker bars that run down between the arches
     for (const [x, y, rx, ry2, rot] of [[0.33, 0.08, 0.10, 0.28, 0.25], [-0.12, 0.10, 0.10, 0.20, 0], [-0.57, 0.12, 0.10, 0.20, -0.1]]) {
       blob(g, bx(x), y - lift, rx, ry2, rot, P.stripe, 0.9, 0.30);
