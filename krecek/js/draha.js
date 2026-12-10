@@ -256,8 +256,15 @@ export function createCourseBuilder(root, back) {
     preview.querySelector('span').textContent = type ? PART_HINTS[type] : 'Tady uvidíš, co který díl umí.';
   }
 
+  // how many pieces of a part the challenge still offers; null when it does not count
+  function remaining(type) {
+    const stock = challenge?.stock[type];
+    return stock ? stock - course.tiles.filter(tile => tile.type === type && !tile.fixed).length : null;
+  }
+
   function refresh() {
     const newSize = grid.dataset.cols !== String(course.cols) || grid.dataset.rows !== String(course.rows);
+    if (remaining(selected) === 0) selected = null;   // the last one has just been laid
     buildGrid();
     if (active) camera.setField(course, newSize);
     if (mappedCourse !== course) {
@@ -272,11 +279,15 @@ export function createCourseBuilder(root, back) {
       button.setAttribute('aria-pressed', String(selected === type));
       button.disabled = playing;
       const count = button.querySelector('b');
+      const left = remaining(type);
       count.hidden = !challenge;
-      if (challenge && challenge.stock[type]) {
-        count.textContent = challenge.stock[type] - course.tiles.filter(tile => tile.type === type && !tile.fixed).length;
-        count.setAttribute('aria-label', `Zbývá ${count.textContent}`);
+      if (left !== null) {
+        count.textContent = left;
+        count.setAttribute('aria-label', `Zbývá ${left}`);
       }
+      // used up: dimmed, and a tap only says so
+      button.classList.toggle('draha-spent', left === 0);
+      button.setAttribute('aria-disabled', String(left === 0));
     }
     for (const cell of cells) {
       const { x, y } = coord(cell);
@@ -600,8 +611,17 @@ export function createCourseBuilder(root, back) {
 
   palette.addEventListener('click', event => {
     const button = event.target.closest('[data-part]');
-    if (button && !playing) choose(button.dataset.part);
+    if (!button || playing) return;
+    if (remaining(button.dataset.part) === 0) {
+      button.classList.remove('draha-shake');
+      void button.offsetWidth;   // lets the shake start again on a second tap
+      button.classList.add('draha-shake');
+      say('Tohle jsi všechno použil.');
+      return;
+    }
+    choose(button.dataset.part);
   });
+  palette.addEventListener('animationend', event => event.target.classList.remove('draha-shake'));
 
   action('back').addEventListener('click', back);
   action('library').addEventListener('click', library.show);

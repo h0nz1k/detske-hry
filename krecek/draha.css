@@ -242,6 +242,16 @@
   .draha-preview p { font-size: 14px; }
   .draha-preview b { font-size: 17px; }
 }
+/* a part the challenge has no more of: pale, and it only shakes its head */
+#screen-draha .draha-palette button.draha-spent { opacity: 0.4; filter: grayscale(50%); cursor: default; }
+#screen-draha .draha-palette button.draha-shake { animation: shake .36s ease-in-out; }
+@keyframes shake {
+  20% { transform: translateX(-5px); }
+  45% { transform: translateX(5px); }
+  70% { transform: translateX(-3px); }
+  90% { transform: translateX(2px); }
+}
+@media (prefers-reduced-motion: reduce) { #screen-draha .draha-palette button.draha-shake { animation: none; } }
 #screen-draha [hidden], #screen-draha .draha-palette button[hidden] { display: none; }
 #screen-draha .draha-palette button[aria-pressed="true"] { box-shadow: inset 0 0 0 2px #a25e31; }
 .draha-palette canvas { width: 72px; height: 72px; }
