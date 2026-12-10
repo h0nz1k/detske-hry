@@ -613,6 +613,11 @@
   .draha-camera-on { aspect-ratio: auto; }
   .draha-camera-on .draha-cage { flex: 0 0 auto; aspect-ratio: 8 / 5.85; }
   #screen-draha .draha-note-toggle { min-width: 48px; min-height: 48px; }
+  /* on a short screen the band of wall is as tall as the status card with its
+     48 px „i“, so the card never lies over the top row of the course */
+  @media (max-height: 700px) {
+    .draha-board.draha-camera-on::before { height: 66px; }
+  }
 }
 @media (orientation: landscape) and (max-height: 515px) {
   .draha-workspace:has(.draha-camera-on) .draha-actions { flex-wrap: nowrap; }
