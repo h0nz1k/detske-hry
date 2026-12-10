@@ -4,6 +4,8 @@ import { rightRow, SMALL_FIELD } from './draha-physics.js';
 const CELL = 64;
 const BUILD_CELL = 40;
 const GESTURE_SLOP = 10;
+// while it runs the hamster keeps to 40 % of the view, the rest is the way ahead
+const LOOK_AHEAD = 0.1;
 const clamp = (n, low, high) => Math.max(low, Math.min(n, high));
 const mix = (from, to, amount) => from + (to - from) * amount;
 
@@ -29,6 +31,7 @@ export function createCamera(viewport, stage, controls, { canPan, onGesture, onZ
   let animation = 0;
   let following = false;
   let lastHamster = null;
+  let lead = 0;
   let gesture = false;
   let suppressClick = false;
 
@@ -128,11 +131,18 @@ export function createCamera(viewport, stage, controls, { canPan, onGesture, onZ
     }
   }
 
+  // Shown for the whole run: pressed while the view follows the hamster.
+  function showFollow() {
+    followButton.hidden = !lastHamster || !enabled;
+    followButton.setAttribute('aria-pressed', String(following));
+    followButton.title = following ? 'Pohled jede s křečkem. Klepnutím ho pustíš.' : 'Vrať pohled ke křečkovi';
+  }
+
   function manual() {
     cancelAnimationFrame(animation);
     if (!following) return;
     following = false;
-    followButton.hidden = !lastHamster;
+    showFollow();
   }
 
   function zoomAt(cell, x, y, animate) {
@@ -155,12 +165,16 @@ export function createCamera(viewport, stage, controls, { canPan, onGesture, onZ
     animateTo(centered(field.cols / 2, boardHeight(field) / 2, fit));
   });
 
-  function follow(frame, dir, snap = false) {
-    lastHamster = { frame, dir };
+  function follow(frame, dir, tick = 0, snap = false) {
+    const ticks = Math.max(1, tick - (lastHamster?.tick ?? tick));
+    lastHamster = { frame, dir, tick };
     if (!enabled || !following) return;
     const { cell } = view;
-    const target = centered(frame.x + dir * 0.6, frame.y - 0.45);
-    const t = snap || reducedMotion.matches ? 1 : 0.22;
+    const still = snap || reducedMotion.matches;
+    // the same glide at ×1, at ×2 and over a dropped frame
+    const t = still ? 1 : 1 - 0.78 ** ticks;
+    lead = mix(lead, dir * LOOK_AHEAD, still ? 1 : 1 - 0.94 ** ticks);
+    const target = centered(frame.x + lead * width / cell, frame.y - 0.45);
     const marginX = Math.min(width / 2, cell * 0.85);
     const marginY = Math.min(height / 2, cell * 0.85);
     const x = clamp(mix(view.x, target.x, t), marginX - frame.x * cell, width - marginX - frame.x * cell);
@@ -170,17 +184,18 @@ export function createCamera(viewport, stage, controls, { canPan, onGesture, onZ
 
   followButton.addEventListener('click', () => {
     if (!lastHamster) return;
+    if (following) { manual(); return; }
     cancelAnimationFrame(animation);
     following = true;
-    followButton.hidden = true;
-    follow(lastHamster.frame, lastHamster.dir, true);
+    showFollow();
+    follow(lastHamster.frame, lastHamster.dir, lastHamster.tick, true);
   });
 
   function stop() {
     cancelAnimationFrame(animation);
     lastHamster = null;
     following = false;
-    followButton.hidden = true;
+    showFollow();
   }
 
   function finish(point) {
@@ -286,7 +301,8 @@ export function createCamera(viewport, stage, controls, { canPan, onGesture, onZ
     start(frame, dir) {
       cancelAnimationFrame(animation);
       following = true;
-      follow(frame, dir, true);
+      follow(frame, dir, 0, true);
+      showFollow();
     },
     zoomForTap(x, y) {
       if (!enabled || view.cell >= BUILD_CELL) return false;

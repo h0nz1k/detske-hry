@@ -51,7 +51,7 @@ export function createCourseBuilder(root, back) {
             <button type="button" data-action="zoom-out" aria-label="Oddálit">−</button>
             <button type="button" data-action="zoom-in" aria-label="Přiblížit">+</button>
             <button type="button" data-action="overview">Ukaž celou dráhu</button>
-            <button type="button" data-action="follow" hidden>Sleduj křečka</button>
+            <button type="button" data-action="follow" aria-pressed="false" hidden>Sleduj křečka</button>
             <button type="button" class="draha-map" aria-label="Přesuň pohled na mapě">
               <canvas aria-hidden="true"></canvas><span aria-hidden="true"></span>
             </button>
@@ -433,7 +433,7 @@ export function createCourseBuilder(root, back) {
       refresh();
       if (run.outcome === 'success') celebrate(true, finalPosition);
     } else {
-      camera.follow(sampleRun(run, tick), run.dir);
+      camera.follow(sampleRun(run, tick), run.dir, tick);
       if (run.events.some(event => event.type === 'seed' && tick >= event.tick)) say('Křeček si pochutnává na semínku.', 'good');
       draw();
     }
