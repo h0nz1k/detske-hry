@@ -50,9 +50,9 @@ export function createCourseBuilder(root, back) {
           <div class="draha-camera-controls" role="group" aria-label="Pohled na dráhu" hidden>
             <button type="button" data-action="zoom-out" aria-label="Oddálit">−</button>
             <button type="button" data-action="zoom-in" aria-label="Přiblížit">+</button>
-            <button type="button" data-action="overview">Ukaž celou dráhu</button>
+            <button type="button" data-action="overview" aria-label="Ukaž celou dráhu">Celá dráha</button>
             <button type="button" data-action="follow" aria-pressed="false" hidden>Sleduj křečka</button>
-            <button type="button" class="draha-map" aria-label="Přesuň pohled na mapě">
+            <button type="button" class="draha-map" aria-label="Přehled dráhy – klepnutím se přesuň" title="Přehled dráhy – klepnutím se přesuň" data-tooltip="Přehled dráhy – klepnutím se přesuň">
               <canvas aria-hidden="true"></canvas><span aria-hidden="true"></span>
             </button>
           </div>

@@ -6,6 +6,8 @@ const BUILD_CELL = 40;
 const GESTURE_SLOP = 10;
 // while it runs the hamster keeps to 40 % of the view, the rest is the way ahead
 const LOOK_AHEAD = 0.1;
+// the overview map in CSS px (see .draha-map); the course keeps its shape inside
+const MAP = { width: 100, height: 64 };
 const clamp = (n, low, high) => Math.max(low, Math.min(n, high));
 const mix = (from, to, amount) => from + (to - from) * amount;
 
@@ -53,11 +55,23 @@ export function createCamera(viewport, stage, controls, { canPan, onGesture, onZ
     const frame = (offset, size, span) => {
       const start = clamp(-offset / span, 0, 1);
       const end = clamp((size - offset) / span, 0, 1);
-      return [start * 100, (end - start) * 100];
+      return [start, end - start];
     };
     const [left, across] = frame(x, width, field.cols * cell);
     const [top, down] = frame(y, height, boardHeight(field) * cell);
-    Object.assign(outline.style, { left: left + '%', top: top + '%', width: across + '%', height: down + '%' });
+    const area = mapArea(field);
+    Object.assign(outline.style, {
+      left: `${area.x + left * area.width}px`, top: `${area.y + top * area.height}px`,
+      width: `${across * area.width}px`, height: `${down * area.height}px`,
+    });
+  }
+
+  // where the course lies on the map: whole, centred, one scale both ways
+  function mapArea(course) {
+    const unit = Math.min(MAP.width / course.cols, MAP.height / boardHeight(course));
+    const across = course.cols * unit;
+    const down = boardHeight(course) * unit;
+    return { x: (MAP.width - across) / 2, y: (MAP.height - down) / 2, width: across, height: down, unit };
   }
 
   function setView(next) {
@@ -114,20 +128,48 @@ export function createCamera(viewport, stage, controls, { canPan, onGesture, onZ
       : centered(before.x, before.y, fitted ? fit : clamp(view.cell, fit, max)));
   }
 
+  // Every part is one flat colour a child can name: brown planks, the green
+  // house, the orange seed. Nothing is smaller than 4 px on the screen.
   function showTiles(course) {
-    const unit = 10;
-    mapArt.width = course.cols * unit;
-    mapArt.height = Math.round(boardHeight(course) * unit);
+    const sharp = 3;
+    mapArt.width = MAP.width * sharp;
+    mapArt.height = MAP.height * sharp;
     const ctx = mapArt.getContext('2d');
-    ctx.fillStyle = '#f9e6c6';
-    ctx.fillRect(0, 0, mapArt.width, mapArt.height);
-    ctx.fillStyle = '#d6ab76';
-    ctx.fillRect(0, course.rows * unit, mapArt.width, mapArt.height);
+    const area = mapArea(course);
+    ctx.scale(sharp, sharp);
+    ctx.fillStyle = '#dccba0';
+    ctx.fillRect(0, 0, MAP.width, MAP.height);
+    ctx.translate(area.x, area.y);
+    ctx.fillStyle = '#f5e9c8';
+    ctx.fillRect(0, 0, area.width, area.height);
+    const { unit } = area;
+    ctx.fillStyle = '#cfa672';
+    ctx.fillRect(0, course.rows * unit, area.width, area.height - course.rows * unit);
+    const gap = unit >= 6 ? 0.5 : 0.25;
+    const ends = [];
     for (const tile of course.tiles) {
-      ctx.fillStyle = tile.type === 'start' ? '#3d816d' : tile.type === 'goal' ? '#9a6a13'
-        : tile.type === 'block' ? '#9c3d44' : tile.fixed ? '#796452' : '#bd8854';
-      const other = rightRow(tile);
-      ctx.fillRect(tile.x * unit + 1, Math.min(tile.y, other) * unit + 2, unit - 2, Math.abs(tile.y - other) * unit + unit - 4);
+      if (tile.type === 'start' || tile.type === 'goal') { ends.push(tile); continue; }
+      ctx.fillStyle = tile.type === 'block' ? '#a8323f' : tile.fixed ? '#5f5048' : tile.type === 'plank' ? '#8a5a2b' : '#b9722d';
+      const top = Math.min(tile.y, rightRow(tile));
+      ctx.fillRect(tile.x * unit + gap, top * unit + gap, unit - gap * 2, (Math.abs(tile.y - rightRow(tile)) + 1) * unit - gap * 2);
+    }
+    // the two ends stand out over everything: at least 7 px of colour inside the line
+    const size = Math.max(8, unit + 1.5);
+    for (const tile of ends) {
+      const x = clamp((tile.x + 0.5) * unit, size / 2, area.width - size / 2);
+      const y = (tile.y + 0.5) * unit;
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = '#3a2418';
+      ctx.beginPath();
+      if (tile.type === 'start') {
+        ctx.fillStyle = '#2f9b62';
+        ctx.rect(x - size / 2, y - size / 2, size, size);
+      } else {
+        ctx.fillStyle = '#f5821f';
+        ctx.arc(x, y, size / 2, 0, Math.PI * 2);
+      }
+      ctx.fill();
+      ctx.stroke();
     }
   }
 
@@ -278,8 +320,12 @@ export function createCamera(viewport, stage, controls, { canPan, onGesture, onZ
 
   function moveOnMap(event) {
     manual();
-    const { x, y } = local(event, map);
-    setView(centered(x / map.clientWidth * field.cols, y / map.clientHeight * boardHeight(field)));
+    const point = local(event, map);
+    const area = mapArea(field);
+    // the map has a border: measure from the canvas inside it
+    const x = (point.x - map.clientLeft - area.x) / area.unit;
+    const y = (point.y - map.clientTop - area.y) / area.unit;
+    setView(centered(clamp(x, 0, field.cols), clamp(y, 0, boardHeight(field))));
   }
 
   map.addEventListener('pointerdown', event => {
