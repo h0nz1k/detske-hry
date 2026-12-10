@@ -583,7 +583,8 @@ function frontSpec(v, p) {
     for (const [grow, col] of [[0.075, P.band], [0, P.belly]]) {
       blob(g, hx * 0.2, 0.58 + up * 0.38, (0.64 + grow) * hipW, 0.62 + grow - up * 0.42, 0, col, 0.5);
       for (const d of [-1, 1]) {
-        blob(g, d * 0.74 + hx * 0.3, 0.46 + up * 0.25, 0.17 + grow, 0.17 + grow, 0, col, 0.6);
+        // (the dark coats: the white of this patch over the waist is toned down, the band colour carries it)
+        blob(g, d * 0.74 + hx * 0.3, 0.46 + up * 0.25, 0.17 + grow, 0.17 + grow, 0, col, 0.6, grow ? 1 : 1 - 0.5 * (1 - paleFront));
         blob(g, d * 0.72 * hipW, 0.86 - 0.10 * rs, 0.20 + grow, 0.20 + grow, 0, col, 0.6);
         blob(g, d * (0.50 + 0.14 * c) + hx + (dx - hx) * 0.6, 0.05 + fy, 0.38 + 0.28 * c + grow, 0.25 + 0.09 * c + grow, d * 0.18, col, 0.5);
       }
