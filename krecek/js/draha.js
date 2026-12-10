@@ -1,7 +1,7 @@
 import { icon } from './icons.js';
-import { COLS, ROWS, PARTS, FREE_BUDGET, inside, emptyCourse, placementProblem,
+import { PARTS, FREE_BUDGET, inside, emptyCourse, placementProblem,
   tileAt, tileId, partsUsed, rightRow, normalizeCourse, planCourse, sampleRun, outcomeText, TICK_MS } from './draha-physics.js';
-import { paintBoard, paintIcon, paintCheer, hamsterPose, flushCourseArt } from './draha-art.js';
+import { boardHeight, paintBoard, paintIcon, paintCheer, hamsterPose, flushCourseArt } from './draha-art.js';
 import { flushSprites } from './fur.js';
 import { CHALLENGES, challengeCourse, starsFor } from './draha-challenges.js';
 import { createCourseLibrary, challengeBest, saveChallengeBest } from './draha-library.js';
@@ -119,7 +119,7 @@ export function createCourseBuilder(root, back) {
   const cells = [];
   const history = [];
   const best = CHALLENGES.map((_, index) => challengeBest(index));
-  let tiles = emptyCourse();
+  let course = emptyCourse();
   let freeDraft = null;
   let challenge = null;
   let challengeIndex = -1;
@@ -141,7 +141,7 @@ export function createCourseBuilder(root, back) {
   let registeringOffline = false;
   let idleTimer = 0;
   let cheerFrame = 0;
-  const library = createCourseLibrary(libraryDialog, () => tiles, (course, name) => setCourse(course, `Otevřená dráha „${name}“.`));
+  const library = createCourseLibrary(libraryDialog, () => course, (course, name) => setCourse(course, `Otevřená dráha „${name}“.`));
   fillHelp(helpDialog);
 
   for (const [type, part] of Object.entries(PARTS)) {
@@ -156,16 +156,28 @@ export function createCourseBuilder(root, back) {
     paletteButtons.set(type, button);
   }
 
-  for (let y = 0; y < ROWS; y++) {
-    for (let x = 0; x < COLS; x++) {
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.dataset.x = x;
-      button.dataset.y = y;
-      button.tabIndex = x === 0 && y === 0 ? 0 : -1;
-      grid.append(button);
-      cells.push(button);
+  function buildGrid() {
+    const { cols, rows } = course;
+    if (grid.dataset.cols === String(cols) && grid.dataset.rows === String(rows)) return;
+    grid.dataset.cols = cols;
+    grid.dataset.rows = rows;
+    shell.style.setProperty('--cols', cols);
+    shell.style.setProperty('--rows', rows);
+    shell.style.setProperty('--course-height', boardHeight(course));
+    const fragment = document.createDocumentFragment();
+    cells.length = 0;
+    for (let y = 0; y < rows; y++) {
+      for (let x = 0; x < cols; x++) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.dataset.x = x;
+        button.dataset.y = y;
+        button.tabIndex = x === 0 && y === 0 ? 0 : -1;
+        fragment.append(button);
+        cells.push(button);
+      }
     }
+    grid.replaceChildren(fragment);
   }
 
   // On the upright phone the status and the part counter are one slim strip on
@@ -204,7 +216,7 @@ export function createCourseBuilder(root, back) {
   }
 
   function draw() {
-    if (active) paintBoard(scene, tiles, { run, tick, time: performance.now() / 1000, selected: highlighted });
+    if (active) paintBoard(scene, course, { run, tick, time: performance.now() / 1000, selected: highlighted });
   }
 
   // The big picture of the chosen part and what it does.
@@ -218,9 +230,10 @@ export function createCourseBuilder(root, back) {
   }
 
   function refresh() {
+    buildGrid();
     showPreview();
     const budget = challenge?.limit || FREE_BUDGET;
-    count.textContent = `${budget - partsUsed(tiles)} / ${budget} zbývá`;
+    count.textContent = `${budget - partsUsed(course.tiles)} / ${budget} zbývá`;
     for (const [type, button] of paletteButtons) {
       button.hidden = Boolean(challenge && !challenge.stock[type]);
       button.setAttribute('aria-pressed', String(selected === type));
@@ -228,13 +241,13 @@ export function createCourseBuilder(root, back) {
       const count = button.querySelector('b');
       count.hidden = !challenge;
       if (challenge && challenge.stock[type]) {
-        count.textContent = challenge.stock[type] - tiles.filter(tile => tile.type === type && !tile.fixed).length;
+        count.textContent = challenge.stock[type] - course.tiles.filter(tile => tile.type === type && !tile.fixed).length;
         count.setAttribute('aria-label', `Zbývá ${count.textContent}`);
       }
     }
     for (const cell of cells) {
       const { x, y } = coord(cell);
-      const tile = tileAt(tiles, x, y);
+      const tile = tileAt(course.tiles, x, y);
       cell.setAttribute('aria-label', `${y + 1}. řada, ${x + 1}. pole${tile ? ', ' + PARTS[tile.type].name : ''}${tile?.fixed ? ', pevný díl' : ''}`);
       cell.disabled = playing;
     }
@@ -273,10 +286,10 @@ export function createCourseBuilder(root, back) {
     if (cheerBox.hidden === !on) return;
     cheerBox.hidden = goalSparks.hidden = !on;
     if (!on) return;
-    const goal = tiles.find(tile => tile.type === 'goal');
-    const cell = grid.offsetWidth / COLS;
+    const goal = course.tiles.find(tile => tile.type === 'goal');
+    const cell = grid.offsetWidth / course.cols;
     // beside the course the card keeps clear of the hamster at the seed
-    cheerBox.dataset.side = goal.y < 3 ? 'low' : 'high';
+    cheerBox.dataset.side = goal.y < course.rows / 2 ? 'low' : 'high';
     // on the upright phone it hangs clear of the status strip above it
     if (phone.matches) cheerBox.style.setProperty('--strip', `${feedback.offsetTop + feedback.offsetHeight}px`);
     cheerBox.querySelector('.draha-cheer-stars').innerHTML = challenge ? stars(earned) : '';
@@ -305,9 +318,9 @@ export function createCourseBuilder(root, back) {
   }
 
   function update(next, message, tile = null) {
-    history.push(tiles);
+    history.push(course);
     if (history.length > 64) history.shift();
-    tiles = next;
+    course = next;
     stop();
     earned = 0;
     highlighted = tile;
@@ -317,28 +330,28 @@ export function createCourseBuilder(root, back) {
 
   function add(tile, previous) {
     if (previous?.fixed) { say('Tenhle díl je pevný.', 'warn'); return false; }
-    const base = tiles.filter(other => other !== previous);
-    const issue = placementProblem(base, tile, challenge?.limit, challenge?.stock);
+    const base = course.tiles.filter(other => other !== previous);
+    const issue = placementProblem({ ...course, tiles: base }, tile, challenge?.limit, challenge?.stock);
     if (issue) { say(issue, 'warn'); return false; }
-    update([...base, tile], `${PARTS[tile.type].name} ${PLURAL.has(tile.type) ? 'jsou' : 'je'} na místě.`, tile);
+    update({ ...course, tiles: [...base, tile] }, `${PARTS[tile.type].name} ${PLURAL.has(tile.type) ? 'jsou' : 'je'} na místě.`, tile);
     return true;
   }
 
   function place(type, x, y, flip) {
-    if (!Object.hasOwn(PARTS, type) || !inside(x, y) || playing) return false;
-    const existing = tileAt(tiles, x, y);
-    const previous = PARTS[type].end ? tiles.find(tile => tile.type === type) : null;
+    if (!Object.hasOwn(PARTS, type) || !inside(course, x, y) || playing) return false;
+    const existing = tileAt(course.tiles, x, y);
+    const previous = PARTS[type].end ? course.tiles.find(tile => tile.type === type) : null;
     if (existing && existing !== previous) { say('Tady už je jiný díl.', 'warn'); return false; }
     const tile = { type, x, y, flip: Boolean(flip && PARTS[type].flip) };
-    if (flip === undefined && PARTS[type].flip && !inside(x, rightRow(tile))) tile.flip = true;
+    if (flip === undefined && PARTS[type].flip && !inside(course, x, rightRow(tile))) tile.flip = true;
     return add(tile, previous);
   }
 
   function tap(x, y) {
-    const tile = tileAt(tiles, x, y);
+    const tile = tileAt(course.tiles, x, y);
     if (tile?.fixed) { say('Tenhle díl je pevný.', 'warn'); return; }
     if (selected === 'trash') {
-      if (tile) update(tiles.filter(other => other !== tile), 'Díl je pryč. Ťukni na další, nebo vyber nový díl.');
+      if (tile) update({ ...course, tiles: course.tiles.filter(other => other !== tile) }, 'Díl je pryč. Ťukni na další, nebo vyber nový díl.');
       else say('Ťukni na díl, který chceš smazat.');
       return;
     }
@@ -374,7 +387,7 @@ export function createCourseBuilder(root, back) {
     if (tick >= run.ticks) {
       playing = false;
       if (challenge && run.outcome === 'success') {
-        earned = starsFor(challenge, partsUsed(tiles));
+        earned = starsFor(challenge, partsUsed(course.tiles));
         if (earned > best[challengeIndex]) {
           best[challengeIndex] = earned;
           saveChallengeBest(challengeIndex, earned);
@@ -399,7 +412,7 @@ export function createCourseBuilder(root, back) {
 
   function tryCourse() {
     stop();
-    const planned = planCourse(tiles);
+    const planned = planCourse(course);
     if (planned.error) { say(planned.error, 'warn'); draw(); return false; }
     run = planned;
     playing = true;
@@ -460,7 +473,7 @@ export function createCourseBuilder(root, back) {
     ignoreClick = false;
     if (selected === 'trash') return;
     const { x, y } = coord(cell);
-    const tile = tileAt(tiles, x, y);
+    const tile = tileAt(course.tiles, x, y);
     if (!tile || tile.fixed) return;
     drag = { cell, tile, x: event.clientX, y: event.clientY, id: event.pointerId, moved: false };
     cell.setPointerCapture(event.pointerId);
@@ -494,7 +507,7 @@ export function createCourseBuilder(root, back) {
       const end = coord(target);
       add({ ...tile, x: end.x, y: tile.y + end.y - origin.y }, tile);
     } else if (!target && document.elementFromPoint(event.clientX, event.clientY)?.closest('[data-action="trash"]')) {
-      update(tiles.filter(other => other !== tile), 'Díl je pryč.');
+      update({ ...course, tiles: course.tiles.filter(other => other !== tile) }, 'Díl je pryč.');
     } else if (!target) {
       say('Přesuň díl na jiné pole nebo na tlačítko Smazat díl.', 'warn');
     }
@@ -524,7 +537,7 @@ export function createCourseBuilder(root, back) {
     event.preventDefault();
     const { x, y } = coord(cell);
     const [dx, dy] = delta;
-    if (inside(x + dx, y + dy)) cells[(y + dy) * COLS + x + dx].focus();
+    if (inside(course, x + dx, y + dy)) cells[(y + dy) * course.cols + x + dx].focus();
   });
 
   palette.addEventListener('click', event => {
@@ -547,7 +560,7 @@ export function createCourseBuilder(root, back) {
   action('undo').addEventListener('click', () => {
     if (!history.length || playing) return;
     stop();
-    tiles = history.pop();
+    course = history.pop();
     earned = 0;
     highlighted = null;
     say('Poslední změna je zpět.');
@@ -558,16 +571,16 @@ export function createCourseBuilder(root, back) {
     dialog.showModal();
   });
   dialog.addEventListener('close', () => {
-    if (dialog.returnValue === 'clear') update(challenge ? challengeCourse(challenge) : emptyCourse(), 'Dráha je prázdná. Tlačítkem Zpět ji vrátíš.');
+    if (dialog.returnValue === 'clear') update(challenge ? challengeCourse(challenge) : emptyCourse(course), 'Dráha je prázdná. Tlačítkem Zpět ji vrátíš.');
   });
 
   function selectChallenge(index) {
     const next = CHALLENGES[index];
     if (!next && !challenge) return;
-    if (!challenge) freeDraft = { tiles, history: [...history] };
+    if (!challenge) freeDraft = { course, history: [...history] };
     challenge = next || null;
     challengeIndex = next ? index : -1;
-    tiles = next ? challengeCourse(next) : freeDraft.tiles;
+    course = next ? challengeCourse(next) : freeDraft.course;
     history.splice(0, history.length, ...(next ? [] : freeDraft.history));
     if (!next) freeDraft = null;
     stop();
@@ -654,9 +667,9 @@ export function createCourseBuilder(root, back) {
       },
       get state() {
         return {
-          tiles: tiles.map(tile => ({ ...tile })), playing, tick, speed, challenge: challengeIndex, stars: earned,
+          cols: course.cols, rows: course.rows, tiles: course.tiles.map(tile => ({ ...tile })), playing, tick, speed, challenge: challengeIndex, stars: earned,
           phase: run ? sampleRun(run, tick).pose : 'edit',
-          pose: hamsterPose(run, tick, tiles),
+          pose: hamsterPose(run, tick, course),
           outcome: !playing ? run?.outcome : null,
           reason: !playing ? run?.reason : null,
           trace: run ? run.events.filter(event => event.tick <= tick).map(event => ({ ...event })) : [],

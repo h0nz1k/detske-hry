@@ -55,7 +55,7 @@
   grid-area: board;
   position: relative;
   width: 100%;
-  aspect-ratio: 8 / 6.53;
+  aspect-ratio: var(--cols) / var(--course-height);
   border-radius: 15px;
   outline: 2px solid #b58052;
   outline-offset: -2px;
@@ -68,9 +68,9 @@
   position: absolute;
   inset: 0 0 auto;
   display: grid;
-  grid-template-columns: repeat(8, 1fr);
-  grid-template-rows: repeat(6, 1fr);
-  aspect-ratio: 8 / 6;
+  grid-template-columns: repeat(var(--cols), 1fr);
+  grid-template-rows: repeat(var(--rows), 1fr);
+  aspect-ratio: var(--cols) / var(--rows);
   touch-action: none;
 }
 #screen-draha .draha-cells button { border: 0; border-radius: 0; min-width: 0; min-height: 0; background: transparent; padding: 0; touch-action: none; }
@@ -290,7 +290,7 @@
   border-radius: 12px;
   background: #fffaee;
 }
-.draha-slot canvas, .draha-slot-empty { display: block; width: 100%; aspect-ratio: 8 / 6.53; border-radius: 7px; }
+.draha-slot canvas, .draha-slot-empty { display: block; width: 100%; aspect-ratio: 16 / 10.53; border-radius: 7px; }
 .draha-slot-empty {
   display: grid;
   place-items: center;
@@ -377,7 +377,7 @@
   }
   .draha-board::before { content: ""; flex: none; height: 73px; }
   .draha-scene { position: absolute; inset: 0; }
-  .draha-cage { position: static; flex: none; aspect-ratio: 8 / 6.53; }
+  .draha-cage { position: static; flex: none; aspect-ratio: var(--cols) / var(--course-height); }
   .draha-cells { position: relative; inset: auto; }
   .draha-feedback {
     position: absolute;
