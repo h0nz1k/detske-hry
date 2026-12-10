@@ -648,15 +648,20 @@ export function createCourseBuilder(root, back) {
   action('challenges').addEventListener('click', () => {
     const list = challengeDialog.querySelector('.draha-challenge-list');
     list.innerHTML = `<button data-challenge="-1" type="button" aria-pressed="${!challenge}">Volná stavba</button>`
-      + CHALLENGES.map((item, index) => `<button type="button" data-challenge="${index}" aria-pressed="${index === challengeIndex}">
-        <span><b>${item.name}</b><small>Nejvýš ${item.limit} ${item.limit === 1 ? 'díl' : item.limit < 5 ? 'díly' : 'dílů'}</small></span>
-        <span class="draha-best" aria-label="${best[index] || 0} ze 3 hvězd">${stars(best[index] || 0)}</span>
-      </button>`).join('');
+      + CHALLENGES.map((item, index) => {
+        const locked = index >= 7 && !best[index - 1] && !best[index];
+        return `<button type="button" data-challenge="${index}" aria-pressed="${index === challengeIndex}" ${locked ? 'disabled' : ''}>
+          <span><b>${index + 1}. ${item.name}</b><small>Nejvýš ${item.limit} ${item.limit === 1 ? 'díl' : item.limit < 5 ? 'díly' : 'dílů'}</small></span>
+          ${locked ? `<span class="draha-best" aria-label="Dokonči předchozí výzvu">${icon('lock', 18)}</span>`
+            : `<span class="draha-best" aria-label="${best[index] || 0} ze 3 hvězd">${stars(best[index] || 0)}</span>`}
+        </button>`;
+      }).join('');
     challengeDialog.showModal();
+    list.querySelector('[aria-pressed="true"]')?.focus();
   });
   challengeDialog.addEventListener('click', event => {
     const button = event.target.closest('[data-challenge]');
-    if (!button) return;
+    if (!button || button.disabled) return;
     const index = Number(button.dataset.challenge);
     if (index !== challengeIndex) selectChallenge(index);
     challengeDialog.close();

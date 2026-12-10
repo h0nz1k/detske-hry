@@ -259,8 +259,21 @@
 .draha-challenge h3 { font-size: 17px; }
 .draha-challenge p, .draha-rating small { font-size: 13px; }
 .draha-rating > div, .draha-best { display: flex; align-items: center; }
-.draha-challenge-list { display: grid; gap: 6px; }
-.draha-challenge-list button { display: flex; gap: 8px; align-items: center; justify-content: space-between; text-align: left; }
+.draha-challenge-list {
+  display: grid;
+  gap: 6px;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+#screen-draha .draha-challenge-list button {
+  min-height: 48px;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  text-align: left;
+}
 .draha-challenge-list small { display: block; font-size: 12px; font-weight: 650; }
 .draha-dialog {
   position: fixed;
@@ -274,6 +287,13 @@
   border-radius: 16px;
   color: #543624;
   background: #fff4e0;
+}
+.draha-challenges { width: min(94vw, 680px); overflow: hidden; }
+.draha-challenges form { display: flex; flex-direction: column; max-height: calc(90dvh - 36px); }
+.draha-challenges :is(h3, .draha-dialog-actions) { flex: none; }
+@media (min-width: 700px) {
+  .draha-challenge-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .draha-challenge-list button:first-child { grid-column: 1 / -1; }
 }
 .draha-dialog::backdrop { background: #412a225c; }
 .draha-dialog h3 { font-size: 22px; margin-bottom: 7px; }
@@ -593,3 +613,21 @@
 }
 #screen-draha .draha-header button { min-width: 48px; min-height: 48px; }
 #screen-draha :is(.draha-run, .draha-edit) button { min-width: 48px; min-height: 48px; }
+
+@media (max-width: 699px) and (orientation: portrait) {
+  .draha-workspace:has(.draha-camera-on) .draha-challenge:not([hidden]) ~ .draha-palette {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(52px, 1fr));
+    flex: 0 1 152px;
+    overflow: auto;
+  }
+  #screen-draha .draha-workspace:has(.draha-camera-on) .draha-challenge:not([hidden]) ~ .draha-palette button {
+    --row: 71px;
+    --tile: 44px;
+    font-size: 10px;
+  }
+  .draha-workspace:has(.draha-camera-on) .draha-challenge:not([hidden]) ~ .draha-palette canvas {
+    width: var(--tile);
+    height: var(--tile);
+  }
+}
