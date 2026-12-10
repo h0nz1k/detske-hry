@@ -562,7 +562,10 @@
   transform-origin: 0 0;
   will-change: transform;
 }
-.draha-camera-on .draha-scene { position: absolute; inset: 0; pointer-events: none; }
+/* the course is a panel with 8 px of air around it (PAD in draha-camera.js):
+   one thin frame and one soft shadow, the same on all four sides */
+.draha-camera-on .draha-stage { border-radius: 5px; box-shadow: 0 0 0 1.5px #b58052, 0 0 9px 1px #6a442452; }
+.draha-camera-on .draha-scene { position: absolute; inset: 0; pointer-events: none; border-radius: 5px; }
 .draha-camera-on .draha-cells { position: absolute; inset: 0 0 auto; }
 .draha-camera-controls {
   display: flex;

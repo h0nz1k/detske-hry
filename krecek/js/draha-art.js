@@ -1065,6 +1065,9 @@ function cage(ctx, course, head) {
   ctx.fillRect(0, -head, cols, 0.5);
   ctx.fillStyle = grad(ctx, cols - 0.4, 0, cols, 0, [[0, 'rgba(120,80,44,0)'], [1, 'rgba(120,80,44,.14)']]);
   ctx.fillRect(cols - 0.4, -head, 0.4, height + head);
+  // … the same from the left wall, so no side looks cut off
+  ctx.fillStyle = grad(ctx, 0, 0, 0.4, 0, [[0, 'rgba(120,80,44,.14)'], [1, 'rgba(120,80,44,0)']]);
+  ctx.fillRect(0, -head, 0.4, height + head);
   // bedding: a deep layer of wood shavings
   ctx.fillStyle = grad(ctx, 0, rows - 0.12, 0, rows + 0.14, [[0, 'rgba(120,80,44,0)'], [1, 'rgba(120,80,44,.2)']]);
   ctx.fillRect(0, rows - 0.12, cols, 0.26);

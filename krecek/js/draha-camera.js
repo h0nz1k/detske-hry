@@ -8,6 +8,9 @@ const GESTURE_SLOP = 10;
 const LOOK_AHEAD = 0.1;
 // the overview map in CSS px (see .draha-map); the course keeps its shape inside
 const MAP = { width: 100, height: 64 };
+// air between the course and the frame of the view, so the house and the seed
+// in the outer columns never stick to the edge
+const PAD = 8;
 const clamp = (n, low, high) => Math.max(low, Math.min(n, high));
 const mix = (from, to, amount) => from + (to - from) * amount;
 
@@ -38,7 +41,8 @@ export function createCamera(viewport, stage, controls, { canPan, onGesture, onZ
   let suppressClick = false;
 
   function limit(x, y, cell) {
-    const axis = (position, window, span) => span <= window ? (window - span) / 2 : clamp(position, window - span, 0);
+    const axis = (position, window, span) => span <= window - PAD * 2 ? (window - span) / 2
+      : clamp(position, window - span - PAD, PAD);
     return { x: axis(x, width, field.cols * cell), y: axis(y, height, boardHeight(field) * cell), cell };
   }
 
@@ -124,7 +128,7 @@ export function createCamera(viewport, stage, controls, { canPan, onGesture, onZ
     const fitted = view.cell <= fit + 0.05;
     width = nextWidth;
     height = nextHeight;
-    fit = Math.min(width / course.cols, height / boardHeight(course));
+    fit = Math.min((width - PAD * 2) / course.cols, (height - PAD * 2) / boardHeight(course));
     max = Math.max(CELL, fit * 1.65);
     const start = course.tiles.find(tile => tile.type === 'start');
     setView(reset
