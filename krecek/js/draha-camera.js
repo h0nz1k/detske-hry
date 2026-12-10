@@ -8,6 +8,7 @@ const clamp = (n, low, high) => Math.max(low, Math.min(n, high));
 const mix = (from, to, amount) => from + (to - from) * amount;
 
 export function createCamera(viewport, stage, controls, { canPan, onGesture, onZoomTap }) {
+  stage.style.setProperty('--stage-cell', `${CELL}px`);
   const overview = controls.querySelector('[data-action="overview"]');
   const closer = controls.querySelector('[data-action="zoom-in"]');
   const farther = controls.querySelector('[data-action="zoom-out"]');
@@ -184,7 +185,10 @@ export function createCamera(viewport, stage, controls, { canPan, onGesture, onZ
 
   function finish(point) {
     stop();
-    if (enabled) animateTo(centered(point.x, point.y - 0.45));
+    if (!enabled) return null;
+    const target = centered(point.x, point.y - 0.45);
+    animateTo(target);
+    return (target.y + (point.y - 0.45) * target.cell) / height;
   }
 
   function local(event, element = viewport) {

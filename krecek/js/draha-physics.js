@@ -61,7 +61,7 @@ export function placementProblem(course, tile, budget = FREE_BUDGET, limits = nu
 export function normalizeCourse(source) {
   if (!source) return null;
   const { cols, rows, tiles } = source;
-  if (!inside(FREE_FIELD, cols - 1, rows - 1)
+  if (!Number.isInteger(cols) || !Number.isInteger(rows) || !inside(FREE_FIELD, cols - 1, rows - 1)
     || !Array.isArray(tiles) || tiles.length > cols * rows) return null;
   const course = { cols, rows, tiles: [] };
   for (const tile of tiles) {

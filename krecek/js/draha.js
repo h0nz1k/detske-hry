@@ -314,7 +314,7 @@ export function createCourseBuilder(root, back) {
     const far = reach * (0.62 + (i * 7 % 5) * 0.11);
     return `<i style="--x:${(Math.cos(angle) * far).toFixed(1)}px;--y:${(Math.sin(angle) * far * 0.8).toFixed(1)}px;--late:${(i % 4) * 70}ms;--size:${10 + (i * 5 % 4) * 4}px"></i>`;
   }).join('');
-  function celebrate(on) {
+  function celebrate(on, goalPosition = null) {
     cancelAnimationFrame(cheerFrame);
     if (cheerBox.hidden === !on) return;
     cheerBox.hidden = goalSparks.hidden = !on;
@@ -322,7 +322,8 @@ export function createCourseBuilder(root, back) {
     const goal = course.tiles.find(tile => tile.type === 'goal');
     const cell = grid.offsetWidth / course.cols;
     // beside the course the card keeps clear of the hamster at the seed
-    cheerBox.dataset.side = goal.y < course.rows / 2 ? 'low' : 'high';
+    const goalInUpperHalf = goalPosition === null ? goal.y < course.rows / 2 : goalPosition <= 0.5;
+    cheerBox.dataset.side = goalInUpperHalf ? 'low' : 'high';
     // on the upright phone it hangs clear of the status strip above it
     if (phone.matches) cheerBox.style.setProperty('--strip', `${feedback.offsetTop + feedback.offsetHeight}px`);
     cheerBox.querySelector('.draha-cheer-stars').innerHTML = challenge ? stars(earned) : '';
@@ -427,10 +428,10 @@ export function createCourseBuilder(root, back) {
           saveChallengeBest(challengeIndex, earned);
         }
       }
-      camera.finish(run.marker || sampleRun(run, tick));
+      const finalPosition = camera.finish(run.marker || sampleRun(run, tick));
       say(outcomeText(run), run.outcome === 'success' ? 'good' : 'warn');
       refresh();
-      if (run.outcome === 'success') celebrate(true);
+      if (run.outcome === 'success') celebrate(true, finalPosition);
     } else {
       camera.follow(sampleRun(run, tick), run.dir);
       if (run.events.some(event => event.type === 'seed' && tick >= event.tick)) say('Křeček si pochutnává na semínku.', 'good');
@@ -583,7 +584,11 @@ export function createCourseBuilder(root, back) {
     event.preventDefault();
     const { x, y } = coord(cell);
     const [dx, dy] = delta;
-    if (inside(course, x + dx, y + dy)) cells[(y + dy) * course.cols + x + dx].focus({ preventScroll: true });
+    const nextX = x + dx;
+    const nextY = y + dy;
+    if (!inside(course, nextX, nextY)) return;
+    camera.reveal(nextX, nextY);
+    cells[nextY * course.cols + nextX].focus({ preventScroll: true });
   });
 
   document.addEventListener('keydown', event => {
@@ -683,6 +688,7 @@ export function createCourseBuilder(root, back) {
         for (const [part, button] of paletteButtons) paintIcon(button.firstElementChild, part);
         fillHelp(helpDialog);
         preview.dataset.shows = '?';
+        mappedCourse = null;
         refresh();
       });
     }, true);
@@ -695,6 +701,7 @@ export function createCourseBuilder(root, back) {
     const next = normalizeCourse(course);
     if (!next) return false;
     update(next, message);
+    if (active) camera.setField(course, true);
     return true;
   }
 
