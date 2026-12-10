@@ -316,7 +316,7 @@ function earFlap(ctx, P, x, y, rx, ry, rot, far) {
 //    mouth, tongue, whisk, paw (front paw lifted), yawn, scratch
 
 const BK = 0.70;   // side view: rump pulled in, back raised (a round body)
-const FLANK = 0.45;   // side view, dark coats: how much paler the flank under the dark back is
+const FLANK = 0.55;   // side view, dark coats: how much paler the flank under the dark back is
 function sideSpec(v, p) {
   const P = pal(v);
   // the pouches are always there (a hamster, not a mouse); stuffed ones bulge further
