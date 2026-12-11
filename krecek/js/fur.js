@@ -103,7 +103,7 @@ function hairSizes(R) {
   return { len, w: Math.max(len * 0.22, 0.95 / R) };
 }
 
-// One furry body. L: { outline, coat(g), flow(x,y), len(x,y), shade(g), contour, felt,
+// One furry body. L: { outline, coat(g), flow(x,y), len(x,y), shade(g), contour, rim, felt,
 // warp(x,y), rest }. The hairs are seeded in the resting body (rest: its bounds)
 // and carried into the pose by warp, so the coat moves with the animal instead of
 // shimmering in place. A generator: it yields between small chunks of work.
@@ -140,6 +140,16 @@ function* furLayer(ctx, L, R, box, rand) {
   g.globalCompositeOperation = 'source-atop';
   L.coat(g);
   yield;
+  // the soft edge of the body is half-transparent coat: over a pale floor it would be a pale rim round the
+  // animal. With `rim` the fading edge itself is tinted in a darker shade of the coat (under the wisps that
+  // break the silhouette, so it stays fur and never becomes a drawn line)
+  const rim = () => {
+    if (!L.rim) return;
+    g.strokeStyle = L.rim;
+    for (const [w, a] of [[3.4, 0.26], [2.0, 0.38], [1.0, 0.5]]) { trace(g, pl); g.globalAlpha = a; g.lineWidth = fe * w; g.stroke(); }
+    g.globalAlpha = 1;
+  };
+  if (L.felt) rim();
 
   if (!L.felt) {
     const { len: len0, w: w0 } = hairSizes(R);
@@ -192,6 +202,7 @@ function* furLayer(ctx, L, R, box, rand) {
       if (n % 500 === 0) yield;
     }
     yield* paint(0.82);
+    rim();
     // fine wisps breaking the silhouette
     groups = new Map();
     g.globalCompositeOperation = 'source-over';
@@ -209,7 +220,7 @@ function* furLayer(ctx, L, R, box, rand) {
         const d = fx * nx + fy * ny;
         if (d < -0.5) continue;                       // the fur lies flat here
         const a = Math.atan2(fy * 0.8 + ny * 0.45, fx * 0.8 + nx * 0.45) + (rand() - 0.5) * 0.5;
-        const ll = len0 * (0.35 + 0.5 * rand()) * L.len(x, y) * (1 - 0.5 * Math.max(0, d));
+        const ll = len0 * (0.35 + 0.5 * rand()) * L.len(x, y) * (1 - 0.5 * Math.max(0, d)) * (L.wisp || 1);
         hair(x - nx * 0.035, y - ny * 0.035, a, ll, w0 * 1.15, ci, rand());
       }
     }
@@ -726,7 +737,9 @@ function frontSpec(v, p) {
         }
       }
     },
-    layers: [{ outline, coat, flow, len, shade, warp, rest: [-1.45, -1.1, 1.45, 1.05], jitter: 1.1, felt: !!p.toy, contour: rgba(mixc(P.top, INK, 0.2), 0.62) }],   // (as dark as the coat: no pale rim round it)
+    layers: [{ outline, coat, flow, len, shade, warp, rest: [-1.45, -1.1, 1.45, 1.05], jitter: 1.1, felt: !!p.toy,
+      // (the halo and the edge of the body are darker than the coat: no pale rim round it)
+      contour: rgba(mixc(P.top, INK, 0.38), 0.8), rim: rgba(mixc(P.top, INK, 0.3)), wisp: 1.5 }],
     over(g, R, rand) {
       // ear bases sunk in the fur
       for (const d of [-1, 1]) furPatch(g, R, rand, hx + d * 0.50 - look * 0.06, -0.735 + hup + 0.05 * bow, 0.12, 0.07, mixc(P.fur, P.top, 0.7), -Math.PI / 2 + d * 0.5, Math.round(clamp(R * 0.25, 6, 36)), 0.9);
