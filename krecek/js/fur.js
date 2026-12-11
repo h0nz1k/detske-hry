@@ -421,10 +421,11 @@ function sideSpec(v, p) {
     }
     if (st > 0) {   // a stuffed pouch stands out of the body: the fur behind and under it lies in its shade
       g.save(); H(g);
-      const shd = mixc(mixc(P.fur, P.top, 0.5), [104, 92, 90], 0.30 + 0.12 * pale);
+      // (the pale coats: a cooler, deeper and wider shade, or the pouch melts into the body; still fur in shade, no line)
+      const shd = mixc(mixc(P.fur, P.top, 0.5), mixc([104, 92, 90], [92, 96, 112], pale), 0.30 + 0.20 * pale);
       for (let i = 0; i <= 12; i++) {
         const a = Math.PI * (0.50 + 0.82 * i / 12), e = Math.sin(Math.PI * (i + 0.7) / 13.4) ** 0.7, ca = Math.cos(a), sa = Math.sin(a), q = pp(a);
-        blob(g, pcx + (q[0] - pcx) * 1.07, pcy + (q[1] - pcy) * 1.07, 0.36 * Math.hypot(sa * prx, ca * pry), 0.07, Math.atan2(ca * pry, -sa * prx), shd, 1, 0.68 * (1 - 0.3 * pale) * e * st);
+        blob(g, pcx + (q[0] - pcx) * 1.07, pcy + (q[1] - pcy) * 1.07, 0.36 * Math.hypot(sa * prx, ca * pry), 0.07 + 0.035 * pale, Math.atan2(ca * pry, -sa * prx), shd, 1, 0.68 * (1 - 0.08 * pale) * e * st);
       }
       g.restore();
     }
