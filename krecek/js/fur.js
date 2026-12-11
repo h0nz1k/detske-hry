@@ -607,7 +607,7 @@ function frontSpec(v, p) {
   // Stuffed, head and pouches are ONE pear: narrower at the skull, widest at the mouth, its round belly running
   // into the shoulders.
   const top = -0.98 + hup, yc = -0.12 + 0.07 * st + hup, bu = yc - top, bd = 0.78 + 0.04 * st, nd = 2 + 0.15 * st;
-  const yb = 0.62 + 0.06 * rs, ab = 0.93 + 0.13 * rs - 0.05 * st, hb = 0.75 + 0.50 * rs, nb = 3 + 2 * rs;   // standing: a squat pear, the round belly widest
+  const yb = 0.62 + 0.06 * rs, ab = 0.93 + 0.13 * rs - 0.05 * st, hb = 0.75 + 0.50 * rs, nb = 2.6 + 2.4 * rs;   // standing: a squat pear, the round belly widest
   const NY = 20;
   const half = (d) => {
     const a = (1.10 - 0.04 * rs + 0.19 * st + (chew * d > 0 ? 0.05 : 0)) * (1 - 0.13 * d * look);
@@ -622,6 +622,26 @@ function frontSpec(v, p) {
       const h6 = wh ** 4, b6 = wb ** 4, cb = hx * clamp((0.9 - y) / 0.75, 0, 1);
       out.push([(hx * h6 + cb * b6) / (h6 + b6 || 1) + d * Math.pow(h6 + b6, 1 / 4), y]);
     }
+    // from its widest row down the side only ever turns inwards: the rows below it are smoothed and then lifted
+    // onto their convex hull, so there is no waist and no corner between the cheeks, the flank and the haunches
+    let m = 1;
+    for (let i = 2; i < NY; i++) if (d * out[i][0] > d * out[m][0]) m = i;
+    const smooth = (n) => { for (let k = 0; k < n; k++) for (let i = m + 1, prev = out[m][0]; i < NY - 1; i++) { const x = out[i][0]; out[i][0] = (prev + 2 * x + out[i + 1][0]) / 4; prev = x; } };
+    smooth(2);
+    const hull = [];
+    for (let i = m; i < NY; i++) {
+      while (hull.length > 1) {
+        const [ax, ay] = out[hull[hull.length - 2]], [bx, by] = out[hull[hull.length - 1]];
+        if ((d * bx - d * ax) * (out[i][1] - ay) - (by - ay) * (d * out[i][0] - d * ax) > 0) break;   // b stays outside the chord a → i
+        hull.pop();
+      }
+      hull.push(i);
+    }
+    for (let k = 0; k + 1 < hull.length; k++) {
+      const a = out[hull[k]], b = out[hull[k + 1]], xa = a[0], xb = b[0];
+      for (let i = hull[k] + 1; i < hull[k + 1]; i++) out[i][0] = xa + (xb - xa) * (out[i][1] - a[1]) / (b[1] - a[1]);
+    }
+    smooth(2);   // (a chord of the hull is a straight flank: rounded off again, it stays convex)
     return out;
   };
   const outline = loop([...half(1), ...half(-1).slice(1).reverse()], 4);
