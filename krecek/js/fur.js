@@ -372,7 +372,7 @@ function sideSpec(v, p) {
     hp(0.575 - 0.025 * st, 0.53 + 0.025 * st - 0.03 * hu), hp(0.60 - 0.12 * st, 0.36 + 0.15 * st - 0.03 * hu), hp(...pin),
     ...[tb, 1.3 + 0.28 * st, 0.95 + 0.17 * st, 0.6 + 0.08 * st, 0.25 - 0.17 * st].map(t => hp(...pp(t))).map(([x, y]) => [x, Math.min(y, 0.69)]),   // never under the floor
     // the jaw in front of the pouch, the lip, the underside of the nose
-    hp(0.85 - 0.02 * st, 0.005 - 0.025 * st + 0.02 * mouth),   // (stuffed: a break between the jaw and the front of the pouch) hp(0.96, -0.05 + 0.02 * mouth), hp(1.024, -0.106),
+    hp(0.85 - 0.02 * st, 0.005 - 0.025 * st + 0.02 * mouth), hp(0.96, -0.05 + 0.02 * mouth), hp(1.024, -0.106),   // (stuffed: a break between the jaw and the front of the pouch)
   ];
   const outline = loop(pts, 7);
   const nose = hp(0.95, -0.15), fan = hp(pcx + 0.7 * prx, pcy - 0.6 * pry), pc = hp(pcx, pcy + sag * 0.5);
