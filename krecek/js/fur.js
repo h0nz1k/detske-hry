@@ -622,8 +622,11 @@ function frontSpec(v, p) {
       const h6 = wh ** 4, b6 = wb ** 4, cb = hx * clamp((0.9 - y) / 0.75, 0, 1);
       out.push([(hx * h6 + cb * b6) / (h6 + b6 || 1) + d * Math.pow(h6 + b6, 1 / 4), y]);
     }
-    // from its widest row down the side only ever turns inwards: the rows below it are smoothed and then lifted
-    // onto their convex hull, so there is no waist and no corner between the cheeks, the flank and the haunches
+    // sitting, from its widest row down the side only ever turns inwards: the rows below it are smoothed and then
+    // lifted onto their convex hull, so there is no waist and no corner between the cheeks, the flank and the
+    // haunches (standing tall it is a pear with a head of its own again)
+    const hw = 1 - sstep(0.05, 0.5, rs), raw = out.map(q => q[0]);
+    if (hw <= 0) return out;
     let m = 1;
     for (let i = 2; i < NY; i++) if (d * out[i][0] > d * out[m][0]) m = i;
     const smooth = (n) => { for (let k = 0; k < n; k++) for (let i = m + 1, prev = out[m][0]; i < NY - 1; i++) { const x = out[i][0]; out[i][0] = (prev + 2 * x + out[i + 1][0]) / 4; prev = x; } };
@@ -642,6 +645,7 @@ function frontSpec(v, p) {
       for (let i = hull[k] + 1; i < hull[k + 1]; i++) out[i][0] = xa + (xb - xa) * (out[i][1] - a[1]) / (b[1] - a[1]);
     }
     smooth(2);   // (a chord of the hull is a straight flank: rounded off again, it stays convex)
+    for (let i = m; i < NY; i++) out[i][0] = raw[i] + (out[i][0] - raw[i]) * hw;
     return out;
   };
   const outline = loop([...half(1), ...half(-1).slice(1).reverse()], 4);
@@ -831,7 +835,8 @@ function frontSpec(v, p) {
         const sy = 0.07 + fy + 0.03 * bow, sxx = dx * 0.8;
         g.save(); g.translate(sxx, sy); g.rotate(p.seedRot || 0); drawIcon(g, 'seed', 0, 0, 0.50); g.restore();
         for (const d of [-1, 1]) {
-          furLimb(g, R, rand, d * 0.46 + hx * 0.5, sy + 0.36, 0.11, sxx + d * 0.25, sy + 0.15, 0.075, P.belly, rgba(mixc(P.band, INK, 0.5), 0.3));
+          blob(g, d * 0.36 + hx * 0.25 + sxx * 0.5, sy + 0.27, 0.24, 0.15, -d * 0.6, SHADOW, 1, 0.13);
+          furLimb(g, R, rand, d * 0.46 + hx * 0.5, sy + 0.36, 0.11, sxx + d * 0.25, sy + 0.15, 0.075, mixc(P.belly, P.band, 0.12), null);
           paw(g, R, sxx + d * 0.17, sy + 0.08, 0.085, 0.058, d > 0 ? -2.2 : -0.94);
         }
       } else if (arms === 'wash') {
