@@ -348,17 +348,17 @@ function sideSpec(v, p) {
   // and the whiskers sticks out in front of it. A stuffed one is a heavy drop: it grows back and down,
   // sags (most at its back) and is a little lumpy with the grain in it; its belly hangs out of the
   // outline in front of the chest, with a pinch where it meets the neck
-  const pcx = 0.615 - 0.215 * st, pcy = -0.03 + 0.03 * st, prx = 0.215 + 0.105 * st, pry = 0.185 + 0.105 * st, sag = 0.08 * st;
+  const pcx = 0.615 - 0.10 * st, pcy = -0.03 + 0.085 * st, prx = 0.215 + 0.105 * st, pry = 0.185 + 0.115 * st, sag = 0.10 * st;
   const pp = (t) => {
     const sn = Math.sin(t), cs = Math.cos(t);
     // (lumpy with grain; full and round at its lower back, where it lies on the shoulder: a drop that hangs behind the mouth)
-    const L = 1 + 0.055 * st * (Math.sin(3 * t + 1) + Math.sin(5 * t + 2)) / 2 + 0.075 * st * Math.max(0, -2 * sn * cs);
+    const L = 1 + 0.055 * st * (Math.sin(3 * t + 1) + Math.sin(5 * t + 2)) / 2 + 0.035 * st * Math.max(0, -2 * sn * cs) + 0.03 * st * Math.max(0, 2 * sn * cs);
     return [pcx + cs * prx * L, pcy + sn * pry * L + sag * Math.max(0, sn) * (1 - 0.5 * cs)];
   };
   const pbot = pcy + pry + sag;   // its lowest point
   // where its belly ends: the pinch under it. A stuffed pouch hangs free in front of the shoulder: its belly turns
   // back up into a notch between pouch and chest (the outline changes, it is not a thick neck)
-  const tb = 1.62 + 0.40 * st, pin = [pp(tb)[0] - 0.05 + 0.03 * st, pp(tb)[1] + 0.04 - 0.02 * st];
+  const tb = 1.62 + 0.24 * st, pin = [pp(tb)[0] - 0.05 + 0.03 * st, pp(tb)[1] + 0.04 - 0.02 * st];
   const pale = sstep(150, 215, (P.fur[0] + P.fur[1] + P.fur[2]) / 3);   // pearl, mandarin: little contrast between coat and pouch
   const EX = 0.62, EY = -0.385;   // the eye: clear above the pouch (fur between them), well behind the muzzle
   // squash & stretch around the belly line: long and low in full flight, bunched up when gathered
