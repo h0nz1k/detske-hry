@@ -666,7 +666,6 @@ function frontSpec(v, p) {
       blob(g, hx * 0.2, 0.58 + up * 0.38, (0.64 + grow) * hipW, 0.62 + grow - up * 0.42, 0, col, 0.5);
       for (const d of [-1, 1]) {
         // (the dark coats: the white of this patch over the waist is toned down, the band colour carries it)
-        if (st < 1) blob(g, d * 0.74 * hipW, 0.80 - 0.10 * rs, 0.26 + grow, 0.26 + grow, 0, col, 1, (grow ? 0.85 : 0.5) * (1 - st));   // the haunches and the flank over them, a shade paler (no dark corners)
         // empty: a white cheek on each side of the muzzle (the coat stays on the outer side of the face)
         blob(g, d * 0.48 + mx, 0.10 + fy, 0.46 + grow, 0.35 + grow, d * 0.30, col, 0.7, 1 - st);
       }
@@ -680,12 +679,10 @@ function frontSpec(v, p) {
     // it lies in its shade, the pad itself is the whitest thing on the face
     // (only at its sides, upright: a shade under it would be an arc under the mouth, a double chin)
     for (const d of [-1, 1]) blob(g, dx + d * 0.26, -0.03 + fy, 0.11, 0.24, -d * 0.12, MUZ, 0.9, 0.42 + 0.14 * st);
-    // stuffed: the flank under the pouches grows paler towards the floor, evenly across (no patches, no dark corners)
-    if (st > 0) {
-      const fg = g.createLinearGradient(0, 0.42, 0, 1.0);
-      fg.addColorStop(0, rgba(P.band, 0)); fg.addColorStop(1, rgba(P.band, 0.6 * st));
-      g.fillStyle = fg; g.fillRect(-2, 0.42, 4, 1);
-    }
+    // the flank grows paler towards the floor, evenly across (no patches of their own on the haunches, no dark corners)
+    const fg = g.createLinearGradient(0, 0.30, 0, 1.0);
+    fg.addColorStop(0, rgba(P.band, 0)); fg.addColorStop(1, rgba(P.band, 0.62));
+    g.fillStyle = fg; g.fillRect(-2, 0.30, 4, 1);
     // the two whisker pads are small mounds of their own (a warm cream, never the plain white of the chest), the
     // bridge of the nose runs down between them as a darker neck
     blob(g, dx, -0.09 + fy, 0.105, 0.17, 0, NECK, 0.55);
@@ -824,7 +821,10 @@ function frontSpec(v, p) {
         // on the floor between the hind feet while it sits, hanging at the chest when it stands up
         for (const d of [-1, 1]) {
           const wx = d * (0.19 - 0.05 * al) + hx * 0.4 * al, wy = 0.93 + (ay + 0.01 - 0.93) * al;
-          furLimb(g, R, rand, d * (0.27 + 0.02 * al) + hx * 0.4 * al, 0.56 + (ay - 0.13 - 0.56) * al, 0.11, wx, wy - 0.05, 0.07, P.belly, rgba(mixc(P.band, INK, 0.5), 0.3));
+          // (the arms wear the fur of the chest and have no outline: only a soft shade round each sets it off)
+          const sx2 = d * (0.27 + 0.02 * al) + hx * 0.4 * al, sy2 = 0.56 + (ay - 0.13 - 0.56) * al;
+          blob(g, (sx2 + wx) / 2 + d * 0.02, (sy2 + wy) / 2 + 0.02, 0.15, 0.27 - 0.07 * al, d * 0.18, SHADOW, 1, 0.13);
+          furLimb(g, R, rand, sx2, sy2, 0.11, wx, wy - 0.05, 0.07, mixc(P.belly, P.band, 0.12), null);
           paw(g, R, wx - d * 0.02 * al, wy + 0.02, 0.078, 0.055, d > 0 ? 1.57 - 0.25 + 0.98 * al : 1.57 + 0.25 - 0.98 * al);
         }
       } else if (arms === 'seed') {
