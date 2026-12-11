@@ -631,6 +631,8 @@ function frontSpec(v, p) {
   const pouch = (d) => { const a = 1.10 - 0.04 * rs + 0.19 * st + (chew * d > 0 ? 0.05 : 0); return [mx + d * 0.60 * a, yc + 0.10 + fy - hup, 0.40 * a, 0.36 + 0.10 * st]; };
   const paleFront = sstep(150, 215, (P.fur[0] + P.fur[1] + P.fur[2]) / 3);   // pearl, mandarin: little contrast between coat and pouch
   const MUZ = mixc(P.belly, [168, 144, 124], 0.6);   // white fur in the shade of the muzzle: a warm grey-beige
+  const PAD = mixc(P.belly, [240, 228, 210], 0.55), NECK = mixc(P.belly, [176, 162, 152], 0.55);   // whisker pads, the bridge between them
+  const WARM = [255, 247, 230], COOL = [104, 106, 118];   // the lamp on white fur, the shade of white fur
 
   const coat = (g) => {
     g.fillStyle = rgba(P.fur); g.fillRect(-2, -3, 4, 6);
@@ -663,8 +665,10 @@ function frontSpec(v, p) {
       fg.addColorStop(0, rgba(P.band, 0)); fg.addColorStop(1, rgba(P.band, 0.6 * st));
       g.fillStyle = fg; g.fillRect(-2, 0.42, 4, 1);
     }
-    for (const d of [-1, 1]) blob(g, dx + d * 0.105, -0.03 + fy, 0.165, 0.175, 0, P.belly, 0.35);   // the two whisker pads…
-    blob(g, dx, -0.13 + fy, 0.13, 0.13, 0, P.belly, 0.4);                                            // …and the bridge of the nose between them
+    // the two whisker pads are small mounds of their own (a warm cream, never the plain white of the chest), the
+    // bridge of the nose runs down between them as a darker neck
+    blob(g, dx, -0.09 + fy, 0.105, 0.17, 0, NECK, 0.55);
+    for (const d of [-1, 1]) blob(g, dx + d * 0.128, -0.035 + fy, 0.142, 0.142, 0, PAD, 0.42);
     blob(g, hx + (dx - hx) * 0.4, -0.84 + hup + 0.05 * bow, 0.34, 0.20 + 0.06 * bow, 0, P.stripe, 0.9, 0.55);
     const sg = g.createLinearGradient(0, -1.0 + hup, 0, -0.46 + fy);
     sg.addColorStop(0, rgba(P.stripe, 1)); sg.addColorStop(0.6, rgba(P.stripe, 0.9)); sg.addColorStop(1, rgba(P.stripe, 0));
@@ -690,8 +694,7 @@ function frontSpec(v, p) {
     sh.addColorStop(0, 'rgba(70,46,36,0)'); sh.addColorStop(1, 'rgba(70,46,36,0.20)');
     g.fillStyle = sh; g.fillRect(-2, -3, 4, 6);
     blob(g, hx - 0.2, -0.70 + hup, 0.5, 0.25, 0, [255, 255, 255], 1, 0.10);
-    blob(g, dx - 0.02, -0.20 + fy, 0.09, 0.15, 0, LIGHT, 1, 0.20);   // the bridge of the muzzle
-    blob(g, dx, 0.02 + fy, 0.022, 0.085, 0, SHADOW, 1, 0.16);   // the cleft between the whisker pads
+    blob(g, dx, 0.0 + fy, 0.03, 0.11, 0, COOL, 1, 0.22);   // the cleft between the whisker pads
     if (bow) blob(g, dx * 0.8 + hx * 0.2, 0.30 + fy, 0.22, 0.17, 0, SHADOW, 1, 0.05 * bow);   // the chest under a bowed head
     // the cheek pouches are round under the fur: lit from above, and no shade across under them or under the mouth
     // (any arc there reads as a fold, a double chin). Only where a pouch runs into the shoulder the side under it
@@ -704,7 +707,15 @@ function frontSpec(v, p) {
       // the muzzle stands out: a soft shadow down each of its sides (deeper away from the lamp), its whisker
       // pads two small lit mounds
       blob(g, dx + d * 0.30, -0.02 + fy, 0.07, 0.19, -d * 0.2, SHADOW, 1, d > 0 ? 0.17 : 0.12);
-      blob(g, dx + d * 0.12, -0.07 + fy, 0.10, 0.09, 0, LIGHT, 1, 0.5);
+      // each pad: the lamp on its top towards the middle, a cool shade round its outer side and under it, and
+      // its own small shadow on the chest (two short ones, one under each mound: together no arc under the mouth)
+      const ux = dx + d * 0.128, uy = -0.035 + fy, ur = 0.135;
+      blob(g, ux - d * 0.03, uy - 0.05, 0.095, 0.08, 0, WARM, 1, 0.7);
+      for (let i = 0; i <= 8; i++) {
+        const a = -0.45 + 2.75 * i / 8, e = Math.sin(Math.PI * (i + 0.6) / 9.2), ca = d * Math.cos(a), sa = Math.sin(a);
+        blob(g, ux + ca * ur * 0.92, uy + sa * ur * 0.92, 0.42 * ur, 0.30 * ur, Math.atan2(ca, -sa), COOL, 1, 0.21 * e);
+        if (i > 1 && i < 8) blob(g, ux + ca * ur * 1.05 + d * 0.015, uy + sa * ur * 1.05 + 0.055, 0.42 * ur, 0.27 * ur, Math.atan2(ca, -sa), COOL, 1, 0.10 * e);
+      }
       if (st >= 1) continue;   // (the faint round of the haunch: only with empty pouches)
       g.beginPath(); g.ellipse(d * 0.58 * hipW, 0.84 - 0.08 * rs, 0.30 + 0.05 * rs, 0.26 + 0.10 * rs, 0, d > 0 ? Math.PI * 0.95 : Math.PI * 1.45, d > 0 ? Math.PI * 1.55 : Math.PI * 2.05);
       g.strokeStyle = `rgba(70,46,36,${(0.05 + 0.02 * rs) * (1 - 0.5 * paleFront) * (1 - st)})`; g.lineWidth = 0.13; g.stroke();
