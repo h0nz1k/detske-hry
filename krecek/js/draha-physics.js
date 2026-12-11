@@ -1,10 +1,10 @@
 // Tiles are anchored at their left edge. Heights count down from the top of the cage.
-export const COLS = 8;
-export const ROWS = 6;
+export const SMALL_FIELD = Object.freeze({ cols: 8, rows: 6 });
+export const FREE_FIELD = Object.freeze({ cols: 16, rows: 10 });
 export const FLOOR = 0.76;
-export const BEDDING = ROWS + 0.34;
+export const bedding = ({ rows }) => rows + 0.34;
 export const TICK_MS = 1000 / 60;
-export const FREE_BUDGET = 48;
+export const FREE_BUDGET = 96;
 
 export const PARTS = {
   plank: { name: 'Podlážka' },
@@ -27,21 +27,26 @@ export const PARTS = {
   goal: { name: 'Semínko', end: true },
 };
 
-export const inside = (x, y) => Number.isInteger(x) && Number.isInteger(y)
-  && x >= 0 && x < COLS && y >= 0 && y < ROWS;
+export const inside = ({ cols, rows }, x, y) => Number.isInteger(x) && Number.isInteger(y)
+  && x >= 0 && x < cols && y >= 0 && y < rows;
 export const rightRow = tile => tile.y - (PARTS[tile.type].rise || 0) * (tile.flip ? -1 : 1);
 export const tileAt = (tiles, x, y) => tiles.find(tile => tile.x === x
   && y >= Math.min(tile.y, rightRow(tile)) && y <= Math.max(tile.y, rightRow(tile)));
 export const tileId = tile => `${tile.x},${tile.y}`;
 export const partsUsed = tiles => tiles.filter(tile => !tile.fixed && !PARTS[tile.type].end).length;
 
-export function emptyCourse() {
-  return [{ type: 'start', x: 0, y: 2, flip: false }, { type: 'goal', x: COLS - 1, y: 2, flip: false }];
+export function emptyCourse({ cols, rows } = FREE_FIELD) {
+  const y = Math.max(0, rows - 4);
+  return { cols, rows, tiles: [
+    { type: 'start', x: 0, y, flip: false },
+    { type: 'goal', x: cols - 1, y, flip: false },
+  ] };
 }
 
-export function placementProblem(tiles, tile, budget = FREE_BUDGET, limits = null) {
+export function placementProblem(course, tile, budget = FREE_BUDGET, limits = null) {
+  const { tiles } = course;
   const part = PARTS[tile.type];
-  if (!part || !inside(tile.x, tile.y) || !inside(tile.x, rightRow(tile))) return 'Díl by vyčníval z dráhy.';
+  if (!part || !inside(course, tile.x, tile.y) || !inside(course, tile.x, rightRow(tile))) return 'Díl by vyčníval z dráhy.';
   for (let y = Math.min(tile.y, rightRow(tile)); y <= Math.max(tile.y, rightRow(tile)); y++) {
     if (tileAt(tiles, tile.x, y)) return 'Tady už je jiný díl.';
   }
@@ -53,16 +58,19 @@ export function placementProblem(tiles, tile, budget = FREE_BUDGET, limits = nul
   return '';
 }
 
-export function normalizeCourse(course) {
-  if (!Array.isArray(course) || course.length > COLS * ROWS) return null;
-  const tiles = [];
-  for (const tile of course) {
+export function normalizeCourse(source) {
+  if (!source) return null;
+  const { cols, rows, tiles } = source;
+  if (!Number.isInteger(cols) || !Number.isInteger(rows) || !inside(FREE_FIELD, cols - 1, rows - 1)
+    || !Array.isArray(tiles) || tiles.length > cols * rows) return null;
+  const course = { cols, rows, tiles: [] };
+  for (const tile of tiles) {
     if (!tile || !Object.hasOwn(PARTS, tile.type)) return null;
     const clean = { x: tile.x, y: tile.y, type: tile.type, flip: Boolean(tile.flip && PARTS[tile.type].flip) };
-    if (placementProblem(tiles, clean)) return null;
-    tiles.push(clean);
+    if (placementProblem(course, clean)) return null;
+    course.tiles.push(clean);
   }
-  return tiles;
+  return course;
 }
 
 const entry = (tile, dir) => dir > 0 ? tile.y : rightRow(tile);
@@ -85,7 +93,9 @@ const REASONS = {
 
 // A course is a sequence of transitions at tile edges. Each transition plays
 // for an integer number of ticks so the display speed cannot change the run.
-export function planCourse(tiles) {
+export function planCourse(course) {
+  const { cols, tiles } = course;
+  const floor = bedding(course);
   const start = tiles.find(tile => tile.type === 'start');
   const goal = tiles.find(tile => tile.type === 'goal');
   if (!start || !goal) return { error: 'Přidej domeček i semínko.' };
@@ -113,12 +123,12 @@ export function planCourse(tiles) {
   const fail = (reason, falling = false, at = x) => {
     const marker = { x, y };
     if (falling) {
-      const landX = Math.max(0.35, Math.min(COLS - 0.35, at));
-      move(landX, BEDDING, Math.max(19, Math.round(23 * Math.sqrt(BEDDING - y))), 'fall');
-      event('fell', { x: landX, y: BEDDING });
-      move(landX, BEDDING, 46, 'shake');
+      const landX = Math.max(0.35, Math.min(cols - 0.35, at));
+      move(landX, floor, Math.max(19, Math.round(23 * Math.sqrt(floor - y))), 'fall');
+      event('fell', { x: landX, y: floor });
+      move(landX, floor, 46, 'shake');
     } else {
-      const stepBack = Math.max(0.32, Math.min(COLS - 0.32, x - dir * 0.16));
+      const stepBack = Math.max(0.32, Math.min(cols - 0.32, x - dir * 0.16));
       move(stepBack, y, 10, 'walk');
       move(x, y, 50, 'sniff');
     }
@@ -129,7 +139,7 @@ export function planCourse(tiles) {
   while (current !== goal) {
     const nextX = current.x + dir;
     const row = exit(current, dir);
-    if (nextX < 0 || nextX >= COLS) return fail('edge');
+    if (nextX < 0 || nextX >= cols) return fail('edge');
 
     const column = tiles.filter(tile => tile.x === nextX);
     const beside = column.find(tile => entry(tile, dir) === row && tile.type !== 'gap');

@@ -1,17 +1,18 @@
 import { icon } from './icons.js';
-import { COLS, ROWS, PARTS, FREE_BUDGET, inside, emptyCourse, placementProblem,
+import { PARTS, FREE_BUDGET, inside, emptyCourse, placementProblem,
   tileAt, tileId, partsUsed, rightRow, normalizeCourse, planCourse, sampleRun, outcomeText, TICK_MS } from './draha-physics.js';
-import { paintBoard, paintIcon, paintCheer, hamsterPose, flushCourseArt } from './draha-art.js';
+import { boardHeight, paintBoard, paintIcon, paintCheer, hamsterPose, flushCourseArt } from './draha-art.js';
 import { flushSprites } from './fur.js';
 import { CHALLENGES, challengeCourse, starsFor } from './draha-challenges.js';
 import { createCourseLibrary, challengeBest, saveChallengeBest } from './draha-library.js';
+import { createCamera } from './draha-camera.js';
 import { fillHelp, PART_HINTS } from './draha-help.js';
 
 const sameTile = (a, b) => a && b && a.x === b.x && a.y === b.y;
 const coord = cell => ({ x: Number(cell.dataset.x), y: Number(cell.dataset.y) });
 const arrow = () => icon('back', 22);
 const stars = n => Array.from({ length: 3 }, (_, i) => icon(i < n ? 'star' : 'starEmpty', 18)).join('');
-const DRAG_SLOP = 8;
+const DRAG_SLOP = 10;
 const glyph = paths => `<svg class="ic" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
 const GLYPHS = {
   undo: glyph('<path d="M9.5 5.5L4.5 10.5L9.5 15.5"/><path d="M5 10.5h9a5 5 0 0 1 0 10h-3.5"/>'),
@@ -40,10 +41,21 @@ export function createCourseBuilder(root, back) {
         </header>
         <div class="draha-board">
           <div class="draha-cage">
-            <canvas class="draha-scene" aria-hidden="true"></canvas>
-            <div class="draha-cells" role="group" aria-label="Stavba dráhy"></div>
+            <div class="draha-stage">
+              <canvas class="draha-scene" aria-hidden="true"></canvas>
+              <div class="draha-cells" role="group" aria-label="Stavba dráhy"></div>
+              <div class="draha-sparks draha-goal-sparks" hidden aria-hidden="true"></div>
+            </div>
           </div>
-          <div class="draha-sparks" hidden aria-hidden="true"></div>
+          <div class="draha-camera-controls" role="group" aria-label="Pohled na dráhu" hidden>
+            <button type="button" data-action="zoom-out" aria-label="Oddálit">−</button>
+            <button type="button" data-action="zoom-in" aria-label="Přiblížit">+</button>
+            <button type="button" data-action="overview" aria-label="Ukaž celou dráhu">Celá dráha</button>
+            <button type="button" data-action="follow" aria-pressed="false" hidden>Sleduj křečka</button>
+            <button type="button" class="draha-map" aria-label="Přehled dráhy – klepnutím se přesuň" title="Přehled dráhy – klepnutím se přesuň" data-tooltip="Přehled dráhy – klepnutím se přesuň">
+              <canvas aria-hidden="true"></canvas><span aria-hidden="true"></span>
+            </button>
+          </div>
           <div class="draha-cheer" hidden aria-hidden="true">
             <div class="draha-sparks"></div>
             <canvas></canvas>
@@ -114,12 +126,26 @@ export function createCourseBuilder(root, back) {
   const helpDialog = find('.draha-help');
   const challengePanel = find('.draha-challenge');
   const cheerBox = find('.draha-cheer');
-  const goalSparks = find('.draha-board > .draha-sparks');
+  const goalSparks = find('.draha-goal-sparks');
+  const viewport = find('.draha-cage');
+  const camera = createCamera(viewport, find('.draha-stage'), find('.draha-camera-controls'), {
+    canPan(event) {
+      const cell = targetCell(event);
+      if (playing || !cell) return true;
+      const { x, y } = coord(cell);
+      return !tileAt(course.tiles, x, y);
+    },
+    onGesture() {
+      touchTap = null;
+      clearDrag();
+    },
+    onZoomTap: () => say('Přibliž si to, ať se trefíš'),
+  });
   const paletteButtons = new Map();
   const cells = [];
   const history = [];
   const best = CHALLENGES.map((_, index) => challengeBest(index));
-  let tiles = emptyCourse();
+  let course = emptyCourse();
   let freeDraft = null;
   let challenge = null;
   let challengeIndex = -1;
@@ -141,7 +167,8 @@ export function createCourseBuilder(root, back) {
   let registeringOffline = false;
   let idleTimer = 0;
   let cheerFrame = 0;
-  const library = createCourseLibrary(libraryDialog, () => tiles, (course, name) => setCourse(course, `Otevřená dráha „${name}“.`));
+  let mappedCourse = null;
+  const library = createCourseLibrary(libraryDialog, () => course, (course, name) => setCourse(course, `Otevřená dráha „${name}“.`));
   fillHelp(helpDialog);
 
   for (const [type, part] of Object.entries(PARTS)) {
@@ -156,16 +183,28 @@ export function createCourseBuilder(root, back) {
     paletteButtons.set(type, button);
   }
 
-  for (let y = 0; y < ROWS; y++) {
-    for (let x = 0; x < COLS; x++) {
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.dataset.x = x;
-      button.dataset.y = y;
-      button.tabIndex = x === 0 && y === 0 ? 0 : -1;
-      grid.append(button);
-      cells.push(button);
+  function buildGrid() {
+    const { cols, rows } = course;
+    if (grid.dataset.cols === String(cols) && grid.dataset.rows === String(rows)) return;
+    grid.dataset.cols = cols;
+    grid.dataset.rows = rows;
+    shell.style.setProperty('--cols', cols);
+    shell.style.setProperty('--rows', rows);
+    shell.style.setProperty('--course-height', boardHeight(course));
+    const fragment = document.createDocumentFragment();
+    cells.length = 0;
+    for (let y = 0; y < rows; y++) {
+      for (let x = 0; x < cols; x++) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.dataset.x = x;
+        button.dataset.y = y;
+        button.tabIndex = x === 0 && y === 0 ? 0 : -1;
+        fragment.append(button);
+        cells.push(button);
+      }
     }
+    grid.replaceChildren(fragment);
   }
 
   // On the upright phone the status and the part counter are one slim strip on
@@ -204,7 +243,7 @@ export function createCourseBuilder(root, back) {
   }
 
   function draw() {
-    if (active) paintBoard(scene, tiles, { run, tick, time: performance.now() / 1000, selected: highlighted });
+    if (active) paintBoard(scene, course, { run, tick, time: performance.now() / 1000, selected: highlighted });
   }
 
   // The big picture of the chosen part and what it does.
@@ -217,24 +256,42 @@ export function createCourseBuilder(root, back) {
     preview.querySelector('span').textContent = type ? PART_HINTS[type] : 'Tady uvidíš, co který díl umí.';
   }
 
+  // how many pieces of a part the challenge still offers; null when it does not count
+  function remaining(type) {
+    const stock = challenge?.stock[type];
+    return stock ? stock - course.tiles.filter(tile => tile.type === type && !tile.fixed).length : null;
+  }
+
   function refresh() {
+    const newSize = grid.dataset.cols !== String(course.cols) || grid.dataset.rows !== String(course.rows);
+    if (remaining(selected) === 0) selected = null;   // the last one has just been laid
+    buildGrid();
+    if (active) camera.setField(course, newSize);
+    if (mappedCourse !== course) {
+      camera.showTiles(course);
+      mappedCourse = course;
+    }
     showPreview();
     const budget = challenge?.limit || FREE_BUDGET;
-    count.textContent = `${budget - partsUsed(tiles)} / ${budget} zbývá`;
+    count.textContent = `${budget - partsUsed(course.tiles)} / ${budget} zbývá`;
     for (const [type, button] of paletteButtons) {
       button.hidden = Boolean(challenge && !challenge.stock[type]);
       button.setAttribute('aria-pressed', String(selected === type));
       button.disabled = playing;
       const count = button.querySelector('b');
+      const left = remaining(type);
       count.hidden = !challenge;
-      if (challenge && challenge.stock[type]) {
-        count.textContent = challenge.stock[type] - tiles.filter(tile => tile.type === type && !tile.fixed).length;
-        count.setAttribute('aria-label', `Zbývá ${count.textContent}`);
+      if (left !== null) {
+        count.textContent = left;
+        count.setAttribute('aria-label', `Zbývá ${left}`);
       }
+      // used up: dimmed, and a tap only says so
+      button.classList.toggle('draha-spent', left === 0);
+      button.setAttribute('aria-disabled', String(left === 0));
     }
     for (const cell of cells) {
       const { x, y } = coord(cell);
-      const tile = tileAt(tiles, x, y);
+      const tile = tileAt(course.tiles, x, y);
       cell.setAttribute('aria-label', `${y + 1}. řada, ${x + 1}. pole${tile ? ', ' + PARTS[tile.type].name : ''}${tile?.fixed ? ', pevný díl' : ''}`);
       cell.disabled = playing;
     }
@@ -268,15 +325,16 @@ export function createCourseBuilder(root, back) {
     const far = reach * (0.62 + (i * 7 % 5) * 0.11);
     return `<i style="--x:${(Math.cos(angle) * far).toFixed(1)}px;--y:${(Math.sin(angle) * far * 0.8).toFixed(1)}px;--late:${(i % 4) * 70}ms;--size:${10 + (i * 5 % 4) * 4}px"></i>`;
   }).join('');
-  function celebrate(on) {
+  function celebrate(on, goalPosition = null) {
     cancelAnimationFrame(cheerFrame);
     if (cheerBox.hidden === !on) return;
     cheerBox.hidden = goalSparks.hidden = !on;
     if (!on) return;
-    const goal = tiles.find(tile => tile.type === 'goal');
-    const cell = grid.offsetWidth / COLS;
+    const goal = course.tiles.find(tile => tile.type === 'goal');
+    const cell = grid.offsetWidth / course.cols;
     // beside the course the card keeps clear of the hamster at the seed
-    cheerBox.dataset.side = goal.y < 3 ? 'low' : 'high';
+    const goalInUpperHalf = goalPosition === null ? goal.y < course.rows / 2 : goalPosition <= 0.5;
+    cheerBox.dataset.side = goalInUpperHalf ? 'low' : 'high';
     // on the upright phone it hangs clear of the status strip above it
     if (phone.matches) cheerBox.style.setProperty('--strip', `${feedback.offsetTop + feedback.offsetHeight}px`);
     cheerBox.querySelector('.draha-cheer-stars').innerHTML = challenge ? stars(earned) : '';
@@ -298,6 +356,7 @@ export function createCourseBuilder(root, back) {
 
   function stop() {
     cancelAnimationFrame(raf);
+    if (run) camera.stop();
     celebrate(false);
     playing = false;
     run = null;
@@ -305,9 +364,9 @@ export function createCourseBuilder(root, back) {
   }
 
   function update(next, message, tile = null) {
-    history.push(tiles);
+    history.push(course);
     if (history.length > 64) history.shift();
-    tiles = next;
+    course = next;
     stop();
     earned = 0;
     highlighted = tile;
@@ -317,28 +376,28 @@ export function createCourseBuilder(root, back) {
 
   function add(tile, previous) {
     if (previous?.fixed) { say('Tenhle díl je pevný.', 'warn'); return false; }
-    const base = tiles.filter(other => other !== previous);
-    const issue = placementProblem(base, tile, challenge?.limit, challenge?.stock);
+    const base = course.tiles.filter(other => other !== previous);
+    const issue = placementProblem({ ...course, tiles: base }, tile, challenge?.limit, challenge?.stock);
     if (issue) { say(issue, 'warn'); return false; }
-    update([...base, tile], `${PARTS[tile.type].name} ${PLURAL.has(tile.type) ? 'jsou' : 'je'} na místě.`, tile);
+    update({ ...course, tiles: [...base, tile] }, `${PARTS[tile.type].name} ${PLURAL.has(tile.type) ? 'jsou' : 'je'} na místě.`, tile);
     return true;
   }
 
   function place(type, x, y, flip) {
-    if (!Object.hasOwn(PARTS, type) || !inside(x, y) || playing) return false;
-    const existing = tileAt(tiles, x, y);
-    const previous = PARTS[type].end ? tiles.find(tile => tile.type === type) : null;
+    if (!Object.hasOwn(PARTS, type) || !inside(course, x, y) || playing) return false;
+    const existing = tileAt(course.tiles, x, y);
+    const previous = PARTS[type].end ? course.tiles.find(tile => tile.type === type) : null;
     if (existing && existing !== previous) { say('Tady už je jiný díl.', 'warn'); return false; }
     const tile = { type, x, y, flip: Boolean(flip && PARTS[type].flip) };
-    if (flip === undefined && PARTS[type].flip && !inside(x, rightRow(tile))) tile.flip = true;
+    if (flip === undefined && PARTS[type].flip && !inside(course, x, rightRow(tile))) tile.flip = true;
     return add(tile, previous);
   }
 
   function tap(x, y) {
-    const tile = tileAt(tiles, x, y);
+    const tile = tileAt(course.tiles, x, y);
     if (tile?.fixed) { say('Tenhle díl je pevný.', 'warn'); return; }
     if (selected === 'trash') {
-      if (tile) update(tiles.filter(other => other !== tile), 'Díl je pryč. Ťukni na další, nebo vyber nový díl.');
+      if (tile) update({ ...course, tiles: course.tiles.filter(other => other !== tile) }, 'Díl je pryč. Ťukni na další, nebo vyber nový díl.');
       else say('Ťukni na díl, který chceš smazat.');
       return;
     }
@@ -374,16 +433,18 @@ export function createCourseBuilder(root, back) {
     if (tick >= run.ticks) {
       playing = false;
       if (challenge && run.outcome === 'success') {
-        earned = starsFor(challenge, partsUsed(tiles));
+        earned = starsFor(challenge, partsUsed(course.tiles));
         if (earned > best[challengeIndex]) {
           best[challengeIndex] = earned;
           saveChallengeBest(challengeIndex, earned);
         }
       }
+      const finalPosition = camera.finish(run.marker || sampleRun(run, tick));
       say(outcomeText(run), run.outcome === 'success' ? 'good' : 'warn');
       refresh();
-      if (run.outcome === 'success') celebrate(true);
+      if (run.outcome === 'success') celebrate(true, finalPosition);
     } else {
+      camera.follow(sampleRun(run, tick), run.dir, tick);
       if (run.events.some(event => event.type === 'seed' && tick >= event.tick)) say('Křeček si pochutnává na semínku.', 'good');
       draw();
     }
@@ -399,7 +460,7 @@ export function createCourseBuilder(root, back) {
 
   function tryCourse() {
     stop();
-    const planned = planCourse(tiles);
+    const planned = planCourse(course);
     if (planned.error) { say(planned.error, 'warn'); draw(); return false; }
     run = planned;
     playing = true;
@@ -407,6 +468,7 @@ export function createCourseBuilder(root, back) {
     highlighted = null;
     elapsed = 0;
     lastTime = 0;
+    camera.start(sampleRun(run, 0), run.dir);
     say('Křeček zkouší dráhu.');
     refresh();
     raf = requestAnimationFrame(animate);
@@ -422,7 +484,7 @@ export function createCourseBuilder(root, back) {
   root.addEventListener('pointerdown', () => { handledTouch = null; celebrate(false); }, { capture: true });
   shell.addEventListener('pointerdown', event => {
     const button = event.target.closest('button');
-    if (event.pointerType === 'touch' && event.isPrimary && button && !button.disabled) {
+    if (event.pointerType === 'touch' && event.isPrimary && button && !button.disabled && !button.matches('.draha-map')) {
       touchTap = { button, id: event.pointerId, x: event.clientX, y: event.clientY };
     }
   });
@@ -460,7 +522,7 @@ export function createCourseBuilder(root, back) {
     ignoreClick = false;
     if (selected === 'trash') return;
     const { x, y } = coord(cell);
-    const tile = tileAt(tiles, x, y);
+    const tile = tileAt(course.tiles, x, y);
     if (!tile || tile.fixed) return;
     drag = { cell, tile, x: event.clientX, y: event.clientY, id: event.pointerId, moved: false };
     cell.setPointerCapture(event.pointerId);
@@ -480,13 +542,17 @@ export function createCourseBuilder(root, back) {
     drag.over?.classList.add('draha-drop');
   });
 
-  function endDrag(event) {
-    if (!drag || drag.id !== event.pointerId) return;
-    const { cell, tile, moved, over } = drag;
-    const target = dropTarget(event);
-    over?.classList.remove('draha-drop');
+  function clearDrag() {
+    drag?.over?.classList.remove('draha-drop');
     shell.classList.remove('draha-dragging');
     drag = null;
+  }
+
+  function endDrag(event) {
+    if (!drag || drag.id !== event.pointerId) return;
+    const { cell, tile, moved } = drag;
+    const target = dropTarget(event);
+    clearDrag();
     if (!moved || event.type === 'pointercancel') return;
     ignoreClick = true;
     if (target && target !== cell) {
@@ -494,7 +560,7 @@ export function createCourseBuilder(root, back) {
       const end = coord(target);
       add({ ...tile, x: end.x, y: tile.y + end.y - origin.y }, tile);
     } else if (!target && document.elementFromPoint(event.clientX, event.clientY)?.closest('[data-action="trash"]')) {
-      update(tiles.filter(other => other !== tile), 'Díl je pryč.');
+      update({ ...course, tiles: course.tiles.filter(other => other !== tile) }, 'Díl je pryč.');
     } else if (!target) {
       say('Přesuň díl na jiné pole nebo na tlačítko Smazat díl.', 'warn');
     }
@@ -507,13 +573,18 @@ export function createCourseBuilder(root, back) {
     if (ignoreClick && event.detail) { ignoreClick = false; return; }
     if (!cell || playing) return;
     const { x, y } = coord(cell);
-    tap(x, y);
+    const keyboard = event.isTrusted && !event.detail;
+    if (keyboard || !camera.zoomForTap(x, y)) tap(x, y);
   });
 
   grid.addEventListener('focusin', event => {
     const cell = targetCell(event);
     if (!cell) return;
     for (const button of cells) button.tabIndex = button === cell ? 0 : -1;
+    if (cell.matches(':focus-visible')) {
+      const { x, y } = coord(cell);
+      camera.reveal(x, y);
+    }
   });
 
   grid.addEventListener('keydown', event => {
@@ -524,13 +595,33 @@ export function createCourseBuilder(root, back) {
     event.preventDefault();
     const { x, y } = coord(cell);
     const [dx, dy] = delta;
-    if (inside(x + dx, y + dy)) cells[(y + dy) * COLS + x + dx].focus();
+    const nextX = x + dx;
+    const nextY = y + dy;
+    if (!inside(course, nextX, nextY)) return;
+    camera.reveal(nextX, nextY);
+    cells[nextY * course.cols + nextX].focus({ preventScroll: true });
+  });
+
+  document.addEventListener('keydown', event => {
+    if (!active || root.querySelector('dialog[open]')) return;
+    if (event.ctrlKey || event.metaKey || event.altKey || !['+', '-', '−'].includes(event.key)) return;
+    event.preventDefault();
+    camera.zoomBy(event.key === '+' ? 1.28 : 1 / 1.28);
   });
 
   palette.addEventListener('click', event => {
     const button = event.target.closest('[data-part]');
-    if (button && !playing) choose(button.dataset.part);
+    if (!button || playing) return;
+    if (remaining(button.dataset.part) === 0) {
+      button.classList.remove('draha-shake');
+      void button.offsetWidth;   // lets the shake start again on a second tap
+      button.classList.add('draha-shake');
+      say('Tohle jsi všechno použil.');
+      return;
+    }
+    choose(button.dataset.part);
   });
+  palette.addEventListener('animationend', event => event.target.classList.remove('draha-shake'));
 
   action('back').addEventListener('click', back);
   action('library').addEventListener('click', library.show);
@@ -547,7 +638,7 @@ export function createCourseBuilder(root, back) {
   action('undo').addEventListener('click', () => {
     if (!history.length || playing) return;
     stop();
-    tiles = history.pop();
+    course = history.pop();
     earned = 0;
     highlighted = null;
     say('Poslední změna je zpět.');
@@ -558,22 +649,23 @@ export function createCourseBuilder(root, back) {
     dialog.showModal();
   });
   dialog.addEventListener('close', () => {
-    if (dialog.returnValue === 'clear') update(challenge ? challengeCourse(challenge) : emptyCourse(), 'Dráha je prázdná. Tlačítkem Zpět ji vrátíš.');
+    if (dialog.returnValue === 'clear') update(challenge ? challengeCourse(challenge) : emptyCourse(course), 'Dráha je prázdná. Tlačítkem Zpět ji vrátíš.');
   });
 
   function selectChallenge(index) {
     const next = CHALLENGES[index];
     if (!next && !challenge) return;
-    if (!challenge) freeDraft = { tiles, history: [...history] };
+    if (!challenge) freeDraft = { course, history: [...history] };
     challenge = next || null;
     challengeIndex = next ? index : -1;
-    tiles = next ? challengeCourse(next) : freeDraft.tiles;
+    course = next ? challengeCourse(next) : freeDraft.course;
     history.splice(0, history.length, ...(next ? [] : freeDraft.history));
     if (!next) freeDraft = null;
     stop();
     earned = 0;
     highlighted = null;
     selected = null;
+    if (active) camera.setField(course, true);
     say(next ? 'Postav cestu od domečku k semínku.' : 'Vyber díl a ťukni na volné pole.');
     refresh();
   }
@@ -581,20 +673,28 @@ export function createCourseBuilder(root, back) {
   action('challenges').addEventListener('click', () => {
     const list = challengeDialog.querySelector('.draha-challenge-list');
     list.innerHTML = `<button data-challenge="-1" type="button" aria-pressed="${!challenge}">Volná stavba</button>`
-      + CHALLENGES.map((item, index) => `<button type="button" data-challenge="${index}" aria-pressed="${index === challengeIndex}">
-        <span><b>${item.name}</b><small>Nejvýš ${item.limit} ${item.limit === 1 ? 'díl' : item.limit < 5 ? 'díly' : 'dílů'}</small></span>
-        <span class="draha-best" aria-label="${best[index] || 0} ze 3 hvězd">${stars(best[index] || 0)}</span>
-      </button>`).join('');
+      + CHALLENGES.map((item, index) => {
+        const locked = index >= 7 && !best[index - 1] && !best[index];
+        return `<button type="button" data-challenge="${index}" aria-pressed="${index === challengeIndex}" ${locked ? 'disabled' : ''}>
+          <span><b>${index + 1}. ${item.name}</b><small>Nejvýš ${item.limit} ${item.limit === 1 ? 'díl' : item.limit < 5 ? 'díly' : 'dílů'}</small></span>
+          ${locked ? `<span class="draha-best" aria-label="Dokonči předchozí výzvu">${icon('lock', 18)}</span>`
+            : `<span class="draha-best" aria-label="${best[index] || 0} ze 3 hvězd">${stars(best[index] || 0)}</span>`}
+        </button>`;
+      }).join('');
     challengeDialog.showModal();
+    list.querySelector('[aria-pressed="true"]')?.focus();
   });
   challengeDialog.addEventListener('click', event => {
     const button = event.target.closest('[data-challenge]');
-    if (!button) return;
+    if (!button || button.disabled) return;
     const index = Number(button.dataset.challenge);
     if (index !== challengeIndex) selectChallenge(index);
     challengeDialog.close();
   });
 
+  new ResizeObserver(() => {
+    if (active) camera.setField(course);
+  }).observe(viewport);
   new ResizeObserver(draw).observe(scene);
   // GPU reset: every canvas and every cached part or fur sprite comes back blank.
   // The event does not bubble, so it is caught on the way down; paint all anew, once.
@@ -608,6 +708,7 @@ export function createCourseBuilder(root, back) {
         for (const [part, button] of paletteButtons) paintIcon(button.firstElementChild, part);
         fillHelp(helpDialog);
         preview.dataset.shows = '?';
+        mappedCourse = null;
         refresh();
       });
     }, true);
@@ -620,12 +721,14 @@ export function createCourseBuilder(root, back) {
     const next = normalizeCourse(course);
     if (!next) return false;
     update(next, message);
+    if (active) camera.setField(course, true);
     return true;
   }
 
   return {
     show() {
       active = true;
+      camera.setField(course, true);
       refresh();
       // The hamster blinks and twitches its whiskers while it waits.
       clearInterval(idleTimer);
@@ -638,6 +741,7 @@ export function createCourseBuilder(root, back) {
     },
     hide() {
       active = false;
+      camera.stop();
       clearInterval(idleTimer);
       stop();
       for (const modal of [dialog, challengeDialog, libraryDialog, helpDialog]) if (modal.open) modal.close();
@@ -654,9 +758,9 @@ export function createCourseBuilder(root, back) {
       },
       get state() {
         return {
-          tiles: tiles.map(tile => ({ ...tile })), playing, tick, speed, challenge: challengeIndex, stars: earned,
+          cols: course.cols, rows: course.rows, tiles: course.tiles.map(tile => ({ ...tile })), playing, tick, speed, challenge: challengeIndex, stars: earned,
           phase: run ? sampleRun(run, tick).pose : 'edit',
-          pose: hamsterPose(run, tick, tiles),
+          pose: hamsterPose(run, tick, course),
           outcome: !playing ? run?.outcome : null,
           reason: !playing ? run?.reason : null,
           trace: run ? run.events.filter(event => event.tick <= tick).map(event => ({ ...event })) : [],

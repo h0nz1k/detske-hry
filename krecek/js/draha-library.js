@@ -1,4 +1,4 @@
-import { normalizeCourse } from './draha-physics.js';
+import { FREE_FIELD, SMALL_FIELD, normalizeCourse } from './draha-physics.js';
 import { paintBoard } from './draha-art.js';
 
 const KEY = 'krecek_draha_v1';
@@ -26,10 +26,16 @@ function write(data) {
 function readSlot(data, index) {
   if (!Array.isArray(data.courses)) return null;
   const entry = data.courses[index];
-  const tiles = normalizeCourse(entry?.tiles);
-  if (!tiles) return null;
+  if (!entry) return null;
+  const legacy = entry.cols === undefined && entry.rows === undefined;
+  let course = normalizeCourse(legacy ? { ...SMALL_FIELD, tiles: entry.tiles } : entry);
+  if (!course) return null;
+  if (legacy) {
+    const dy = FREE_FIELD.rows - SMALL_FIELD.rows;
+    course = { ...FREE_FIELD, tiles: course.tiles.map(tile => ({ ...tile, y: tile.y + dy })) };
+  }
   const name = typeof entry.name === 'string' ? entry.name.trim().slice(0, MAX_NAME) : '';
-  return { name: name || defaultName(index), tiles };
+  return { name: name || defaultName(index), ...course };
 }
 
 function saveSlot(index, course) {
@@ -103,7 +109,11 @@ export function createCourseLibrary(dialog, getCourse, loadCourse) {
           <button type="button" data-save-slot="${index}" aria-label="Uložit na místo ${index + 1}">Uložit sem</button>`;
       }
       grid.append(card);
-      if (course) paintBoard(card.querySelector('canvas'), course.tiles, { mini: true });
+      if (course) {
+        const canvas = card.querySelector('canvas');
+        canvas.style.aspectRatio = `${course.cols} / ${course.rows + 0.53}`;
+        paintBoard(canvas, course, { mini: true });
+      }
     }
   }
 
@@ -112,14 +122,14 @@ export function createCourseLibrary(dialog, getCourse, loadCourse) {
     const save = event.target.closest('[data-save-slot]');
     if (load) {
       const course = readSlot(read(), Number(load.dataset.loadSlot));
-      if (course && loadCourse(course.tiles, course.name)) dialog.close();
+      if (course && loadCourse(course, course.name)) dialog.close();
       else status.textContent = 'Dráhu se nepodařilo otevřít.';
     }
     if (save) {
       const index = Number(save.dataset.saveSlot);
       const previous = readSlot(read(), index);
       const name = previous?.name || defaultName(index);
-      if (!saveSlot(index, { name, tiles: normalizeCourse(getCourse()) })) {
+      if (!saveSlot(index, { name, ...getCourse() })) {
         status.textContent = 'Dráhu se nepodařilo uložit.';
         return;
       }
