@@ -756,8 +756,8 @@ export function drawUfoBeam(ctx, o, u, t) {
   }
   // a little hamster floating up the middle, turning slowly
   if (!o.busy && o.beam > 0.3) {
-    const k = (t * 0.32) % 1, hy = bot - (bot - top - r * 0.6) * k - r * 0.3, hr = r * 0.44;
-    ctx.globalAlpha = o.beam * Math.min(1, k * 6, (1 - k) * 5);
+    const k = (t * 0.28) % 1, hy = bot - r * 0.3 - (bot - top - r * 1.5) * k, hr = r * 0.44;
+    ctx.globalAlpha = o.beam * Math.min(1, k * 12, (1 - k) * 10);
     ctx.translate(o.x + Math.sin(t * 2.2) * r * 0.12, hy);
     ctx.rotate(Math.sin(t * 1.7) * 0.35);
     drawBeamHamster(ctx, hr, u, t);
