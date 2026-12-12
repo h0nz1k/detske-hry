@@ -130,7 +130,7 @@ function playpen(ctx, w, h, base, s) {
 function drawSeminko(ctx, r, activity, sad, t) {
   if (activity === 'running' || activity === 'roaming' || activity === 'drinking') {
     ctx.scale(activity === 'drinking' || (activity === 'roaming' && Math.cos(t * 2.4) < 0) ? -1 : 1, 1);
-    drawHamster(ctx, variant, r * 0.68, { pose: activity === 'drinking' ? 'sniff' : 'run', k: t * 3, t });
+    drawHamster(ctx, variant, r * 0.68, { pose: activity === 'drinking' ? 'sniff' : 'run', k: t * 3, t, arcs: true });
   } else {
     const look = activity === 'awake' && !sad && t % 17 > 14;
     const pose = {
@@ -139,7 +139,7 @@ function drawSeminko(ctx, r, activity, sad, t) {
     const cheeks = pose === 'nibble' ? 0.70 + (1 + Math.sin(t * 3)) * 0.12 : 0;
     const eyes = pose === 'sleep' ? 'closed' : activity === 'petting' ? 'happy'
       : (sad || activity === 'drowsy') && t % 3 < 1.9 ? 'closed' : undefined;
-    drawHamsterFront(ctx, variant, r, t, { pose, cheeks, eyes, seed: pose === 'nibble', shadow: true });
+    drawHamsterFront(ctx, variant, r, t, { pose, cheeks, eyes, seed: pose === 'nibble', shadow: true, arcs: true });
   }
 }
 

@@ -497,10 +497,11 @@ function profileStripe(g, P, outline, start, end) {
 
 // Each successive layer of pale fur starts a little lower. The same three
 // arches run through the flank band and the white belly without gaps.
-function flankArches(g, P) {
+// arcs: more contrast on the same arches (Semínko, seen up close)
+function flankArches(g, P, arcs = 0) {
   g.save();
-  blob(g, -0.664, 0.01, 0.152, 0.268, -0.13, P.stripe, 0.93, 0.34);
-  blob(g, -0.248, 0.01, 0.157, 0.267, 0.14, P.stripe, 0.93, 0.32);
+  blob(g, -0.664, 0.01, 0.152, 0.268, -0.13, P.stripe, 0.93, 0.34 + 0.2 * arcs);
+  blob(g, -0.248, 0.01, 0.157, 0.267, 0.14, P.stripe, 0.93, 0.32 + 0.2 * arcs);
   const path = new Path2D();
   path.moveTo(-1.06, 0.23);
   path.bezierCurveTo(-0.91, 0.19, -0.91, -0.13, -0.792, -0.13);
@@ -661,7 +662,7 @@ function sideSpec(v, p) {
     wash(g, gradient(g, ...B(-0.28, -0.87), ...B(-0.18, 0.34),
       [0, rgba(P.top)], [0.51, rgba(P.mantle)], [0.79, rgba(mixc(P.mantle, P.stripe, 0.27))], [1, rgba(P.band)]));
     g.save(); g.translate(0, 0.56 - lift); g.scale(sx, sy); g.translate(0, -0.56);
-    flankArches(g, P);
+    flankArches(g, P, p.arcs ? 1 : 0);
     // Haunch tucked into the flank with a soft occlusion on the front edge.
     blob(g, -0.285, 0.264, 0.111, 0.255, 0.275, SHADE, 0.95, 0.21);
     blob(g, -0.499, -0.08, 0.316, 0.44, 0.07, LIGHT, 0.98, 0.19);
@@ -807,8 +808,10 @@ function frontSpec(v, p) {
   const coat = g => {
     wash(g, gradient(g, hx, crown - 1, hx - 0.09, crown + 0.48,
       [0, rgba(P.top)], [0.50, rgba(P.mantle)], [1, rgba(P.band)]));
-    for (const [grow, col] of [[0.106, P.band], [0, P.belly]]) {
-      blob(g, hx * 0.39, 0.65 + bup, 0.705 + grow, 0.792 + grow - bup, 0, col, 0.34);
+    // arcs: the same edge of the white front, sharper (the 50 % line stays put)
+    const soft = p.arcs ? 0.14 : 0.34, ek = (1 - 0.17) / (1 - soft / 2);
+    for (const [grow, col] of [[p.arcs ? 0.04 : 0.106, P.band], [0, P.belly]]) {
+      blob(g, hx * 0.39, 0.65 + bup, (0.705 + grow) * ek, (0.792 + grow - bup) * ek, 0, col, soft);
       for (const d of [-1, 1]) {
         blob(g, d * 0.63, 0.81 + bup, 0.179 + grow, 0.25 + grow, d * 0.46, col, 0.65);
       }
@@ -858,7 +861,7 @@ function frontSpec(v, p) {
     blob(g, hx + 0.91 + full * 0.26, crown - 0.086, 0.358, 0.76, -0.15, SHADE, 0.93, 0.42);
     blob(g, -0.22, 0.507 + bup, 0.39, 0.475, 0, LIGHT, 0.93, 0.24);
     for (const d of [-1, 1]) {
-      blob(g, d * 0.437, 0.686 + bup * 0.45, 0.085, 0.209, d * -0.63, SHADE, 0.97, 0.26);
+      blob(g, d * 0.437, 0.686 + bup * 0.45, 0.085, 0.209, d * -0.63, SHADE, 0.97, p.arcs ? 0.42 : 0.26);
       blob(g, d * 0.61, 0.566 + bup, 0.162, 0.214, d * 0.31, LIGHT, 0.89, 0.23);
     }
     wash(g, gradient(g, -0.42, up - 0.59, 0.76, 0.638,
@@ -1250,12 +1253,13 @@ function plan(view, v, pose, k, o, Rdev) {
   const f = def.n === 1 ? 0 : def.loop ? ((Math.floor(k * def.n) % def.n) + def.n) % def.n : clamp(Math.floor(k * def.n), 0, def.n - 1);
   const ch = o.cheeks > 0.6 ? 1 : o.cheeks > 0.1 ? 0.5 : 0;
   const mo = o.mouth || 0, b = bucketIndex(Rdev);
-  const tail = `|${ch}|${mo}|${o.tongue ? 1 : 0}|`, head = `${view}|${v.id}|${pose}|`;
+  const tail = `|${ch}|${mo}|${o.tongue ? 1 : 0}|${o.arcs ? 'a' : ''}`, head = `${view}|${v.id}|${pose}|`;
   const steps = () => {
     const p = def.p(def.n === 1 ? 0 : f / def.n, f);
     p.cheeks = ch;
     if (mo) p.mouth = Math.max(p.mouth || 0, mo);
     if (o.tongue) p.tongue = true;
+    if (o.arcs) p.arcs = true;
     const spec = def.curl ? curlSpec(v) : def.up ? upSpec(v, p) : def.back ? backSpec(v, p) : view === 'side' ? sideSpec(v, p) : frontSpec(v, p);
     return renderSteps(spec, bucketR(b), seedOf(view + (def.curl ? 'curl' : def.up ? 'up' : def.back ? 'back' : '')) + seedOf(v.id));
   };
