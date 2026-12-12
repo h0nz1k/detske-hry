@@ -3,13 +3,14 @@ import { getLevel } from './levels.js';
 import { Hamster, VARIANTS, HAM_BASE, warmJobs, frameBudget, takeUrgent } from './hamster.js';
 import { outfitFrom } from './items.js';
 import {
-  drawRug, drawHomeBack, drawHomeFront, homeSlotPos,
+  drawRug, drawHomeBack, drawHomeFront, homeSlotPos, rocketHome, homeBounds,
   drawTube, drawHouse, drawWheel, drawBridge,
   drawCoin, drawBonus, drawTutorialArrow, homeLabelBox, drawHint, drawPowerUpGlow, drawPowerUpBadge, FONT,
 } from './render.js';
 import { drawCat, drawVacuum, drawBall, drawToy, drawPepper, drawFood, drawBubble, bubbleBox, drawCard, drawBanner, drawCombo, drawMound } from './scene.js';
 import { drawRoomBackground } from './rooms.js';
 import { drawDarkness, drawFlashlight, drawWarmGlow, drawMoonPatch, drawMoonBeam, drawOwl, drawOwlPerch, drawCar, drawBelt } from './worlds.js';
+import { drawFootprints, drawPartyDecor, drawMagpiePerch, drawMagpie, drawMagpieTarget, drawSnowman, drawCeiling, drawUfoBeam, drawDogBed, drawDog, drawToyBall, drawMoonCat, drawUfo } from './worlds2.js';
 import { Fx } from './fx.js';
 import { LINES, HAMSTER_NAMES, GREY_NAME, GREY_VARIANT, pick } from './texts.js';
 import { playSqueek, playCoin, playHome, playRelease, playWin, unlockAudio, sfx } from './audio.js';
@@ -60,6 +61,9 @@ export class Game {
     this.cat = null; this.vacuum = null; this.pepper = null; this.toys = null;
     this.structures = [];
     this.moons = []; this.owl = null;          // the attic: moonlight on the floor, the owl Hu-Hu
+    this.footprints = []; this.magpie = null; this.snowman = null;   // world 8: winter garden
+    this.dog = null; this.toyBall = null; this.ballHold = null; this.dogHold = null;   // world 9: Bobík
+    this.moonCat = null; this.ufo = null;      // world 10: space
     this._layout();
     // the attic at night: the flashlight shines where the finger (the mouse) is
     this.light = this.level.dark ? { x: this.W * 0.42, y: (this.floorY + this.H) / 2, R: 150 * this.u * this.level.dark } : null;
@@ -82,7 +86,8 @@ export class Game {
     this.combo = 0; this.comboT = 0; this.bestCombo = 0;
     this.earned = 0; this.drops = 0;
     this.card = null;
-    const firstInRoom = (levelNum - 1) % 6 === 0 && levelNum > 1;
+    const num = this.level.num || this.levelNum;
+    const firstInRoom = typeof this.levelNum === 'number' && (num - 1) % 6 === 0 && num > 1;
     this.banner = this.level.title || (firstInRoom ? this.level.room.name : null);
     this.bannerT = 0;
 
@@ -135,13 +140,17 @@ export class Game {
     const maxW = (wallH + baseOff - 20 * u) / (0.72 + 0.30);
     if (hw > maxW) { hw = maxW; hh = hw * 0.72; }
     this.home = { x: W - hw - 20 * u, y: floorY + baseOff - hh, w: hw, h: hh };
+    if (this.level.homeType === 'rocket') this.home = rocketHome(W, H, HUD_H, floorY, u);
+    const hb = homeBounds(this.home);
 
-    const r = this.hamR;
+    const r = this.hamR, maxY = H - r - Math.max(8, 8 * u);
     this.area = {
       minX: r + 8 * u, maxX: W - r - 8 * u,
       // (the lowest spot leaves the whole hamster, feet and shadow, clear of the bottom edge)
-      minY: floorY + r * 0.1, maxY: H - r - Math.max(8, 8 * u),
-      block: { x0: this.home.x - r - 10 * u, y1: this.home.y + hh + 44 * u },
+      minY: floorY + r * 0.1, maxY,
+      // (a home reaching nearly to the bottom, the rocket on a low screen, still leaves a
+      // lane under it: the hamsters may walk in front of its base)
+      block: { x0: hb.x - r - 10 * u, y1: Math.min(hb.y + hb.h + 44 * u, maxY - r * 1.2) },
     };
     this.structures = this._layoutStructures();
   }
@@ -151,8 +160,13 @@ export class Game {
     // the cat and the toy corner take a floor cell each, like the structures
     let types = [...(lv.cat ? ['cat'] : []), ...(lv.moon > 0 ? Array(lv.moon).fill('moon') : []), ...(lv.toys ? ['toys'] : []), ...(lv.belt ? ['belt'] : []), ...lv.structures];
     this.cat = null; this.toys = null; this.pepper = null; this.moons = []; this.owl = null;
+    this.magpie = null; this.snowman = null;
+    this.dog = null; this.toyBall = null;
+    this.moonCat = null; this.ufo = null;
     const W = this.W, H = this.H, u = this.u, block = this.area.block;
-    const rng = seededRng(this.levelNum * 7919);
+    const hb = homeBounds(this.home), homeBottom = hb.y + hb.h;
+    const num = lv.num || this.levelNum;
+    const rng = seededRng(num * 7919);
     const cellsFor = (list) => list.reduce((n, t) => n + (t === 'tube' || t === 'belt' ? 2 : 1), 0);
 
     // Grid of cells over the floor; columns under the home start lower
@@ -164,10 +178,11 @@ export class Game {
     const grid = [];
     for (let c = 0; c < cols; c++) {
       const cx0 = x0 + c * colW;
-      const top = cx0 + colW > block.x0 ? Math.max(yTop, block.y1 - 14 * u) : yTop;
+      const top = cx0 + colW > block.x0 ? Math.max(yTop, block.y1 - 14 * u, homeBottom + 30 * u) : yTop;
       const rows = rowsFor(top), rowH = (yBot - top) / rows;
       const col = [];
-      for (let r = 0; r < rows; r++) {
+      // (no cells under a home that reaches nearly down to the bottom, like the rocket)
+      if (rowH >= 48 * u) for (let r = 0; r < rows; r++) {
         col.push({ c, x: cx0, y: top + r * rowH, w: colW, h: rowH, used: false });
       }
       grid.push(col);
@@ -179,7 +194,7 @@ export class Game {
     const free = () => grid.flat().filter(c => !c.used);
     const jit = (amp) => (rng() - 0.5) * 2 * amp;
     // Spread things out: always take the spot farthest from what is already placed
-    const taken = [{ x: this.home.x + this.home.w / 2, y: this.home.y + this.home.h }];
+    const taken = [{ x: hb.x + hb.w / 2, y: homeBottom }];
     const mid = (c) => ({ x: c.x + c.w / 2, y: c.y + c.h / 2 });
     const gap = (p) => Math.min(...taken.map(q => Math.hypot(p.x - q.x, p.y - q.y)));
     const pickBest = (list, score) => {
@@ -214,7 +229,7 @@ export class Game {
           // conveyor belt: a flat strip that carries whoever stands on it sideways
           const hgt = 58 * u, y = (a.y + a.h / 2 + b.y + b.h / 2) / 2, bx0 = a.x + 16 * u, bx1 = b.x + b.w - 16 * u;
           out.push({
-            type, x0: bx0, x1: bx1, y, hgt, dir: this.levelNum % 2 ? 1 : -1, speed: (lv.belt === 2 ? 84 : 56) * u, phase: 0,
+            type, x0: bx0, x1: bx1, y, hgt, dir: num % 2 ? 1 : -1, speed: (lv.belt === 2 ? 84 : 56) * u, phase: 0,
             sortY: y - hgt * 2,
             bbox: { x: bx0 - 5 * u, y: y - hgt / 2 - 4 * u, w: bx1 - bx0 + 10 * u, h: hgt + 8 * u },
           });
@@ -313,21 +328,69 @@ export class Game {
       this.vacuum = { car: lv.car, x: this.area.minX + 40 * u, y: this.area.maxY - 30 * u, r: 40 * u, tx: 0, ty: 0, retarget: 0, off: 0, rider: null, mode: 2, dir: 1 };
     }
     if (this.vacuum) this.vacuum.r = (this.vacuum.car ? 40 : 33) * u;
+    // World 8: magpie on her left-wall branch perch + interactive snowman along the fence
+    if (lv.magpie) {
+      const r = clamp((this.floorY - HUD_H) * 0.22, 22 * u, 30 * u), px = 18 * u + r * 1.7, py = this.floorY - 8 * u - r * 0.92;
+      this.magpie = { x: px, y: py, px, py, r, dir: 1, state: 'perch', t: 0, warn: 0, cd: lv.magpie === 2 ? 2.8 : 4.6,
+        target: null, targetKind: null, coin: false, carried: null, hello: 0, swoops: 0, flap: null, hopK: 1, idleT: 0.8 };
+    }
+    if (lv.snow) {
+      const sr = clamp((this.floorY - HUD_H) * 0.16, 17 * u, 22 * u);
+      const sx = Math.min(this.home.x - sr * 1.8, lv.magpie ? 142 * u : 52 * u);
+      this.snowman = { x: Math.max(sr * 1.3, sx), y: this.floorY + 3 * u, r: sr, wob: 0, taps: 0, flip: 0, flipTarget: 0 };
+    }
+    // World 9: friendly dog Bobík + his rug + his throwable ball (placed in a free cell clear of cushions!)
+    if (lv.dog) {
+      const dr = 38 * u, a = this.area;
+      const fcells = free();
+      const bedCell = fcells.length ? pickBest(fcells, (c) => gap(mid(c))) : null;
+      const bp = bedCell ? mid(bedCell) : { x: a.minX + 52 * u, y: a.maxY - 22 * u };
+      const bx = clamp(bp.x, a.minX + dr * 1.1, a.maxX - dr * 1.1);
+      const by = clamp(bp.y, a.minY + dr, a.maxY - 12 * u);
+      this.dog = { x: bx, y: by, bx, by, r: dr, dir: bx > W * 0.5 ? -1 : 1, state: 'lie', timer: lv.dog === 2 ? 1.5 : 2.2,
+        ball: false, hat: lv.dog === 2, pet: 0, chases: 0, scatters: 0 };
+      const br = 16 * u;
+      const bdir = bx < W * 0.5 ? 1 : -1;
+      this.toyBall = { x: clamp(bx + bdir * 108 * u, a.minX + br, a.maxX - br), y: clamp(by - 48 * u, a.minY + br * 2, a.maxY - br),
+        r: br, vx: 0, vy: 0, lift: 0, vz: 0, spin: 0, held: false, thrown: false };
+    }
+    // World 10: Měsíční kočka (Moon cat) & friendly UFO saucer
+    if (lv.moonCat) {
+      const a = this.area, cr = 34 * u;
+      const cx = clamp(W * 0.42, a.minX + cr * 1.4, Math.max(a.minX + cr * 1.4, a.block.x0 - cr * 1.2));
+      const cy = (Math.max(a.minY + cr * 1.4, this.floorY + 60 * u) + a.maxY - cr) / 2;
+      const ampX = clamp((a.block.x0 - a.minX) * 0.24, 18 * u, 74 * u);
+      const ampY = clamp((a.maxY - a.minY) * 0.18, 16 * u, 48 * u);
+      this.moonCat = { x: cx, y: cy, cx, cy, ampX, ampY, ph: 0, r: cr, reach: cr * 2.45, dir: 1,
+        state: 'float', warn: 0, purr: 0, patT: 0, cd: 1.0, showReach: false, look: null, pats: 0 };
+    }
+    if (lv.ufo) {
+      const a = this.area, ur = 36 * u;
+      this.ufo = { x: (a.minX + a.block.x0) * 0.5, y: this.floorY + 34 * u, r: ur, ph: 0, beam: 0, beamH: Math.min(180 * u, (this.H - this.floorY) * 0.45),
+        beamT: 1.5, beamOn: false, off: 0, lifts: 0 };
+    }
     return out;
   }
 
   _initHamsters() {
     const hamsters = [];
     const a = this.area, lv = this.level;
-    const off = this.levelNum * 3;
+    const num = lv.num || this.levelNum;
+    const off = num * 3;
     // (the toy car is parked on the floor too: nobody starts on top of it, it is seen from the first moment)
     const park = this.vacuum && this.vacuum.car ? this.vacuum : null;
-    const others = () => (park ? [...hamsters, { x: park.x, y: park.y - park.r * 0.3 }] : hamsters);
+    const others = () => [
+      ...hamsters,
+      ...(park ? [{ x: park.x, y: park.y - park.r * 0.3 }] : []),
+      ...(this.dog ? [{ x: this.dog.x, y: this.dog.y }] : []),
+    ];
+    let pendingTwin = null;
     lv.ham.forEach((type, i) => {
       // everybody gets some elbow room: the candidate farthest from the others wins
       let x = 0, y = 0, bestD = -1;
       // (on a crowded floor a few more tries, so that nobody starts on top of somebody else)
-      for (let k = 0; k < 14 || (k < 160 && bestD < this.hamR * 2.7); k++) {
+      const minGap = lv.giantIndex >= 0 ? this.hamR * 3.4 : this.hamR * 2.7;
+      for (let k = 0; k < 14 || (k < 160 && bestD < minGap); k++) {
         const p = this._freeSpot(this.hamR * 1.4);
         // (a hamster is wider than tall, and one standing just above another hides it: height counts for more)
         const d = Math.min(...others().map(o => Math.hypot(o.x - p.x, (o.y - p.y) * 1.4)), 9999);
@@ -338,14 +401,17 @@ export class Game {
       const near = (px, py) => others().some(o => Math.hypot(o.x - px, o.y - py) < this.hamR * 1.5);
       for (let k = 0; k < 10 && near(x, y); k++) { const p = this._freeSpot(this.hamR * 1.4); x = p.x; y = p.y; }
       for (let k = 0; k < 12 && near(x, y); k++) { x += this.hamR * 0.8; if (x > a.maxX) { x = a.minX; y = clamp(y - this.hamR, a.minY, a.maxY); } }
-      const variant = VARIANTS[(i + this.levelNum) % VARIANTS.length];
+      let variant = type === 'zlaty' ? VARIANTS[3] : VARIANTS[(i + num) % VARIANTS.length];
+      if (type === 'dvojce' && pendingTwin) variant = pendingTwin.variant;
       // the grey hamster is always Semínko (the first grey one in a level; extras keep a normal name)
       const isSeminko = variant.id === GREY_VARIANT && !hamsters.some(o => o.name === GREY_NAME);
+      const isGiant = i === lv.giantIndex;
       const h = new Hamster(this, i, x, y, {
         type, speedMult: lv.hamsterSpeed,
         variant,
-        name: isSeminko ? GREY_NAME : type === 'kral' ? 'Jeho Chlupatost' : HAMSTER_NAMES[(i + off) % HAMSTER_NAMES.length],
+        name: isGiant ? 'Velikán' : isSeminko ? GREY_NAME : type === 'kral' ? 'Jeho Chlupatost' : HAMSTER_NAMES[(i + off) % HAMSTER_NAMES.length],
         radius: this.hamR,
+        giant: isGiant,
       });
       h._clamp();
       // (fitting it between the toys may have pushed it onto a neighbour: look for a better spot)
@@ -359,6 +425,10 @@ export class Game {
       }
       h.x = bx; h.y = by;
       for (let k = 0; k < 12 && near(h.x, h.y); k++) { h.x += this.hamR * 0.8; if (h.x > a.maxX) h.x = a.minX; h._clamp(); }
+      if (type === 'dvojce') {
+        if (!pendingTwin) pendingTwin = h;
+        else { pendingTwin.twin = h; h.twin = pendingTwin; pendingTwin = null; }
+      }
       hamsters.push(h);
     });
     return hamsters;
@@ -404,15 +474,18 @@ export class Game {
       h.speed *= this.u / u0;
       h.radius = this.hamR;
       if (h.state === 'home') { this._seatAtHome(h, h.homeSlot, true); continue; }
-      if (['hiding', 'in_tube', 'in_wheel', 'riding', 'disguise', 'fly', 'eat', 'burrow', 'dig', 'conjure'].includes(h.state)) {
+      if (['hiding', 'in_tube', 'in_wheel', 'riding', 'disguise', 'fly', 'eat', 'burrow', 'dig', 'conjure', 'carried'].includes(h.state)) {
         if (this.vacuum && this.vacuum.rider === h) this.vacuum.rider = null;
         h.state = 'wander'; h.inHouse = h.inWheel = h.tunnelData = h.fly = h.food = h.burrow = null; h.lift = 0; h.rot = 0;
       }
       if (h.state !== 'grabbed') { h._clamp(); if (h.free) h._pick(false); }
+      if (h.babies) { h.trail = []; for (const b of h.babies) { b.x = h.x; b.y = h.y; } }
     }
+    this.footprints = [];
     for (const f of this.foods) { const p = this._freeSpot(30 * this.u); f.x = p.x; f.y = p.y; }
     if (this.light) this.light.R = 150 * this.u * this.level.dark;
     if (this.vacuum) { const v = this.vacuum; v.x = clamp(v.x, this.area.minX, this.area.maxX); v.y = clamp(v.y, this.area.minY, this.area.maxY); v.retarget = 0; }
+    this.ballHold = null; this.dogHold = null;
   }
 
   get hamstersHome() {
@@ -463,6 +536,15 @@ export class Game {
       this.say(h, 'homeJedlik', true);
     } else if (h.type === 'kral') {
       this.say(h, 'kralHome', true); this.fx.confetti(hx, hy, 24, u); gain += 2;
+    } else if (h.type === 'maminka') {
+      this.say(h, 'homeMaminka', true); this.fx.icons('heart', hx, hy, 4, u, 65); gain += 2;
+    } else if (h.type === 'zlaty') {
+      this.say(h, 'homeZlaty', true); this.fx.confetti(hx, hy, 22, u); gain += 5;
+    } else if (h.type === 'dvojce' && h.twin && h.twin.state === 'home') {
+      this.say(h, 'homeDvojce', true); this.fx.icons('heart', hx, hy, 4, u, 60); gain += 2;
+      this.discover('m_dvojcata');
+    } else if (h.giant) {
+      this.say(h, 'giant', true); this.fx.confetti(hx, hy, 26, u); gain += 5;
     } else if (this.costume === 'santa_k' && Math.random() < 0.5) {
       gain += 1; this.say(h, 'santa', true);
     } else if (Math.random() < 0.45) this.say(h, 'home');
@@ -552,9 +634,22 @@ export class Game {
     this.intro = null;
     if (this.grabbedHamster) { this.grabbedHamster = null; this.hold = null; }
     if (this.vacHold) { this.vacHold = null; if (this.vacuum) this.vacuum.held = false; }
+    if (this.ballHold) { this.ballHold = null; if (this.toyBall) this.toyBall.held = false; }
+    if (this.dogHold) { this.dogHold = null; if (this.dog) this.dog.state = 'lie'; }
+    if (this.magpie && this.magpie.carried) this._releaseMagpieHamster();
     for (const h of this.hamsters) {
       if (h.state !== 'home') this._seatAtHome(h);
     }
+  }
+
+  unlockSecret(id) {
+    if (!this.progress.secrets) this.progress.secrets = [];
+    if (this.progress.secrets.includes(id)) return false;
+    this.progress.secrets.push(id);
+    if (this.callbacks.onSecret) this.callbacks.onSecret(id);
+    this.fx.text(this.W / 2, this.H * 0.38, 'Odemkla se tajná úroveň!', { col: '#7A4FC0', size: 22 * this.u, life: 2.6, icon: 'star' });
+    this.fx.confetti(this.W / 2, this.H * 0.42, 36, this.u);
+    return true;
   }
 
   _loop(now) {
@@ -673,7 +768,16 @@ export class Game {
 
     this._updateHomeLife(dt);
     this._updateLid(dt);
-    if (!frozen) { this._updateCat(dt); this._updateVacuum(dt); this._updateOwl(dt); }
+    if (!frozen) { this._updateCat(dt); this._updateVacuum(dt); this._updateOwl(dt); this._updateMagpie(dt); this._updateDog(dt); this._updateSpace(dt); }
+    if (this.snowman) {
+      const s = this.snowman;
+      if (s.wob > 0) s.wob = Math.max(0, s.wob - dt);
+      s.flip += (s.flipTarget - s.flip) * Math.min(1, dt * 8);
+    }
+    if (this.footprints.length) {
+      for (const p of this.footprints) p.life -= dt;
+      this.footprints = this.footprints.filter(p => p.life > 0);
+    }
     if (this.toys) for (const it of this.toys.items) if (it.wob > 0) it.wob -= dt;
 
     // ---- Wheels spin while somebody runs in them ----
@@ -731,7 +835,7 @@ export class Game {
     const floor = (h) => h.free || h.state === 'sleep' || h.state === 'eat' || h.state === 'pant' || h.state === 'dizzy';
     const hs = this.hamsters.filter(floor);
     // (firmer in the newer worlds: in the dark two overlapping hamsters read as one blob)
-    const far = this.levelNum > 30, push = (far ? 240 : 46) * this.u * dt;
+    const far = (this.level.num || this.levelNum) > 30, push = (far ? 240 : 46) * this.u * dt;
     // (there, whoever peeks out of a hiding place keeps his doorway clear as well)
     if (far) for (const o of this.hamsters) {
       if (o.state !== 'hiding' || o.peekTimer <= 0) continue;
@@ -924,6 +1028,354 @@ export class Game {
     this.say(g, 'owl', true);
   }
 
+  // ───── World 8: Magpie Straka (swoops for coins and occasionally grabs a hamster briefly) ─────
+  _releaseMagpieHamster() {
+    const m = this.magpie;
+    if (!m || !m.carried) return;
+    const h = m.carried;
+    m.carried = null;
+    h.state = 'wander'; h.lift = 0; h._clamp();
+    h.escapedCooldown = 2.0;
+    h.sqv = -6;
+    this.fx.dust(h.x, h.y + h.radius * 0.6, 6, this.u, 'rgba(235,245,255,0.85)');
+    this.sfx('land');
+  }
+
+  // Between raids she is never still: hops along her branch, turns around, and now and then
+  // flutters a little loop over the garden and back to the branch
+  _magpieIdle(m, dt) {
+    const r = m.r;
+    if (m.flap) {
+      const f = m.flap, k = Math.min(1, (f.t += dt) / f.T), s = Math.sin(Math.PI * k);
+      m.x = m.px + f.dx * s + Math.sin(Math.PI * 2 * k) * r * 0.6 * Math.sign(f.dx);
+      m.y = m.py - f.h * Math.sin(Math.PI * Math.min(1, k * 1.15)) + Math.sin(f.t * 9) * r * 0.08;
+      m.dir = Math.cos(Math.PI * k) >= 0 ? Math.sign(f.dx) : -Math.sign(f.dx);
+      if (k >= 1) { m.flap = null; m.x = m.px; m.y = m.py; m.idleT = 1.2 + Math.random() * 1.4; }
+      return;
+    }
+    if (m.hopK < 1) {
+      m.hopK = Math.min(1, m.hopK + dt / 0.32);
+      m.x = m.hopFrom + (m.hopTo - m.hopFrom) * m.hopK;
+      m.y = m.py - Math.sin(Math.PI * m.hopK) * r * 0.42;
+      return;
+    }
+    m.idleT = (m.idleT === undefined ? 1 : m.idleT) - dt;
+    if (m.idleT > 0) return;
+    const roll = Math.random();
+    if (roll < 0.25 && m.cd > 2.6) {
+      // a little loop out over the garden (towards the middle of the room)
+      const room = Math.max(r * 2, Math.min(r * 4.2, this.W * 0.5 - m.px));
+      m.flap = { t: 0, T: 2.1, dx: room, h: r * (1.3 + Math.random() * 0.7) };
+    } else if (roll < 0.8) {
+      m.hopFrom = m.x; m.hopTo = m.px + (Math.random() * 2 - 1) * r * 1.05; m.hopK = 0;
+      if (Math.abs(m.hopTo - m.hopFrom) > r * 0.1) m.dir = m.hopTo > m.hopFrom ? 1 : -1;
+      m.idleT = 0.7 + Math.random() * 1.1;
+    } else {
+      m.dir = -m.dir; m.idleT = 0.6 + Math.random() * 0.9;
+    }
+  }
+
+  // Shoo the magpie off a raid (warning, swoop or carrying a hamster): she flies back to her branch
+  _shooMagpie() {
+    const mp = this.magpie;
+    if (!mp || (mp.state !== 'warn' && mp.state !== 'swoop' && mp.state !== 'carry')) return false;
+    if (mp.carried) this._releaseMagpieHamster();
+    mp.warn = 0; mp.target = null; mp.state = 'back'; mp.t = 0;
+    mp.from = { x: mp.x, y: mp.y }; mp.to = { x: mp.px, y: mp.py }; mp.hello = 0.8;
+    this.sfx('magpie'); this.sayAt(mp.x, mp.y - mp.r, 'Krá! Tak jindy!');
+    this._addCoins(1, mp.x + mp.r * 1.6, mp.y + mp.r * 0.2);   // beside her, not over her words
+    return true;
+  }
+
+  _updateMagpie(dt) {
+    const m = this.magpie;
+    if (!m) return;
+    const u = this.u, fast = this.level.magpie === 2;
+    if (m.hello > 0) m.hello -= dt;
+    if (m.state === 'perch') {
+      this._magpieIdle(m, dt);
+      m.cd -= dt;
+      if (m.cd > 0 || m.flap || m.hopK < 1) return;   // she lands before she picks a target
+      const freeH = this.hamsters.filter(h => h.free && h.isGrabbable() && h !== this.grabbedHamster);
+      const wantCoin = this.coins.length > 0 && (Math.random() < 0.55 || !freeH.length);
+      if (wantCoin) {
+        m.target = pick(this.coins); m.targetKind = 'coin';
+      } else if (freeH.length) {
+        const pool = freeH.filter(h => h.type !== 'kral');
+        m.target = pick(pool.length ? pool : freeH); m.targetKind = 'hamster';
+      } else {
+        m.cd = 1.8; return;
+      }
+      m.state = 'warn'; m.warn = 0; m.dir = m.target.x >= m.x ? 1 : -1;
+      this.sfx('magpie');
+      if (m.targetKind === 'hamster' && m.swoops < 2) {
+        this.fx.text(m.target.x, m.target.y - m.target.radius * 1.4, 'Pozor, straka!', { col: '#E0742B', size: 19 * u, life: 1.2 });
+      }
+      return;
+    }
+    if (m.state === 'warn') {
+      const valid = m.targetKind === 'coin'
+        ? this.coins.includes(m.target)
+        : (m.target && m.target.isGrabbable() && m.target !== this.grabbedHamster && m.target.state !== 'home');
+      if (!valid) { m.state = 'perch'; m.warn = 0; m.target = null; m.cd = 2.0; return; }
+      m.dir = m.target.x >= m.x ? 1 : -1;
+      m.warn += dt / (fast ? 1.35 : 1.65);
+      if (m.warn >= 1) {
+        m.warn = 0; m.state = 'swoop'; m.t = 0; m.swoops++;
+        m.from = { x: m.x, y: m.y }; m.to = { x: m.target.x, y: m.target.y - (m.targetKind === 'hamster' ? m.target.radius * 0.8 : 0) };
+        this.sfx('swoop');
+      }
+      return;
+    }
+    if (m.state === 'swoop') {
+      m.t += dt;
+      const T = 0.52, k = Math.min(1, m.t / T), e = k * k * (3 - 2 * k);
+      if (m.targetKind === 'hamster' && m.target && m.target.isGrabbable()) {
+        m.to.x = m.target.x; m.to.y = m.target.y - m.target.radius * 0.8;
+      }
+      m.x = m.from.x + (m.to.x - m.from.x) * e;
+      m.y = m.from.y + (m.to.y - m.from.y) * e - Math.sin(Math.PI * k) * 22 * u;
+      m.dir = m.to.x >= m.from.x ? 1 : -1;
+      if (k < 1) return;
+      if (m.targetKind === 'coin') {
+        const ci = this.coins.indexOf(m.target);
+        if (ci >= 0) {
+          this.coins.splice(ci, 1); m.coin = true;
+          this.sayAt(m.x, m.y - m.r, 'Krá! Moje!');
+          this.discover('m_straka');
+        }
+        m.state = 'back'; m.t = 0; m.from = { x: m.x, y: m.y }; m.to = { x: m.px, y: m.py }; m.target = null;
+      } else if (m.target && m.target.isGrabbable() && m.target !== this.grabbedHamster) {
+        const h = m.target;
+        h.state = 'carried'; h.inHouse = h.inWheel = h.tunnelData = h.fly = h.food = null; h.lift = 0;
+        m.carried = h; m.target = null;
+        const drop = this._freeSpot(h.radius * 1.5);
+        m.state = 'carry'; m.t = 0; m.from = { x: m.x, y: m.y }; m.to = { x: drop.x, y: drop.y - m.r * 0.8 };
+        this.say(h, 'magpie', true);
+        this.discover('m_straka');
+      } else {
+        this.sayAt(m.x, m.y - m.r, 'Krá? Kde je?');
+        m.state = 'back'; m.t = 0; m.from = { x: m.x, y: m.y }; m.to = { x: m.px, y: m.py }; m.target = null;
+      }
+      return;
+    }
+    if (m.state === 'carry') {
+      m.t += dt;
+      const T = 1.05, k = Math.min(1, m.t / T), e = k * k * (3 - 2 * k);
+      m.x = m.from.x + (m.to.x - m.from.x) * e;
+      m.y = m.from.y + (m.to.y - m.from.y) * e - Math.sin(Math.PI * k) * 34 * u;
+      m.dir = m.to.x >= m.from.x ? 1 : -1;
+      if (m.carried) { m.carried.x = m.x; m.carried.y = m.y + m.r * 0.85; m.carried.lift = 0; }
+      if (k < 1) return;
+      this._releaseMagpieHamster();
+      m.state = 'back'; m.t = 0; m.from = { x: m.x, y: m.y }; m.to = { x: m.px, y: m.py };
+      return;
+    }
+    if (m.state === 'back') {
+      m.t += dt;
+      const T = 0.72, k = Math.min(1, m.t / T), e = k * k * (3 - 2 * k);
+      m.x = m.from.x + (m.to.x - m.from.x) * e;
+      m.y = m.from.y + (m.to.y - m.from.y) * e - Math.sin(Math.PI * k) * 18 * u;
+      m.dir = m.to.x >= m.from.x ? 1 : -1;
+      if (k < 1) return;
+      m.x = m.px; m.y = m.py; m.dir = 1; m.state = 'perch'; m.coin = false; m.flap = null; m.hopK = 1; m.idleT = 1;
+      m.cd = fast ? 3.8 : 6.2;
+    }
+  }
+
+  // ───── World 9: Friendly dog Bobík and his throwable ball ─────
+  _dogBatBall() {
+    const d = this.dog, b = this.toyBall, a = this.area, u = this.u;
+    if (!d || !b) return;
+    d.ball = false;
+    // pick a fun far spot on the floor for the ball to roll toward
+    const tx = d.x < this.W * 0.5 ? a.maxX - 36 * u - Math.random() * 80 * u : a.minX + 36 * u + Math.random() * 80 * u;
+    const ty = a.minY + 36 * u + Math.random() * Math.max(40 * u, a.maxY - a.minY - 60 * u);
+    const dx = tx - b.x, dy = ty - b.y, dist = Math.hypot(dx, dy) || 1;
+    const sp = (this.level.dog === 2 ? 380 : 300) * u;
+    b.vx = dx / dist * sp; b.vy = dy / dist * sp; b.vz = 210 * u; b.lift = 2 * u;
+    this.sfx('bounce');
+    if (d.hat) this.fx.confetti(b.x, b.y, 8, u);
+  }
+
+  _updateDog(dt) {
+    const d = this.dog, b = this.toyBall;
+    if (!d || !b) return;
+    const u = this.u, a = this.area;
+    // Ball physics (when not held by player or in Bobík's mouth)
+    if (!b.held && !d.ball) {
+      b.x += b.vx * dt; b.y += b.vy * dt;
+      const damp = Math.pow(0.24, dt);
+      b.vx *= damp; b.vy *= damp;
+      if (Math.hypot(b.vx, b.vy) < 8) { b.vx = 0; b.vy = 0; }
+      let hit = false;
+      if (b.x < a.minX) { b.x = a.minX; b.vx = Math.abs(b.vx) * 0.75; hit = true; }
+      if (b.x > a.maxX) { b.x = a.maxX; b.vx = -Math.abs(b.vx) * 0.75; hit = true; }
+      if (b.y < a.minY) { b.y = a.minY; b.vy = Math.abs(b.vy) * 0.75; hit = true; }
+      if (b.y > a.maxY) { b.y = a.maxY; b.vy = -Math.abs(b.vy) * 0.75; hit = true; }
+      if (a.block && b.x > a.block.x0 && b.y < a.block.y1) {
+        if (a.block.y1 - b.y < b.x - a.block.x0) { b.y = a.block.y1; b.vy = Math.abs(b.vy) * 0.75; }
+        else { b.x = a.block.x0; b.vx = -Math.abs(b.vx) * 0.75; }
+        hit = true;
+      }
+      if (hit && Math.hypot(b.vx, b.vy) > 40 * u) this.sfx('bounce');
+      if (b.lift > 0 || b.vz !== 0) {
+        b.vz -= 820 * u * dt;
+        b.lift += b.vz * dt;
+        if (b.lift <= 0) {
+          b.lift = 0;
+          if (Math.abs(b.vz) > 95 * u) { b.vz = -b.vz * 0.55; this.sfx('bounce'); }
+          else b.vz = 0;
+        }
+      }
+      b.spin += (b.vx >= 0 ? 1 : -1) * Math.hypot(b.vx, b.vy) * dt / (b.r || 16);
+    }
+
+    if (d.pet > 0) d.pet = Math.max(0, d.pet - dt);
+    if (d.state === 'held') return;
+    if (d.state === 'happy') {
+      if (d.pet <= 0) { d.state = 'lie'; d.timer = 1.4; }
+      return;
+    }
+    if (d.state === 'chew') {
+      b.x = d.x + d.dir * d.r * 1.1; b.y = d.y - d.r * 0.3; b.vx = b.vy = b.lift = b.vz = 0;
+      d.timer -= dt;
+      if (d.timer <= 0) {
+        d.ball = false;
+        b.x = clamp(d.x + d.dir * d.r * 1.1, a.minX, a.maxX);
+        b.y = clamp(d.y + 6 * u, a.minY, a.maxY);
+        if (this.level.dog === 2) { this._dogBatBall(); d.state = 'run'; }
+        else { d.state = 'lie'; d.timer = 2.6; }
+      }
+      return;
+    }
+    const distBall = Math.hypot(b.x - d.x, b.y - d.y);
+    if (d.state === 'lie') {
+      if (!b.held && (distBall > d.r * 2.1 || b.thrown)) {
+        d.state = 'run'; d.chases++;
+        this.sfx('bark');
+        if (b.thrown) { this.sayAt(d.x, d.y - d.r * 1.4, 'Haf! Míček!'); this.discover('m_bobik'); b.thrown = false; }
+        return;
+      }
+      d.timer -= dt;
+      if (d.timer <= 0 && !b.held) {
+        this._dogBatBall();
+        d.state = 'run'; d.chases++;
+        this.sfx('bark');
+      }
+      return;
+    }
+    if (d.state === 'run') {
+      if (b.held) {
+        // Bobík excitedly faces the held ball waiting for the throw!
+        d.dir = b.x >= d.x ? 1 : -1;
+        return;
+      }
+      const dx = b.x - d.x, dy = b.y - d.y, dist = Math.hypot(dx, dy) || 1;
+      const sp = (this.level.dog === 2 ? 178 : 142) * u;
+      d.x = clamp(d.x + dx / dist * sp * dt, a.minX, a.maxX);
+      d.y = clamp(d.y + dy / dist * sp * dt, a.minY + d.r * 0.4, a.maxY);
+      if (a.block && d.x > a.block.x0 && d.y < a.block.y1 + d.r * 0.4) d.y = Math.min(a.maxY, a.block.y1 + d.r * 0.4);
+      if (Math.abs(dx) > 4) d.dir = dx >= 0 ? 1 : -1;
+      // Scatter nearby free hamsters playfully as Bobík bounds past!
+      for (const h of this.hamsters) {
+        if (h.dogCd > 0) { h.dogCd -= dt; continue; }
+        if (!h.free && h.state !== 'sleep' && h.state !== 'eat' && h.state !== 'pant') continue;
+        const hdx = h.x - d.x, hdy = h.y - d.y, hd = Math.hypot(hdx, hdy);
+        if (hd < d.r + h.radius * 1.1) {
+          h.dogCd = 2.0; d.scatters++;
+          const k = 1 / (hd || 1);
+          const p = h._fit(h.x + hdx * k * 145 * u, h.y + hdy * k * 115 * u);
+          h.targetX = p.x; h.targetY = p.y; h.nextTarget = null;
+          h._go('run', 1.5); h.burst = false; h.sqv = 5;
+          this.say(h, 'dog');
+        }
+      }
+      if (dist < d.r * 0.85 + b.r && b.lift < 28 * u) {
+        d.ball = true; d.state = 'chew'; d.timer = this.level.dog === 2 ? 1.4 : 2.2;
+        b.vx = b.vy = b.lift = b.vz = 0; b.thrown = false;
+        this.sfx('happyBark');
+      }
+    }
+  }
+
+  // ───── World 10: Měsíční kočka (Moon cat) & friendly UFO saucer ─────
+  _updateSpace(dt) {
+    const u = this.u, a = this.area;
+    const c = this.moonCat;
+    if (c) {
+      const fast = this.level.moonCat === 2;
+      c.ph += dt * (fast ? 0.65 : 0.46);
+      const maxCx = Math.max(a.minX + c.r, a.block.x0 - c.r * 0.65);
+      c.x = clamp(c.cx + Math.sin(c.ph) * c.ampX, a.minX + c.r, maxCx);
+      c.y = clamp(c.cy + Math.sin(c.ph * 1.35) * c.ampY, a.minY + c.r, a.maxY - c.r * 0.7);
+      const g = this.grabbedHamster;
+      c.showReach = !!g; c.look = g ? { x: g.x, y: g.y } : null;
+      if (c.purr > 0) {
+        c.purr -= dt; c.warn = 0; c.state = 'purr';
+        if (c.purr <= 0) c.state = 'float';
+      } else if (c.patT > 0) {
+        c.patT -= dt;
+        if (c.patT <= 0) c.state = 'float';
+      } else {
+        if (c.cd > 0) c.cd -= dt;
+        const near = g && c.cd <= 0 && Math.hypot(g.x - c.x, g.y - c.y) < c.reach;
+        if (near) {
+          c.dir = g.x >= c.x ? 1 : -1;
+          if (c.warn <= 0) {
+            this.sfx('meow');
+            this.fx.text(g.x, g.y - g.radius * 1.5, 'Pozor, kočka!', { col: '#E0742B', size: 19 * u, life: 1.1 });
+          }
+          c.state = 'warn';
+          c.warn += dt / (fast ? 0.95 : 1.15);
+          if (c.warn >= 1) {
+            c.warn = 0; c.state = 'pat'; c.patT = 0.55; c.cd = 2.0; c.pats++;
+            this.grabbedHamster = null; this.hold = null; this.drops++;
+            this.combo = 0; this.comboT = 0;
+            const dx = g.x - c.x || 1, dy = g.y - c.y, d = Math.hypot(dx, dy) || 1;
+            g.y = clamp(g.y, a.minY, a.maxY);
+            g.launch(g.x + dx / d * 120 * u, g.y + dy / d * 95 * u, { T: 0.65, H: 58, next: 'wander' });
+            this.say(g, 'moonCat', true);
+            this.sayAt(c.x, c.y - c.r * 1.4, 'Měsíční mňau!');
+            this.sfx('boing');
+            this.discover('m_mesicni');
+          }
+        } else if (c.warn > 0) {
+          c.warn = Math.max(0, c.warn - dt * 2.2);
+          if (c.warn <= 0) c.state = 'float';
+        }
+      }
+    }
+    const o = this.ufo;
+    if (o) {
+      o.ph += dt * 0.55;
+      const x0 = a.minX + o.r, x1 = Math.max(x0 + 20 * u, a.block.x0 - o.r);
+      o.x = (x0 + x1) * 0.5 + Math.sin(o.ph) * ((x1 - x0) * 0.45);
+      if (o.off > 0) {
+        o.off -= dt; o.beam = Math.max(0, o.beam - dt * 3);
+        return;
+      }
+      o.beamT -= dt;
+      if (o.beamT <= 0) {
+        o.beamOn = !o.beamOn;
+        o.beamT = o.beamOn ? 3.4 : 2.2;
+        if (o.beamOn) this.sfx('ufo');
+      }
+      o.beam = clamp(o.beam + (o.beamOn ? 1 : -1) * dt * 2.4, 0, 1);
+      o.busy = false;
+      if (o.beam > 0.45) {
+        for (const h of this.hamsters) {
+          if (!h.free && h.state !== 'sleep' && h.state !== 'eat') continue;
+          if (Math.abs(h.x - o.x) < o.r * 1.15 && h.y > o.y && h.y < o.y + o.beamH + 20 * u) {
+            if (h.beamLift < 4 * u) { o.lifts++; this.say(h, 'ufo'); }
+            h.beamLift = Math.min(44 * u, h.beamLift + dt * 95 * u); o.busy = true;
+            if (Math.random() < dt * 4) this.fx.sparkle(h.x, h.y - h.lift, 1, u * 0.7, '#7CE8D0');
+          }
+        }
+      }
+    }
+  }
+
   _updateVacuum(dt) {
     const v = this.vacuum;
     if (!v) return;
@@ -1049,7 +1501,10 @@ export class Game {
 
   _canvasPos(e) {
     const rect = this.canvas.getBoundingClientRect();
-    return { x: e.clientX - rect.left, y: e.clientY - rect.top };
+    const x = e.clientX - rect.left;
+    let y = e.clientY - rect.top;
+    if (this.level.upsideDown) y = HUD_H + this.H - y;
+    return { x, y };
   }
 
   _onDown(e) {
@@ -1118,12 +1573,17 @@ export class Game {
       if (h.state === 'in_ball' && h.containsPoint(x, y + h.radius * 0.28, 20 * u)) { h.popBall(); return false; }
     }
 
+    const mp = this.magpie;
+    // A finger right on the raiding magpie shoos her, even with her prey just under her
+    if (mp && (x - mp.x) ** 2 + (y - mp.y) ** 2 < (mp.r * 1.1) ** 2 && this._shooMagpie()) return false;
+
     // Grab a hamster
     let best = null, bestD = Infinity;
     const pad = (kind === 'touch' ? 18 : 12) * u;
     for (const h of this.hamsters) {
-      // (Vilda's rider is caught by his body only: a finger on Vilda's rim picks up Vilda)
-      if (h.isGrabbable() && h.containsPoint(x, y, h.state === 'riding' && this.vacuum && !this.vacuum.car ? 0 : pad)) {
+      // (Vilda's or the car's rider is caught by his body only: a finger on the vehicle's rim
+      // picks up the vehicle, so a tap on the car stops it and the driver hops off)
+      if (h.isGrabbable() && h.containsPoint(x, y, h.state === 'riding' && this.vacuum ? 0 : pad)) {
         const d = (x - h.x) ** 2 + (y - (h.y - h.lift)) ** 2;
         if (d < bestD) { bestD = d; best = h; }
       }
@@ -1132,13 +1592,32 @@ export class Game {
       const hx = best.x, hy = best.y - best.lift;
       this.grabbedHamster = best;
       best.grab(hx, hy);
-      this.hold = { ox: hx - x, oy: hy - y, ty: kind === 'touch' ? -best.radius * 1.7 : -best.radius * 0.2, vx: 0, vy: 0, t0: this.time, x0: x, y0: y, moved: false };
+      const tyOff = kind === 'touch' ? best.radius * 1.7 : best.radius * 0.2;
+      this.hold = { ox: hx - x, oy: hy - y, ty: this.level.upsideDown ? tyOff : -tyOff, vx: 0, vy: 0, t0: this.time, x0: x, y0: y, moved: false };
       this.card = { h: best, t: 0, dur: 3.2 };
       this.banner = null;
       if (!this.sim) playSqueek();
       this.fx.dust(hx, hy + best.radius * 0.6, 4, u);
       const c = this.cat;
       if (c && c.mode === 'watch' && c.state === 'awake') this._catAlarm();
+      return true;
+    }
+
+    // World 9: grab the toy ball to throw it (drag + release)
+    const tb = this.toyBall;
+    if (tb && (x - tb.x) ** 2 + (y - (tb.y - tb.lift)) ** 2 < (tb.r + 18 * u) ** 2) {
+      if (this.dog) this.dog.ball = false;
+      this.ballHold = { ox: tb.x - x, oy: tb.y - y, x0: x, y0: y, vx: 0, vy: 0, moved: false };
+      tb.held = true; tb.vx = tb.vy = 0; tb.lift = 10 * u; tb.vz = 0;
+      this.sfx('tap');
+      return true;
+    }
+
+    // World 9: grab/drag or pet Bobík! (every character is interactive)
+    const dg = this.dog;
+    if (dg && (x - dg.x) ** 2 + (y - (dg.y - dg.r * 0.45)) ** 2 < (dg.r * 1.35) ** 2) {
+      this.dogHold = { ox: dg.x - x, oy: dg.y - y, x0: x, y0: y, moved: false };
+      dg.state = 'held'; dg.ball = false;
       return true;
     }
 
@@ -1152,10 +1631,58 @@ export class Game {
       return false;
     }
 
+    // World 10: pet the Moon cat so she purrs and lets you pass safely!
+    const mc = this.moonCat;
+    if (mc && (x - mc.x) ** 2 + (y - mc.y) ** 2 < (mc.r * 1.45) ** 2) {
+      mc.purr = 3.8; mc.warn = 0; mc.state = 'purr';
+      this.sfx('purr'); this.fx.icons('heart', mc.x, mc.y - mc.r, 4, u, 55);
+      this.sayAt(mc.x, mc.y - mc.r * 1.4, 'Vrrr… měsíční vrnění!');
+      this.discover('m_mesicni');
+      return false;
+    }
+
+    // World 10: tap the friendly UFO to chime & switch its beam off for a moment
+    const ufo = this.ufo;
+    if (ufo && (x - ufo.x) ** 2 + ((y - ufo.y) * 1.5) ** 2 < (ufo.r * 1.3) ** 2) {
+      ufo.off = 4.0; ufo.beamOn = false;
+      this.sfx('ufo'); this.fx.ring(ufo.x, ufo.y, u, '#7CE8D0');
+      this.sayAt(ufo.x, ufo.y - ufo.r * 0.7, 'Píp-píp! Vesmírný pozdrav!');
+      return false;
+    }
+
     // The owl likes a hello
     const o = this.owl;
     if (o && o.state === 'sit' && (x - o.x) ** 2 + (y - o.y) ** 2 < (o.r * 1.5) ** 2) {
       if (o.hoot <= 0) { o.hoot = 1.2; this.sfx('hoot'); this.sayAt(o.x + o.r, o.y - o.r * 1.1, 'Hú-hú!'); }
+      return false;
+    }
+
+    // World 8: tapping the snowman 3× does a headstand and unlocks Secret Level 1!
+    // (before the magpie: she may flutter right over him, he is the smaller target)
+    const sm = this.snowman;
+    if (sm && Math.abs(x - sm.x) < sm.r * 1.35 && y > sm.y - sm.r * 2.2 && y < sm.y + sm.r * 0.4) {
+      sm.wob = 0.6; sm.taps++; this.sfx('tap');
+      if (sm.taps === 1) this.sayAt(sm.x, sm.y - sm.r * 2.0, 'Hihi, to lechtá!');
+      else if (sm.taps === 2) this.sayAt(sm.x, sm.y - sm.r * 2.0, 'Pozor, padá mi mrkev!');
+      else {
+        sm.flipTarget = sm.flipTarget ? 0 : 1;
+        this.sfx('secret'); this.fx.sparkle(sm.x, sm.y - sm.r, 16, u, '#FFE27A');
+        const opened = this.unlockSecret('s1');
+        if (!opened) this.sayAt(sm.x, sm.y - sm.r * 2.0, sm.flipTarget ? 'Stojka na hlavě!' : 'Zpátky na nohy!');
+      }
+      return false;
+    }
+
+    // World 8: tapping the magpie shoos her away (or makes her drop what she took!)
+    if (mp && (x - mp.x) ** 2 + (y - mp.y) ** 2 < (mp.r * 1.7) ** 2) {
+      if (this._shooMagpie()) return false;
+      if (mp.state === 'back' && mp.coin) {
+        mp.coin = false; this.sfx('magpie'); this.sayAt(mp.x, mp.y - mp.r, 'Krá! Tady máš!');
+        this._addCoins(2, mp.x + mp.r * 1.6, mp.y + mp.r * 0.2);   // beside her, not over her words
+      } else if (mp.hello <= 0) {
+        mp.hello = 1.0; this.sfx('magpie');
+        this.sayAt(mp.x + mp.r, mp.y - mp.r, 'Krá-krá! Něco se leskne?');
+      }
       return false;
     }
 
@@ -1228,6 +1755,25 @@ export class Game {
         if (v.car && Math.abs(x - p.x) > 1) v.dir = x > p.x ? 1 : -1;
       }
     }
+    const bh = this.ballHold, tb = this.toyBall;
+    if (bh && tb) {
+      bh.vx = bh.vx * 0.45 + (x - p.x) * 34; bh.vy = bh.vy * 0.45 + (y - p.y) * 34;
+      if ((x - bh.x0) ** 2 + (y - bh.y0) ** 2 > 80) bh.moved = true;
+      const a = this.area;
+      tb.x = clamp(x + bh.ox, a.minX, a.maxX);
+      tb.y = clamp(y + bh.oy, a.minY, a.maxY);
+    }
+    const dh = this.dogHold, dg = this.dog;
+    if (dh && dg) {
+      if ((x - dh.x0) ** 2 + (y - dh.y0) ** 2 > 100) dh.moved = true;
+      if (dh.moved) {
+        const a = this.area;
+        dg.x = clamp(x + dh.ox, a.minX, a.maxX);
+        dg.y = clamp(y + dh.oy, a.minY + dg.r * 0.4, a.maxY);
+        if (dg.x > a.block.x0 && dg.y < a.block.y1 + dg.r * 0.4) dg.y = Math.min(a.block.y1 + dg.r * 0.4, a.maxY);
+        if (Math.abs(x - p.x) > 1) dg.dir = x > p.x ? 1 : -1;
+      }
+    }
     p.x = x; p.y = y;
     if (kind === 'mouse') p.hover = 2;
     if (this.activePowerUp) {
@@ -1255,11 +1801,54 @@ export class Game {
     }
   }
 
+  _dropBall() {
+    const bh = this.ballHold, tb = this.toyBall;
+    this.ballHold = null;
+    if (!bh || !tb) return;
+    tb.held = false; tb.thrown = true;
+    const u = this.u, d = this.dog;
+    if (bh.moved) {
+      let vx = clamp(bh.vx, -680 * u, 680 * u), vy = clamp(bh.vy, -680 * u, 680 * u);
+      const sp = Math.hypot(vx, vy);
+      if (sp < 180 * u) {
+        const dx = tb.x - bh.x0, dy = tb.y - bh.y0, len = Math.hypot(dx, dy) || 1;
+        vx = dx / len * 260 * u; vy = dy / len * 260 * u;
+      }
+      tb.vx = vx; tb.vy = vy; tb.vz = 250 * u;
+      this.sfx('boing');
+    } else {
+      // plain tap: bounce the ball away from Bobík!
+      const dx = d ? tb.x - d.x : 1, dy = d ? tb.y - d.y : 0, len = Math.hypot(dx, dy) || 1;
+      tb.vx = dx / len * 320 * u; tb.vy = dy / len * 260 * u; tb.vz = 240 * u;
+      this.sfx('bounce');
+    }
+    this.discover('m_bobik');
+  }
+
+  _dropDog() {
+    const dh = this.dogHold, d = this.dog;
+    this.dogHold = null;
+    if (!dh || !d) return;
+    const u = this.u;
+    if (dh.moved) {
+      d.state = 'happy'; d.pet = 1.6;
+      this.sfx('happyBark'); this.fx.dust(d.x, d.y, 6, u);
+      this.sayAt(d.x, d.y - d.r * 1.4, 'Jé, výlet! Haf!');
+    } else {
+      d.state = 'happy'; d.pet = 2.6;
+      this.sfx('happyBark');
+      this.fx.icons('heart', d.x, d.y - d.r * 1.2, 4, u, 60);
+      this.sayAt(d.x, d.y - d.r * 1.5, 'Haf-haf! Ještě podrbat!');
+    }
+  }
+
   pointerUp(x, y) {
     const p = this.pointer;
     p.down = false;
     if (p.kind !== 'mouse') { p.active = false; p.hover = 0; }
     this._dropVacuum();
+    this._dropBall();
+    this._dropDog();
     const h = this.grabbedHamster, hold = this.hold;
     if (!h) return;
     this.grabbedHamster = null; this.hold = null;
@@ -1268,7 +1857,9 @@ export class Game {
     // where the hamster is hanging right now (above the finger on touch)
     const hx = h.x, hy = h.y;
     const tap = hold && !hold.moved && this.time - hold.t0 < 0.35;
-    const inHome = hx >= hm.x - m && hx <= hm.x + hm.w + m && hy >= hm.y - m - (this.hasLid ? 16 * u : 0) && hy <= hm.y + hm.h + m;
+    // (the rocket takes a hamster anywhere on its hull, not only at the cabin window)
+    const dz = hm.hull ? { x: hm.hull.x, y: Math.min(hm.y, hm.hull.y), w: hm.hull.w, h: hm.hull.y + hm.hull.h - Math.min(hm.y, hm.hull.y) } : hm;
+    const inHome = hx >= dz.x - m && hx <= dz.x + dz.w + m && hy >= dz.y - m - (this.hasLid ? 16 * u : 0) && hy <= dz.y + dz.h + m;
     if (inHome && !tap) {
       const king = this.hamsters.find(o => o.type === 'kral');
       if (king && king !== h && king.state !== 'home') {
@@ -1303,7 +1894,17 @@ export class Game {
     ctx.save();
     ctx.scale(dpr, dpr);
     ctx.clearRect(0, 0, W, H);
-    drawRoomBackground(ctx, lv.room.id, W, H, HUD_H, this.floorY, u, t);
+    const up = !!lv.upsideDown;
+    if (up) {
+      // Secret level 1: the whole room is flipped upside down below the HUD!
+      ctx.fillStyle = '#FFEFE6'; ctx.fillRect(0, 0, W, HUD_H);
+      ctx.save();
+      ctx.beginPath(); ctx.rect(0, HUD_H, W, H - HUD_H); ctx.clip();
+      ctx.translate(0, HUD_H + H); ctx.scale(1, -1);
+    }
+    drawRoomBackground(ctx, lv.room.id, W, H, HUD_H, this.floorY, u, t, up);
+    if (lv.dog === 2) drawPartyDecor(ctx, W, HUD_H, this.floorY, this.home, u, t);
+    if (up) drawCeiling(ctx, W, HUD_H, this.floorY, this.home, u, t, this._bannerRegion());
     const sh = this.fx.offset();
     ctx.translate(sh.x, sh.y);
 
@@ -1313,20 +1914,25 @@ export class Game {
       const rw = rugHouse.w * 1.5;
       drawRug(ctx, clamp(rugHouse.px, rw / 2 + 12 * u, W - rw / 2 - 12 * u), rugHouse.py + 2 * u, rw, 34 * u, u);
     }
+    if (this.footprints.length) drawFootprints(ctx, this.footprints, u);
     if (this.pepper) drawPepper(ctx, this.pepper, u, t);
     for (const f of this.foods) drawFood(ctx, f, u);
     const owl = this.owl;
     for (const m of this.moons) drawMoonPatch(ctx, m, u, t, owl ? owl.warn : 0, grabbed ? 1 : 0);
     for (const s of this.structures) if (s.type === 'belt') drawBelt(ctx, s, u, t);
+    if (this.dog) drawDogBed(ctx, this.dog, u);
+    if (this.snowman) drawSnowman(ctx, this.snowman, u, t);
 
     // Home with the hamsters living inside
     drawHomeBack(ctx, this.home, lv.homeType, u);
     const atHome = this.hamsters.filter(h => h.state === 'home').sort((a, b) => a.y - b.y);
-    for (const h of atHome) h.draw(ctx, outfit, HOME_SCALE);
+    for (const h of atHome) h.draw(ctx, outfit, h.giant ? HOME_SCALE * 0.65 : HOME_SCALE);
     const glow = grabbed ? 0.5 + 0.5 * Math.sin(t * 6)
       : (lv.tutorial && this.levelTime < 10 ? 0.15 : 0);
     const rattle = this.picker ? Math.sin(t * 40) * 0.5 + 0.5 : 0;
     drawHomeFront(ctx, this.home, lv.homeType, this.hasLid ? this.lidAngle + rattle * 0.12 : null, u, glow, this.picker && this.picker.h ? t : 0);
+
+    if (this.ufo) drawUfoBeam(ctx, this.ufo, u, t);
 
     // Everything standing on the floor, sorted back to front
     const items = [];
@@ -1346,6 +1952,12 @@ export class Game {
     }
     if (this.toys) for (const it of this.toys.items) items.push({ y: it.y + this.toys.r * 0.68, draw: () => drawToy(ctx, it, this.toys.r, u, t) });
     if (this.cat) items.push({ y: this.cat.y + this.cat.r * 0.5, draw: () => drawCat(ctx, this.cat, u, t, grabbed ? 1 : 0.35) });
+    if (this.dog) items.push({ y: this.dog.y + (this.dog.state === 'held' ? 500 : 0), draw: () => drawDog(ctx, this.dog, u, t) });
+    if (this.toyBall && (!this.dog || !this.dog.ball)) {
+      const tb = this.toyBall;
+      items.push({ y: tb.y + tb.r * 0.8 + (tb.held ? 520 : 0), draw: () => drawToyBall(ctx, tb, u, t) });
+    }
+    if (this.moonCat) items.push({ y: this.moonCat.y + this.moonCat.r * 0.6, draw: () => drawMoonCat(ctx, this.moonCat, u, t) });
     if (this.vacuum) {
       const v = this.vacuum;
       const rider = v.rider && v.rider !== grabbed ? v.rider : null;
@@ -1363,7 +1975,7 @@ export class Game {
       }
       if (st === 'in_ball') items.push({ y: h.y + h.radius * 0.68, draw: () => drawBall(ctx, h, u, outfit) });
       else if (st === 'burrow') continue;
-      else if (st !== 'home' && st !== 'hiding' && st !== 'in_tube' && st !== 'in_wheel' && st !== 'riding') {
+      else if (st !== 'home' && st !== 'hiding' && st !== 'in_tube' && st !== 'in_wheel' && st !== 'riding' && st !== 'carried') {
         // (the one in disguise is exactly as big as the toys around it)
         items.push({ y: h.y + h.radius * 0.68 + (st === 'fly' ? 400 : 0), draw: () => h.draw(ctx, outfit, st === 'disguise' && this.toys ? this.toys.r / h.radius : 1) });
       }
@@ -1372,12 +1984,22 @@ export class Game {
     // "Catch me!" auras first, so none of them lies over a neighbour's fur
     for (const h of this.hamsters) {
       const st = h.state;
-      if (h !== grabbed && st !== 'hiding' && st !== 'in_tube' && st !== 'riding' && h.catchable) h.drawGlow(ctx);
+      if (h !== grabbed && st !== 'hiding' && st !== 'in_tube' && st !== 'riding' && st !== 'carried' && h.catchable) h.drawGlow(ctx);
     }
     for (const it of items) it.draw();
+    if (this.magpie && this.magpie.state === 'warn' && this.magpie.target) {
+      const mt = this.magpie.target;
+      drawMagpieTarget(ctx, mt.x, mt.y, this.magpie.targetKind === 'hamster' ? mt.radius : 22 * u, this.magpie.warn, u, t);
+    }
 
     for (const c of this.coins) drawCoin(ctx, c, u);
     for (const b of this.bonuses) drawBonus(ctx, b, u);
+    if (this.ufo) drawUfo(ctx, this.ufo, u, t);
+    if (this.magpie) {
+      drawMagpiePerch(ctx, this.magpie, u);
+      if (this.magpie.carried) this.magpie.carried.draw(ctx, outfit);
+      drawMagpie(ctx, this.magpie, u, t);
+    }
     this.fx.draw(ctx, FONT);
 
     // The attic at night: everything is dark but the flashlight, the moonlight and a glow at home
@@ -1414,24 +2036,20 @@ export class Game {
       }
     }
 
-    // Hint: on the wall after the banner; it makes room for the hamster's card
-    if (lv.hint && !this.intro && !this.card) {
-      const t0 = lv.title || this.banner ? 2.7 : 0;
-      this.hintBox = drawHint(ctx, lv.hint, u, clamp(Math.min((this.levelTime - t0) * 3, t0 + 7.5 - this.levelTime), 0, 1), this._bannerRegion());
-    } else this.hintBox = null;
-
     // The hamster being carried is always on top
     if (grabbed) grabbed.draw(ctx, outfit);
 
-    if (this.card) {
-      const c = this.card;
-      // low wall in the attic: the card moves over so that it never hides the owl and her warning
-      let cx = 10 * u;
-      if (owl && owl.py - owl.r * 1.5 < HUD_H + 100 * u && W - (owl.px + owl.r * 2.35) >= 264 * u) cx = owl.px + owl.r * 2.35;
-      drawCard(ctx, c.h, cx, HUD_H + 10 * u, u, Math.min(1, c.t * 3, Math.max(0, (c.dur - c.t) * 3) + (grabbed === c.h ? 1 : 0)), Math.max(W, 2 * cx + 250 * u));
+    // End upside-down world flip before right-side-up UI overlays (hints, cards, bubbles, texts)
+    if (up) {
+      ctx.translate(-sh.x, -sh.y);
+      ctx.restore();
+      ctx.translate(sh.x, sh.y);
     }
 
-    // Speech bubbles: two at once never cover each other — the newer one climbs above the older
+    // Speech bubbles: two at once never cover each other — the newer one climbs above the older.
+    // The title banner and the hint card are drawn above them; a bubble that would end up under
+    // either stays hidden meanwhile (its time keeps running, so a late remark never pops up).
+    const walls = [this.bannerBox, this.hintBox].filter(Boolean).map(r => ({ bx: r.x, by: r.y, bw: r.w, bh: r.h }));
     const placed = [];
     for (const b of this.bubbles) {
       const h = b.h;
@@ -1443,6 +2061,7 @@ export class Game {
         const top = h.state === 'hiding' ? h.inHouse.py - h.inHouse.h * 0.9 : home ? this.home.y - 2 * u : h.topY;
         x = h.x; y = top - 4 * u;
       }
+      if (up) y = Math.max(HUD_H + 54 * u, HUD_H + H - y - 16 * u);
       const box = bubbleBox(ctx, x, y, b.text, u, W, HUD_H), gap = 6 * u;
       let lift = 0, free = false;
       for (let n = 0; n <= placed.length && !free; n++) {
@@ -1452,6 +2071,7 @@ export class Game {
       // no room left under the HUD: it waits (unseen, its time not running) until the other one is gone
       b.wait = !free || box.by - lift < HUD_H + 4;
       if (b.wait) continue;
+      if (walls.some(r => box.bx < r.bx + r.bw && r.bx < box.bx + box.bw && box.by - lift < r.by + r.bh && r.by < box.by - lift + box.bh)) continue;
       b.lift = b.lift === undefined ? lift : b.lift + (lift - b.lift) * 0.3;
       box.by -= lift;
       placed.push({ b, x, y, ...box });
@@ -1461,7 +2081,28 @@ export class Game {
       const b = p.b;
       drawBubble(ctx, p.x, p.y, b.text, u, Math.min(1, b.age * 6, (b.dur - b.age) * 4), W, HUD_H, b.lift);
     }
-    this.fx.drawTexts(ctx, FONT, W);
+    // Hint: on the wall after the banner; it makes room for the hamster's card
+    if (lv.hint && !this.intro && !this.card) {
+      const t0 = lv.title || this.banner ? 2.7 : 0;
+      this.hintBox = drawHint(ctx, lv.hint, u, clamp(Math.min((this.levelTime - t0) * 3, t0 + 7.5 - this.levelTime), 0, 1), this._bannerRegion(up));
+    } else this.hintBox = null;
+
+    if (this.card) {
+      const c = this.card;
+      // low wall in the attic/winter garden: the card moves over so it never hides the owl/magpie
+      const bird = owl || this.magpie;
+      let cx = 10 * u;
+      if (bird && bird.py - bird.r * 1.5 < HUD_H + 100 * u && W - (bird.px + bird.r * 2.35) >= 264 * u) cx = bird.px + bird.r * 2.35;
+      drawCard(ctx, c.h, cx, HUD_H + 10 * u, u, Math.min(1, c.t * 3, Math.max(0, (c.dur - c.t) * 3) + (grabbed === c.h ? 1 : 0)), Math.max(W, 2 * cx + 250 * u));
+    }
+
+    if (up) {
+      for (const ft of this.fx.texts) ft._oy = ft.y, ft.y = HUD_H + H - ft.y;
+      this.fx.drawTexts(ctx, FONT, W);
+      for (const ft of this.fx.texts) ft.y = ft._oy;
+    } else {
+      this.fx.drawTexts(ctx, FONT, W);
+    }
     ctx.translate(-sh.x, -sh.y);
 
     // The last ten seconds: the edges of the room throb red with every tick
@@ -1473,21 +2114,24 @@ export class Game {
       ctx.fillStyle = vg; ctx.fillRect(0, HUD_H, W, H - HUD_H);
     }
 
-    drawCombo(ctx, this.combo, this.comboT / COMBO_TIME, W - 10 * u, this.home.y + this.home.h + 54 * u, u, t - (this.comboPop || -9));
-    this.bannerBox = this.banner ? drawBanner(ctx, this.banner, u, this.bannerT / 2.6, this._bannerRegion()) : null;
+    const hb = homeBounds(this.home);
+    drawCombo(ctx, this.combo, this.comboT / COMBO_TIME, W - 10 * u, up ? HUD_H + 14 * u : hb.y + hb.h + 54 * u, u, t - (this.comboPop || -9));
+    this.bannerBox = this.banner ? drawBanner(ctx, this.banner, u, this.bannerT / 2.6, this._bannerRegion(up)) : null;
 
     ctx.restore();
   }
 
   // The banner lives on the wall strip, clear of the floor (hamsters) and the home
-  _bannerRegion() {
+  _bannerRegion(up = false) {
     const u = this.u, top = HUD_H + 8 * u, bottom = this.floorY - this.hamR * 1.35;
     const x0 = 8 * u;
     let x1 = this.W - 8 * u, maxH = Math.min(Math.max(44 * u, bottom - top), 84 * u);
-    const overHome = this.home.y - 6 * u - top;
+    const hb = homeBounds(this.home), overHome = hb.y - 6 * u - top;
     if (overHome >= 60 * u) maxH = Math.min(maxH, overHome);   // fits above the home
-    else x1 = this.home.x - 10 * u;                             // low wall: beside it
-    return { cx: (x0 + x1) / 2, cy: top + maxH / 2, maxW: x1 - x0, maxH };
+    else if (hb.x - 10 * u - x0 > this.W * 0.55) x1 = hb.x - 10 * u;   // low wall: beside it
+    // (a tall home on a narrow screen: the banner passes over its top for a moment)
+    const cy = up ? this.H - (top + maxH / 2 - HUD_H) : top + maxH / 2;
+    return { cx: (x0 + x1) / 2, cy, maxW: x1 - x0, maxH };
   }
 
   // ---- Public state for test hook ----

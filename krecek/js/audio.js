@@ -156,6 +156,12 @@ const SFX = {
   swoop:  ac => { noise(ac, { dur: 0.3, vol: 0.14, freq: 1200 }); tone(ac, { f0: 520, f1: 260, dur: 0.3, vol: 0.08, type: 'triangle' }); },
   honk:   ac => { tone(ac, { f0: 494, dur: 0.09, vol: 0.1, type: 'square' }); tone(ac, { f0: 494, dur: 0.14, vol: 0.1, type: 'square', at: 0.13 }); },
   tick:   ac => tone(ac, { f0: 1000, dur: 0.04, vol: 0.06, type: 'square' }),
+  magpie: ac => { noise(ac, { dur: 0.08, vol: 0.14, freq: 2200 }); tone(ac, { f0: 980, f1: 680, dur: 0.09, vol: 0.11, type: 'sawtooth' }); noise(ac, { dur: 0.08, vol: 0.12, freq: 2000, at: 0.12 }); tone(ac, { f0: 920, f1: 620, dur: 0.1, vol: 0.1, type: 'sawtooth', at: 0.12 }); },
+  bark:   ac => { tone(ac, { f0: 360, f1: 520, dur: 0.07, vol: 0.15, type: 'triangle' }); tone(ac, { f0: 520, f1: 240, dur: 0.11, vol: 0.14, type: 'triangle', at: 0.06 }); },
+  happyBark: ac => { tone(ac, { f0: 420, f1: 620, dur: 0.07, vol: 0.13, type: 'triangle' }); tone(ac, { f0: 480, f1: 700, dur: 0.09, vol: 0.13, type: 'triangle', at: 0.12 }); },
+  bounce: ac => tone(ac, { f0: 210, f1: 420, dur: 0.11, vol: 0.12, type: 'sine' }),
+  ufo:    ac => { tone(ac, { f0: 580, f1: 880, dur: 0.22, vol: 0.09, type: 'sine' }); tone(ac, { f0: 880, f1: 620, dur: 0.24, vol: 0.08, type: 'sine', at: 0.2 }); },
+  secret: ac => [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, i) => tone(ac, { f0: f, dur: 0.28, vol: 0.14, type: 'triangle', at: i * 0.08 })),
 };
 
 // Named effect; k shifts the pitch (combo: each one a note higher)

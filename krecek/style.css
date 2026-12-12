@@ -355,6 +355,56 @@ button { font-family: inherit; color: inherit; }
 .room-gate-bar i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, #FFD34D, #FFAE1A); min-width: 6px; }
 .room-gate-text small.room-gate-first { grid-column: 1 / -1; color: #7A5A3C; }
 .rooms-soon { margin: 2px 0 0; text-align: center; font-size: 15px; font-weight: 800; color: #A9856A; }
+/* Two sparkly secret bonus cards below the ten worlds */
+.secrets-box {
+  grid-column: 1 / -1;
+  background: linear-gradient(135deg, #F6ECFF 0%, #FFF3DC 100%);
+  border: 3px solid #D3B4F5; border-radius: 22px;
+  padding: 12px 11px 14px; box-shadow: 0 4px 0 #C29EEB;
+}
+.secrets-head {
+  display: flex; align-items: center; justify-content: center; gap: 7px;
+  margin-bottom: 10px;
+}
+.secrets-head h3 { font-size: 19px; font-weight: 900; color: #7A4FC0; margin: 0; }
+.secrets-list { display: flex; flex-direction: column; gap: 10px; }
+@media (min-width: 720px) { .secrets-list { display: grid; grid-template-columns: 1fr 1fr; } }
+.secret-card {
+  position: relative; width: 100%; min-height: 68px;
+  display: flex; align-items: center; gap: 11px; text-align: left;
+  padding: 10px 14px; border-radius: 18px; overflow: hidden;
+  font-family: inherit;
+}
+.secret-card.locked {
+  background: linear-gradient(135deg, rgba(255,253,248,0.94), rgba(242,232,255,0.92));
+  border: 2.5px dashed #B994E6; color: #6B4D8A;
+}
+.secret-card.unlocked {
+  background: linear-gradient(135deg, #FFFDF8 0%, #FFF2CC 100%);
+  border: 3px solid #F2B63D; color: #5B3A29; cursor: pointer;
+  box-shadow: 0 4px 0 #DF9E22; touch-action: manipulation;
+  transition: transform 0.08s;
+}
+.secret-card.unlocked:active { transform: translateY(3px); box-shadow: none; }
+.secret-lock { display: flex; flex: none; animation: lockWiggle 3.2s ease-in-out infinite; }
+.secret-badge {
+  flex: none; width: 42px; height: 42px; border-radius: 14px;
+  display: flex; align-items: center; justify-content: center;
+  background: linear-gradient(135deg, #9B6BE8, #F2679B); color: #fff;
+  font-size: 17px; font-weight: 900; box-shadow: 0 2px 0 #7A4FC0;
+}
+.secret-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.secret-info b { font-size: 16px; font-weight: 900; color: #7A4FC0; line-height: 1.15; }
+.secret-card.unlocked .secret-info b { color: #C2255C; }
+.secret-info small { font-size: 13.5px; font-weight: 700; color: #6E5880; line-height: 1.25; }
+.secret-stars { flex: none; display: flex; gap: 1px; }
+.secret-sparkle {
+  position: absolute; pointer-events: none; opacity: 0.7;
+  animation: secretTwinkle 2.2s ease-in-out infinite;
+}
+.secret-sparkle.s-a { top: 4px; right: 8px; }
+.secret-sparkle.s-b { bottom: 4px; right: 26px; animation-delay: 1.1s; }
+@keyframes secretTwinkle { 0%, 100% { transform: scale(0.75) rotate(0deg); opacity: 0.35; } 50% { transform: scale(1.15) rotate(22deg); opacity: 0.95; } }
 .room-gate-text small { display: inline-flex; align-items: center; gap: 2px; font-size: 13px; font-weight: 900; color: #8A5A00; font-variant-numeric: tabular-nums; }
 @keyframes lockWiggle { 0%, 82%, 100% { transform: rotate(0); } 86% { transform: rotate(-14deg); } 90% { transform: rotate(12deg); } 94% { transform: rotate(-7deg); } }
 .room-levels { display: grid; grid-template-columns: repeat(6, 1fr); gap: 7px; padding: 10px 9px 12px; }

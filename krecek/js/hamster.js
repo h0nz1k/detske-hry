@@ -35,6 +35,9 @@ const ACT_BIAS = {
   kral:     [2, 0, 3, 2, 3, 1, 1],
   kouzelnik: [2, 1, 4, 1, 2, 0, 1],
   kopac:    [4, 1, 2, 2, 1, 3, 0],
+  maminka:  [3, 1, 4, 2, 3, 1, 1],
+  dvojce:   [3, 2, 3, 2, 2, 1, 1],
+  zlaty:    [2, 2, 3, 2, 2, 1, 0],
 };
 const SAWDUST = 'rgba(226,190,128,0.6)';
 const RISE_T = 0.3;
@@ -42,10 +45,11 @@ const ACT_SAY = { stand: 'actStand', nibble: 'actNibble', wash: 'actWash', yawn:
 
 export class Hamster {
   // g: the Game (area, structures, fx, say(), sfx(), pointer, foods, cat, vacuum…)
-  constructor(g, id, x, y, { type = 'obyc', variant, name, radius = HAM_BASE, speedMult = 1 }) {
+  constructor(g, id, x, y, { type = 'obyc', variant, name, radius = HAM_BASE, speedMult = 1, giant = false }) {
     this.g = g;
     this.id = id;
     this.type = type;
+    this.giant = !!giant;
     this.x = x; this.y = y;
     this.vx = 0; this.vy = 0;
     this.variant = variant || VARIANTS[id % VARIANTS.length];
@@ -55,8 +59,8 @@ export class Hamster {
     this.stateTimer = 1 + Math.random() * 2;
     this.targetX = x; this.targetY = y;
     this.nextTarget = null;
-    this.radius = radius;
-    this.speed = BASE_SPEED * speedMult * g.u * (type === 'kral' ? 0.8 : 1);
+    this.radius = this.giant ? radius * 1.85 : radius;
+    this.speed = BASE_SPEED * speedMult * g.u * (type === 'kral' ? 0.8 : type === 'zlaty' ? 1.12 : this.giant ? 0.78 : 1);
     this.t = Math.random() * 10;
     this.bouncePhase = Math.random() * Math.PI * 2;
     this.footPhase = Math.random() * Math.PI * 2;
@@ -85,6 +89,17 @@ export class Hamster {
     this.riseT = 0;         // climbing out of the hole
     this.frozen = false;
     this.act = 'sniff'; this.actT = 1; this.yawnT = 0;   // what it is doing while stopped, and for how long
+    this.twin = null;       // paired hamster for 'dvojce'
+    this.goldCoinCd = 7 + Math.random() * 4;
+    this.spaceHopCd = 2.5 + Math.random() * 3.5;
+    this.stompCd = 0.8;
+    this.printDist = 0; this.printSide = 1;
+    this.beamLift = 0;      // lifted gently by the UFO tractor beam
+    this.trail = [];
+    this.babies = type === 'maminka' ? [
+      { x: x - radius * 0.9, y: y + radius * 0.15, facingRight: this.facingRight },
+      { x: x - radius * 1.55, y: y + radius * 0.25, facingRight: this.facingRight },
+    ] : null;
     this._pick(false);
   }
 
@@ -118,7 +133,7 @@ export class Hamster {
     this.nextTarget = null;
     // Now and then head for one of the toys: over the bridge, into the
     // house, the wheel or a tube mouth
-    const fond = this.type === 'utekar' ? 0.45 : 0.3;
+    const fond = this.giant ? 0 : this.type === 'utekar' ? 0.45 : 0.3;
     if (structures.length && Math.random() < fond) {
       const st = structures[Math.floor(Math.random() * structures.length)];
       const r = this.radius;
@@ -132,7 +147,7 @@ export class Hamster {
       } else if (st.type === 'house') {
         p = this._fit(st.doorX, st.py + r * 0.3);
         // (newer worlds: no queue at the door, two hamsters squeezed there read as one blob)
-        if (this.g.levelNum > 30 && (this.g.hamsters || []).some(o => o !== this && o.free && Math.hypot(o.targetX - p.x, o.targetY - p.y) < r * 1.6)) p = null;
+        if ((this.g.level.num || this.g.levelNum) > 30 && (this.g.hamsters || []).some(o => o !== this && o.free && Math.hypot(o.targetX - p.x, o.targetY - p.y) < r * 1.6)) p = null;
       } else if (st.type === 'wheel' && !st.occupied) {
         p = this._fit(st.px, st.py + r * 0.2);
       } else if (st.type === 'belt') {
@@ -186,10 +201,50 @@ export class Hamster {
   // Jump through the air to (x1,y1); lands in state `next`
   launch(x1, y1, { T = 0.6, H = 60, next = 'wander', spin = 0, nextT = 1.5 } = {}) {
     const p = this._fit(x1, y1);
+    const sp = this.g.level.space ? 1.38 : 1;
     this.inHouse = this.inWheel = this.tunnelData = null; this.ball = null;
-    this.fly = { x0: this.x, y0: this.y, x1: p.x, y1: p.y, t: 0, T, H: H * this.g.u, next, spin, nextT };
+    this.fly = { x0: this.x, y0: this.y, x1: p.x, y1: p.y, t: 0, T: T * sp, H: H * this.g.u * (this.g.level.space ? 1.32 : 1), next, spin, nextT };
     this.state = 'fly';
     if (Math.abs(p.x - this.x) > 2) this.facingRight = p.x > this.x;
+  }
+
+  _updateBabies(dt) {
+    if (!this.babies) return;
+    const r = this.radius;
+    if (this.state === 'home') {
+      const side = this.facingRight ? -1 : 1;
+      this.babies[0].x = this.x + side * r * 0.34; this.babies[0].y = this.y + r * 0.14; this.babies[0].facingRight = this.facingRight;
+      this.babies[1].x = this.x - side * r * 0.34; this.babies[1].y = this.y + r * 0.16; this.babies[1].facingRight = this.facingRight;
+      return;
+    }
+    if (this.state === 'grabbed' || this.state === 'carried') {
+      const k = Math.min(1, dt * 16);
+      for (let i = 0; i < this.babies.length; i++) {
+        const b = this.babies[i], tx = this.x + (i === 0 ? -r * 0.48 : r * 0.48), ty = this.y + r * 0.68;
+        b.x += (tx - b.x) * k; b.y += (ty - b.y) * k; b.facingRight = i === 1;
+      }
+      return;
+    }
+    // record trail points as mum moves
+    const last = this.trail[0];
+    if (!last || Math.hypot(this.x - last.x, this.y - last.y) > 4) {
+      this.trail.unshift({ x: this.x, y: this.y, facingRight: this.facingRight });
+      if (this.trail.length > 40) this.trail.pop();
+    }
+    const k = Math.min(1, dt * 10);
+    for (let i = 0; i < this.babies.length; i++) {
+      const b = this.babies[i];
+      const want = (i + 1) * r * 0.92;
+      let acc = 0, tx = this.x - (this.facingRight ? 1 : -1) * want, ty = this.y + (i + 1) * 3;
+      for (let j = 1; j < this.trail.length; j++) {
+        acc += Math.hypot(this.trail[j].x - this.trail[j - 1].x, this.trail[j].y - this.trail[j - 1].y);
+        if (acc >= want) { tx = this.trail[j].x; ty = this.trail[j].y; break; }
+      }
+      const dx = tx - b.x, dy = ty - b.y;
+      b.x += dx * k; b.y += dy * k;
+      if (Math.abs(dx) > 1.2) b.facingRight = dx > 0;
+      else b.facingRight = this.facingRight;
+    }
   }
 
   update(dt) {
@@ -206,6 +261,13 @@ export class Hamster {
       this.bouncePhase += dt * 3;
       if (this.cheer > 0) this.cheer -= dt;
       if (this.cheeks > 0) this.cheeks = Math.max(0, this.cheeks - dt * 0.8);
+      this._updateBabies(dt);
+      return;
+    }
+    if (this.state === 'carried') {
+      this.bouncePhase += dt * 10;
+      this.footPhase += dt * 16;
+      this._updateBabies(dt);
       return;
     }
     if (this.state === 'grabbed') {
@@ -220,9 +282,10 @@ export class Hamster {
         if (this.fxCd <= 0) { this.fxCd = 0.7; g.fx.zzz(this.x + this.radius * 0.6, this.y - this.radius, u); }
         if (this.asleep <= 0) { g.say(this, 'wake', true); this.sqv = 5; }
       }
+      this._updateBabies(dt);
       return;
     }
-    if (this.state === 'fly') { this._updateFly(dt); return; }
+    if (this.state === 'fly') { this._updateFly(dt); this._updateBabies(dt); return; }
 
     // Power-ups
     let speedMult = 1.0;
@@ -263,7 +326,7 @@ export class Hamster {
         this.inHouse = null; this.peekTimer = 0;
         if (s) {
           this.x = s.doorX; this.y = s.py + this.radius * 0.5; this._clamp();
-          if (g.levelNum > 30) {
+          if ((g.level.num || g.levelNum) > 30) {
             // somebody stands on the doorstep: wait a moment, or climb out beside him
             const y0 = this.y, gap = (x) => Math.min(...g.hamsters.filter(o => o !== this && o.state !== 'home' && o.isVisible()).map(o => Math.hypot(o.x - x, (o.y - y0) * 1.5)), 9999);
             if (gap(this.x) < this.radius * 2.2) {
@@ -320,17 +383,23 @@ export class Hamster {
         lift = Math.sin(Math.PI * t) * s.arch + this.radius * 0.42;
       }
     }
-    // Superhero: a short flying hop
+    // Superhero / space low-gravity: a short floating hop
     if (this.flyT > 0) {
       this.flyT -= dt;
-      lift += Math.sin(Math.PI * clamp(1 - this.flyT / 0.8, 0, 1)) * 42 * u;
-      if (this.flyT <= 0) { this.sqv = -5; g.fx.dust(this.x, this.y + this.radius * 0.6, 3, u); }
+      const dur = g.level.space ? 1.1 : 0.8;
+      lift += Math.sin(Math.PI * clamp(1 - this.flyT / dur, 0, 1)) * (g.level.space ? 34 : 42) * u;
+      if (this.flyT <= 0) { this.sqv = -4; g.fx.dust(this.x, this.y + this.radius * 0.6, 3, u); }
     }
-    this.lift += (lift - this.lift) * Math.min(1, dt * 14);
+    // UFO tractor beam gentle float
+    if (this.beamLift > 0) {
+      lift += this.beamLift;
+      this.beamLift = Math.max(0, this.beamLift - dt * 45 * u);
+    }
+    this.lift += (lift - this.lift) * Math.min(1, dt * (g.level.space ? 7 : 14));
 
     if (this.state === 'wander' || this.state === 'run') {
       const k = this.state === 'run' ? (this.type === 'sprinter' ? 3.0 : 2.1) : 1.0;
-      this._updateMove(dt, k * (1 - 0.45 * this.cheeks) * (this.flyT > 0 ? 2.2 : 1));
+      this._updateMove(dt, k * (1 - 0.45 * this.cheeks) * (this.flyT > 0 ? (g.level.space ? 1.25 : 2.2) : 1));
     } else if (this.state === 'sniff') {
       this._steer(dt, 0, 0);
       if (this.act === 'nibble' && this.fxCd <= 0 && this.stateTimer < this.actT - 0.4) {   // bits of shell fall
@@ -341,20 +410,46 @@ export class Hamster {
         else this._wander(1.5 + Math.random() * 2);
       }
     }
+    this._updateBabies(dt);
   }
 
-  // Velocity steering; on a slippery floor hamsters skate
+  // Velocity steering; on a slippery floor hamsters skate, in space they float gently
   _steer(dt, dvx, dvy) {
-    const k = this.g.level.slippery ? 1.7 : 16;
+    const lv = this.g.level;
+    const k = lv.slippery ? 1.7 : lv.space ? 3.4 : 16;
     this.vx += (dvx - this.vx) * Math.min(1, dt * k);
     this.vy += (dvy - this.vy) * Math.min(1, dt * k);
     if (Math.abs(this.vx) + Math.abs(this.vy) < 0.5) return;
+    const ox = this.x, oy = this.y;
     this.x += this.vx * dt; this.y += this.vy * dt;
     const bx = this.x, by = this.y;
     this._clamp();
-    if (this.g.level.slippery) {   // bounce softly off the walls
-      if (bx !== this.x) this.vx *= -0.5;
-      if (by !== this.y) this.vy *= -0.5;
+    if (lv.slippery || lv.space) {   // bounce softly off the walls
+      if (bx !== this.x) this.vx *= -0.55;
+      if (by !== this.y) this.vy *= -0.55;
+    }
+    // Snow footprints in Zimní zahrada
+    if (lv.snow && this.lift < 4 && this.g.footprints) {
+      const moved = Math.hypot(this.x - ox, this.y - oy);
+      this.printDist += moved;
+      const step = 14 * this.g.u;
+      if (this.printDist >= step) {
+        this.printDist = 0;
+        const a = Math.atan2(this.y - oy, this.x - ox);
+        const side = this.printSide; this.printSide = -side;
+        const perpX = -Math.sin(a) * 5.5 * this.g.u * side, perpY = Math.cos(a) * 3.5 * this.g.u * side;
+        this.g.footprints.push({ x: this.x + perpX, y: this.y + this.radius * 0.62 + perpY, a, side, life: 7.5, max: 7.5, r: this.radius });
+        if (this.g.footprints.length > 220) this.g.footprints.shift();
+      }
+    }
+    // Giant hamster stomps
+    if (this.giant) {
+      this.stompCd -= dt;
+      if (this.stompCd <= 0 && Math.hypot(this.vx, this.vy) > 25) {
+        this.stompCd = 0.85;
+        this.g.fx.dust(this.x, this.y + this.radius * 0.65, 5, this.g.u);
+        this.g.fx.shake(1.6 * this.g.u, 0.12);
+      }
     }
   }
 
@@ -542,14 +637,20 @@ export class Hamster {
       return true;
     }
 
-    if (this.escapedCooldown > 0) return false;
+    if (this.escapedCooldown > 0 || this.giant) return false;
     for (const s of g.structures) {
       if (s.type === 'house') {
         const dx = this.x - s.doorX, dy = this.y - (s.py + r * 0.2);
         const rr = s.w * 0.42;
         // (newer worlds: one at a time, two heads in one door read as one blob)
-        if (g.levelNum > 30 && g.hamsters.some(o => o.inHouse === s && o.state === 'hiding')) continue;
+        if ((g.level.num || g.levelNum) > 30 && g.hamsters.some(o => o.inHouse === s && o.state === 'hiding')) continue;
         if (dx * dx + dy * dy < rr * rr && Math.random() < dt * (this.type === 'utekar' ? 0.8 : 0.4)) {
+          // Leave snow footprints leading right up to the birdhouse doorway!
+          if (g.level.snow && g.footprints) {
+            const ang = Math.atan2(s.py - this.y, s.doorX - this.x);
+            g.footprints.push({ x: s.doorX - Math.cos(ang) * 10 * u, y: s.py + 5 * u, a: ang, side: 1, life: 12, max: 12, r });
+            g.footprints.push({ x: s.doorX, y: s.py + 1 * u, a: ang, side: -1, life: 12, max: 12, r });
+          }
           this.state = 'hiding'; this.inHouse = s; this.burst = false;
           this.x = s.doorX; this.y = s.doorY; this.lift = 0; this.vx = this.vy = 0;
           this.facingRight = true;
@@ -641,6 +742,53 @@ export class Hamster {
       this.stateTimer = Math.max(this.stateTimer, 0.5);
     }
 
+    if (this.type === 'dvojce' && this.twin) {
+      const tw = this.twin;
+      if (tw.state === 'grabbed') {
+        // worried twin scurries after its sibling
+        const p = this._fit(tw.x, tw.y);
+        this.targetX = p.x; this.targetY = p.y; this.nextTarget = null;
+        if (this.state !== 'run') { this._go('run', 1.2); if (this.curiousCd <= 0) { this.curiousCd = 6; g.say(this, 'grabDvojce'); } }
+      } else if (tw.free && this.id > tw.id) {
+        // second twin keeps pace right beside the first twin
+        const ox = (tw.facingRight ? -1 : 1) * r * 1.95;
+        const p = this._fit(tw.targetX + ox, tw.targetY + r * 0.25);
+        this.targetX = p.x; this.targetY = p.y; this.nextTarget = null;
+        if (tw.state === 'run' && this.state !== 'run') this._go('run', Math.max(0.6, tw.stateTimer));
+        else if (tw.state === 'sniff' && this.state !== 'sniff' && near(tw.x, tw.y, r * 3.2)) {
+          this._idle(Math.max(0.6, tw.stateTimer), tw.act);
+        } else if (tw.state === 'wander' && this.state === 'sniff' && !near(tw.x, tw.y, r * 2.8)) {
+          this._go('wander', 1.5);
+        }
+      }
+    }
+    if (this.type === 'zlaty') {
+      if (this.fxCd <= 0) { this.fxCd = 0.22; g.fx.sparkle(this.x + (Math.random() - 0.5) * r, this.y - r * 0.2, 1, u * 0.72, '#FFD75E'); }
+      this.goldCoinCd -= dt;
+      if (this.goldCoinCd <= 0) {
+        this.goldCoinCd = 8 + Math.random() * 5;
+        if (g.coins && g.coins.length < 6) {
+          g.coins.push({ id: Math.random(), x: this.x, y: this.y + r * 0.4, lifetime: 9 });
+          g.fx.sparkle(this.x, this.y, 4, u, '#FFD75E');
+        }
+      }
+      if (this.dodgeCd <= 0 && ptr.active && !g.grabbedHamster && near(ptr.x, ptr.y, 65 * u)) {
+        const dx = this.x - ptr.x, dy = this.y - ptr.y, d = Math.hypot(dx, dy) || 1;
+        const p = this._fit(this.x + dx / d * 125 * u, this.y + dy / d * 125 * u);
+        this.targetX = p.x; this.targetY = p.y; this.nextTarget = null;
+        this._go('run', 0.7); this.dodgeCd = 3.2;
+        g.fx.sparkle(this.x, this.y, 5, u, '#FFD75E');
+        return;
+      }
+    }
+    if (g.level.space && this.lift < 2) {
+      this.spaceHopCd -= dt;
+      if (this.spaceHopCd <= 0 && (this.state === 'wander' || this.state === 'run')) {
+        this.spaceHopCd = 3 + Math.random() * 4;
+        this.flyT = 1.1; this.sqv = 5;
+      }
+    }
+
     // Food: gluttons go for it from far away, the others only nibble when passing by
     const glutton = this.type === 'jedlik' || g.costume === 'kuchar';
     // (the magician taking his bow and the digger fresh out of the hole stand still: that is the moment to catch them)
@@ -649,7 +797,7 @@ export class Hamster {
       let best = null, bd = (glutton ? 300 : 26) * u;
       for (const f of g.foods) {
         if (f.amount <= 0) continue;
-        if (g.levelNum > 30 && g.hamsters.some(o => o !== this && o.state === 'eat' && o.food === f)) continue;   // newer worlds: one diner at a time
+        if ((g.level.num || g.levelNum) > 30 && g.hamsters.some(o => o !== this && o.state === 'eat' && o.food === f)) continue;   // newer worlds: one diner at a time
         const d = Math.hypot(f.x - this.x, f.y - this.y);
         if (d < bd) { bd = d; best = f; }
       }
@@ -814,10 +962,11 @@ export class Hamster {
     this.peekTimer = 0; this.burst = false; this.flyT = 0;
     this.sqv = 9;
     this.fist = !this.asleep && Math.random() < 0.4;
-    if (this.asleep) g.say(this, 'grabSpac');
+    if (this.giant) g.say(this, 'giant', true);
+    else if (this.asleep) g.say(this, 'grabSpac');
     else if (this.cheeks > 0.6) g.say(this, 'grabJedlik');
     else {
-      const key = { sprinter: 'grabSprinter', zvedavec: 'grabZvedavec', utekar: 'grabUtekar', kral: 'grabKral', prevlek: 'grabPrevlek', kouzelnik: 'grabKouzelnik', kopac: 'grabKopac' }[this.type];
+      const key = { sprinter: 'grabSprinter', zvedavec: 'grabZvedavec', utekar: 'grabUtekar', kral: 'grabKral', prevlek: 'grabPrevlek', kouzelnik: 'grabKouzelnik', kopac: 'grabKopac', maminka: 'grabMaminka', dvojce: 'grabDvojce', zlaty: 'grabZlaty' }[this.type];
       g.say(this, key && Math.random() < 0.6 ? key : 'grab');
     }
   }
@@ -879,13 +1028,20 @@ export class Hamster {
   }
 
   isGrabbable() {
-    return this.isVisible() && this.state !== 'home' && this.state !== 'in_ball' && this.state !== 'fly' && this.state !== 'grabbed';
+    return this.isVisible() && this.state !== 'home' && this.state !== 'in_ball' && this.state !== 'fly' && this.state !== 'grabbed' && this.state !== 'carried';
   }
 
   containsPoint(px, py, pad = 12) {
     const dx = px - this.x, dy = py - (this.y - this.lift);
     const R = this.radius + pad;
-    return dx * dx + dy * dy <= R * R;
+    if (dx * dx + dy * dy <= R * R) return true;
+    if (this.babies && this.isGrabbable()) {
+      const br = this.radius * 0.55 + pad;
+      for (const b of this.babies) {
+        if ((px - b.x) ** 2 + (py - b.y) ** 2 <= br * br) return true;
+      }
+    }
+    return false;
   }
 
   get blinking() {
@@ -911,8 +1067,42 @@ export class Hamster {
     const st = this.state, g = this.g;
     const o = this._opts(outfit);
     const moving = st === 'wander' || st === 'run' || st === 'in_wheel' || st === 'tumble';
+
+    // Maminka's babies waddling behind her (drawn in world coords before/around mum)
+    if (this.babies && st !== 'hiding' && st !== 'in_tube' && st !== 'burrow' && st !== 'in_wheel') {
+      const br = r * 0.45;
+      for (let i = 0; i < this.babies.length; i++) {
+        const b = this.babies[i];
+        ctx.save();
+        ctx.translate(b.x, b.y - (st === 'grabbed' || st === 'carried' ? 0 : this.lift * 0.5));
+        if (st === 'grabbed' || st === 'carried') {
+          drawHamsterFront(ctx, this.variant, br * 0.96, this.t + i, { pose: 'held', phase: this.footPhase + i * 2, eyes: 'wide', mouth: 'o', shadow: false, seed: false });
+        } else if (st === 'home') {
+          const hop = this.cheer > 0 ? Math.abs(Math.sin((this.cheer + i * 0.2) * 10)) * br * 0.7 : 0;
+          ctx.translate(0, br * 0.65 - hop);
+          drawHamsterFront(ctx, this.variant, br * 0.9, this.t + i, { eyes: this.cheer > 0 ? 'happy' : 'open', mouth: this.cheer > 0 ? 'grin' : 'smile', shadow: false, seed: false });
+        } else {
+          ctx.fillStyle = 'rgba(90,60,30,0.16)';
+          ctx.beginPath(); ctx.ellipse(0, br * 0.70, br * 0.8, br * 0.14, 0, 0, Math.PI * 2); ctx.fill();
+          const hop = moving ? -Math.abs(Math.sin(this.bouncePhase * 0.7 + i * 1.4)) * br * 0.14 : 0;
+          ctx.translate(0, hop);
+          if (!b.facingRight) ctx.scale(-1, 1);
+          drawHamster(ctx, this.variant, br, { footPhase: moving ? this.footPhase + i * 1.5 : null, run: st === 'run', blink: this.blinking, t: this.t + i });
+        }
+        ctx.restore();
+      }
+    }
+
     ctx.save();
     ctx.translate(this.x, this.y - this.lift);
+
+    // Golden hamster subtle shimmering ring
+    if (this.type === 'zlaty' && scale === 1 && st !== 'home') {
+      const k = 0.5 + 0.5 * Math.sin(this.t * 5);
+      ctx.strokeStyle = `rgba(255,212,64,${(0.45 + 0.35 * k).toFixed(3)})`;
+      ctx.lineWidth = Math.max(2, r * 0.08);
+      ctx.beginPath(); ctx.ellipse(0, r * 0.58, r * (0.98 + 0.08 * k), r * 0.24, 0, 0, Math.PI * 2); ctx.stroke();
+    }
 
     // Ground shadow (shrinks while up in the air)
     if (st !== 'in_wheel' && st !== 'home' && st !== 'riding') {
@@ -942,8 +1132,8 @@ export class Hamster {
     // the magician fades into glitter at the end of the spell
     if (st === 'conjure') ctx.globalAlpha = clamp(this.stateTimer / 0.18, 0, 1);
 
-    if (st === 'grabbed') {
-      // dangling from the hand, legs paddling
+    if (st === 'grabbed' || st === 'carried') {
+      // dangling from the hand (or gently carried by the magpie), legs paddling
       ctx.translate(0, -r * 0.9); ctx.rotate(this.swing); ctx.translate(0, r * 0.9);
       ctx.scale(sx, sy);
       drawHamsterFront(ctx, this.variant, r * 0.98, this.t, { ...o, pose: 'held', phase: this.footPhase, fist: this.fist,
@@ -1007,9 +1197,9 @@ export class Hamster {
     }
     const running = st === 'run' || st === 'in_wheel' || st === 'tumble';
     if (moving) {
-      // Bouncy little hops while running
-      const moon = g.costume === 'astronaut' ? 2.2 : 1;
-      const b = Math.abs(Math.sin(this.bouncePhase * 0.5 / (moon > 1 ? 1.6 : 1)));
+      // Bouncy little hops while running (floaty moon hops in space!)
+      const moon = g.level.space ? 2.4 : g.costume === 'astronaut' ? 2.2 : 1;
+      const b = Math.abs(Math.sin(this.bouncePhase * 0.5 / (moon > 1 ? 1.7 : 1)));
       const amp = (st === 'wander' ? 0.05 : 0.10) * moon;
       hop = -b * r * amp;
       tilt = (0.5 - b) * (st === 'wander' ? 0.04 : 0.08);

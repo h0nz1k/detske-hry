@@ -15,6 +15,9 @@ export const ROOMS = [
   { id: 'vanoce',   name: 'Vánoční obývák',  stars: 40, home: 'terrarium', hide: 'gift',  hideName: 'dárek' },
   { id: 'puda',     name: 'Půda za tmy',     stars: 40, home: 'terrarium', hide: 'suitcase', hideName: 'kufr' },
   { id: 'dilna',    name: 'Dílna',           stars: 40, home: 'aquarium',  hide: 'bucket', hideName: 'kbelík' },
+  { id: 'zima',     name: 'Zimní zahrada',   stars: 40, home: 'terrarium', hide: 'birdhouse', hideName: 'budku' },
+  { id: 'obyvak',   name: 'Pes Bobík',       stars: 40, home: 'terrarium', hide: 'cushion', hideName: 'polštář' },
+  { id: 'vesmir',   name: 'Vesmír',          stars: 40, home: 'rocket',    hide: 'crater', hideName: 'kráter' },
 ];
 export const LEVELS_PER_ROOM = 6;
 
@@ -80,6 +83,35 @@ const L = [
   { ham: ['sprinter', 'sprinter', 'obyc', 'zvedavec', 'jedlik', 'kopac', 'spac'], speed: 1.15, structs: ['hide'], belt: 2, car: 2, crumbs: 2,
     event: 'race', title: 'Velká cena dílny!', hint: 'Autíčko jede naplno a všichni chtějí řídit!' },
   { ham: ['kouzelnik', 'kopac', 'utekar', 'sprinter', 'jedlik', 'zvedavec', 'spac', 'obyc'], speed: 1.2, structs: ['hide', 'hide', 'wheel'], belt: 1, car: 1, balls: 1 },
+  // ── Zimní zahrada ── snow: footprints in the snow; magpie: 1 = occasional swoops, 2 = lively event
+  { ham: ['maminka', 'obyc', 'spac', 'zvedavec'], speed: 1.0, structs: ['hide'], snow: true, hint: 'Sleduj stopy ve sněhu! Maminku chyť i s mláďaty.' },
+  { ham: ['obyc', 'jedlik', 'sprinter', 'zvedavec'], speed: 1.05, structs: ['hide', 'bridge'], snow: true, magpie: 1, crumbs: 2, hint: 'Straka miluje lesklé věci. Ťukni na ni a uletí!' },
+  { ham: ['dvojce', 'dvojce', 'obyc', 'spac'], speed: 1.05, structs: ['hide', 'tube'], snow: true, magpie: 1, hint: 'Dvojčata chodí pořád spolu. Dones obě domů!' },
+  { ham: ['maminka', 'kopac', 'sprinter', 'jedlik', 'obyc'], speed: 1.1, structs: ['hide', 'wheel'], snow: true, magpie: 1, crumbs: 2 },
+  { ham: ['maminka', 'dvojce', 'dvojce', 'sprinter', 'zvedavec', 'obyc'], speed: 1.1, structs: ['hide', 'hide'], snow: true, magpie: 2,
+    event: 'magpie', title: 'Straka zlodějka!', hint: 'Straka dnes řádí! Chraň křečky i semínka!' },
+  { ham: ['zlaty', 'maminka', 'dvojce', 'dvojce', 'utekar', 'spac'], speed: 1.15, structs: ['hide', 'tube', 'wheel'], snow: true, magpie: 1, balls: 1,
+    hint: 'Zlatý křeček rozdává extra semínka!' },
+  // ── Pes Bobík ── dog: 1 = friendly ball-chasing Bobík, 2 = birthday party event
+  { ham: ['obyc', 'spac', 'zvedavec', 'jedlik'], speed: 1.0, structs: ['hide'], dog: 1,
+    hint: 'Hoď Bobíkovi míček na druhou stranu! Můžeš ho i pohladit.' },
+  { ham: ['maminka', 'obyc', 'sprinter', 'jedlik'], speed: 1.05, structs: ['hide', 'bridge'], dog: 1, crumbs: 2 },
+  { ham: ['dvojce', 'dvojce', 'zvedavec', 'utekar'], speed: 1.1, structs: ['hide', 'tube'], dog: 1, balls: 1 },
+  { ham: ['kouzelnik', 'maminka', 'sprinter', 'spac', 'obyc'], speed: 1.1, structs: ['hide', 'wheel'], dog: 1, crumbs: 2 },
+  { ham: ['maminka', 'dvojce', 'dvojce', 'sprinter', 'jedlik', 'obyc'], speed: 1.15, structs: ['hide', 'hide'], dog: 2,
+    event: 'bobik', title: 'Bobík má narozeniny!', hint: 'Bobík slaví a míček skáče všude! Odveď ho hodem!' },
+  { ham: ['zlaty', 'dvojce', 'dvojce', 'kopac', 'utekar', 'sprinter', 'obyc'], speed: 1.18, structs: ['hide', 'tube', 'wheel'], dog: 1, balls: 1 },
+  // ── Vesmír ── space: low-gravity floating hops; moonCat: 1 = calm, 2 = playful; ufo: tractor-beam saucer
+  { ham: ['obyc', 'spac', 'zvedavec', 'jedlik'], speed: 0.95, structs: ['hide'], space: true,
+    hint: 'Ve vesmíru se křečci vznášejí! Dones je do rakety.' },
+  { ham: ['maminka', 'sprinter', 'obyc', 'zvedavec'], speed: 1.0, structs: ['hide', 'tube'], space: true, moonCat: 1,
+    hint: 'Měsíční kočka ráda tlapká. Pohlaď ji, ať vrní!' },
+  { ham: ['dvojce', 'dvojce', 'kouzelnik', 'jedlik'], speed: 1.05, structs: ['hide', 'bridge'], space: true, moonCat: 1, crumbs: 2 },
+  { ham: ['maminka', 'kopac', 'utekar', 'sprinter', 'spac'], speed: 1.08, structs: ['hide', 'wheel'], space: true, moonCat: 1, balls: 1 },
+  { ham: ['maminka', 'dvojce', 'dvojce', 'kouzelnik', 'sprinter', 'obyc'], speed: 1.1, structs: ['hide', 'hide'], space: true, moonCat: 2, ufo: true,
+    event: 'spaceParty', title: 'Vesmírná párty!', hint: 'Létající talíř nadnáší křečky! Chytej je ve vzduchu!' },
+  { ham: ['kral', 'zlaty', 'maminka', 'dvojce', 'dvojce', 'utekar', 'sprinter', 'spac'], speed: 1.12, structs: ['hide', 'tube', 'wheel'], space: true, moonCat: 1, balls: 1,
+    event: 'spaceFinale', title: 'Velké vesmírné finále!', hint: 'Velké finále! Král Křeček nastupuje do rakety první!' },
 ];
 
 // Time limit and star thresholds in seconds [limit, 3 stars, 2 stars] —
@@ -95,14 +127,74 @@ const TIMES = [
   [75, 24, 45], [75, 25, 51], [75, 26, 46], [80, 31, 52], [85, 30, 61], [105, 40, 71],
   [60, 13, 28], [65, 16, 32], [65, 16, 34], [75, 20, 39], [100, 25, 53], [105, 27, 60],
   [60, 13, 27], [60, 16, 27], [65, 15, 31], [70, 19, 35], [80, 21, 40], [100, 25, 53],
+  [60, 15, 28], [65, 14, 27], [65, 14, 26], [75, 18, 34], [85, 21, 38], [90, 20, 40],
+  [60, 15, 25], [65, 14, 26], [70, 14, 27], [75, 18, 33], [85, 20, 38], [100, 23, 47],
+  [65, 15, 28], [70, 15, 27], [70, 14, 25], [80, 18, 33], [90, 21, 39], [110, 26, 52],
 ];
 
 export const MAX_LEVELS = L.length;
 
+// Two discoverable secret bonus levels (played via id 's1' / 's2', kept separate
+// from MAX_LEVELS so regular progression 1..60 stays untouched).
+export const SECRET_LEVELS = [
+  {
+    id: 's1', num: 61, badge: 'T1', roomId: 'pokoj',
+    name: 'Svět vzhůru nohama!',
+    riddle: 'V Zimní zahradě stojí sněhulák. Co se stane, když na něj třikrát ťukneš?',
+    ham: ['obyc', 'sprinter', 'zvedavec', 'dvojce', 'dvojce'],
+    speed: 1.0, structs: ['hide', 'wheel'], upsideDown: true,
+    event: 'secret1', title: 'Svět vzhůru nohama!',
+    hint: 'Všechno je naopak! Nos křečky dolů do pelíšku!',
+    times: [90, 22, 42],
+  },
+  {
+    id: 's2', num: 62, badge: 'T2', roomId: 'zahrada',
+    name: 'Obr Křeček!',
+    riddle: 'Získej všechny tři hvězdičky v každé úrovni Zimní zahrady (43–48).',
+    ham: ['jedlik', 'zlaty', 'obyc', 'zvedavec'],
+    giantIndex: 0, speed: 1.0, structs: ['hide', 'bridge'], crumbs: 3,
+    event: 'secret2', title: 'Obr Křeček!',
+    hint: 'Jeden křeček snědl obří slunečnici! Dones obra domů!',
+    times: [85, 20, 38],
+  },
+];
+
 export function roomIndexOf(n) { return Math.floor((n - 1) / LEVELS_PER_ROOM); }
+
+export function isSecretUnlocked(id, progress) {
+  if (progress && Array.isArray(progress.secrets) && progress.secrets.includes(id)) return true;
+  if (id === 's2' && progress && progress.levelStars) {
+    // 3 stars on every level of World 8 (43–48)
+    for (let k = 43; k <= 48; k++) if ((progress.levelStars[k] || 0) < 3) return false;
+    return true;
+  }
+  return false;
+}
 
 const _cache = {};
 export function getLevel(n) {
+  if (typeof n === 'string') {
+    if (_cache[n]) return _cache[n];
+    const d = SECRET_LEVELS.find(s => s.id === n);
+    if (!d) return getLevel(1);
+    const room = ROOMS.find(r => r.id === d.roomId) || ROOMS[0];
+    const [limit, s3, s2] = d.times;
+    return _cache[n] = {
+      n: d.id, num: d.num, badge: d.badge, secret: true, room,
+      ham: d.ham, hamsterCount: d.ham.length, hamsterSpeed: d.speed,
+      timeLimit: limit || null, s3, s2,
+      structures: d.structs.map(s => (s === 'hide' ? 'house' : s)),
+      toys: d.toys || 0, balls: d.balls || 0, vacuum: d.vacuum || 0, cat: d.cat || null,
+      pepper: !!d.pepper, crumbs: d.crumbs || 0, slippery: !!d.slippery,
+      dark: d.dark || 0, moon: d.moon || 0, car: d.car || 0, belt: d.belt || 0,
+      snow: !!d.snow, magpie: d.magpie || 0, dog: d.dog || 0,
+      space: !!d.space, moonCat: d.moonCat || 0, ufo: !!d.ufo,
+      upsideDown: !!d.upsideDown, giantIndex: d.giantIndex ?? -1,
+      event: d.event || null, title: d.title || null, hint: d.hint || null, tutorial: false,
+      hasLid: d.ham.includes('utekar'), homeType: room.home,
+      coinInterval: 4, bonusChance: 0.45,
+    };
+  }
   n = Math.max(1, Math.min(MAX_LEVELS, n));
   if (_cache[n]) return _cache[n];
   const d = L[n - 1], room = ROOMS[roomIndexOf(n)], [limit, s3, s2] = TIMES[n - 1];
@@ -110,13 +202,16 @@ export function getLevel(n) {
   // thirty levels keep their pace no matter how many worlds follow)
   const t = Math.min(1, (n - 1) / 29);
   return _cache[n] = {
-    n, room,
+    n, num: n, room,
     ham: d.ham, hamsterCount: d.ham.length, hamsterSpeed: d.speed,
     timeLimit: limit || null, s3, s2,
     structures: d.structs.map(s => (s === 'hide' ? 'house' : s)),
     toys: d.toys || 0, balls: d.balls || 0, vacuum: d.vacuum || 0, cat: d.cat || null,
     pepper: !!d.pepper, crumbs: d.crumbs || 0, slippery: !!d.slippery,
     dark: d.dark || 0, moon: d.moon || 0, car: d.car || 0, belt: d.belt || 0,
+    snow: !!d.snow, magpie: d.magpie || 0, dog: d.dog || 0,
+    space: !!d.space, moonCat: d.moonCat || 0, ufo: !!d.ufo,
+    upsideDown: !!d.upsideDown, giantIndex: d.giantIndex ?? -1,
     event: d.event || null, title: d.title || null, hint: d.hint || null, tutorial: !!d.tutorial,
     hasLid: d.ham.includes('utekar'), homeType: room.home,
     coinInterval: 6 - 2.5 * t, bonusChance: n < 3 ? 0 : 0.25 + 0.3 * t,
@@ -131,6 +226,7 @@ export function totalStars(progress) {
 
 // A level is open when the previous one is finished and its room has enough stars
 export function isUnlocked(n, progress) {
+  if (typeof n === 'string') return isSecretUnlocked(n, progress);
   if (n === 1) return true;
   if (!progress.levelStars[n - 1]) return false;
   return totalStars(progress) >= ROOMS[roomIndexOf(n)].stars;
