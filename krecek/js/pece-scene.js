@@ -176,6 +176,19 @@ export function paintCare(canvas, hit, state, view, equipment, t) {
   bottle(ctx, w * 0.075, base - 127 * s, s, state.needs.thirst / 100);
   bowl(ctx, w * 0.22, h - 18, s, equipment.includes('paintedBowl'));
   if (activity === 'roaming') playpen(ctx, w, h, base, s);
+  if (!phase.day) {
+    // The same moonlight over the floor and the things on it; the wall and
+    // window are already painted in evening colours, so it fades out upwards.
+    const dusk = ctx.createLinearGradient(0, floor * 0.35, 0, floor + 4);
+    dusk.addColorStop(0, 'rgba(156,150,236,0)');
+    dusk.addColorStop(1, 'rgba(156,150,236,0.5)');
+    ctx.save();
+    ctx.globalCompositeOperation = 'multiply';
+    block(ctx, 0, 0, w, floor + 4, 0, dusk);
+    ctx.fillStyle = 'rgba(156,150,236,0.5)';
+    ctx.fillRect(0, floor + 4, w, h - floor - 4);
+    ctx.restore();
+  }
 
   const r = Math.min(w * 0.167, h * 0.28, 94);
   let x = w * 0.50;
@@ -219,8 +232,8 @@ export function paintCare(canvas, hit, state, view, equipment, t) {
   g.save();
   g.globalCompositeOperation = 'source-atop';
   const light = g.createLinearGradient(0.6 * size, 0.2 * size, 0.4 * size, 0.8 * size);
-  light.addColorStop(0, 'rgba(22,20,196,0.17)');
-  light.addColorStop(1, 'rgba(9,8,143,0.24)');
+  light.addColorStop(0, 'rgba(22,20,196,0.2)');
+  light.addColorStop(1, 'rgba(9,8,143,0.27)');
   g.fillStyle = light;
   g.fillRect(0, 0, size, size);
   g.restore();
