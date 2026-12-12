@@ -351,6 +351,54 @@ export function drawPartyDecor(ctx, W, top, floorY, home, u, t) {
   ctx.restore();
 }
 
+// ───── Secret level 1, the world upside down: drawn in room coordinates under the flip, so the
+// ceiling with its molding and the hanging lamp end up at the bottom of the screen, the lamp
+// standing up on its cord like everything else that hangs ─────
+export function drawCeiling(ctx, W, top, floorY, home, u, t) {
+  ctx.save();
+  ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  // room corners: the side walls fold away into soft shade
+  for (const d of [0, 1]) {
+    const g = ctx.createLinearGradient(d ? W : 0, 0, d ? W - 26 * u : 26 * u, 0);
+    g.addColorStop(0, 'rgba(120,70,60,0.22)'); g.addColorStop(1, 'rgba(120,70,60,0)');
+    ctx.fillStyle = g; ctx.fillRect(d ? W - 26 * u : 0, top, 26 * u, floorY - top);
+  }
+  // dust motes falling to the floor (on screen they drift up: gravity is upside down too)
+  for (let i = 0; i < 9; i++) {
+    const k = (t * (0.07 + (i % 3) * 0.02) + i * 0.37) % 1;
+    const mx = W * ((i * 0.618 + 0.1) % 1) + Math.sin(t * 1.3 + i) * 8 * u, my = top + 30 * u + (floorY - top - 30 * u) * k;
+    ctx.fillStyle = `rgba(255,255,255,${(0.75 * Math.min(1, k * 5, (1 - k) * 5)).toFixed(3)})`;
+    ctx.beginPath(); ctx.arc(mx, my, (1.6 + (i % 3)) * u, 0, TAU); ctx.fill();
+  }
+  // the ceiling and its crown molding
+  const ch = 22 * u;
+  ctx.fillStyle = '#FFF8F2'; ctx.fillRect(0, top, W, ch);
+  ctx.fillStyle = '#F1DDD0'; ctx.fillRect(0, top + ch, W, 7 * u);
+  ctx.strokeStyle = '#D8B9A6'; ctx.lineWidth = 2 * u;
+  ctx.beginPath(); ctx.moveTo(0, top + ch); ctx.lineTo(W, top + ch); ctx.moveTo(0, top + ch + 7 * u); ctx.lineTo(W, top + ch + 7 * u); ctx.stroke();
+  ctx.fillStyle = '#E6CBB9';
+  for (let x = 6 * u; x < W; x += 16 * u) ctx.fillRect(x, top + ch + 1.5 * u, 7 * u, 4 * u);
+  // the pendant lamp above the home (or in the middle when the wall is low there)
+  const room = home.y - top - ch;
+  const lx = room > 64 * u ? home.x + home.w * 0.5 : W * 0.5;
+  const len = Math.max(14 * u, Math.min(40 * u, (room > 64 * u ? room : floorY - top - ch) - 40 * u));
+  const sw = Math.sin(t * 1.4) * 0.1, y0 = top + ch + 7 * u;
+  ctx.translate(lx, y0); ctx.rotate(sw);
+  ctx.fillStyle = '#C9A98F'; roundRect(ctx, -8 * u, -2 * u, 16 * u, 5 * u, 2 * u); ctx.fill();
+  ctx.strokeStyle = '#6B5A50'; ctx.lineWidth = 1.8 * u;
+  ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, len); ctx.stroke();
+  // warm light cone
+  const lg = ctx.createRadialGradient(0, len + 20 * u, 2 * u, 0, len + 20 * u, 46 * u);
+  lg.addColorStop(0, 'rgba(255,226,140,0.45)'); lg.addColorStop(1, 'rgba(255,226,140,0)');
+  ctx.fillStyle = lg; ctx.beginPath(); ctx.arc(0, len + 20 * u, 46 * u, 0, TAU); ctx.fill();
+  // shade
+  ctx.beginPath();
+  ctx.moveTo(-7 * u, len); ctx.lineTo(7 * u, len); ctx.lineTo(19 * u, len + 18 * u); ctx.lineTo(-19 * u, len + 18 * u); ctx.closePath();
+  ctx.fillStyle = '#F2679B'; ctx.fill(); ctx.strokeStyle = '#C24778'; ctx.lineWidth = 1.6 * u; ctx.stroke();
+  ctx.beginPath(); ctx.arc(0, len + 19 * u, 6 * u, 0, Math.PI); ctx.fillStyle = '#FFE58A'; ctx.fill();
+  ctx.restore();
+}
+
 // ───── Friendly Dog Bobík & His Ball ─────
 // d: { x, y, r, dir, state: 'lie'|'run'|'chew'|'happy'|'held'|'sit', ball, hat, pet, bx, by }
 export function drawDogBed(ctx, d, u) {
