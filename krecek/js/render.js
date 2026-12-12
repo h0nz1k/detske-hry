@@ -49,37 +49,64 @@ export function drawHomeBack(ctx, home, homeType, u) {
   ctx.beginPath(); ctx.ellipse(x + w / 2, y + h + 9 * u, w * 0.56, 11 * u, 0, 0, Math.PI * 2); ctx.fill();
 
   if (isRocket) {
-    // Launch pad base + side fins + retro storybook rocket hull
+    // An upright storybook rocket: launch pad, swept fins, a round hull with the cabin
+    // window (the home itself) and a pointed nose cone rising above it
     roundRect(ctx, x - 6 * u, y + h - 3 * u, w + 12 * u, 11 * u, 5 * u);
     ctx.fillStyle = '#8F9BB8'; ctx.fill(); ctx.strokeStyle = '#5E6B8A'; ctx.lineWidth = 1.6 * u; ctx.stroke();
-    // Side rocket fins (coral red)
+    // Engine bell under the hull
+    ctx.fillStyle = '#6B7794'; ctx.strokeStyle = '#4A5572'; ctx.lineWidth = 1.6 * u;
+    ctx.beginPath();
+    ctx.moveTo(x + w * 0.36, y + h - 2 * u); ctx.lineTo(x + w * 0.64, y + h - 2 * u);
+    ctx.lineTo(x + w * 0.70, y + h + 5 * u); ctx.lineTo(x + w * 0.30, y + h + 5 * u);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+    // Big swept-back fins (coral red) + a middle fin seen edge-on
     ctx.fillStyle = '#EF6B6B'; ctx.strokeStyle = '#B83D3D'; ctx.lineWidth = 2 * u;
+    // (they stay on screen: the home stands close to the right edge)
+    const cw = ctx.canvas.clientWidth || Infinity;
     for (const d of [-1, 1]) {
-      const fx = d < 0 ? x + 4 * u : x + w - 4 * u;
+      const fx = d < 0 ? x + 3 * u : x + w - 3 * u;
+      const fin = Math.max(8 * u, Math.min(w * 0.17, 26 * u, d < 0 ? x - 3 * u : cw - x - w - 3 * u));
       ctx.beginPath();
-      ctx.moveTo(fx, y + h * 0.48);
-      ctx.quadraticCurveTo(fx + d * 18 * u, y + h * 0.68, fx + d * 14 * u, y + h + 2 * u);
-      ctx.lineTo(fx - d * 6 * u, y + h - 4 * u);
+      ctx.moveTo(fx, y + h * 0.36);
+      ctx.quadraticCurveTo(fx + d * fin * 0.95, y + h * 0.62, fx + d * fin, y + h + 5 * u);
+      ctx.lineTo(fx - d * 4 * u, y + h - 2 * u);
       ctx.closePath(); ctx.fill(); ctx.stroke();
     }
-    // Exhaust nozzles at bottom
-    ctx.fillStyle = '#6B7794'; ctx.strokeStyle = '#4A5572'; ctx.lineWidth = 1.5 * u;
-    for (const fx of [0.32, 0.68]) {
-      ctx.beginPath();
-      ctx.moveTo(x + w * fx - 10 * u, y + h - 2 * u); ctx.lineTo(x + w * fx + 10 * u, y + h - 2 * u);
-      ctx.lineTo(x + w * fx + 14 * u, y + h + 6 * u); ctx.lineTo(x + w * fx - 14 * u, y + h + 6 * u);
-      ctx.closePath(); ctx.fill(); ctx.stroke();
+    // Pointed nose cone (as tall as the wall above the home allows)
+    // (a short cone gets straighter sides, so it stays a point and never turns into a dome)
+    const coneH = Math.max(16 * u, Math.min(w * 0.5, y - 72 * u)), flat = Math.max(0, Math.min(1, 1 - coneH / (w * 0.5)));
+    const k1 = 0.06 + 0.17 * flat, k2 = 0.36 + 0.1 * flat;
+    ctx.beginPath();
+    ctx.moveTo(x + 2 * u, y + 6 * u);
+    ctx.bezierCurveTo(x + w * k1, y - coneH * 0.55, x + w * k2, y - coneH * 0.92, x + w / 2, y - coneH);
+    ctx.bezierCurveTo(x + w * (1 - k2), y - coneH * 0.92, x + w * (1 - k1), y - coneH * 0.55, x + w - 2 * u, y + 6 * u);
+    ctx.closePath();
+    const cg = ctx.createLinearGradient(x, 0, x + w, 0);
+    cg.addColorStop(0, '#F58A8A'); cg.addColorStop(0.45, '#EF6B6B'); cg.addColorStop(1, '#C94C4C');
+    ctx.fillStyle = cg; ctx.fill(); ctx.strokeStyle = '#B83D3D'; ctx.lineWidth = 2.2 * u; ctx.stroke();
+    // a tiny tip light on the very point
+    ctx.beginPath(); ctx.arc(x + w / 2, y - coneH, 3.4 * u, 0, Math.PI * 2);
+    ctx.fillStyle = '#FFD34D'; ctx.fill(); ctx.strokeStyle = '#C99018'; ctx.lineWidth = 1.2 * u; ctx.stroke();
+    // a little porthole in the cone and a shine along its left side
+    const pr = Math.min(coneH * 0.2, 11 * u);
+    if (pr > 4 * u) {
+      ctx.beginPath(); ctx.arc(x + w / 2, y - coneH * 0.4, pr, 0, Math.PI * 2);
+      ctx.fillStyle = '#9FD8F5'; ctx.fill(); ctx.strokeStyle = '#FFD34D'; ctx.lineWidth = 3 * u; ctx.stroke();
+      ctx.beginPath(); ctx.arc(x + w / 2 - pr * 0.3, y - coneH * 0.4 - pr * 0.3, pr * 0.3, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(255,255,255,0.8)'; ctx.fill();
     }
-    // Main rocket hull (rounded capsule with red nose cap)
-    const rr = Math.min(w, h) * 0.24;
+    ctx.strokeStyle = 'rgba(255,255,255,0.45)'; ctx.lineWidth = 3 * u;
+    ctx.beginPath(); ctx.moveTo(x + w * 0.16, y - 2 * u); ctx.quadraticCurveTo(x + w * 0.24, y - coneH * 0.55, x + w * 0.42, y - coneH * 0.86); ctx.stroke();
+    // Main hull: a round (cylindrical) body, shaded at the edges
+    const rr = Math.min(w, h) * 0.12;
     roundRect(ctx, x, y, w, h, rr);
     const hg = ctx.createLinearGradient(x, y, x + w, y);
-    hg.addColorStop(0, '#FFF8EE'); hg.addColorStop(0.5, '#F2F5FC'); hg.addColorStop(1, '#D9E1F2');
+    hg.addColorStop(0, '#C9D2E8'); hg.addColorStop(0.3, '#FFFDF8'); hg.addColorStop(0.7, '#F2F5FC'); hg.addColorStop(1, '#B7C2DE');
     ctx.fillStyle = hg; ctx.fill(); ctx.strokeStyle = '#6C7A9C'; ctx.lineWidth = 2.4 * u; ctx.stroke();
-    // Red nose band at top
+    // Red band where the cone sits, yellow trim, and a band at the bottom
     ctx.save(); roundRect(ctx, x, y, w, h, rr); ctx.clip();
-    ctx.fillStyle = '#EF6B6B'; ctx.fillRect(x, y, w, h * 0.16);
-    ctx.fillStyle = '#FFD34D'; ctx.fillRect(x, y + h * 0.15, w, 3.5 * u);
+    ctx.fillStyle = '#EF6B6B'; ctx.fillRect(x, y, w, h * 0.12); ctx.fillRect(x, y + h * 0.94, w, h * 0.06);
+    ctx.fillStyle = '#FFD34D'; ctx.fillRect(x, y + h * 0.12, w, 3 * u);
     ctx.restore();
     // Big panoramic cabin window (back pane)
     const wx = x + 10 * u, wy = y + h * 0.20, ww = w - 20 * u, wh = h * 0.72;
