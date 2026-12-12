@@ -143,12 +143,14 @@ export class Game {
     if (this.level.homeType === 'rocket') this.home = rocketHome(W, H, HUD_H, floorY, u);
     const hb = homeBounds(this.home);
 
-    const r = this.hamR;
+    const r = this.hamR, maxY = H - r - Math.max(8, 8 * u);
     this.area = {
       minX: r + 8 * u, maxX: W - r - 8 * u,
       // (the lowest spot leaves the whole hamster, feet and shadow, clear of the bottom edge)
-      minY: floorY + r * 0.1, maxY: H - r - Math.max(8, 8 * u),
-      block: { x0: hb.x - r - 10 * u, y1: hb.y + hb.h + 44 * u },
+      minY: floorY + r * 0.1, maxY,
+      // (a home reaching nearly to the bottom, the rocket on a low screen, still leaves a
+      // lane under it: the hamsters may walk in front of its base)
+      block: { x0: hb.x - r - 10 * u, y1: Math.min(hb.y + hb.h + 44 * u, maxY - r * 1.2) },
     };
     this.structures = this._layoutStructures();
   }
@@ -162,6 +164,7 @@ export class Game {
     this.dog = null; this.toyBall = null;
     this.moonCat = null; this.ufo = null;
     const W = this.W, H = this.H, u = this.u, block = this.area.block;
+    const hb = homeBounds(this.home), homeBottom = hb.y + hb.h;
     const num = lv.num || this.levelNum;
     const rng = seededRng(num * 7919);
     const cellsFor = (list) => list.reduce((n, t) => n + (t === 'tube' || t === 'belt' ? 2 : 1), 0);
@@ -175,7 +178,7 @@ export class Game {
     const grid = [];
     for (let c = 0; c < cols; c++) {
       const cx0 = x0 + c * colW;
-      const top = cx0 + colW > block.x0 ? Math.max(yTop, block.y1 - 14 * u) : yTop;
+      const top = cx0 + colW > block.x0 ? Math.max(yTop, block.y1 - 14 * u, homeBottom + 30 * u) : yTop;
       const rows = rowsFor(top), rowH = (yBot - top) / rows;
       const col = [];
       // (no cells under a home that reaches nearly down to the bottom, like the rocket)
@@ -191,8 +194,7 @@ export class Game {
     const free = () => grid.flat().filter(c => !c.used);
     const jit = (amp) => (rng() - 0.5) * 2 * amp;
     // Spread things out: always take the spot farthest from what is already placed
-    const hb = homeBounds(this.home);
-    const taken = [{ x: hb.x + hb.w / 2, y: hb.y + hb.h }];
+    const taken = [{ x: hb.x + hb.w / 2, y: homeBottom }];
     const mid = (c) => ({ x: c.x + c.w / 2, y: c.y + c.h / 2 });
     const gap = (p) => Math.min(...taken.map(q => Math.hypot(p.x - q.x, p.y - q.y)));
     const pickBest = (list, score) => {
