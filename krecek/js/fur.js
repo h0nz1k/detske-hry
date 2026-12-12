@@ -25,7 +25,8 @@ const mixc = (a, b, k) => [0, 1, 2].map(i => Math.round(a[i] + (b[i] - a[i]) * k
 const _pal = {};
 function pal(v) {
   return _pal[v.id] || (_pal[v.id] = {
-    fur: hex(v.fur), top: hex(v.furTop), band: hex(v.band), belly: hex(v.belly), stripe: hex(v.stripe),
+    fur: hex(v.fur), mantle: hex(v.mantle || v.fur), top: hex(v.furTop),
+    band: hex(v.band), belly: hex(v.belly), stripe: hex(v.stripe),
     line: hex(v.line), ear: mixc(hex(v.ear), hex(v.furTop), 0.35),
   });
 }
@@ -420,11 +421,12 @@ function muzzle(g, R, p, side, mouth) {
 // The same skull, fold of the ear, eye socket and short muzzle are used on
 // all fours, sitting up and curled up. Keep hats in this coordinate system.
 const EX = 0.561, EY = -0.278, NX = 0.905, NY = -0.042;
-function profileHead(a, dx, dy, scale = 1) {
+function profileHead(a, dx, dy, scale = 1, fold = 0) {
   const px = 0.31, py = -0.21, ca = Math.cos(a) * scale, sa = Math.sin(a) * scale;
   const point = (x, y) => [px + dx + (x - px) * ca - (y - py) * sa, py + dy + (x - px) * sa + (y - py) * ca];
   const apply = g => { g.translate(px + dx, py + dy); g.rotate(a); g.scale(scale, scale); g.translate(-px, -py); };
-  const ears = [[0.412, -0.824, 0.119, 0.194, 0.10], [0.059, -0.637, 0.179, 0.206, -0.46]];
+  const ears = [[0.412, -0.824, 0.119, 0.194, 0.10],
+    [0.059 - 0.027 * fold, -0.637 + 0.036 * fold, 0.179, 0.206 - 0.027 * fold, -0.46 - 0.12 * fold]];
   const meta = {
     H: { px, py, a, dx, dy, qx: px, qy: py, kx: scale, ky: scale },
     eyes: [[...point(EX, EY), 0.085 * scale, 1.055]],
@@ -457,6 +459,54 @@ function stripe(g, P, spine) {
   }
 }
 
+// Follow the moving silhouette inwards, leaving a thin rim of lighter guard
+// hairs. The stripe passes close to the crest above the ear and fans out
+// over the shoulders. Both ends taper into the coat.
+function profileStripe(g, P, outline, start, end) {
+  const spine = [];
+  for (let i = start; i <= end; i++) {
+    const [x, y] = outline[i], a = outline[i - 1], b = outline[i + 1];
+    const dx = b[0] - a[0], dy = b[1] - a[1], length = Math.hypot(dx, dy);
+    const nx = dy / length, ny = -dx / length, t = (i - start) / (end - start);
+    const inset = 0.116 - 0.043 * sstep(0.19, 0.36, t) * sstep(0.54, 0.40, t);
+    const width = (0.046 + 0.013 * Math.sin(t * Math.PI)) * sstep(0, 0.15, t) * sstep(1, 0.84, t);
+    spine.push([x + nx * inset, y + ny * inset, nx * width, ny * width]);
+  }
+  for (const [k, opacity] of [[1.68, 0.24], [1.23, 0.55], [0.87, 0.82]]) {
+    const path = new Path2D();
+    for (const [x, y, dx, dy] of spine) path.lineTo(x + dx * k, y + dy * k);
+    for (let i = spine.length - 1; i >= 0; i--) {
+      const [x, y, dx, dy] = spine[i];
+      path.lineTo(x - dx * k, y - dy * k);
+    }
+    g.fillStyle = rgba(P.stripe, opacity); g.fill(path);
+  }
+}
+
+// Each successive layer of pale fur starts a little lower. The same three
+// arches run through the flank band and the white belly without gaps.
+function flankArches(g, P) {
+  g.save();
+  blob(g, -0.664, 0.01, 0.152, 0.268, -0.13, P.stripe, 0.93, 0.34);
+  blob(g, -0.248, 0.01, 0.157, 0.267, 0.14, P.stripe, 0.93, 0.32);
+  const path = new Path2D();
+  path.moveTo(-1.06, 0.23);
+  path.bezierCurveTo(-0.91, 0.19, -0.91, -0.13, -0.792, -0.13);
+  path.bezierCurveTo(-0.723, -0.13, -0.722, 0.028, -0.658, 0.028);
+  path.bezierCurveTo(-0.571, 0.028, -0.61, -0.201, -0.457, -0.201);
+  path.bezierCurveTo(-0.327, -0.201, -0.349, 0.056, -0.252, 0.056);
+  path.bezierCurveTo(-0.16, 0.056, -0.212, -0.162, -0.063, -0.162);
+  path.bezierCurveTo(0.039, -0.162, 0.027, 0.031, 0.143, 0.055);
+  path.lineTo(1, 0.135); path.lineTo(1, 1); path.lineTo(-1.06, 1); path.closePath();
+  for (const col of [P.band, P.belly]) {
+    for (const alpha of [0.24, 0.52, 1]) {
+      g.fillStyle = rgba(col, alpha); g.fill(path);
+      g.translate(0, 0.031);
+    }
+  }
+  g.restore();
+}
+
 function profileCoat(g, P, head, full, mouth) {
   g.save(); head.apply(g);
   // A dark eye-mask and a pale brow above it. The cheek sweeps all the way
@@ -467,7 +517,7 @@ function profileCoat(g, P, head, full, mouth) {
   blob(g, 0.63, -0.535, 0.243, 0.136, 0.07, P.band, 0.94, 0.54);
   blob(g, 0.802, -0.268, 0.079, 0.28, -0.61, P.band, 0.97, 0.68);
   blob(g, 0.842, -0.168, 0.09, 0.179, -0.6, P.top, 0.95, 0.58);
-  blob(g, back - 0.063, -0.043, 0.154, 0.471, -0.141, P.stripe, 0.86, 0.46 + full * 0.22);
+  blob(g, back - 0.015, -0.043, 0.106, 0.471, -0.141, P.stripe, 0.86, 0.46 + full * 0.22);
   blob(g, 0.404 - 0.097 * full, 0.014, 0.453 + 0.116 * full, 0.309 + 0.04 * full, -0.20, P.band, 0.65);
   blob(g, 0.527 - 0.13 * full, 0.234, 0.469 + 0.169 * full, 0.234 + 0.085 * full, -0.17, P.belly, 0.52);
   blob(g, 0.387 - 0.11 * full, 0.059, 0.321 + 0.115 * full, 0.181, -0.33, P.fur, 0.95, 0.64);
@@ -500,7 +550,7 @@ function sideSpec(v, p) {
   const air = Math.max(0, stretch);
   const lift = gal !== undefined ? 0.058 + 0.132 * air : walk !== undefined ? 0.055 + Math.abs(Math.sin(walk)) * 0.037 : 0;
   const turn = -0.49 * hu - 0.24 * yawn + (scr !== undefined ? 0.23 : 0) - 0.04 * stretch;
-  const head = profileHead(turn, 0.104 * stretch + 0.03 * yawn, -lift - 0.077 * hu - 0.028 * yawn + 0.035 * air);
+  const head = profileHead(turn, 0.104 * stretch + 0.03 * yawn, -lift - 0.077 * hu - 0.028 * yawn + 0.035 * air, 1, air);
   const { point: hp, nose } = head;
   const sx = 1 + 0.14 * stretch, sy = 1 - 0.11 * stretch;
   const B = (x, y) => [x * sx, 0.56 + (y - 0.56) * sy - lift];
@@ -508,46 +558,37 @@ function sideSpec(v, p) {
   // between the legs. Even with full pouches the nose stays put.
   const crown = hp(0.399, -0.862);
   const shoulder = B(-0.122, -0.965 - 0.042 * hu);
-  const nape = [(crown[0] + shoulder[0]) / 2, (crown[1] + shoulder[1]) / 2 - 0.031];
+  const nape = [(crown[0] + shoulder[0]) / 2, (crown[1] + shoulder[1]) / 2 - 0.031 - 0.079 * air];
   const throat = hp(0.609 + 0.061 * full, 0.349 + 0.061 * full);
   const chest = B(0.376 + 0.054 * full, 0.471 + 0.071 * full - 0.086 * hu);
-  const outline = loop([...head.brow, nape, shoulder, B(-0.415, -0.902), B(-0.662, -0.748),
-    B(-0.858, -0.499), B(-0.944, -0.191), B(-0.893, 0.131), B(-0.722, 0.398),
-    B(-0.463, 0.534), B(-0.156, 0.606), B(0.153, 0.56 + 0.044 * full), chest, throat, ...head.chin(mouth)]);
+  const segments = 7;
+  const dome = [...head.brow, nape, shoulder, B(-0.415, -0.902), B(-0.662, -0.748),
+    B(-0.858, -0.499), B(-0.944, -0.191), B(-0.893, 0.131)];
+  const outline = loop([...dome, B(-0.722, 0.398), B(-0.463, 0.534), B(-0.156, 0.606),
+    B(0.153, 0.56 + 0.044 * full), chest, throat, ...head.chin(mouth)], segments);
   const coat = g => {
     wash(g, gradient(g, ...B(-0.28, -0.87), ...B(-0.18, 0.34),
-      [0, rgba(P.top)], [0.58, rgba(P.fur)], [1, rgba(P.band)]));
+      [0, rgba(P.top)], [0.51, rgba(P.mantle)], [0.79, rgba(mixc(P.mantle, P.stripe, 0.27))], [1, rgba(P.band)]));
     g.save(); g.translate(0, 0.56 - lift); g.scale(sx, sy); g.translate(0, -0.56);
-    // Three uneven arches where the dark mantle meets the ivory flanks.
-    for (const [x, y, rot] of [[-0.64, 0.113, -0.16], [-0.252, 0.13, 0.07], [0.082, 0.083, 0.27]]) {
-      blob(g, x, y, 0.095, 0.263, rot, P.stripe, 0.74, 0.56);
-    }
-    for (const [extra, col] of [[0.061, P.band], [0, P.belly]]) {
-      blob(g, -0.12, 0.692, 1.27, 0.4 + extra, 0, col, 0.22);
-      for (const [x, y, rx, ry, a] of [[-0.834, 0.333, 0.166, 0.308, -0.32], [-0.463, 0.464, 0.242, 0.45, -0.07],
-        [-0.073, 0.42, 0.179, 0.337, 0.16], [0.425, 0.37, 0.302, 0.331, 0.22]]) {
-        blob(g, x, y, rx + extra * 0.48, ry + extra, a, col, 0.32);
-      }
-    }
+    flankArches(g, P);
     // Haunch tucked into the flank with a soft occlusion on the front edge.
-    blob(g, -0.285, 0.215, 0.111, 0.312, 0.275, SHADE, 0.95, 0.24);
-    blob(g, -0.588, -0.08, 0.375, 0.44, 0.07, LIGHT, 0.98, 0.19);
+    blob(g, -0.285, 0.264, 0.111, 0.255, 0.275, SHADE, 0.95, 0.21);
+    blob(g, -0.499, -0.08, 0.316, 0.44, 0.07, LIGHT, 0.98, 0.19);
     g.restore();
     profileCoat(g, P, head, full, mouth);
-    stripe(g, P, [hp(0.772, -0.406), hp(0.556, -0.673), [nape[0], nape[1] + 0.089],
-      B(-0.238, -0.876), B(-0.534, -0.773), B(-0.775, -0.498), B(-0.904, -0.045)]);
   };
   const shade = g => {
     blob(g, ...B(-0.491, -0.542), 0.592, 0.379, -0.25, LIGHT, 0.89, 0.38);
     blob(g, ...B(-0.913, -0.305), 0.092, 0.37, 0.2, LIGHT, 0.96, 0.34);
     // A ridge of lighter hair just below the ear, above the white chest.
-    blob(g, ...B(-0.04, -0.226), 0.35, 0.376, -0.15, P.band, 0.86, 0.57);
+    blob(g, ...B(-0.03, -0.32), 0.316, 0.288, -0.15, P.band, 0.86, 0.44);
     blob(g, ...B(-0.53, 0.321), 0.242, 0.23, -0.23, LIGHT, 0.94, 0.37);
     blob(g, ...B(0.308, 0.413), 0.245, 0.123, -0.19, SHADE, 0.92, 0.31);
     wash(g, gradient(g, -0.53, -0.69 - lift, 0.47, 0.64 - lift,
       [0, rgba(LIGHT, 0.11)], [0.39, rgba(LIGHT, 0)], [1, rgba(SHADE, 0.28)]));
     blob(g, ...hp(0.534, -0.577), 0.318, 0.266, turn, LIGHT, 0.92, 0.21);
     shadeFloor(g, 0.647 - lift, 0.63);
+    profileStripe(g, P, outline, (head.brow.length - 3) * segments, (dome.length - 1) * segments);
   };
   const flow = (x, y) => {
     const w = sstep(-0.075 - full * 0.17, 0.43 - full * 0.17, x);
@@ -655,7 +696,7 @@ function frontSpec(v, p) {
     0.102, 0.975 - 0.252 * Math.max(0, d * look)]);
   const coat = g => {
     wash(g, gradient(g, hx, crown - 1, hx - 0.09, crown + 0.48,
-      [0, rgba(P.top)], [0.50, rgba(P.fur)], [1, rgba(P.band)]));
+      [0, rgba(P.top)], [0.50, rgba(P.mantle)], [1, rgba(P.band)]));
     for (const [grow, col] of [[0.106, P.band], [0, P.belly]]) {
       blob(g, hx * 0.39, 0.65 + bup, 0.705 + grow, 0.792 + grow - bup, 0, col, 0.34);
       for (const d of [-1, 1]) {
@@ -788,7 +829,7 @@ function curlSpec(v) {
     [-0.514, -0.431], [-0.784, -0.208], [-0.936, 0.106], [-0.932, 0.424], [-0.798, 0.694],
     [-0.546, 0.878], [-0.209, 0.959], [0.13, 0.934], [0.375, 0.858], ...head.chin(0)]);
   const coat = g => {
-    wash(g, gradient(g, -0.13, -0.49, 0.02, 0.82, [0, rgba(P.top)], [0.68, rgba(P.fur)], [1, rgba(P.band)]));
+    wash(g, gradient(g, -0.13, -0.49, 0.02, 0.82, [0, rgba(P.top)], [0.68, rgba(P.mantle)], [1, rgba(P.band)]));
     for (const [grow, col] of [[0.071, P.band], [0, P.belly]]) {
       blob(g, 0.10, 0.973, 0.708, 0.324 + grow, 0, col, 0.42);
       blob(g, -0.214, 0.919, 0.208 + grow, 0.345 + grow, 0.49, col, 0.54);
@@ -875,7 +916,7 @@ function upSpec(v, p) {
       [0.55, 0.254], [0.526, -0.012], [0.425, -0.245]];
   const outline = loop([...head.brow, ...body, ...head.chin(mouth)]);
   const coat = g => {
-    wash(g, gradient(g, -0.834, -0.427, 0.283, -0.106, [0, rgba(P.top)], [0.56, rgba(P.fur)], [1, rgba(P.band)]));
+    wash(g, gradient(g, -0.834, -0.427, 0.283, -0.106, [0, rgba(P.top)], [0.56, rgba(P.mantle)], [1, rgba(P.band)]));
     for (const [grow, col] of [[0.088, P.band], [0, P.belly]]) {
       blob(g, 0.615, 0.123, 0.484 + grow, 0.805 + grow, 0.054, col, 0.23);
       blob(g, 0.168, -0.286, 0.166 + grow, 0.247 + grow, -0.253, col, 0.562);
@@ -938,7 +979,7 @@ function backSpec(v, p) {
   const half = [[0, -1.0], [0.24, -0.927], [0.445, -0.724], [0.555, -0.443], [0.648, -0.042], [0.705, 0.364], [0.606, 0.734], [0.336, 0.946]];
   const outline = loop([...half, [0, 1.0], ...half.slice(1).reverse().map(([x, y]) => [-x, y])].map(([x, y]) => [x + sw * (1 - y) * 0.5, y]), 7);
   const coat = (g) => {
-    g.fillStyle = rgba(P.fur); g.fillRect(-2, -2, 4, 4);
+    g.fillStyle = rgba(P.mantle); g.fillRect(-2, -2, 4, 4);
     for (const d of [-1, 1]) {
       const lg = g.createLinearGradient(0, 0, d * 0.62, 0);
       lg.addColorStop(0, rgba(P.top, 0.95)); lg.addColorStop(1, rgba(P.top, 0));

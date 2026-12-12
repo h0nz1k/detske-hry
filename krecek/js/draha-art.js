@@ -12,7 +12,7 @@ export const boardHeight = ({ rows }) => rows + 0.53;
 // warm wood its sapphire coat read as plain grey-brown, so the cage has its own
 // cooler slate coat; the hamsters of the main game keep theirs.
 export const SEMINKO = { ...VARIANTS.find(variant => variant.id === 'sapphire'), id: 'slate',
-  fur: '#748EB1', furTop: '#52698D', band: '#B5C8DF', stripe: '#2D3C56', line: '#526887', belly: '#F3F8FF' };
+  fur: '#748EB1', mantle: '#8194B3', furTop: '#637593', band: '#B5C8DF', stripe: '#2D3C56', line: '#526887', belly: '#F3F8FF' };
 const HAMSTER_RADIUS = 0.40;
 const HOUSE_EXIT_OFFSET = 1.16;
 const TAU = Math.PI * 2;

@@ -6,10 +6,11 @@ import { getSprite, spriteSteps, frameBudget, dropUrgent, blit, devScale, trace,
 export { warmJobs, spriteCount, frameBudget, takeUrgent, pumpSprites } from './fur.js';
 
 // Dzungarian coats: grey-brown back, thin dark dorsal stripe, lighter flank
-// band, white belly and cheeks
+// band, white belly and cheeks. On blue-grey coats the guard hairs of the
+// mantle have a cooler tint than the soft fur at the cheeks and ear roots.
 export const VARIANTS = [
   { id:'classic',  name:'Šedohnědý',    fur:'#A28A70', furTop:'#69584B', band:'#D7C6AF', stripe:'#332820', line:'#5E5148', belly:'#F8F4EC', ear:'#E3AFAE', blush:'rgba(244,130,150,0.55)' },
-  { id:'sapphire', name:'Safírový',     fur:'#9BA2AB', furTop:'#727D8A', band:'#D3DBE3', stripe:'#364152', line:'#666E78', belly:'#FAFAF8', ear:'#E2B4B8', blush:'rgba(244,130,160,0.5)' },
+  { id:'sapphire', name:'Safírový',     fur:'#9BA2AB', mantle:'#93A0B8', furTop:'#7B89A3', band:'#D4DBE5', stripe:'#364152', line:'#666E78', belly:'#FAFAF8', ear:'#E2B4B8', blush:'rgba(244,130,160,0.5)' },
   { id:'pearl',    name:'Perleťový',    fur:'#E9E6E1', furTop:'#D2CEC9', band:'#F4F2EE', stripe:'#8D8781', line:'#A39B94', belly:'#FFFFFF', ear:'#EDBFC2', blush:'rgba(246,140,160,0.5)' },
   { id:'mandarin', name:'Mandarinkový', fur:'#E8BB84', furTop:'#CD935A', band:'#F7E1C5', stripe:'#955F32', line:'#A98B66', belly:'#FFF9EF', ear:'#EBB5B0', blush:'rgba(244,125,140,0.5)' },
 ];
