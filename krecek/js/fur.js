@@ -234,20 +234,31 @@ function contact(g, x, y, rx, opacity = 0.44) {
 function furLimb(g, R, rand, ax, ay, ar, bx, by, br, col, shadow) {
   const a = Math.atan2(by - ay, bx - ax), len = Math.hypot(by - ay, bx - ax);
   g.save(); g.translate(ax, ay); g.rotate(a);
-  if (shadow) blob(g, len * 0.53, ar * 0.62, len * 0.68 + ar, ar * 1.43, 0, SHADE, 0.79, 0.32);
+  if (shadow) blob(g, len * 0.39, ar * 0.6, len * 0.46 + ar * 0.8, ar * 1.34, 0, SHADE, 0.91, 0.37);
   g.beginPath(); g.moveTo(0, -ar);
-  g.quadraticCurveTo(len * 0.57, -ar * 0.90, len, -br);
+  g.bezierCurveTo(len * 0.37, -ar * 1.01, len * 0.71, -br * 0.76, len, -br);
   g.arc(len, 0, br, -Math.PI / 2, Math.PI / 2);
-  g.quadraticCurveTo(len * 0.46, ar * 1.03, 0, ar);
+  g.bezierCurveTo(len * 0.61, br * 1.1, len * 0.45, ar * 1.19, 0, ar);
   g.arc(0, 0, ar, Math.PI / 2, 1.5 * Math.PI);
   const k = Math.cos(a) - Math.sin(a) > 0 ? 1 : -1;
-  g.fillStyle = gradient(g, 0, -ar * k, 0, ar * k,
-    [0, rgba(mixc(col, SHADE, 0.10))], [0.26, rgba(mixc(col, LIGHT, 0.38))],
-    [0.6, rgba(col)], [1, rgba(mixc(col, SHADE, 0.32))]);
+  // Where a limb lies on the chest, feather the shoulder into the coat
+  // instead of leaving a circular join. Keep the exposed wrist opaque.
+  g.fillStyle = shadow
+    ? gradient(g, -ar * 0.9, 0, len, 0, [0, rgba(col, 0)], [0.42, rgba(col, 0.85)],
+      [0.73, rgba(mixc(col, LIGHT, 0.32))], [1, rgba(mixc(col, SHADE, 0.085))])
+    : gradient(g, 0, -ar * k, 0, ar * k, [0, rgba(mixc(col, SHADE, 0.10))],
+      [0.26, rgba(mixc(col, LIGHT, 0.38))], [0.6, rgba(col)], [1, rgba(mixc(col, SHADE, 0.32))]);
   g.fill();
+  if (shadow) {
+    g.fillStyle = gradient(g, 0, 0, 0, ar * k, [0, rgba(SHADE, 0)], [1, rgba(SHADE, 0.16)]);
+    g.fill();
+  }
   if (R > 36) {
     wisps(g, R, rand, len * 0.335, 0, len * 0.52, ar * 0.86, 0, 0.112, col);
-    wisps(g, R, rand, 0, 0, ar * 0.82, ar * 0.879, Math.PI, 0.08, col);
+    wisps(g, R, rand, -ar * 0.39, 0, ar * 0.69, ar * 0.96, Math.PI, 0.084, col);
+    for (const d of [-1, 1]) {
+      wisps(g, R, rand, len * 0.36, d * ar * 0.80, len * 0.39, ar * 0.16, d * 0.21, 0.055, col);
+    }
     wisps(g, R, rand, len * 0.69, 0, len * 0.272, br, 0.022, 0.084, col);
   }
   g.restore();
@@ -256,21 +267,31 @@ function furLimb(g, R, rand, ax, ay, ar, bx, by, br, col, shadow) {
 // A little palm with overlapping toes. The wrist lies at the -x end.
 function paw(g, R, x, y, rx, ry, rot, far = false) {
   g.save(); g.translate(x, y); g.rotate(rot); g.scale(rx, ry);
-  const hi = far ? '#e5aea1' : '#ffded0', mid = far ? '#c78781' : '#eeaaa1';
-  const low = far ? '#965f5d' : '#b86869';
+  const hi = far ? '#e5b7a8' : '#ffe3d4', mid = far ? '#ca928b' : '#efb3a5';
+  const low = far ? '#945e58' : '#b46464';
   g.fillStyle = gradient(g, 0, -1, 0, 1, [0, mid], [0.32, hi], [0.72, mid], [1, low]);
-  oval(g, -0.22, 0, 0.85, 0.94); g.fill();
+  oval(g, -0.33, 0, 0.76, 0.83); g.fill();
   const toes = R * rx > 4 ? 4 : 3;
+  // Narrow, splayed tips, with tiny translucent claws. In small sprites
+  // only the gaps between the toes need to survive downsampling.
+  const skin = g.fillStyle;
   for (let i = 0; i < toes; i++) {
     const t = i / (toes - 1) * 2 - 1;
-    const tx = 0.424 - t * t * 0.14, ty = t * 0.70;
-    oval(g, tx, ty, 0.61 - t * t * 0.06, 0.364, t * 0.23);
-    g.strokeStyle = 'rgba(126,65,58,0.42)'; g.lineWidth = Math.max(0.085, 0.39 / (R * ry)); g.stroke(); g.fill();
-    if (R * rx > 6) {
-      oval(g, tx + 0.43, ty + t * 0.088 - 0.04, 0.154, 0.094, t * 0.13);
-      g.save(); g.fillStyle = 'rgba(255,244,222,0.77)'; g.fill(); g.restore();
+    const tx = 0.98 - t * t * 0.31 - 0.052 * t, ty = t * 0.77;
+    g.beginPath(); g.moveTo(-0.31, t * 0.52 - 0.25);
+    g.bezierCurveTo(0.07, t * 0.52 - 0.29, tx - 0.15, ty - 0.35, tx, ty - 0.09);
+    g.quadraticCurveTo(tx + 0.076, ty + 0.21, tx - 0.21, ty + 0.20);
+    g.quadraticCurveTo(0.14, t * 0.58 + 0.32, -0.22, t * 0.49 + 0.23);
+    g.strokeStyle = 'rgba(116,57,51,0.46)'; g.lineWidth = Math.max(0.074, 0.38 / (R * ry));
+    g.stroke(); g.fillStyle = skin; g.fill();
+    if (R * rx > 5) {
+      g.beginPath(); g.moveTo(tx - 0.105, ty - 0.135);
+      g.quadraticCurveTo(tx + 0.05, ty - 0.16, tx + 0.148, ty + 0.076 + t * 0.09);
+      g.quadraticCurveTo(tx, ty + 0.008, tx - 0.12, ty + 0.03);
+      g.fillStyle = 'rgba(255,248,224,0.86)'; g.fill();
     }
   }
+  blob(g, -0.356, -0.094, 0.76, 0.79, 0, far ? [223,181,163] : [255,227,207], 0.88, 0.94);
   g.restore();
 }
 
@@ -292,7 +313,15 @@ function ear(g, R, rand, P, x, y, rx, ry, rot, dir, far = false) {
     g.quadraticCurveTo(-0.02, 0.904, -0.611, 0.451);
     g.fillStyle = gradient(g, -0.44, -0.894, 0.16, 0.522, [0, '#ffdcc8'],
       [0.36, rgba(P.ear)], [0.78, rgba(mixc(P.ear, SHADE, 0.74))], [1, rgba(rim)]); g.fill();
-    blob(g, 0.016, 0.094, 0.623, 0.542, -0.34, SHADE, 0.82, 0.73);
+    blob(g, 0.087, 0.105, 0.58, 0.59, -0.34, SHADE, 0.74, 0.88);
+    // The thin inner fold catches the light along the far wall of the cup.
+    g.beginPath(); g.moveTo(-0.48, -0.365);
+    g.bezierCurveTo(-0.34, -0.626, 0.317, -0.544, 0.407, -0.133);
+    g.bezierCurveTo(0.047, -0.428, -0.123, -0.261, -0.218, -0.047);
+    g.quadraticCurveTo(-0.243, -0.29, -0.48, -0.365);
+    g.fillStyle = gradient(g, -0.22, -0.56, 0.022, -0.02,
+      [0, rgba(LIGHT, 0.41)], [0.61, rgba(P.ear, 0.47)], [1, rgba(P.ear, 0)]); g.fill();
+    blob(g, 0.04, 0.056, 0.371, 0.176, -0.45, [37, 22, 27], 0.94, 0.71);
     g.beginPath(); g.moveTo(-0.505, -0.677);
     g.bezierCurveTo(-0.784, -0.12, -0.292, 0.064, 0.024, 0.457);
     g.quadraticCurveTo(-0.353, 0.358, -0.53, 0.279);
@@ -304,7 +333,7 @@ function ear(g, R, rand, P, x, y, rx, ry, rot, dir, far = false) {
   g.save(); g.translate(x, y); g.rotate(rot); g.scale(dir, 1);
   if (!far) {
     blob(g, 0, ry * 0.691, rx * 1.27, ry * 0.73, 0, P.fur, 0.86, 0.99);
-    wisps(g, R, rand, 0, ry * 0.688, rx * 0.87, ry * 0.24, -2.251, ry * 0.654, P.fur);
+    wisps(g, R, rand, 0, ry * 0.688, rx * 0.87, ry * 0.24, -2.251, ry * 0.74, P.fur);
     wisps(g, R, rand, -rx * 0.657, ry * 0.088, rx * 0.252, ry * 0.546, -1.771, ry * 0.598, P.fur);
     wisps(g, R, rand, rx * 0.725, ry * 0.136, rx * 0.177, ry * 0.366, -1.21, ry * 0.429, P.band);
   }
@@ -395,7 +424,7 @@ function profileHead(a, dx, dy, scale = 1) {
   const px = 0.31, py = -0.21, ca = Math.cos(a) * scale, sa = Math.sin(a) * scale;
   const point = (x, y) => [px + dx + (x - px) * ca - (y - py) * sa, py + dy + (x - px) * sa + (y - py) * ca];
   const apply = g => { g.translate(px + dx, py + dy); g.rotate(a); g.scale(scale, scale); g.translate(-px, -py); };
-  const ears = [[0.412, -0.82, 0.112, 0.183, 0.10], [0.074, -0.566, 0.168, 0.198, -0.617]];
+  const ears = [[0.412, -0.824, 0.119, 0.194, 0.10], [0.059, -0.637, 0.179, 0.206, -0.46]];
   const meta = {
     H: { px, py, a, dx, dy, qx: px, qy: py, kx: scale, ky: scale },
     eyes: [[...point(EX, EY), 0.085 * scale, 1.055]],
@@ -421,7 +450,7 @@ function profileHead(a, dx, dy, scale = 1) {
 function stripe(g, P, spine) {
   const [[x, y]] = spine, [x1, y1] = spine[spine.length - 1];
   curve(g, spine);
-  for (const [width, alpha] of [[0.202, 0.27], [0.116, 0.60], [0.065, 0.96]]) {
+  for (const [width, alpha] of [[0.197, 0.31], [0.116, 0.67], [0.068, 0.99]]) {
     g.strokeStyle = gradient(g, x, y, x1, y1, [0, rgba(P.stripe, 0)], [0.12, rgba(P.stripe, alpha)],
       [0.82, rgba(P.stripe, alpha)], [1, rgba(P.stripe, 0.18 * alpha)]);
     g.lineWidth = width; g.stroke();
@@ -443,7 +472,7 @@ function profileCoat(g, P, head, full, mouth) {
   blob(g, 0.527 - 0.13 * full, 0.234, 0.469 + 0.169 * full, 0.234 + 0.085 * full, -0.17, P.belly, 0.52);
   blob(g, 0.387 - 0.11 * full, 0.059, 0.321 + 0.115 * full, 0.181, -0.33, P.fur, 0.95, 0.64);
   blob(g, 0.266 - 0.145 * full, -0.126, 0.238, 0.124, -0.52, P.band, 0.8, 0.79);
-  blob(g, 0.314 - 0.098 * full, 0.298 + 0.135 * full, 0.36 + 0.067 * full, 0.116, 0.065, SHADE, 0.96, 0.20 + full * 0.31);
+  blob(g, 0.314 - 0.098 * full, 0.298 + 0.129 * full, 0.36 + 0.067 * full, 0.116, 0.065, SHADE, 0.96, 0.20 + full * 0.36);
   blob(g, 0.27 - 0.092 * full, -0.004, 0.36, 0.242, 0.25, LIGHT, 0.93, 0.25 + 0.36 * full);
   blob(g, 0.096 - full * 0.18, 0.133 + full * 0.112, 0.118, 0.284, -0.68, SHADE, 0.98, 0.19 + full * 0.29);
   blob(g, 0.549, 0.256 + full * 0.083, 0.269, 0.072, -0.32, SHADE, 0.94, 0.27);
@@ -454,7 +483,7 @@ function profileCoat(g, P, head, full, mouth) {
   blob(g, 0.804, -0.012, 0.158, 0.092, -0.32, LIGHT, 0.76, 0.81);
   blob(g, 0.911, -0.040, 0.12, 0.092, 0, P.ear, 0.94, 0.53);
   socket(g, P, EX, EY, 0.093, 1);
-  blob(g, 0.151, -0.458, 0.223, 0.162, -0.17, P.stripe, 0.86, 0.84);
+  blob(g, 0.113, -0.506, 0.249, 0.193, -0.17, P.stripe, 0.86, 0.84);
   g.restore();
 }
 
@@ -480,11 +509,11 @@ function sideSpec(v, p) {
   const crown = hp(0.399, -0.862);
   const shoulder = B(-0.122, -0.965 - 0.042 * hu);
   const nape = [(crown[0] + shoulder[0]) / 2, (crown[1] + shoulder[1]) / 2 - 0.031];
-  const throat = hp(0.609 + 0.1 * full, 0.349 + 0.083 * full);
-  const chest = B(0.376 + 0.076 * full, 0.471 + 0.077 * full - 0.086 * hu);
+  const throat = hp(0.609 + 0.061 * full, 0.349 + 0.061 * full);
+  const chest = B(0.376 + 0.054 * full, 0.471 + 0.071 * full - 0.086 * hu);
   const outline = loop([...head.brow, nape, shoulder, B(-0.415, -0.902), B(-0.662, -0.748),
     B(-0.858, -0.499), B(-0.944, -0.191), B(-0.893, 0.131), B(-0.722, 0.398),
-    B(-0.463, 0.55), B(-0.156, 0.602), B(0.153, 0.557 + 0.03 * full), chest, throat, ...head.chin(mouth)]);
+    B(-0.463, 0.534), B(-0.156, 0.606), B(0.153, 0.56 + 0.044 * full), chest, throat, ...head.chin(mouth)]);
   const coat = g => {
     wash(g, gradient(g, ...B(-0.28, -0.87), ...B(-0.18, 0.34),
       [0, rgba(P.top)], [0.58, rgba(P.fur)], [1, rgba(P.band)]));
@@ -512,7 +541,9 @@ function sideSpec(v, p) {
     blob(g, ...B(-0.491, -0.542), 0.592, 0.379, -0.25, LIGHT, 0.89, 0.38);
     blob(g, ...B(-0.913, -0.305), 0.092, 0.37, 0.2, LIGHT, 0.96, 0.34);
     // A ridge of lighter hair just below the ear, above the white chest.
-    blob(g, ...B(-0.04, -0.257), 0.326, 0.354, -0.15, P.band, 0.91, 0.48);
+    blob(g, ...B(-0.04, -0.226), 0.35, 0.376, -0.15, P.band, 0.86, 0.57);
+    blob(g, ...B(-0.53, 0.321), 0.242, 0.23, -0.23, LIGHT, 0.94, 0.37);
+    blob(g, ...B(0.308, 0.413), 0.245, 0.123, -0.19, SHADE, 0.92, 0.31);
     wash(g, gradient(g, -0.53, -0.69 - lift, 0.47, 0.64 - lift,
       [0, rgba(LIGHT, 0.11)], [0.39, rgba(LIGHT, 0)], [1, rgba(SHADE, 0.28)]));
     blob(g, ...hp(0.534, -0.577), 0.318, 0.266, turn, LIGHT, 0.92, 0.21);
@@ -534,9 +565,9 @@ function sideSpec(v, p) {
   const legs = [];
   for (const far of [true, false]) for (const hind of [true, false]) {
     if (scr !== undefined && hind && !far) continue;
-    const ax = (hind ? -0.547 : 0.463) * sx + (far ? 0.14 : 0);
-    const ay = (hind ? 0.386 : 0.353) - lift;
-    let x = ax + (hind ? -0.017 : 0.057 + yawn * 0.14);
+    const ax = (hind ? -0.612 : 0.473) * sx + (far ? 0.137 : 0);
+    const ay = (hind ? 0.386 : 0.39) - lift;
+    let x = ax + (hind ? 0.013 : 0.066 + yawn * 0.14);
     let y = far ? 0.577 : 0.621, angle = 0.04;
     if (gal !== undefined) {
       const q = Math.cos(gal - (far ? 0.62 : 0));
@@ -560,9 +591,9 @@ function sideSpec(v, p) {
   }
   function foot(g, R, rand, { ax, ay, x, y, angle, far, hind }) {
     const col = far ? mixc(P.band, SHADE, 0.25) : mixc(P.belly, P.band, hind ? 0.33 : 0.10);
-    const l = hind ? 0.106 : 0.085;
-    furLimb(g, R, rand, ax, ay, hind ? 0.125 : 0.10, x, y - 0.028, 0.071, col, !far);
-    paw(g, R, x + Math.cos(angle) * l * 0.80, y + Math.sin(angle) * l * 0.80, l, 0.055, angle, far);
+    const l = hind ? 0.115 : 0.097;
+    furLimb(g, R, rand, ax, ay, hind ? 0.138 : 0.112, x, y - 0.039, 0.067, col, !far && !hind);
+    paw(g, R, x + Math.cos(angle) * l * 0.73, y + Math.sin(angle) * l * 0.73, l, 0.053, angle, far);
     if (!far) wisps(g, R, rand, x, y - 0.045, 0.069, 0.027, 1.08, 0.042, col);
   }
   return {
@@ -573,17 +604,20 @@ function sideSpec(v, p) {
         for (const { x, y, far } of legs) if (y > 0.55) contact(g, x + 0.08, far ? 0.631 : 0.673, 0.235);
       }
       head.farEar(g, R, rand, P);
-      for (const leg of legs) foot(g, R, rand, leg);
+      for (const leg of legs) if (leg.far || leg.hind) foot(g, R, rand, leg);
     },
     layers: [{ outline, coat, flow, len, shade, warp, rest: [-1.05, -0.98, 1.08, 0.62], contour: rgba(P.line, 0.48) }],
     over(g, R, rand) {
+      // The wrist emerges from under the cheek. Drawing it on the near
+      // side keeps the lifted paw visible when sniffing or stepping.
+      for (const leg of legs) if (!leg.far && !leg.hind) foot(g, R, rand, leg);
       head.finish(g, R, rand, P, p, mouth);
       if (scr !== undefined) {
         const j = Math.sin(scr * TAU) * 0.078, [x, y] = hp(0.098, -0.414);
         const col = mixc(P.band, P.fur, 0.39);
-        furLimb(g, R, rand, -0.46, 0.218, 0.211, -0.088, 0.255, 0.163, col, true);
-        furLimb(g, R, rand, -0.088, 0.255, 0.163, x - 0.152 + j, y + 0.224 - j, 0.061, P.band, true);
-        paw(g, R, x - 0.067 + j, y + 0.124 - j, 0.14, 0.064, -1.01);
+        furLimb(g, R, rand, -0.53, 0.164, 0.239, -0.244, 0.282, 0.145, col, true);
+        furLimb(g, R, rand, -0.246, 0.272, 0.128, x - 0.084 + j, y + 0.201 - j, 0.068, P.band, true);
+        paw(g, R, x - 0.029 + j, y + 0.114 - j, 0.136, 0.069, -1.19);
       }
     },
     meta: { view: 'side', ...head.meta, outline, lift, sx, full },
@@ -604,12 +638,12 @@ function frontSpec(v, p) {
   const width = 0.905 - 0.084 * rise - (held ? 0.062 : 0);
   const pouch = d => full + Math.max(0, d * chew) * 0.159;
   const half = d => {
-    const c = pouch(d), w = 1 - 0.104 * d * look, side = hx + d * w * (0.906 + 0.221 * c - 0.058 * rise);
+    const c = pouch(d), w = 1 - 0.104 * d * look, side = hx + d * w * (0.906 + 0.199 * c - 0.058 * rise);
     return [[hx, -0.952 + crown], [hx + d * 0.303 * w, -0.903 + crown],
-      [hx + d * 0.568 * w, -0.76 + crown], [hx + d * (0.775 + 0.053 * c) * w, -0.507 + crown],
-      [side - d * (0.038 + 0.044 * c), -0.264 + crown], [side, -0.021 + crown],
-      [side - d * (0.02 + 0.067 * c), 0.161 + crown + 0.056 * c],
-      [hx * 0.62 + d * (0.857 + 0.046 * c - 0.12 * rise), 0.354 + up * 0.85 + 0.046 * c],
+      [hx + d * 0.568 * w, -0.76 + crown], [hx + d * (0.775 + 0.109 * c) * w, -0.507 + crown],
+      [side - d * (0.038 + 0.018 * c), -0.264 + crown], [side, -0.021 + crown],
+      [side - d * (0.02 + 0.035 * c), 0.161 + crown + 0.056 * c],
+      [hx * 0.62 + d * (0.857 + 0.062 * c - 0.12 * rise), 0.354 + up * 0.85 + 0.046 * c],
       [hx * 0.26 + d * (width - 0.092 + rise * 0.04), 0.573 + bup],
       [d * (width - 0.222 + rise * 0.07), 0.774 + 0.3 * bup],
       [d * (0.447 + 0.05 * rise), 0.909], [d * 0.161, 0.975]];
@@ -634,7 +668,7 @@ function frontSpec(v, p) {
       blob(g, edge, 0.244 + crown + 0.096 * c, 0.446 + 0.093 * c, 0.144, -0.26 * d, SHADE, 0.93, 0.40);
       blob(g, edge - d * 0.045, -0.042 + crown, 0.485 + c * 0.141, 0.323 + c * 0.08, d * -0.37, P.fur, 0.60);
       blob(g, edge - d * 0.128, 0.078 + fy, 0.447 + 0.158 * c, 0.179 + 0.071 * c, -0.17 * d, P.band, 0.62);
-      blob(g, edge - d * 0.248, 0.095 + fy, 0.431 + 0.078 * c, 0.158 + 0.032 * c, d * 0.07, P.belly, 0.79);
+      blob(g, edge - d * 0.248, 0.095 + fy, 0.431 + 0.078 * c, 0.192 + 0.036 * c, -d * 0.19, P.belly, 0.79);
       blob(g, edge, -0.119 + crown, 0.29 + 0.138 * c, 0.226 + 0.043 * c, d * -0.37, LIGHT, 0.84, 0.27 + c * 0.18);
       blob(g, edge + d * 0.123, 0.123 + crown + 0.087 * c, 0.298, 0.09, d * -0.35, P.fur, 0.99, 0.52);
       const [x, y, r] = eyes[d < 0 ? 0 : 1];
@@ -644,12 +678,13 @@ function frontSpec(v, p) {
     }
     const root = hx - look * 0.029;
     stripe(g, P, [[dx, fy - 0.437], [hx + look * 0.063, crown - 0.768], [root, crown - 1.063]]);
-    blob(g, nx, ny + 0.267, 0.363, 0.126, 0, SHADE, 0.96, 0.46);
+    blob(g, nx, ny + 0.251, 0.331, 0.114, 0, SHADE, 0.96, 0.56);
     blob(g, nx, ny + 0.134 + mouth * 0.06, 0.231, 0.131, 0, P.belly, 0.4);
     // Short, slightly darker bridge between the two whisker pads.
     for (const d of [-1, 1]) {
       blob(g, nx + d * 0.108, ny - 0.087, 0.090, 0.272, 0.31 * d, P.top, 0.95, 0.47);
-      blob(g, nx + d * 0.132, ny + 0.04, 0.197, 0.12, -0.32 * d, P.belly, 0.72);
+      blob(g, nx + d * 0.175, ny + 0.004, 0.214, 0.122, -0.56 * d, P.fur, 0.94, 0.64);
+      blob(g, nx + d * 0.112, ny + 0.046, 0.143, 0.108, -0.32 * d, P.belly, 0.57);
     }
     blob(g, nx - 0.028, ny - 0.171, 0.117, 0.246, look * 0.36, P.band, 0.91, 0.77);
     blob(g, nx, ny, 0.124, 0.10, 0, P.ear, 0.93, 0.63);
@@ -688,7 +723,7 @@ function frontSpec(v, p) {
     for (const d of [-1, 1]) {
       const col = d < 0 ? P.belly : mixc(P.belly, P.band, 0.28);
       const ax = d * 0.309 + hx * 0.53, ay = 0.519 + up * 0.77;
-      let x = nx * 0.51 + d * 0.109, y = 0.385 + up * 0.64, a = 0.10;
+      let x = nx * 0.51 + d * 0.102, y = 0.356 + up * 0.64 + d * 0.013, a = 0.40;
       if (washing) {
         x = nx + d * (0.151 + 0.015 * (1 - washK));
         y = ny - 0.315 + 0.463 * washK;
@@ -705,7 +740,7 @@ function frontSpec(v, p) {
       const bx = x - 0.075 * Math.cos(rot), by = y - 0.075 * Math.sin(rot);
       furLimb(g, R, rand, held ? d * 0.661 : ax, held ? 0.228 : ay - (washing ? 0.164 : 0),
         0.114, bx, by, 0.072, col, true);
-      paw(g, R, x, y, 0.083, 0.064, rot);
+      paw(g, R, x, y, 0.092, 0.061, rot);
       wisps(g, R, rand, bx, by, 0.043, 0.045, rot, 0.038, col);
     }
   }
@@ -775,7 +810,7 @@ function curlSpec(v) {
   const shade = g => {
     // The curled back faces the light. Leave the thin dorsal stripe in
     // silhouette and let the lighter guard hairs show even in the attic.
-    blob(g, -0.177, -0.176, 0.705, 0.286, -0.29, LIGHT, 0.86, 0.47);
+    blob(g, -0.135, -0.096, 0.721, 0.338, -0.24, LIGHT, 0.82, 0.48);
     shadeFloor(g, 1, 0.768);
   };
   const len = (x, y) => 0.31 + 0.694 * sstep(0.087, 0.51, Math.hypot(x - nose[0], y - nose[1]));
@@ -1020,7 +1055,10 @@ function* renderSteps(spec, R, seed) {
   g.lineJoin = 'round'; g.lineCap = 'round';
   const rand = mulberry(seed), born = gen;
   if (spec.under) spec.under(g, R, rand);
-  for (const L of spec.layers) yield* furLayer(g, L, R, spec.box, rand);
+  // Keep the roots stable even if a different stride changes the number
+  // of strokes on the paws underneath the coat.
+  const coatRand = mulberry(seed ^ 0x92c51ab);
+  for (const L of spec.layers) yield* furLayer(g, L, R, spec.box, coatRand);
   if (spec.over) spec.over(g, R, rand);
   return { c, R, box: spec.box, meta: spec.meta, born };
 }

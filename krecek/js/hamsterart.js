@@ -72,6 +72,15 @@ function drawEyes(ctx, m, r, mood) {
     } else {
       const k = mood === 'wide' ? 1.14 : 1;
       const rx = R * sq * k, ry = R * k;
+      // In the levels a whole eye can be just four pixels across. The
+      // socket is already in the sprite, so keep only the bead and glint.
+      if (R < 5) {
+        oval(ctx, x, y, rx * 1.04, ry * 0.96, 0.12 * flip);
+        ctx.fillStyle = EYE; ctx.fill();
+        oval(ctx, x - rx * 0.33, y - ry * 0.36, rx * 0.26, ry * 0.23, -0.57);
+        ctx.fillStyle = '#fffefa'; ctx.fill();
+        continue;
+      }
       // The upper lid trims the sphere of the eye. A dark inner corner
       // follows the mask, a sliver of reflected light follows the lower lid.
       ctx.beginPath();
@@ -83,23 +92,18 @@ function drawEyes(ctx, m, r, mood) {
       ctx.moveTo(x - rx, y + ry * 0.065);
       ctx.bezierCurveTo(x - rx * 1.04, y - ry * 1.232, x + rx * 0.92, y - ry * 1.43, x + rx, y + ry * 0.012);
       ctx.bezierCurveTo(x + rx * 1.01, y + ry * 1.21, x - rx * 0.926, y + ry * 1.27, x - rx, y + ry * 0.065);
-      if (R > 3.2) {
-        const glass = ctx.createLinearGradient(x, y - ry, x + rx * 0.11, y + ry);
-        glass.addColorStop(0, '#15131d'); glass.addColorStop(0.35, '#202236');
-        glass.addColorStop(0.47, '#0f0b10'); glass.addColorStop(0.78, '#100b0b'); glass.addColorStop(1, '#654f44');
-        ctx.fillStyle = glass;
-      } else ctx.fillStyle = EYE;
-      ctx.fill();
-      if (R > 4) {
-        ctx.beginPath(); ctx.moveTo(x - rx * 0.91, y);
-        ctx.bezierCurveTo(x - rx * 0.55, y - ry, x + rx * 0.27, y - ry, x + rx * 0.56, y - ry * 0.47);
-        ctx.quadraticCurveTo(x - rx * 0.09, y - ry * 0.33, x - rx * 0.61, y + ry * 0.21);
-        const gleam = ctx.createLinearGradient(x - rx, y, x + rx * 0.55, y - ry * 0.42);
-        gleam.addColorStop(0, 'rgba(196,219,242,0.02)'); gleam.addColorStop(0.35, 'rgba(196,219,242,0.44)');
-        gleam.addColorStop(1, 'rgba(196,219,242,0)'); ctx.fillStyle = gleam; ctx.fill();
-        oval(ctx, x + rx * 0.49, y + ry * 0.52, rx * 0.176, ry * 0.053, -0.62);
-        ctx.fillStyle = 'rgba(255,235,211,0.64)'; ctx.fill();
-      }
+      const glass = ctx.createLinearGradient(x, y - ry, x + rx * 0.11, y + ry);
+      glass.addColorStop(0, '#15131d'); glass.addColorStop(0.35, '#202236');
+      glass.addColorStop(0.47, '#0f0b10'); glass.addColorStop(0.78, '#100b0b'); glass.addColorStop(1, '#654f44');
+      ctx.fillStyle = glass; ctx.fill();
+      ctx.beginPath(); ctx.moveTo(x - rx * 0.91, y);
+      ctx.bezierCurveTo(x - rx * 0.55, y - ry, x + rx * 0.27, y - ry, x + rx * 0.56, y - ry * 0.47);
+      ctx.quadraticCurveTo(x - rx * 0.09, y - ry * 0.33, x - rx * 0.61, y + ry * 0.21);
+      const gleam = ctx.createLinearGradient(x - rx, y, x + rx * 0.55, y - ry * 0.42);
+      gleam.addColorStop(0, 'rgba(196,219,242,0.02)'); gleam.addColorStop(0.35, 'rgba(196,219,242,0.44)');
+      gleam.addColorStop(1, 'rgba(196,219,242,0)'); ctx.fillStyle = gleam; ctx.fill();
+      oval(ctx, x + rx * 0.49, y + ry * 0.52, rx * 0.176, ry * 0.053, -0.62);
+      ctx.fillStyle = 'rgba(255,235,211,0.64)'; ctx.fill();
       oval(ctx, x - rx * 0.36, y - ry * 0.393, rx * 0.224, ry * 0.189, -0.57);
       ctx.fillStyle = '#fffefa'; ctx.fill();
     }
