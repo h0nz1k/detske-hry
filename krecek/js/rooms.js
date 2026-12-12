@@ -1023,6 +1023,22 @@ function wallZima(c, L) {
   }
   c.fill();
 
+  // small snowman the secret-level riddle points at
+  {
+    const sx = 128, sy = -2;
+    disc(c, sx, sy - 8, 12, '#FFFFFF', '#B7C9E0', 1.3);
+    disc(c, sx, sy - 26, 8.5, '#FFFFFF', '#B7C9E0', 1.2);
+    disc(c, sx - 3, sy - 28.5, 1.2, '#3A2E2A');
+    disc(c, sx + 3, sy - 28.5, 1.2, '#3A2E2A');
+    c.beginPath(); c.moveTo(sx + 1.2, sy - 25.2); c.lineTo(sx + 11, sy - 23.6); c.lineTo(sx + 1.2, sy - 22.4); c.closePath();
+    c.fillStyle = '#F08A2A'; c.fill();
+    disc(c, sx, sy - 11, 1.3, '#3A2E2A');
+    disc(c, sx, sy - 6, 1.3, '#3A2E2A');
+    box(c, sx - 9, sy - 17, 18, 3.6, 1.6, '#E8535B', '#B8323B', 0.8);
+    line(c, sx - 11, sy - 12, sx - 20, sy - 18, '#8A623E', 1.8);
+    line(c, sx + 11, sy - 12, sx + 20, sy - 17, '#8A623E', 1.8);
+  }
+
   // snowy bush with red winter berries on the left
   blob(c, [[24, -10, 12], [40, -17, 14], [56, -10, 11], [38, -6, 12]], '#7CA98E', '#578269', 2.2);
   blob(c, [[26, -19, 8], [41, -24, 10], [54, -18, 7]], '#FFFFFF', '#C8DCF0', 1.4);
