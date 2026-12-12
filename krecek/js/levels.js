@@ -16,6 +16,7 @@ export const ROOMS = [
   { id: 'puda',     name: 'Půda za tmy',     stars: 40, home: 'terrarium', hide: 'suitcase', hideName: 'kufr' },
   { id: 'dilna',    name: 'Dílna',           stars: 40, home: 'aquarium',  hide: 'bucket', hideName: 'kbelík' },
   { id: 'zima',     name: 'Zimní zahrada',   stars: 40, home: 'terrarium', hide: 'birdhouse', hideName: 'budku' },
+  { id: 'obyvak',   name: 'Pes Bobík',       stars: 40, home: 'terrarium', hide: 'cushion', hideName: 'polštář' },
 ];
 export const LEVELS_PER_ROOM = 6;
 
@@ -90,6 +91,15 @@ const L = [
     event: 'magpie', title: 'Straka zlodějka!', hint: 'Straka dnes řádí! Chraň křečky i semínka!' },
   { ham: ['zlaty', 'maminka', 'dvojce', 'dvojce', 'utekar', 'spac'], speed: 1.15, structs: ['hide', 'tube', 'wheel'], snow: true, magpie: 1, balls: 1,
     hint: 'Zlatý křeček rozdává extra semínka!' },
+  // ── Pes Bobík ── dog: 1 = friendly ball-chasing Bobík, 2 = birthday party event
+  { ham: ['obyc', 'spac', 'zvedavec', 'jedlik'], speed: 1.0, structs: ['hide'], dog: 1,
+    hint: 'Hoď Bobíkovi míček na druhou stranu! Můžeš ho i pohladit.' },
+  { ham: ['maminka', 'obyc', 'sprinter', 'jedlik'], speed: 1.05, structs: ['hide', 'bridge'], dog: 1, crumbs: 2 },
+  { ham: ['dvojce', 'dvojce', 'zvedavec', 'utekar'], speed: 1.1, structs: ['hide', 'tube'], dog: 1, balls: 1 },
+  { ham: ['kouzelnik', 'maminka', 'sprinter', 'spac', 'obyc'], speed: 1.1, structs: ['hide', 'wheel'], dog: 1, crumbs: 2 },
+  { ham: ['maminka', 'dvojce', 'dvojce', 'sprinter', 'jedlik', 'obyc'], speed: 1.15, structs: ['hide', 'hide'], dog: 2,
+    event: 'bobik', title: 'Bobík má narozeniny!', hint: 'Bobík slaví a míček skáče všude! Odveď ho hodem!' },
+  { ham: ['zlaty', 'dvojce', 'dvojce', 'kopac', 'utekar', 'sprinter', 'obyc'], speed: 1.18, structs: ['hide', 'tube', 'wheel'], dog: 1, balls: 1 },
 ];
 
 // Time limit and star thresholds in seconds [limit, 3 stars, 2 stars] —
@@ -106,6 +116,7 @@ const TIMES = [
   [60, 13, 28], [65, 16, 32], [65, 16, 34], [75, 20, 39], [100, 25, 53], [105, 27, 60],
   [60, 13, 27], [60, 16, 27], [65, 15, 31], [70, 19, 35], [80, 21, 40], [100, 25, 53],
   [65, 15, 30], [70, 18, 34], [70, 18, 35], [80, 22, 42], [90, 26, 50], [95, 28, 54],
+  [65, 16, 31], [75, 19, 36], [80, 21, 40], [85, 24, 46], [95, 28, 54], [105, 32, 62],
 ];
 
 export const MAX_LEVELS = L.length;

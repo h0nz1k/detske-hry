@@ -157,6 +157,7 @@ export class Game {
     let types = [...(lv.cat ? ['cat'] : []), ...(lv.moon > 0 ? Array(lv.moon).fill('moon') : []), ...(lv.toys ? ['toys'] : []), ...(lv.belt ? ['belt'] : []), ...lv.structures];
     this.cat = null; this.toys = null; this.pepper = null; this.moons = []; this.owl = null;
     this.magpie = null; this.snowman = null;
+    this.dog = null; this.toyBall = null;
     const W = this.W, H = this.H, u = this.u, block = this.area.block;
     const num = lv.num || this.levelNum;
     const rng = seededRng(num * 7919);
@@ -331,6 +332,17 @@ export class Game {
       const sx = Math.min(this.home.x - sr * 1.8, lv.magpie ? 142 * u : 52 * u);
       this.snowman = { x: Math.max(sr * 1.3, sx), y: this.floorY + 3 * u, r: sr, wob: 0, taps: 0, flip: 0, flipTarget: 0 };
     }
+    // World 9: friendly dog Bobík + his rug + his throwable ball
+    if (lv.dog) {
+      const dr = 34 * u, a = this.area;
+      const bx = clamp(a.minX + 42 * u, a.minX + dr, a.maxX - dr);
+      const by = clamp(a.maxY - 14 * u, a.minY + dr, a.maxY - 6 * u);
+      this.dog = { x: bx, y: by, bx, by, r: dr, dir: 1, state: 'lie', timer: lv.dog === 2 ? 1.5 : 2.2,
+        ball: false, hat: lv.dog === 2, pet: 0, chases: 0, scatters: 0 };
+      const br = 16 * u;
+      this.toyBall = { x: clamp(bx + 108 * u, a.minX + br, a.maxX - br), y: clamp(by - 56 * u, a.minY + br * 2, a.maxY - br),
+        r: br, vx: 0, vy: 0, lift: 0, vz: 0, spin: 0, held: false, thrown: false };
+    }
     return out;
   }
 
@@ -341,7 +353,11 @@ export class Game {
     const off = num * 3;
     // (the toy car is parked on the floor too: nobody starts on top of it, it is seen from the first moment)
     const park = this.vacuum && this.vacuum.car ? this.vacuum : null;
-    const others = () => (park ? [...hamsters, { x: park.x, y: park.y - park.r * 0.3 }] : hamsters);
+    const others = () => [
+      ...hamsters,
+      ...(park ? [{ x: park.x, y: park.y - park.r * 0.3 }] : []),
+      ...(this.dog ? [{ x: this.dog.x, y: this.dog.y }] : []),
+    ];
     let pendingTwin = null;
     lv.ham.forEach((type, i) => {
       // everybody gets some elbow room: the candidate farthest from the others wins
@@ -441,6 +457,7 @@ export class Game {
     for (const f of this.foods) { const p = this._freeSpot(30 * this.u); f.x = p.x; f.y = p.y; }
     if (this.light) this.light.R = 150 * this.u * this.level.dark;
     if (this.vacuum) { const v = this.vacuum; v.x = clamp(v.x, this.area.minX, this.area.maxX); v.y = clamp(v.y, this.area.minY, this.area.maxY); v.retarget = 0; }
+    this.ballHold = null; this.dogHold = null;
   }
 
   get hamstersHome() {
@@ -589,6 +606,8 @@ export class Game {
     this.intro = null;
     if (this.grabbedHamster) { this.grabbedHamster = null; this.hold = null; }
     if (this.vacHold) { this.vacHold = null; if (this.vacuum) this.vacuum.held = false; }
+    if (this.ballHold) { this.ballHold = null; if (this.toyBall) this.toyBall.held = false; }
+    if (this.dogHold) { this.dogHold = null; if (this.dog) this.dog.state = 'lie'; }
     if (this.magpie && this.magpie.carried) this._releaseMagpieHamster();
     for (const h of this.hamsters) {
       if (h.state !== 'home') this._seatAtHome(h);
@@ -721,7 +740,7 @@ export class Game {
 
     this._updateHomeLife(dt);
     this._updateLid(dt);
-    if (!frozen) { this._updateCat(dt); this._updateVacuum(dt); this._updateOwl(dt); this._updateMagpie(dt); }
+    if (!frozen) { this._updateCat(dt); this._updateVacuum(dt); this._updateOwl(dt); this._updateMagpie(dt); this._updateDog(dt); }
     if (this.snowman) {
       const s = this.snowman;
       if (s.wob > 0) s.wob = Math.max(0, s.wob - dt);
@@ -1089,6 +1108,122 @@ export class Game {
     }
   }
 
+  // ───── World 9: Friendly dog Bobík and his throwable ball ─────
+  _dogBatBall() {
+    const d = this.dog, b = this.toyBall, a = this.area, u = this.u;
+    if (!d || !b) return;
+    d.ball = false;
+    // pick a fun far spot on the floor for the ball to roll toward
+    const tx = d.x < this.W * 0.5 ? a.maxX - 36 * u - Math.random() * 80 * u : a.minX + 36 * u + Math.random() * 80 * u;
+    const ty = a.minY + 36 * u + Math.random() * Math.max(40 * u, a.maxY - a.minY - 60 * u);
+    const dx = tx - b.x, dy = ty - b.y, dist = Math.hypot(dx, dy) || 1;
+    const sp = (this.level.dog === 2 ? 380 : 300) * u;
+    b.vx = dx / dist * sp; b.vy = dy / dist * sp; b.vz = 210 * u; b.lift = 2 * u;
+    this.sfx('bounce');
+    if (d.hat) this.fx.confetti(b.x, b.y, 8, u);
+  }
+
+  _updateDog(dt) {
+    const d = this.dog, b = this.toyBall;
+    if (!d || !b) return;
+    const u = this.u, a = this.area;
+    // Ball physics (when not held by player or in Bobík's mouth)
+    if (!b.held && !d.ball) {
+      b.x += b.vx * dt; b.y += b.vy * dt;
+      const damp = Math.pow(0.24, dt);
+      b.vx *= damp; b.vy *= damp;
+      if (Math.hypot(b.vx, b.vy) < 8) { b.vx = 0; b.vy = 0; }
+      let hit = false;
+      if (b.x < a.minX) { b.x = a.minX; b.vx = Math.abs(b.vx) * 0.75; hit = true; }
+      if (b.x > a.maxX) { b.x = a.maxX; b.vx = -Math.abs(b.vx) * 0.75; hit = true; }
+      if (b.y < a.minY) { b.y = a.minY; b.vy = Math.abs(b.vy) * 0.75; hit = true; }
+      if (b.y > a.maxY) { b.y = a.maxY; b.vy = -Math.abs(b.vy) * 0.75; hit = true; }
+      if (a.block && b.x > a.block.x0 && b.y < a.block.y1) {
+        if (a.block.y1 - b.y < b.x - a.block.x0) { b.y = a.block.y1; b.vy = Math.abs(b.vy) * 0.75; }
+        else { b.x = a.block.x0; b.vx = -Math.abs(b.vx) * 0.75; }
+        hit = true;
+      }
+      if (hit && Math.hypot(b.vx, b.vy) > 40 * u) this.sfx('bounce');
+      if (b.lift > 0 || b.vz !== 0) {
+        b.vz -= 820 * u * dt;
+        b.lift += b.vz * dt;
+        if (b.lift <= 0) {
+          b.lift = 0;
+          if (Math.abs(b.vz) > 95 * u) { b.vz = -b.vz * 0.55; this.sfx('bounce'); }
+          else b.vz = 0;
+        }
+      }
+      b.spin += (b.vx >= 0 ? 1 : -1) * Math.hypot(b.vx, b.vy) * dt / (b.r || 16);
+    }
+
+    if (d.pet > 0) d.pet = Math.max(0, d.pet - dt);
+    if (d.state === 'held') return;
+    if (d.state === 'happy') {
+      if (d.pet <= 0) { d.state = 'lie'; d.timer = 1.4; }
+      return;
+    }
+    if (d.state === 'chew') {
+      b.x = d.x + d.dir * d.r * 1.1; b.y = d.y - d.r * 0.3; b.vx = b.vy = b.lift = b.vz = 0;
+      d.timer -= dt;
+      if (d.timer <= 0) {
+        d.ball = false;
+        b.x = clamp(d.x + d.dir * d.r * 1.1, a.minX, a.maxX);
+        b.y = clamp(d.y + 6 * u, a.minY, a.maxY);
+        if (this.level.dog === 2) { this._dogBatBall(); d.state = 'run'; }
+        else { d.state = 'lie'; d.timer = 2.6; }
+      }
+      return;
+    }
+    const distBall = Math.hypot(b.x - d.x, b.y - d.y);
+    if (d.state === 'lie') {
+      if (!b.held && (distBall > d.r * 2.1 || b.thrown)) {
+        d.state = 'run'; d.chases++;
+        this.sfx('bark');
+        if (b.thrown) { this.sayAt(d.x, d.y - d.r * 1.4, 'Haf! Míček!'); this.discover('m_bobik'); b.thrown = false; }
+        return;
+      }
+      d.timer -= dt;
+      if (d.timer <= 0 && !b.held) {
+        this._dogBatBall();
+        d.state = 'run'; d.chases++;
+        this.sfx('bark');
+      }
+      return;
+    }
+    if (d.state === 'run') {
+      if (b.held) {
+        // Bobík excitedly faces the held ball waiting for the throw!
+        d.dir = b.x >= d.x ? 1 : -1;
+        return;
+      }
+      const dx = b.x - d.x, dy = b.y - d.y, dist = Math.hypot(dx, dy) || 1;
+      const sp = (this.level.dog === 2 ? 178 : 142) * u;
+      d.x = clamp(d.x + dx / dist * sp * dt, a.minX, a.maxX);
+      d.y = clamp(d.y + dy / dist * sp * dt, a.minY + d.r * 0.4, a.maxY);
+      if (a.block && d.x > a.block.x0 && d.y < a.block.y1 + d.r * 0.4) d.y = Math.min(a.maxY, a.block.y1 + d.r * 0.4);
+      if (Math.abs(dx) > 4) d.dir = dx >= 0 ? 1 : -1;
+      // Scatter nearby free hamsters playfully as Bobík bounds past!
+      for (const h of this.hamsters) {
+        if (h.dogCd > 0) { h.dogCd -= dt; continue; }
+        if (!h.free && h.state !== 'sleep' && h.state !== 'eat' && h.state !== 'pant') continue;
+        const hdx = h.x - d.x, hdy = h.y - d.y, hd = Math.hypot(hdx, hdy);
+        if (hd < d.r + h.radius * 1.1) {
+          h.dogCd = 2.0; d.scatters++;
+          const k = 1 / (hd || 1);
+          const p = h._fit(h.x + hdx * k * 145 * u, h.y + hdy * k * 115 * u);
+          h.targetX = p.x; h.targetY = p.y; h.nextTarget = null;
+          h._go('run', 1.5); h.burst = false; h.sqv = 5;
+          this.say(h, 'dog');
+        }
+      }
+      if (dist < d.r * 0.85 + b.r && b.lift < 28 * u) {
+        d.ball = true; d.state = 'chew'; d.timer = this.level.dog === 2 ? 1.4 : 2.2;
+        b.vx = b.vy = b.lift = b.vz = 0; b.thrown = false;
+        this.sfx('happyBark');
+      }
+    }
+  }
+
   _updateVacuum(dt) {
     const v = this.vacuum;
     if (!v) return;
@@ -1307,6 +1442,24 @@ export class Game {
       return true;
     }
 
+    // World 9: grab the toy ball to throw it (drag + release)
+    const tb = this.toyBall;
+    if (tb && (x - tb.x) ** 2 + (y - (tb.y - tb.lift)) ** 2 < (tb.r + 18 * u) ** 2) {
+      if (this.dog) this.dog.ball = false;
+      this.ballHold = { ox: tb.x - x, oy: tb.y - y, x0: x, y0: y, vx: 0, vy: 0, moved: false };
+      tb.held = true; tb.vx = tb.vy = 0; tb.lift = 10 * u; tb.vz = 0;
+      this.sfx('tap');
+      return true;
+    }
+
+    // World 9: grab/drag or pet Bobík! (every character is interactive)
+    const dg = this.dog;
+    if (dg && (x - dg.x) ** 2 + (y - (dg.y - dg.r * 0.45)) ** 2 < (dg.r * 1.35) ** 2) {
+      this.dogHold = { ox: dg.x - x, oy: dg.y - y, x0: x, y0: y, moved: false };
+      dg.state = 'held'; dg.ball = false;
+      return true;
+    }
+
     // The robot vacuum (or the toy car) is picked up: a drag carries it elsewhere, a plain tap
     // switches it off for a while (see pointerUp). Whoever rides it jumps off.
     const v = this.vacuum;
@@ -1427,6 +1580,25 @@ export class Game {
         if (v.car && Math.abs(x - p.x) > 1) v.dir = x > p.x ? 1 : -1;
       }
     }
+    const bh = this.ballHold, tb = this.toyBall;
+    if (bh && tb) {
+      bh.vx = bh.vx * 0.45 + (x - p.x) * 34; bh.vy = bh.vy * 0.45 + (y - p.y) * 34;
+      if ((x - bh.x0) ** 2 + (y - bh.y0) ** 2 > 80) bh.moved = true;
+      const a = this.area;
+      tb.x = clamp(x + bh.ox, a.minX, a.maxX);
+      tb.y = clamp(y + bh.oy, a.minY, a.maxY);
+    }
+    const dh = this.dogHold, dg = this.dog;
+    if (dh && dg) {
+      if ((x - dh.x0) ** 2 + (y - dh.y0) ** 2 > 100) dh.moved = true;
+      if (dh.moved) {
+        const a = this.area;
+        dg.x = clamp(x + dh.ox, a.minX, a.maxX);
+        dg.y = clamp(y + dh.oy, a.minY + dg.r * 0.4, a.maxY);
+        if (dg.x > a.block.x0 && dg.y < a.block.y1 + dg.r * 0.4) dg.y = Math.min(a.block.y1 + dg.r * 0.4, a.maxY);
+        if (Math.abs(x - p.x) > 1) dg.dir = x > p.x ? 1 : -1;
+      }
+    }
     p.x = x; p.y = y;
     if (kind === 'mouse') p.hover = 2;
     if (this.activePowerUp) {
@@ -1454,11 +1626,54 @@ export class Game {
     }
   }
 
+  _dropBall() {
+    const bh = this.ballHold, tb = this.toyBall;
+    this.ballHold = null;
+    if (!bh || !tb) return;
+    tb.held = false; tb.thrown = true;
+    const u = this.u, d = this.dog;
+    if (bh.moved) {
+      let vx = clamp(bh.vx, -680 * u, 680 * u), vy = clamp(bh.vy, -680 * u, 680 * u);
+      const sp = Math.hypot(vx, vy);
+      if (sp < 180 * u) {
+        const dx = tb.x - bh.x0, dy = tb.y - bh.y0, len = Math.hypot(dx, dy) || 1;
+        vx = dx / len * 260 * u; vy = dy / len * 260 * u;
+      }
+      tb.vx = vx; tb.vy = vy; tb.vz = 250 * u;
+      this.sfx('boing');
+    } else {
+      // plain tap: bounce the ball away from Bobík!
+      const dx = d ? tb.x - d.x : 1, dy = d ? tb.y - d.y : 0, len = Math.hypot(dx, dy) || 1;
+      tb.vx = dx / len * 320 * u; tb.vy = dy / len * 260 * u; tb.vz = 240 * u;
+      this.sfx('bounce');
+    }
+    this.discover('m_bobik');
+  }
+
+  _dropDog() {
+    const dh = this.dogHold, d = this.dog;
+    this.dogHold = null;
+    if (!dh || !d) return;
+    const u = this.u;
+    if (dh.moved) {
+      d.state = 'happy'; d.pet = 1.6;
+      this.sfx('happyBark'); this.fx.dust(d.x, d.y, 6, u);
+      this.sayAt(d.x, d.y - d.r * 1.4, 'Jé, výlet! Haf!');
+    } else {
+      d.state = 'happy'; d.pet = 2.6;
+      this.sfx('happyBark');
+      this.fx.icons('heart', d.x, d.y - d.r * 1.2, 4, u, 60);
+      this.sayAt(d.x, d.y - d.r * 1.5, 'Haf-haf! Ještě podrbat!');
+    }
+  }
+
   pointerUp(x, y) {
     const p = this.pointer;
     p.down = false;
     if (p.kind !== 'mouse') { p.active = false; p.hover = 0; }
     this._dropVacuum();
+    this._dropBall();
+    this._dropDog();
     const h = this.grabbedHamster, hold = this.hold;
     if (!h) return;
     this.grabbedHamster = null; this.hold = null;
@@ -1518,6 +1733,7 @@ export class Game {
     const owl = this.owl;
     for (const m of this.moons) drawMoonPatch(ctx, m, u, t, owl ? owl.warn : 0, grabbed ? 1 : 0);
     for (const s of this.structures) if (s.type === 'belt') drawBelt(ctx, s, u, t);
+    if (this.dog) drawDogBed(ctx, this.dog, u);
     if (this.snowman) drawSnowman(ctx, this.snowman, u, t);
 
     // Home with the hamsters living inside
@@ -1547,6 +1763,11 @@ export class Game {
     }
     if (this.toys) for (const it of this.toys.items) items.push({ y: it.y + this.toys.r * 0.68, draw: () => drawToy(ctx, it, this.toys.r, u, t) });
     if (this.cat) items.push({ y: this.cat.y + this.cat.r * 0.5, draw: () => drawCat(ctx, this.cat, u, t, grabbed ? 1 : 0.35) });
+    if (this.dog) items.push({ y: this.dog.y + (this.dog.state === 'held' ? 500 : 0), draw: () => drawDog(ctx, this.dog, u, t) });
+    if (this.toyBall && (!this.dog || !this.dog.ball)) {
+      const tb = this.toyBall;
+      items.push({ y: tb.y + tb.r * 0.8 + (tb.held ? 520 : 0), draw: () => drawToyBall(ctx, tb, u, t) });
+    }
     if (this.vacuum) {
       const v = this.vacuum;
       const rider = v.rider && v.rider !== grabbed ? v.rider : null;
