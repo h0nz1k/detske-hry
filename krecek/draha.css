@@ -55,7 +55,7 @@
   grid-area: board;
   position: relative;
   width: 100%;
-  aspect-ratio: 8 / 6.53;
+  aspect-ratio: var(--cols) / var(--course-height);
   border-radius: 15px;
   outline: 2px solid #b58052;
   outline-offset: -2px;
@@ -68,12 +68,13 @@
   position: absolute;
   inset: 0 0 auto;
   display: grid;
-  grid-template-columns: repeat(8, 1fr);
-  grid-template-rows: repeat(6, 1fr);
-  aspect-ratio: 8 / 6;
+  grid-template-columns: repeat(var(--cols), 1fr);
+  grid-template-rows: repeat(var(--rows), 1fr);
+  aspect-ratio: var(--cols) / var(--rows);
   touch-action: none;
 }
 #screen-draha .draha-cells button { border: 0; border-radius: 0; min-width: 0; min-height: 0; background: transparent; padding: 0; touch-action: none; }
+#screen-draha .draha-cells button:disabled { pointer-events: none; }
 #screen-draha .draha-cells button.draha-drop { background: #c4824759; box-shadow: inset 0 0 0 2px #a6653e; }
 /* the „Hotovo!“ moment */
 .draha-cheer {
@@ -241,6 +242,16 @@
   .draha-preview p { font-size: 14px; }
   .draha-preview b { font-size: 17px; }
 }
+/* a part the challenge has no more of: pale, and it only shakes its head */
+#screen-draha .draha-palette button.draha-spent { opacity: 0.4; filter: grayscale(50%); cursor: default; }
+#screen-draha .draha-palette button.draha-shake { animation: shake .36s ease-in-out; }
+@keyframes shake {
+  20% { transform: translateX(-5px); }
+  45% { transform: translateX(5px); }
+  70% { transform: translateX(-3px); }
+  90% { transform: translateX(2px); }
+}
+@media (prefers-reduced-motion: reduce) { #screen-draha .draha-palette button.draha-shake { animation: none; } }
 #screen-draha [hidden], #screen-draha .draha-palette button[hidden] { display: none; }
 #screen-draha .draha-palette button[aria-pressed="true"] { box-shadow: inset 0 0 0 2px #a25e31; }
 .draha-palette canvas { width: 72px; height: 72px; }
@@ -258,8 +269,21 @@
 .draha-challenge h3 { font-size: 17px; }
 .draha-challenge p, .draha-rating small { font-size: 13px; }
 .draha-rating > div, .draha-best { display: flex; align-items: center; }
-.draha-challenge-list { display: grid; gap: 6px; }
-.draha-challenge-list button { display: flex; gap: 8px; align-items: center; justify-content: space-between; text-align: left; }
+.draha-challenge-list {
+  display: grid;
+  gap: 6px;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+#screen-draha .draha-challenge-list button {
+  min-height: 48px;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  text-align: left;
+}
 .draha-challenge-list small { display: block; font-size: 12px; font-weight: 650; }
 .draha-dialog {
   position: fixed;
@@ -274,10 +298,17 @@
   color: #543624;
   background: #fff4e0;
 }
+.draha-challenges { width: min(94vw, 680px); overflow: hidden; }
+.draha-challenges form { display: flex; flex-direction: column; max-height: calc(90dvh - 36px); }
+.draha-challenges :is(h3, .draha-dialog-actions) { flex: none; }
+@media (min-width: 700px) {
+  .draha-challenge-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .draha-challenge-list button:first-child { grid-column: 1 / -1; }
+}
 .draha-dialog::backdrop { background: #412a225c; }
 .draha-dialog h3 { font-size: 22px; margin-bottom: 7px; }
 .draha-dialog-actions { margin-top: 12px; display: flex; gap: 8px; flex-wrap: wrap; }
-.draha-dialog button { padding: 0 10px; }
+#screen-draha .draha-dialog button { min-height: 48px; padding: 0 10px; }
 .draha-library, .draha-help { width: min(94vw, 630px); }
 .draha-library-note { margin-bottom: 10px; }
 .draha-library-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
@@ -290,7 +321,7 @@
   border-radius: 12px;
   background: #fffaee;
 }
-.draha-slot canvas, .draha-slot-empty { display: block; width: 100%; aspect-ratio: 8 / 6.53; border-radius: 7px; }
+.draha-slot canvas, .draha-slot-empty { display: block; width: 100%; aspect-ratio: 16 / 10.53; border-radius: 7px; }
 .draha-slot-empty {
   display: grid;
   place-items: center;
@@ -377,7 +408,7 @@
   }
   .draha-board::before { content: ""; flex: none; height: 73px; }
   .draha-scene { position: absolute; inset: 0; }
-  .draha-cage { position: static; flex: none; aspect-ratio: 8 / 6.53; }
+  .draha-cage { position: static; flex: none; aspect-ratio: var(--cols) / var(--course-height); }
   .draha-cells { position: relative; inset: auto; }
   .draha-feedback {
     position: absolute;
@@ -501,5 +532,149 @@
     .draha-status { font-size: 13.5px; }
     #screen-draha .draha-edit button, #screen-draha .draha-run button { min-height: 46px; }
     .draha-palette { overflow: hidden auto; }
+  }
+}
+
+/* The board keeps its frame and the view moves inside it. The controls and
+   minimap get a strip of their own so they never cover the building cells. */
+.draha-stage { display: contents; }
+.draha-cage { touch-action: none; }
+.draha-camera-on {
+  display: flex;
+  flex-direction: column;
+  aspect-ratio: 8 / 6.53;
+}
+.draha-camera-on .draha-cage {
+  position: relative;
+  inset: auto;
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: clip;
+  aspect-ratio: auto;
+  background: #e7c9a2;
+}
+.draha-camera-on .draha-stage {
+  display: block;
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: calc(var(--stage-cell) * var(--cols));
+  height: calc(var(--stage-cell) * var(--course-height));
+  transform-origin: 0 0;
+  will-change: transform;
+}
+/* the course is a panel with 8 px of air around it (PAD in draha-camera.js):
+   one thin frame and one soft shadow, the same on all four sides */
+.draha-camera-on .draha-stage { border-radius: 5px; box-shadow: 0 0 0 1.5px #b58052, 0 0 9px 1px #6a442452; }
+.draha-camera-on .draha-scene { position: absolute; inset: 0; pointer-events: none; border-radius: 5px; }
+.draha-camera-on .draha-cells { position: absolute; inset: 0 0 auto; }
+.draha-camera-controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  /* as tall as the map even when the map is away, so the course never jumps */
+  min-height: 76px;
+  padding: 3px 6px 5px;
+  background: #f3ddbc;
+}
+#screen-draha .draha-camera-controls button {
+  min-height: 52px;
+  min-width: 48px;
+  padding: 0 8px;
+  font-size: 13px;
+  line-height: 1.1;
+}
+#screen-draha .draha-camera-controls :is([data-action="zoom-out"], [data-action="zoom-in"]) {
+  width: 48px;
+  padding: 0;
+  font-size: 23px;
+}
+/* The overview is a little map, not one more button: a paper-coloured field in
+   a dark frame, 100 × 64 px, with the window of the view drawn over it. */
+#screen-draha .draha-camera-controls .draha-map {
+  position: relative;
+  box-sizing: content-box;
+  width: 100px;
+  height: 64px;
+  min-height: 64px;
+  flex: 0 0 100px;
+  align-self: center;
+  overflow: hidden;
+  padding: 0;
+  border: 2px solid #6b4a34;
+  border-radius: 5px;
+  background: #f5e9c8;
+  box-shadow: 0 1px 3px #6a442455;
+  touch-action: none;
+  cursor: crosshair;
+}
+.draha-map canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+/* the window: dark line, white line, and the rest of the course dimmed */
+.draha-map span {
+  position: absolute;
+  box-sizing: border-box;
+  min-width: 8px;
+  min-height: 8px;
+  border: 2px solid #2a1436;
+  border-radius: 2px;
+  box-shadow: inset 0 0 0 1px #fff, 0 0 0 1px #fff, 0 0 0 120px #4a2f1c1c;
+  pointer-events: none;
+}
+/* switched off, yet still readable: dark ink (5 : 1) on a flat, sunken face */
+#screen-draha .draha-camera-controls button:disabled {
+  opacity: 1;
+  color: #6f5846;
+  background: #f1e3cb;
+  border-color: #e0cdb0;
+  box-shadow: inset 0 1px 2px #6a44241f;
+}
+/* the two worded ones give way when the follow button joins the row */
+#screen-draha .draha-camera-controls :is([data-action="overview"], [data-action="follow"]) { flex: 0 1 auto; padding: 0 6px; }
+.draha-camera-on .draha-cheer { --cheer: 78px; }
+.draha-camera-on .draha-cheer[data-side="low"] { bottom: 60px; }
+@media (max-width: 699px) and (orientation: portrait) {
+  .draha-camera-on { aspect-ratio: auto; }
+  .draha-camera-on .draha-cage { flex: 0 0 auto; aspect-ratio: 8 / 5.85; }
+  #screen-draha .draha-note-toggle { min-width: 48px; min-height: 48px; }
+  /* on a short screen the band of wall is as tall as the status card with its
+     48 px „i“, so the card never lies over the top row of the course */
+  @media (max-height: 700px) {
+    .draha-board.draha-camera-on::before { height: 66px; }
+  }
+}
+@media (orientation: landscape) and (max-height: 515px) {
+  .draha-workspace:has(.draha-camera-on) .draha-actions { flex-wrap: nowrap; }
+  .draha-workspace:has(.draha-camera-on) .draha-palette {
+    grid-template-columns: repeat(6, minmax(48px, 1fr));
+    grid-auto-rows: 54px;
+    gap: 4px;
+  }
+  #screen-draha .draha-workspace:has(.draha-camera-on) .draha-palette button {
+    min-height: 48px;
+    min-width: 48px;
+    padding: 1px;
+    font-size: 9px;
+  }
+  .draha-workspace:has(.draha-camera-on) .draha-palette canvas { width: 34px; height: 34px; }
+}
+/* fingers of a ten-year-old: 52 px for everything that drives the course, 48 px in the header */
+#screen-draha .draha-header button { min-width: 48px; min-height: 48px; }
+#screen-draha :is(.draha-run, .draha-edit) button { min-width: 48px; min-height: 52px; }
+
+@media (max-width: 699px) and (orientation: portrait) {
+  .draha-workspace:has(.draha-camera-on) .draha-challenge:not([hidden]) ~ .draha-palette {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(52px, 1fr));
+    flex: 0 1 152px;
+    overflow: auto;
+  }
+  #screen-draha .draha-workspace:has(.draha-camera-on) .draha-challenge:not([hidden]) ~ .draha-palette button {
+    --row: 71px;
+    --tile: 44px;
+    font-size: 10px;
+  }
+  .draha-workspace:has(.draha-camera-on) .draha-challenge:not([hidden]) ~ .draha-palette canvas {
+    width: var(--tile);
+    height: var(--tile);
   }
 }

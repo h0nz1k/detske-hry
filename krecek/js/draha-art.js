@@ -5,9 +5,9 @@
 // rendered once into sprites and blitted; moving parts are redrawn per frame.
 import { drawHamster, drawHamsterFront, VARIANTS } from './hamster.js';
 import { sunSeed } from './fur.js';
-import { COLS, ROWS, FLOOR, BEDDING, rightRow, sampleRun, tileId } from './draha-physics.js';
+import { FLOOR, bedding, rightRow, sampleRun, tileId } from './draha-physics.js';
 
-export const BOARD_HEIGHT = ROWS + 0.53;
+export const boardHeight = ({ rows }) => rows + 0.53;
 // The runner is always Semínko, the blue-grey dwarf hamster. Next to all the
 // warm wood its sapphire coat read as plain grey-brown, so the cage has its own
 // cooler slate coat; the hamsters of the main game keep theirs.
@@ -1002,8 +1002,8 @@ function shaving(ctx, x, y, size, angle, rand) {
 
 // A string of small paper flags on the narrow band of wall above the course.
 const FLAGS = [['#e58d8a', '#c96a6c'], ['#f6d58a', '#dcae55'], ['#a9cbe2', '#7fa9c9'], ['#fbf0dc', '#e3cba6'], ['#b5d0a4', '#8cb07c']];
-function bunting(ctx, y) {
-  const pins = [-0.1, 2.75, 5.4, COLS + 0.1];
+function bunting(ctx, y, cols) {
+  const pins = [-0.1, ...Array.from({ length: Math.floor((cols - 1) / 2.7) }, (_, index) => 0.1 + index * 2.65 + 2.65), cols + 0.1];
   const sag = (x, a, b) => y + 0.11 * 4 * ((x - a) / (b - a)) * (1 - (x - a) / (b - a));
   let n = 0;
   for (let i = 0; i < pins.length - 1; i++) {
@@ -1029,59 +1029,64 @@ function bunting(ctx, y) {
 }
 
 // head: free wall above the building grid (the upright phone), in cells
-function cage(ctx, head = 0) {
+function cage(ctx, course, head) {
+  const { cols, rows } = course;
+  const height = boardHeight(course);
   // back wall: warm paper-pale wood, lit from the top left
-  ctx.fillStyle = grad(ctx, 0, 0, 0, BOARD_HEIGHT, [[0, '#fbf0dc'], [0.7, '#f4e0c2'], [1, '#e9cfa8']]);
-  ctx.fillRect(0, -head, COLS, BOARD_HEIGHT + head);
+  ctx.fillStyle = grad(ctx, 0, 0, 0, height, [[0, '#fbf0dc'], [0.7, '#f4e0c2'], [1, '#e9cfa8']]);
+  ctx.fillRect(0, -head, cols, height + head);
   if (head) {
     const more = rng(977);
     for (let i = 0; i < 12 * head; i++) {
       const y = -more() * head;
-      const x = more() * COLS;
+      const x = more() * cols;
       line(ctx, [[x, y], [x + 0.5 + more() * 1.4, y + (more() - 0.5) * 0.03]], `rgba(190,150,104,${0.05 + more() * 0.07})`, 0.012);
     }
   }
   const rand = rng(401);
   for (let i = 0; i < 70; i++) {   // faint grain of the wall panel
-    const y = rand() * ROWS;
-    const x = rand() * COLS;
+    const y = rand() * rows;
+    const x = rand() * cols;
     line(ctx, [[x, y], [x + 0.5 + rand() * 1.4, y + (rand() - 0.5) * 0.03]], `rgba(190,150,104,${0.05 + rand() * 0.07})`, 0.012);
   }
   const light = ctx.createRadialGradient(1.4, 0.4, 0.2, 1.4, 0.4, 6.4);
   light.addColorStop(0, 'rgba(255,253,240,.6)');
   light.addColorStop(1, 'rgba(255,253,240,0)');
   ctx.fillStyle = light;
-  ctx.fillRect(0, -head, COLS, BOARD_HEIGHT + head);
-  if (head >= 1.3) bunting(ctx, -0.57);
+  ctx.fillRect(0, -head, cols, height + head);
+  if (head >= 1.3) bunting(ctx, -0.57, cols);
   // building grid: fine pencil lines with a clear dot on every corner
-  for (let x = 1; x < COLS; x++) line(ctx, [[x, 0], [x, ROWS]], 'rgba(170,126,84,.36)', 0.013);
-  for (let y = 1; y < ROWS; y++) line(ctx, [[0, y], [COLS, y]], 'rgba(170,126,84,.36)', 0.013);
-  for (let x = 1; x < COLS; x++) for (let y = head ? 0 : 1; y < ROWS; y++) oval(ctx, x, y, 0.034, 0.034, 'rgba(142,98,60,.62)');
-  if (head) line(ctx, [[0, 0], [COLS, 0]], 'rgba(170,126,84,.36)', 0.013);
+  for (let x = 1; x < cols; x++) line(ctx, [[x, 0], [x, rows]], 'rgba(170,126,84,.36)', 0.013);
+  for (let y = 1; y < rows; y++) line(ctx, [[0, y], [cols, y]], 'rgba(170,126,84,.36)', 0.013);
+  for (let x = 1; x < cols; x++) for (let y = head ? 0 : 1; y < rows; y++) oval(ctx, x, y, 0.034, 0.034, 'rgba(142,98,60,.62)');
+  if (head) line(ctx, [[0, 0], [cols, 0]], 'rgba(170,126,84,.36)', 0.013);
   // shadow the walls cast into the cage
   ctx.fillStyle = grad(ctx, 0, -head, 0, 0.5 - head, [[0, 'rgba(120,80,44,.16)'], [1, 'rgba(120,80,44,0)']]);
-  ctx.fillRect(0, -head, COLS, 0.5);
-  ctx.fillStyle = grad(ctx, COLS - 0.4, 0, COLS, 0, [[0, 'rgba(120,80,44,0)'], [1, 'rgba(120,80,44,.14)']]);
-  ctx.fillRect(COLS - 0.4, -head, 0.4, BOARD_HEIGHT + head);
+  ctx.fillRect(0, -head, cols, 0.5);
+  ctx.fillStyle = grad(ctx, cols - 0.4, 0, cols, 0, [[0, 'rgba(120,80,44,0)'], [1, 'rgba(120,80,44,.14)']]);
+  ctx.fillRect(cols - 0.4, -head, 0.4, height + head);
+  // … the same from the left wall, so no side looks cut off
+  ctx.fillStyle = grad(ctx, 0, 0, 0.4, 0, [[0, 'rgba(120,80,44,.14)'], [1, 'rgba(120,80,44,0)']]);
+  ctx.fillRect(0, -head, 0.4, height + head);
   // bedding: a deep layer of wood shavings
-  ctx.fillStyle = grad(ctx, 0, ROWS - 0.12, 0, ROWS + 0.14, [[0, 'rgba(120,80,44,0)'], [1, 'rgba(120,80,44,.2)']]);
-  ctx.fillRect(0, ROWS - 0.12, COLS, 0.26);
+  ctx.fillStyle = grad(ctx, 0, rows - 0.12, 0, rows + 0.14, [[0, 'rgba(120,80,44,0)'], [1, 'rgba(120,80,44,.2)']]);
+  ctx.fillRect(0, rows - 0.12, cols, 0.26);
   ctx.beginPath();
-  ctx.moveTo(0, BOARD_HEIGHT);
-  ctx.lineTo(0, ROWS + 0.1);
-  for (let x = 0; x <= COLS; x += 0.25) ctx.lineTo(x, ROWS + 0.07 + Math.sin(x * 2.1) * 0.025 + Math.sin(x * 5.3 + 1) * 0.015);
-  ctx.lineTo(COLS, BOARD_HEIGHT);
+  ctx.moveTo(0, height);
+  ctx.lineTo(0, rows + 0.1);
+  for (let x = 0; x <= cols; x += 0.25) ctx.lineTo(x, rows + 0.07 + Math.sin(x * 2.1) * 0.025 + Math.sin(x * 5.3 + 1) * 0.015);
+  ctx.lineTo(cols, height);
   ctx.closePath();
-  ctx.fillStyle = grad(ctx, 0, ROWS, 0, BOARD_HEIGHT, [[0, '#e3bf8e'], [1, '#c2935f']]);
+  ctx.fillStyle = grad(ctx, 0, rows, 0, height, [[0, '#e3bf8e'], [1, '#c2935f']]);
   ctx.fill();
   for (let i = 0; i < 760; i++) {
     const depth = i / 760;   // back rows first, the front ones bigger
-    const x = rand() * (COLS + 0.2) - 0.1;
-    const y = ROWS + 0.03 + depth * 0.48 + (rand() - 0.5) * 0.09;
+    const x = rand() * (cols + 0.2) - 0.1;
+    const y = rows + 0.03 + depth * 0.48 + (rand() - 0.5) * 0.09;
     shaving(ctx, x, y, 0.11 + depth * 0.08 + rand() * 0.1, rand() * TAU, rand);
   }
-  ctx.fillStyle = grad(ctx, 0, BOARD_HEIGHT - 0.2, 0, BOARD_HEIGHT, [[0, 'rgba(110,70,40,0)'], [1, 'rgba(110,70,40,.3)']]);
-  ctx.fillRect(0, BOARD_HEIGHT - 0.2, COLS, 0.2);
+  ctx.fillStyle = grad(ctx, 0, height - 0.2, 0, height, [[0, 'rgba(110,70,40,0)'], [1, 'rgba(110,70,40,.3)']]);
+  ctx.fillRect(0, height - 0.2, cols, 0.2);
 }
 
 let cageTextures = new WeakMap();
@@ -1091,25 +1096,30 @@ export function flushCourseArt() {
   cageTextures = new WeakMap();
 }
 // A canvas taller than the board shows more wall above the course.
-function headRoom(canvas) {
-  const head = Math.round(canvas.height - canvas.width * BOARD_HEIGHT / COLS) * COLS / canvas.width;
+function headRoom(canvas, course) {
+  const { cols } = course;
+  const head = Math.round(canvas.height - canvas.width * boardHeight(course) / cols) * cols / canvas.width;
   return head > 0.05 ? head : 0;
 }
 
-function paintCage(canvas, ctx) {
-  let texture = cageTextures.get(canvas);
-  if (!texture || texture.width !== canvas.width || texture.height !== canvas.height) {
-    texture = document.createElement('canvas');
+function paintCage(canvas, ctx, course) {
+  const { cols, rows } = course;
+  let cached = cageTextures.get(canvas);
+  if (!cached || cached.cols !== cols || cached.rows !== rows
+    || cached.texture.width !== canvas.width || cached.texture.height !== canvas.height) {
+    const texture = document.createElement('canvas');
     texture.width = canvas.width;
     texture.height = canvas.height;
     const backdrop = texture.getContext('2d');
-    backdrop.scale(texture.width / COLS, texture.width / COLS);
-    const head = headRoom(canvas);
+    backdrop.scale(texture.width / cols, texture.width / cols);
+    const head = headRoom(canvas, course);
     backdrop.translate(0, head);
-    cage(backdrop, head);
-    cageTextures.set(canvas, texture);
+    cage(backdrop, course, head);
+    cached = { cols, rows, texture };
+    cageTextures.set(canvas, cached);
   }
-  ctx.drawImage(texture, 0, 0, COLS, texture.height * COLS / texture.width);
+  const { texture } = cached;
+  ctx.drawImage(texture, 0, 0, cols, texture.height * cols / texture.width);
 }
 
 // ───────────────────────────────────────────────────────────── the hamster
@@ -1124,17 +1134,18 @@ const activeWheel = (run, tick, tiles) => tiles.find(tile => {
 // idle, walk, run, hop, climb, fall, slide, wheel, ride, look, eat, sit, shake, sniff
 // Where Semínko waits in front of its door. A house facing out of the cage
 // still has a visible hamster on its inner side.
-function doorstep(tiles, run) {
+function doorstep({ cols, tiles }, run) {
   const start = tiles.find(tile => tile.type === 'start');
   const dir = run?.dir || (start.flip ? -1 : 1);
-  const exitDir = start.x + dir < 0 || start.x + dir >= COLS ? -dir : dir;
+  const exitDir = start.x + dir < 0 || start.x + dir >= cols ? -dir : dir;
   return { x: start.x + 0.5 + exitDir * HOUSE_EXIT_OFFSET, y: start.y + FLOOR, dir, exitDir };
 }
 
-export function hamsterPose(run, tick, tiles) {
+export function hamsterPose(run, tick, course) {
+  const { tiles } = course;
   if (!run || !tiles.some(tile => tile.type === 'start')) return 'idle';
   const segment = segmentAt(run, tick);
-  const door = doorstep(tiles, run);
+  const door = doorstep(course, run);
   // it stays on the doorstep until the run has caught up with it
   if (segment.pose === 'walk' && (sampleRun(run, tick).x - door.x) * door.exitDir < 0) return 'idle';
   switch (segment.pose) {
@@ -1153,7 +1164,7 @@ export function hamsterPose(run, tick, tiles) {
 // is a cool slate, not the brown of the wood, to keep the coat blue-grey.
 let furLayer = null;
 let furCut = null;
-function litHamster(ctx, radius, o, flip) {
+function litHamster(ctx, radius, o, flip, cols) {
   const m = ctx.getTransform();
   const dpr = Math.hypot(m.a, m.b);
   const size = Math.ceil(radius * 4.6 * dpr);
@@ -1197,7 +1208,7 @@ function litHamster(ctx, radius, o, flip) {
   cut.fillRect(0, 0, w, h);
   cut.fillStyle = grad(cut, 0, h * 0.72, 0, h, [[0, 'rgba(96,78,74,0)'], [1, 'rgba(96,78,74,.10)']]);   // a little light bounced off the wood
   cut.fillRect(0, 0, w, h);
-  const px = ctx.canvas.width / COLS;
+  const px = ctx.canvas.width / cols;
   ctx.shadowColor = 'rgba(96,60,34,.3)';
   ctx.shadowBlur = px * 0.07;
   ctx.shadowOffsetX = px * 0.03;
@@ -1206,8 +1217,9 @@ function litHamster(ctx, radius, o, flip) {
   ctx.drawImage(furCut, (x - cx) / dpr, (y - cy) / dpr, w / dpr, h / dpr);
 }
 
-function paintHamster(ctx, tiles, run, tick, time, cellSize) {
-  const door = doorstep(tiles, run);
+function paintHamster(ctx, course, run, tick, time, cellSize) {
+  const { tiles } = course;
+  const door = doorstep(course, run);
   const { dir, exitDir } = door;
   const frame = run ? sampleRun(run, tick) : { x: door.x, y: door.y, pose: 'idle', tilt: 0, phase: 0 };
   const segment = run ? segmentAt(run, tick) : null;
@@ -1219,7 +1231,7 @@ function paintHamster(ctx, tiles, run, tick, time, cellSize) {
     y = sampleRun(run, ahead).y;
   }
   const { tilt, phase } = frame;
-  const pose = hamsterPose(run, tick, tiles);
+  const pose = hamsterPose(run, tick, course);
   const radius = cellSize * HAMSTER_RADIUS;
   const t = tick / 60;
   // heading of the path, nose down positive
@@ -1359,7 +1371,7 @@ function paintHamster(ctx, tiles, run, tick, time, cellSize) {
   ctx.rotate(turn);
   if (o.squeeze) ctx.scale(o.squeeze, 1);
   ctx.translate(0, -radius * feet);
-  litHamster(ctx, radius, o, flip);
+  litHamster(ctx, radius, o, flip, course.cols);
   ctx.restore();
   if (pose === 'eat' && phase > 0.12) {   // husks fall as it nibbles
     for (let i = 0; i < 5; i++) {
@@ -1375,7 +1387,7 @@ function paintHamster(ctx, tiles, run, tick, time, cellSize) {
     for (let i = 0; i < 9; i++) {
       const side = i % 2 ? 1 : -1;
       const reach = phase * side * (0.2 + 0.05 * i);
-      shaving(ctx, x + reach, BEDDING - Math.sin(Math.min(1, phase * 1.4) * Math.PI) * (0.12 + i * 0.04) + phase * 0.05,
+      shaving(ctx, x + reach, bedding(course) - Math.sin(Math.min(1, phase * 1.4) * Math.PI) * (0.12 + i * 0.04) + phase * 0.05,
         0.09 + (i % 3) * 0.02, phase * 5 * side + i, rand);
     }
   }
@@ -1411,15 +1423,16 @@ function bracket(ctx, x, y, w, h) {
 }
 
 // options: { run, tick, time (seconds, for the idle hamster), selected, mini }
-export function paintBoard(canvas, tiles, options = {}) {
+export function paintBoard(canvas, course, options = {}) {
+  const { cols, tiles } = course;
   const style = getComputedStyle(canvas);
   const rect = { width: parseFloat(style.width) || 0, height: parseFloat(style.height) || 0 };
-  const ctx = canvasContext(canvas, rect, COLS);
+  const ctx = canvasContext(canvas, rect, cols);
   if (!ctx) return;
   const { run, tick = 0, time = 0, selected, mini = false } = options;
-  const px = canvas.width / COLS;
-  paintCage(canvas, ctx);
-  ctx.translate(0, headRoom(canvas));
+  const px = canvas.width / cols;
+  paintCage(canvas, ctx, course);
+  ctx.translate(0, headRoom(canvas, course));
   const seedEvent = run?.events.find(event => event.type === 'seed');
   const layers = tiles.map(tile => {
     const liftDirection = tile.flip ? -1 : 1;
@@ -1463,7 +1476,7 @@ export function paintBoard(canvas, tiles, options = {}) {
       ctx.stroke();
       ctx.setLineDash([]);
     }
-    paintHamster(ctx, tiles, run, tick, time, rect.width / COLS);
+    paintHamster(ctx, course, run, tick, time, rect.width / cols);
   }
   for (const { tile, o, moving } of layers) if (FRONT.has(tile.type)) blitPart(ctx, tile, o, 'front', px, moving);
   if (selected) {   // corner marks just inside the cell, clearly not a part
