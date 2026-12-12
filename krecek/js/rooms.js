@@ -1030,8 +1030,8 @@ function wallZima(c, L) {
     const k = 1.9;
     const sx = W * 0.64, sy = -2;
     const eyes = Math.max(2.8, 1.2 * k), coal = Math.max(2.4, 1.3 * k);
-    const edge = Math.max(3, 8 / (L.d || 1));
-    const ink = '#1A3A5C';
+    const edge = Math.max(2, 5 / (L.d || 1));
+    const ink = '#2B527A';
     c.fillStyle = 'rgba(45,78,130,0.65)';
     c.beginPath(); c.ellipse(sx, sy - 0.6 * k, 20 * k, 4.5 * k, 0, 0, TAU); c.fill();
     const ball = (x, y, r) => {
