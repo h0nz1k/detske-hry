@@ -423,9 +423,10 @@ function muzzle(g, R, p, side, mouth) {
   }
   oval(g, -0.014, -0.023, 0.016, 0.009, -0.25); g.fillStyle = 'rgba(255,241,222,0.8)'; g.fill();
   g.restore();
-  fan(g, R, -1, side ? 0.56 : 0.91, p.whisk || 0);
+  const reach = p.cheeks === 1 ? 1.18 : 0.91;
+  fan(g, R, -1, side ? 0.56 : reach, p.whisk || 0);
   if (side) g.translate(-0.159, 0);
-  fan(g, R, 1, side ? 0.48 : 0.91, p.whisk || 0, side);
+  fan(g, R, 1, side ? 0.48 : reach, p.whisk || 0, side);
   g.restore();
 }
 
@@ -574,21 +575,13 @@ function cheekPouch(g, P, full, x, y, rx, ry, angle, d) {
 }
 
 function filledPouch(g, P, d) {
-  // Cast a crescent onto the face and a broader shadow down the shoulder.
-  blob(g, -0.085, 0.066, 1.12, 1.075, 0, P.stripe, 0.24, 0.83);
-  blob(g, -0.14, 0.64, 0.99, 0.64, 0.14, SHADE, 0.52, 0.62);
-  const volume = g.createRadialGradient(-0.16 * d, -0.29, 0.06, 0, 0, 1.04);
-  volume.addColorStop(0, rgba(mixc(P.band, P.belly, 0.76)));
-  volume.addColorStop(0.44, rgba(P.band));
-  volume.addColorStop(0.76, rgba(mixc(P.band, P.fur, 0.72)));
-  volume.addColorStop(0.92, rgba(mixc(P.fur, P.stripe, 0.34)));
-  volume.addColorStop(1, rgba(P.fur, 0));
-  g.fillStyle = volume; g.fillRect(-1.04, -1.04, 2.08, 2.08);
-  // Fur from the temple sweeps over the upper rim. Keep the inner fold
-  // visible through the whiskers and pick up reflected light at the tip.
-  blob(g, -0.2, -0.84, 0.94, 0.46, -0.18, P.mantle, 0.78, 0.84);
-  blob(g, -0.54, 0.16, 0.49, 0.48, -0.36, P.belly, 0.94, 0.42);
-  blob(g, 0.86, 0.21, 0.14, 0.56, 0.24, P.band, 0.93, 0.44);
+  // The whisker pad flows into the pouch. Keep the temple open, with
+  // only a narrow contact shadow where the lower fold meets the neck.
+  blob(g, -0.37, 0.99, 0.87, 0.15, -0.14, [100, 79, 63], 0.87, 0.41);
+  blob(g, 0.33, -0.21, 0.93, 1.21, -0.26, P.mantle, 0.82, 0.73);
+  blob(g, -0.43, 0.08, 1.53, 0.94, -0.18, P.band, 0.74, 0.84);
+  blob(g, -1.03, 0.42, 1.57, 0.72, -0.11, P.belly, 0.89, 0.66);
+  blob(g, 0.06 - d * 0.16, -0.27, 0.82, 0.71, 0, LIGHT, 0.94, 0.44);
 }
 
 function profileCoat(g, P, head, full, mouth) {
@@ -762,16 +755,16 @@ function frontSpec(v, p) {
   const fy = up + bow - 0.025 * rise, nx = dx + look * 0.096;
   const ny = fy - 0.061 - rise * 0.036 + (p.bow ? 0.017 * chew : 0);
   const width = 0.905 - 0.084 * rise - (held ? 0.062 : 0);
-  const filled = full === 1, extent = filled ? 1.64 : 1.5;
+  const filled = full === 1;
   // Chewing alternately stretches one side. Lift the bulge away from the
   // shoulder and tuck its lower edge back in, even on a turned head.
   const cheeks = [-1, 1].map(d => {
     const c = full + Math.max(0, d * chew) * 0.159;
     const w = 1 - 0.104 * d * look;
     if (filled) {
-      const rx = w * (0.49 + 0.17 * (c - 1)), ry = 0.479 + 0.1 * (c - 1);
-      const side = hx + d * (w * (0.965 - 0.058 * rise) + rx);
-      return { d, c, w, side, y: crown + 0.055, rx, ry };
+      const rx = w * (0.322 + 0.17 * (c - 1)), ry = 0.318 + 0.1 * (c - 1);
+      const side = hx + d * (w * (0.951 + 0.05 * (p.bow || 0) - 0.058 * rise) + rx);
+      return { d, c, w, side, y: crown - 0.018, rx, ry };
     }
     const side = hx + d * w * (0.906 + 0.256 * c - 0.058 * rise);
     const y = crown - 0.021 + 0.073 * c;
@@ -780,14 +773,18 @@ function frontSpec(v, p) {
   });
   const half = ({ d, c, w, side, y, rx, ry }) => {
     const swell = sstep(0.3, 1, c);
-    // At full capacity trace the exposed arc of the same volume we shade.
-    // It turns in twice, at the temple and above the narrow shoulder.
+    // A slender root just below the eye widens into a low, round lobe.
+    // The last points carry the jaw back underneath towards the bib.
     const rim = filled ? [
-      [hx + d * w * 0.807, crown - 0.398],
-      ...[-90, -60, -30, 0, 30, 60, 90].map(deg => {
-        const a = deg * Math.PI / 180;
-        return [side + d * rx * (Math.cos(a) - 1), y + ry * Math.sin(a)];
-      }),
+      [hx + d * w * 0.843, crown - 0.389],
+      [side - d * rx * 1.04, y - ry * 0.93],
+      [side - d * rx * 0.45, y - ry * 0.71],
+      [side - d * rx * 0.12, y - ry * 0.39],
+      [side, y + ry * 0.09],
+      [side - d * rx * 0.115, y + ry * 0.54],
+      [side - d * rx * 0.45, y + ry * 0.87],
+      [side - d * rx * 1.02, y + ry],
+      [side - d * rx * 1.37, y + ry * 1.15],
     ] : [
       [side - d * w * (0.038 + 0.224 * c), -0.264 + crown - 0.109 * c],
       [side - d * w * (0.012 + 0.069 * c), -0.152 + crown - 0.072 * c], [side, y],
@@ -854,7 +851,7 @@ function frontSpec(v, p) {
     (0.65 + 0.35 * sstep(-0.787, -0.258, y - crown)) * (1 - 0.44 * sstep(0.734, 0.975, y));
   const warp = (x, y) => {
     const w = sstep(0.92, 0.09, y);
-    const bulge = filled ? 0.56 * sstep(0.61, 0.17, Math.abs(y - 0.055))
+    const bulge = filled ? 0.39 * sstep(0.45, 0.077, Math.abs(y + 0.018))
       : 0.253 * full * sstep(0.47, 0.10, Math.abs(y - full * 0.052));
     return [x * (1 + bulge) + w * (hx + look * 0.124 * (1 - x * x)), y + crown * w];
   };
@@ -903,7 +900,7 @@ function frontSpec(v, p) {
     }
   }
   return {
-    box: [-extent, -1.302 + up, extent, held ? 1.39 : 1.17],
+    box: [-1.5, -1.302 + up, 1.5, held ? 1.39 : 1.17],
     under(g, R, rand) {
       if (!held) contact(g, 0, 0.97, 0.947, 0.4);
       for (const d of [-1, 1]) {
