@@ -423,10 +423,9 @@ function muzzle(g, R, p, side, mouth) {
   }
   oval(g, -0.014, -0.023, 0.016, 0.009, -0.25); g.fillStyle = 'rgba(255,241,222,0.8)'; g.fill();
   g.restore();
-  const reach = p.cheeks === 1 ? 1.18 : 0.91;
-  fan(g, R, -1, side ? 0.56 : reach, p.whisk || 0);
+  fan(g, R, -1, side ? 0.56 : 0.91, p.whisk || 0);
   if (side) g.translate(-0.159, 0);
-  fan(g, R, 1, side ? 0.48 : reach, p.whisk || 0, side);
+  fan(g, R, 1, side ? 0.48 : 0.91, p.whisk || 0, side);
   g.restore();
 }
 
@@ -496,26 +495,26 @@ function profileStripe(g, P, outline, start, end) {
   }
 }
 
-// A short sweep over the haunch, a broad arch on the flank and a
-// smaller rise towards the chest. Let the guard hairs carry the mantle
-// into the pale band, with no outline around the belly.
+// Each successive layer of pale fur starts a little lower. The same three
+// arches run through the flank band and the white belly without gaps.
 function flankArches(g, P) {
   g.save();
+  blob(g, -0.664, 0.01, 0.152, 0.268, -0.13, P.stripe, 0.93, 0.34);
+  blob(g, -0.248, 0.01, 0.157, 0.267, 0.14, P.stripe, 0.93, 0.32);
   const path = new Path2D();
   path.moveTo(-1.06, 0.23);
-  path.bezierCurveTo(-0.94, 0.16, -0.91, -0.084, -0.801, -0.084);
-  path.bezierCurveTo(-0.744, -0.084, -0.732, 0.004, -0.683, 0.004);
-  path.bezierCurveTo(-0.612, 0.004, -0.649, -0.183, -0.512, -0.183);
-  path.bezierCurveTo(-0.402, -0.183, -0.398, 0.029, -0.315, 0.029);
-  path.bezierCurveTo(-0.259, 0.029, -0.281, -0.084, -0.212, -0.084);
-  path.bezierCurveTo(-0.107, -0.084, -0.026, 0.041, 0.143, 0.055);
+  path.bezierCurveTo(-0.91, 0.19, -0.91, -0.13, -0.792, -0.13);
+  path.bezierCurveTo(-0.723, -0.13, -0.722, 0.028, -0.658, 0.028);
+  path.bezierCurveTo(-0.571, 0.028, -0.61, -0.201, -0.457, -0.201);
+  path.bezierCurveTo(-0.327, -0.201, -0.349, 0.056, -0.252, 0.056);
+  path.bezierCurveTo(-0.16, 0.056, -0.212, -0.162, -0.063, -0.162);
+  path.bezierCurveTo(0.039, -0.162, 0.027, 0.031, 0.143, 0.055);
   path.lineTo(1, 0.135); path.lineTo(1, 1); path.lineTo(-1.06, 1); path.closePath();
-  g.translate(0, -0.022);
   for (const col of [P.band, P.belly]) {
-    g.fillStyle = rgba(col, 0.36); g.fill(path);
-    g.translate(0, 0.024);
-    g.fillStyle = rgba(col); g.fill(path);
-    g.translate(0, 0.024);
+    for (const alpha of [0.24, 0.52, 1]) {
+      g.fillStyle = rgba(col, alpha); g.fill(path);
+      g.translate(0, 0.031);
+    }
   }
   g.restore();
 }
@@ -526,11 +525,6 @@ function cheekPouch(g, P, full, x, y, rx, ry, angle, d) {
   if (full <= 0.3) return;
   g.save(); g.translate(x, y); g.rotate(angle); g.scale(rx * d, ry);
   g.globalAlpha *= sstep(0.3, 1, full);
-  if (full >= 1) {
-    filledPouch(g, P, d);
-    g.restore();
-    return;
-  }
   blob(g, -0.07, 0.135, 1.095, 1.08, 0, SHADE, 0.28, 0.72);
   const volume = g.createRadialGradient(-0.2, -0.18, 0.09, 0, 0, 1.045);
   volume.addColorStop(0, rgba(mixc(P.band, P.belly, 0.46)));
@@ -543,16 +537,6 @@ function cheekPouch(g, P, full, x, y, rx, ry, angle, d) {
   blob(g, 0.08, -0.76, 0.92, 0.61, 0.17, P.mantle, 0.83, 0.77);
   blob(g, -0.46, 0.18, 0.86, 0.66, 0.13, P.belly, 0.82, 0.69);
   g.restore();
-}
-
-function filledPouch(g, P, d) {
-  // The whisker pad flows into the pouch. Keep the temple open, with
-  // only a narrow contact shadow where the lower fold meets the neck.
-  blob(g, -0.37, 0.99, 0.87, 0.15, -0.14, [100, 79, 63], 0.87, 0.41);
-  blob(g, 0.33, -0.21, 0.93, 1.21, -0.26, P.mantle, 0.82, 0.73);
-  blob(g, -0.43, 0.08, 1.53, 0.94, -0.18, P.band, 0.74, 0.84);
-  blob(g, -1.03, 0.42, 1.57, 0.72, -0.11, P.belly, 0.89, 0.66);
-  blob(g, 0.06 - d * 0.16, -0.27, 0.82, 0.71, 0, LIGHT, 0.94, 0.44);
 }
 
 function profileCoat(g, P, head, full, mouth) {
@@ -617,20 +601,20 @@ function sideSpec(v, p) {
     B(0.153, 0.56 + 0.044 * full), chest, throat, ...head.chin(mouth)], segments);
   const coat = g => {
     wash(g, gradient(g, ...B(-0.28, -0.87), ...B(-0.18, 0.34),
-      [0, rgba(P.top)], [0.42, rgba(P.mantle)], [0.68, rgba(mixc(P.mantle, P.stripe, 0.36))], [1, rgba(P.band)]));
+      [0, rgba(P.top)], [0.51, rgba(P.mantle)], [0.79, rgba(mixc(P.mantle, P.stripe, 0.27))], [1, rgba(P.band)]));
     g.save(); g.translate(0, 0.56 - lift); g.scale(sx, sy); g.translate(0, -0.56);
     flankArches(g, P);
     // Haunch tucked into the flank with a soft occlusion on the front edge.
     blob(g, -0.285, 0.264, 0.111, 0.255, 0.275, SHADE, 0.95, 0.21);
-    blob(g, -0.499, -0.08, 0.316, 0.44, 0.07, LIGHT, 0.98, 0.145);
+    blob(g, -0.499, -0.08, 0.316, 0.44, 0.07, LIGHT, 0.98, 0.19);
     g.restore();
     profileCoat(g, P, head, full, mouth);
   };
   const shade = g => {
-    blob(g, ...B(-0.491, -0.542), 0.592, 0.337, -0.25, LIGHT, 0.89, 0.36);
+    blob(g, ...B(-0.491, -0.542), 0.592, 0.379, -0.25, LIGHT, 0.89, 0.38);
     blob(g, ...B(-0.913, -0.305), 0.092, 0.37, 0.2, LIGHT, 0.96, 0.34);
     // A ridge of lighter hair just below the ear, above the white chest.
-    blob(g, ...B(0.019, -0.274), 0.283, 0.287, -0.15, P.band, 0.72, 0.83);
+    blob(g, ...B(-0.03, -0.32), 0.316, 0.288, -0.15, P.band, 0.86, 0.44);
     blob(g, ...B(-0.53, 0.321), 0.242, 0.23, -0.23, LIGHT, 0.94, 0.37);
     blob(g, ...B(0.308, 0.413), 0.245, 0.123, -0.19, SHADE, 0.92, 0.31);
     wash(g, gradient(g, -0.53, -0.69 - lift, 0.47, 0.64 - lift,
@@ -644,9 +628,7 @@ function sideSpec(v, p) {
     const a = 1.89 + 1.25 * sstep(0.294, -0.748, y + lift) + 0.22 * Math.sin((x + 0.2) * 5);
     return Math.atan2((y - nose[1]) * w + Math.sin(a) * (1 - w), (x - nose[0]) * w + Math.cos(a) * (1 - w));
   };
-  // Longer, overlapping tufts soften the flank at the change of colour.
   const len = (x, y) => (0.28 + 0.63 * sstep(0.16, 0.72, Math.hypot(x - nose[0], y - nose[1]))) *
-    (1 + 0.26 * sstep(0, -0.2, x) * sstep(0.34, 0.09, Math.abs(y + lift))) *
     (1 - 0.5 * sstep(0.36, 0.59, y + lift));
   const warp = (x, y) => {
     const w = sstep(-0.16, 0.49, x), b = B(x, y), h = hp(x, y);
@@ -728,45 +710,23 @@ function frontSpec(v, p) {
   const fy = up + bow - 0.025 * rise, nx = dx + look * 0.096;
   const ny = fy - 0.061 - rise * 0.036 + (p.bow ? 0.017 * chew : 0);
   const width = 0.905 - 0.084 * rise - (held ? 0.062 : 0);
-  const filled = full === 1;
   // Chewing alternately stretches one side. Lift the bulge away from the
   // shoulder and tuck its lower edge back in, even on a turned head.
   const cheeks = [-1, 1].map(d => {
     const c = full + Math.max(0, d * chew) * 0.159;
-    const w = 1 - 0.104 * d * look;
-    if (filled) {
-      const rx = w * (0.322 + 0.17 * (c - 1)), ry = 0.318 + 0.1 * (c - 1);
-      const side = hx + d * (w * (0.951 + 0.05 * (p.bow || 0) - 0.058 * rise) + rx);
-      return { d, c, w, side, y: crown - 0.018, rx, ry };
-    }
-    const side = hx + d * w * (0.906 + 0.256 * c - 0.058 * rise);
+    const w = 1 - 0.104 * d * look, side = hx + d * w * (0.906 + 0.256 * c - 0.058 * rise);
     const y = crown - 0.021 + 0.073 * c;
     const rx = w * (0.381 + 0.069 * c), ry = 0.32 + 0.082 * c;
     return { d, c, w, side, y, rx, ry };
   });
-  const half = ({ d, c, w, side, y, rx, ry }) => {
+  const half = ({ d, c, w, side, y }) => {
     const swell = sstep(0.3, 1, c);
-    // A slender root just below the eye widens into a low, round lobe.
-    // The last points carry the jaw back underneath towards the bib.
-    const rim = filled ? [
-      [hx + d * w * 0.843, crown - 0.389],
-      [side - d * rx * 1.04, y - ry * 0.93],
-      [side - d * rx * 0.45, y - ry * 0.71],
-      [side - d * rx * 0.12, y - ry * 0.39],
-      [side, y + ry * 0.09],
-      [side - d * rx * 0.115, y + ry * 0.54],
-      [side - d * rx * 0.45, y + ry * 0.87],
-      [side - d * rx * 1.02, y + ry],
-      [side - d * rx * 1.37, y + ry * 1.15],
-    ] : [
+    return [[hx, -0.952 + crown], [hx + d * 0.303 * w, -0.903 + crown],
+      [hx + d * 0.568 * w, -0.76 + crown], [hx + d * (0.775 + 0.018 * c) * w, -0.507 + crown],
       [side - d * w * (0.038 + 0.224 * c), -0.264 + crown - 0.109 * c],
       [side - d * w * (0.012 + 0.069 * c), -0.152 + crown - 0.072 * c], [side, y],
       [side - d * w * (0.02 + 0.041 * c), 0.161 + crown + 0.113 * c],
       [hx * 0.78 + d * w * (0.876 + 0.09 * c - 0.09 * rise), 0.303 + crown + 0.101 * c],
-    ];
-    return [[hx, -0.952 + crown], [hx + d * 0.303 * w, -0.903 + crown],
-      [hx + d * 0.568 * w, -0.76 + crown], [hx + d * (0.775 + 0.018 * c) * w, -0.507 + crown],
-      ...rim,
       [hx * 0.62 + d * (0.845 - 0.074 * swell - 0.12 * rise), 0.411 + up * 0.85 + 0.067 * swell],
       [hx * 0.26 + d * (width - 0.092 + rise * 0.04), 0.573 + bup],
       [d * (width - 0.222 + rise * 0.07), 0.774 + 0.3 * bup],
@@ -786,11 +746,6 @@ function frontSpec(v, p) {
         blob(g, d * 0.63, 0.81 + bup, 0.179 + grow, 0.25 + grow, d * 0.46, col, 0.65);
       }
     }
-    // On the mandarin coat the white bib extends over both haunches.
-    // Lay it under the cheek shadows so the jaw still reads in a low pose.
-    if (v.id === 'mandarin') {
-      blob(g, hx * 0.39, 0.66 + bup, 0.923, 0.644 - bup, 0, [255, 255, 255], 0.29);
-    }
     for (const { d, c, side, y: cy, rx, ry } of cheeks) {
       const edge = hx + d * (0.56 + 0.129 * c);
       // Soft shadow under each cheek, then grow the pale bib up into it.
@@ -800,7 +755,7 @@ function frontSpec(v, p) {
       blob(g, edge - d * 0.248, 0.095 + fy, 0.431 + 0.078 * c, 0.192 + 0.036 * c, -d * 0.19, P.belly, 0.79);
       blob(g, edge, -0.119 + crown, 0.29 + 0.138 * c, 0.226 + 0.043 * c, d * -0.37, LIGHT, 0.84, 0.27 + c * 0.18);
       blob(g, edge + d * 0.123, 0.123 + crown + 0.087 * c, 0.298, 0.09, d * -0.35, P.fur, 0.99, 0.52);
-      cheekPouch(g, P, c, side - d * rx, cy, rx, ry, filled ? 0 : -d * 0.12, d);
+      cheekPouch(g, P, c, side - d * rx, cy, rx, ry, -d * 0.12, d);
       const [x, y, r] = eyes[d < 0 ? 0 : 1];
       blob(g, x + d * 0.093, y - 0.085, 0.295, 0.102, -d * 0.57, P.stripe, 0.87, 0.53);
       blob(g, x - d * 0.096, y - 0.18, 0.136, 0.316, d * 0.614, P.band, 0.82, 0.62);
@@ -828,13 +783,12 @@ function frontSpec(v, p) {
     (0.65 + 0.35 * sstep(-0.787, -0.258, y - crown)) * (1 - 0.44 * sstep(0.734, 0.975, y));
   const warp = (x, y) => {
     const w = sstep(0.92, 0.09, y);
-    const bulge = filled ? 0.39 * sstep(0.45, 0.077, Math.abs(y + 0.018))
-      : 0.253 * full * sstep(0.47, 0.10, Math.abs(y - full * 0.052));
+    const bulge = 0.253 * full * sstep(0.47, 0.10, Math.abs(y - full * 0.052));
     return [x * (1 + bulge) + w * (hx + look * 0.124 * (1 - x * x)), y + crown * w];
   };
   const shade = g => {
     blob(g, hx - 0.31, crown - 0.684, 0.517, 0.306, -0.36, LIGHT, 0.89, 0.31);
-    blob(g, filled ? cheeks[1].side : hx + 0.91 + full * 0.26, crown - 0.086, 0.358, 0.76, -0.15, SHADE, 0.93, 0.42);
+    blob(g, hx + 0.91 + full * 0.26, crown - 0.086, 0.358, 0.76, -0.15, SHADE, 0.93, 0.42);
     blob(g, -0.22, 0.507 + bup, 0.39, 0.475, 0, LIGHT, 0.93, 0.24);
     for (const d of [-1, 1]) {
       blob(g, d * 0.437, 0.686 + bup * 0.45, 0.085, 0.209, d * -0.63, SHADE, 0.97, 0.26);
