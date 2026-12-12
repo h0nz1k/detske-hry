@@ -2,6 +2,7 @@
 import { loadProgress, saveProgress } from './storage.js';
 import { getLevel, MAX_LEVELS, ROOMS, LEVELS_PER_ROOM, roomIndexOf, totalStars, isUnlocked, roomGate } from './levels.js';
 import { createCourseBuilder } from './draha.js';
+import { createCareMode } from './pece.js';
 import { Game } from './game.js';
 import { Shop } from './shop.js';
 import { toggleMute, isMuted, unlockAudio, playSqueek, sfx } from './audio.js';
@@ -40,7 +41,7 @@ const btnMute       = $('btn-mute');
 
 const screens = {
   title: $('screen-title'), levels: $('screen-levels'), shop: $('screen-shop'), album: $('screen-album'),
-  draha: $('screen-draha'), pause: $('screen-pause'), complete: $('screen-complete'), fail: $('screen-fail'),
+  draha: $('screen-draha'), pece: $('screen-pece'), pause: $('screen-pause'), complete: $('screen-complete'), fail: $('screen-fail'),
 };
 const previewCanvas = $('shop-preview-canvas');
 
@@ -51,6 +52,10 @@ let currentScreen = 'title';
 let currentLevel  = 1;
 let shop          = null;
 let draha         = null;
+const pece        = createCareMode(screens.pece, () => {
+  showScreen('title');
+  $('btn-pece').focus();
+});
 let mood          = {};          // face of the mascot on the popups
 const daily       = hamsterOfTheDay();
 
@@ -73,6 +78,11 @@ setMuteIcon(isMuted());
 // ── Utility ───────────────────────────────────────────────────────────────────
 function showScreen(name) {
   if (currentScreen === 'draha' && name !== 'draha') draha.hide();
+  if (currentScreen === 'pece' && name !== 'pece') {
+    pece.hide();
+    progress = loadProgress();
+    setMuteIcon(isMuted());
+  }
   for (const s of Object.values(screens)) s.classList.remove('active');
   hud.classList.add('hidden');
   canvas.classList.remove('game-active');
@@ -85,6 +95,7 @@ function showScreen(name) {
   if (name === 'shop')   openShop();
   if (name === 'album')  buildAlbum();
   if (name === 'draha')  courseBuilder().show();
+  if (name === 'pece')   pece.show();
   // popups lie over the level, which keeps rendering behind them
   if (name === 'game' || name === 'complete' || name === 'fail') { hud.classList.remove('hidden'); canvas.classList.add('game-active'); }
 }
@@ -128,6 +139,7 @@ function nextLevelToPlay() {
 }
 $('btn-play').addEventListener('click', () => { unlockAudio(); startLevel(nextLevelToPlay()); });
 $('btn-draha').addEventListener('click', () => showScreen('draha'));
+$('btn-pece').addEventListener('click', () => showScreen('pece'));
 $('btn-levels').addEventListener('click', () => { unlockAudio(); showScreen('levels'); });
 $('btn-album').addEventListener('click', () => { unlockAudio(); showScreen('album'); });
 $('btn-shop-title').addEventListener('click', () => { unlockAudio(); showScreen('shop'); });

@@ -1,11 +1,11 @@
 // Service worker scoped to the hamster game. Precache the complete static game
-// so both the title and the course builder can be opened without a connection.
-const CACHE = 'krecek-offline-v9';
-const PAGES = ['index.html', 'style.css', 'draha.css'];
+// so every game mode can be opened without a connection.
+const CACHE = 'krecek-offline-v10';
+const PAGES = ['index.html', 'style.css', 'draha.css', 'pece.css'];
 const MODULES = [
   'audio', 'draha', 'draha-art', 'draha-camera', 'draha-challenges', 'draha-help', 'draha-library', 'draha-physics',
   'fur', 'fx', 'game', 'hamster', 'hamsterart', 'icons', 'items', 'levels',
-  'main', 'render', 'rooms', 'scene', 'shop', 'storage', 'texts', 'worlds',
+  'main', 'pece', 'pece-model', 'pece-scene', 'pece-texts', 'render', 'rooms', 'scene', 'shop', 'storage', 'texts', 'worlds',
 ];
 const page = new URL('index.html', self.registration.scope);
 const files = [...PAGES, ...MODULES.map(name => `js/${name}.js`)]

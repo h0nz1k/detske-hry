@@ -9,6 +9,7 @@
   <title>Chyť si svého křečka!</title>
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="draha.css">
+  <link rel="stylesheet" href="pece.css">
   <link rel="icon" href="data:,">
 </head>
 <body>
@@ -58,7 +59,10 @@
       </div>
       <div class="title-buttons">
         <button id="btn-play" class="btn btn-primary btn-big"><i data-icon="play" data-size="26"></i>Hrát!</button>
-        <button id="btn-draha" class="btn btn-secondary"><i data-icon="grid" data-size="22"></i>Postav dráhu</button>
+        <div class="title-buttons-row title-buttons-row--modes">
+          <button id="btn-draha" class="btn btn-secondary"><i data-icon="grid" data-size="22"></i>Postav dráhu</button>
+          <button id="btn-pece" class="btn btn-secondary"><i data-icon="heart" data-size="22"></i>Semínko</button>
+        </div>
         <div class="title-buttons-row">
           <button id="btn-levels" class="btn btn-secondary btn-stack"><i data-icon="grid" data-size="24"></i>Úrovně</button>
           <button id="btn-album" class="btn btn-secondary btn-stack"><i data-icon="album" data-size="26"></i>Album</button>
@@ -70,6 +74,7 @@
 </div>
 
 <section id="screen-draha" class="screen" aria-label="Postav dráhu"></section>
+<section id="screen-pece" class="screen" aria-label="Péče o Semínko"></section>
 
 <!-- ══ Level select ══ -->
 <div id="screen-levels" class="screen">

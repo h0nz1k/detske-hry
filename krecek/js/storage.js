@@ -24,7 +24,10 @@ export function loadProgress() {
 export function saveProgress(progress) {
   try {
     localStorage.setItem(KEY, JSON.stringify(progress));
-  } catch (e) { /* ignore */ }
+    return true;
+  } catch (e) {
+    return false;
+  }
 }
 
 export function resetProgress() {
