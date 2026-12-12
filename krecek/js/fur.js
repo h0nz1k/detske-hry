@@ -561,6 +561,8 @@ function pouchShadow(g, b) {
   const a = sstep(0, 1, b.k);
   blob(g, b.x, b.y + 0.02, b.r * 1.22 * (b.sx || 1), b.r * 1.2, 0, SHADE, 0.36, 0.42 * a);
   blob(g, b.x - b.d * b.r * 0.12, b.y + b.r * 0.86, b.r * 0.98, b.r * 0.42, 0, SHADE, 0.85, 0.42 * a);
+  // crease: a tight dark fold where the balloon presses into the cheek
+  if (b.crease) blob(g, b.x, b.y + b.r * 0.03, b.r * 1.13 * b.sx, b.r * 1.12, b.rot, SHADE, 0.2, 0.5 * a);
 }
 function pouchLayer(P, b) {
   const outline = pouchShape(b), r = b.r, sx = b.sx || 1;
@@ -578,6 +580,12 @@ function pouchLayer(P, b) {
     wash(g, gradient(g, b.x, b.y - r * 0.1, b.x, b.y + r,
       [0, rgba(SHADE, 0)], [0.55, rgba(SHADE, 0.06)], [0.85, rgba(SHADE, 0.24)], [1, rgba(SHADE, 0.42)]));
     blob(g, b.x - b.d * r * 0.95, b.y + r * 0.1, r * 0.4, r * 0.9, 0, SHADE, 0.9, 0.16);
+    if (b.crease) {
+      blob(g, b.x + r * 0.05, b.y - r * 0.5, r * 0.7 * sx, r * 0.36, b.rot - 0.3, LIGHT, 0.85, 0.42);
+      wash(g, gradient(g, b.x, b.y + r * 0.2, b.x, b.y + r * 1.1, [0, rgba(SHADE, 0)], [1, rgba(SHADE, 0.34)]));
+    }
+    // the far pouch turns away from the light
+    if (b.far) wash(g, gradient(g, b.x - b.d * r, b.y, b.x + b.d * r, b.y, [0, rgba(SHADE, 0.34)], [1, rgba(SHADE, 0.12)]));
   };
   const [nx, ny] = b.nose;
   return {
@@ -589,12 +597,19 @@ function pouchLayer(P, b) {
   };
 }
 
-// In profile only the near pouch shows, hanging below the jaw line.
+// In profile the near pouch is an egg from behind the cheek down into the
+// throat, bulging out of the jaw line towards the chest. The far one lies
+// under the body and only its rim shows past the near one.
 function pouchBalls(head, cheeks, scale) {
   const k = clamp(((cheeks || 0) - 0.2) / 0.8, 0, 1);
-  if (!k) return [];
-  const [x, y] = head.point(0.40 + 0.03 * k, 0.15 + 0.06 * k);
-  return [{ d: -1, k, x, y, r: scale * (0.26 + 0.12 * k), rot: head.meta.H.a, nose: head.nose }];
+  if (!k) return { far: [], near: [] };
+  const a = head.meta.H.a, nose = head.nose, r = scale * (0.27 + 0.10 * k);
+  const [x, y] = head.point(0.41 + 0.03 * k, 0.17 + 0.05 * k);
+  const [fx, fy] = head.point(0.52 + 0.03 * k, 0.2 + 0.05 * k);
+  return {
+    far: [{ d: 1, k, x: fx, y: fy, r: r * 0.9, sx: 1.12, rot: a + 0.45, nose, far: true }],
+    near: [{ d: -1, k, x, y, r, sx: 1.12, rot: a + 0.45, nose, crease: true }],
+  };
 }
 
 function profileCoat(g, P, head, full, mouth) {
@@ -681,7 +696,7 @@ function sideSpec(v, p) {
     blob(g, ...hp(0.534, -0.577), 0.318, 0.266, turn, LIGHT, 0.92, 0.21);
     shadeFloor(g, 0.647 - lift, 0.63);
     profileStripe(g, P, outline, (head.brow.length - 3) * segments, (dome.length - 1) * segments);
-    for (const b of balls) pouchShadow(g, b);
+    for (const b of balls.near) pouchShadow(g, b);
   };
   const flow = (x, y) => {
     const w = sstep(-0.075 - full * 0.17, 0.43 - full * 0.17, x);
@@ -740,8 +755,9 @@ function sideSpec(v, p) {
       head.farEar(g, R, rand, P);
       for (const leg of legs) if (leg.far || leg.hind) foot(g, R, rand, leg);
     },
-    layers: [{ outline, coat, flow, len, shade, warp, rest: [-1.05, -0.98, 1.08, 0.62], contour: rgba(P.line, 0.48) },
-      ...balls.map(b => pouchLayer(P, b))],
+    layers: [...balls.far.map(b => pouchLayer(P, b)),
+      { outline, coat, flow, len, shade, warp, rest: [-1.05, -0.98, 1.08, 0.62], contour: rgba(P.line, 0.48) },
+      ...balls.near.map(b => pouchLayer(P, b))],
     over(g, R, rand) {
       // The wrist emerges from under the cheek. Drawing it on the near
       // side keeps the lifted paw visible when sniffing or stepping.
@@ -795,11 +811,20 @@ function frontSpec(v, p) {
   };
   const outline = loop([...half(cheeks[1]), ...half(cheeks[0]).slice(1).reverse()]);
   const kb = p.toy ? 0 : clamp(((p.cheeks || 0) - 0.2) / 0.8, 0, 1);
+  // Turned well away (3/4), the near pouch swells out past the cheek and the
+  // far one narrows to a rim on the edge of the face.
+  const turn = sstep(0.3, 0.9, Math.abs(look));
   const balls = kb ? [-1, 1].map(d => {
     const w = 1 - 0.104 * d * look;
     const n = 1 - 0.12 * rise;
-    return { d, k: kb, sx: w, rot: 0, nose: [nx, ny], x: hx + d * w * n * (0.62 + 0.2 * kb), y: crown + 0.04 + 0.03 * kb - 0.05 * rise,
+    const b = { d, k: kb, sx: w, rot: 0, nose: [nx, ny], x: hx + d * w * n * (0.62 + 0.2 * kb), y: crown + 0.04 + 0.03 * kb - 0.05 * rise,
       r: n * (0.3 + 0.12 * kb) + Math.max(0, d * chew) * 0.025 };
+    if (!turn) return b;
+    if (d * look > 0) {
+      const sx = w * (1 - 0.58 * turn);
+      return { ...b, sx, x: b.x + d * b.r * (w - sx), far: true };
+    }
+    return { ...b, r: b.r * (1 + 0.1 * turn), x: b.x + d * 0.08 * turn, y: b.y + 0.03 * turn };
   }) : [];
   const ears = [-1, 1].map(d => [hx + d * 0.563 - look * 0.097, -0.732 + crown + 0.053 * d * look,
     0.168 * (1 - 0.24 * d * look), 0.189 - 0.028 * Math.abs(look), d * 0.51]);
@@ -1052,7 +1077,7 @@ function upSpec(v, p) {
   const shade = g => {
     blob(g, -0.411, -0.606, 0.299, 0.592, 0.329, LIGHT, 0.97, 0.231);
     shadeFloor(g, 0.68, 0.687);
-    for (const b of balls) pouchShadow(g, b);
+    for (const b of balls.near) pouchShadow(g, b);
   };
   const flow = (x, y) => {
     const w = sstep(nose[1] + 0.534, nose[1] + 0.086, y) * sstep(-0.689, -0.196, x);
@@ -1075,8 +1100,9 @@ function upSpec(v, p) {
       contact(g, foot, 0.663, 0.218);
       paw(g, R, foot + 0.048, low ? 0.573 : 0.614, 0.137, 0.067, low ? -0.48 : 0.033);
     },
-    layers: [{ outline, coat, flow, len, shade, rest: [-0.93, -1.55, 0.87, 0.69], contour: rgba(P.line, 0.47) },
-      ...balls.map(b => pouchLayer(P, b))],
+    layers: [...balls.far.map(b => pouchLayer(P, b)),
+      { outline, coat, flow, len, shade, rest: [-0.93, -1.55, 0.87, 0.69], contour: rgba(P.line, 0.47) },
+      ...balls.near.map(b => pouchLayer(P, b))],
     over(g, R, rand) {
       head.finish(g, R, rand, P, p, mouth);
       if (p.seed) {
