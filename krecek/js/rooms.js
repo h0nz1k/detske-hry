@@ -4,7 +4,7 @@
 // The static scene is rendered once per (room, size) into a cached canvas; each frame
 // is one blit plus a few small animated details (lights, snow, bubbles, clouds…).
 
-export const ROOM_IDS = ['pokoj', 'kuchyn', 'zahrada', 'koupelna', 'vanoce', 'puda', 'dilna'];
+export const ROOM_IDS = ['pokoj', 'kuchyn', 'zahrada', 'koupelna', 'vanoce', 'puda', 'dilna', 'zima', 'obyvak', 'vesmir'];
 
 const PALETTES = {
   pokoj:    { wall: '#FFE9E1', floor: '#EBC99B', floorDark: '#C99B66', accent: '#F4A0B9', ink: '#8A5A4A' },
@@ -14,6 +14,9 @@ const PALETTES = {
   vanoce:   { wall: '#D4877D', floor: '#EDCBA0', floorDark: '#C2946A', accent: '#5FB07A', ink: '#8A4A44' },
   puda:     { wall: '#5A5488', floor: '#7A6A86', floorDark: '#5B4E6C', accent: '#FFE27A', ink: '#2E2A52' },
   dilna:    { wall: '#F4E6CC', floor: '#E8D3AC', floorDark: '#C4A777', accent: '#E8743B', ink: '#7A5A3C' },
+  zima:     { wall: '#C2DFF7', floor: '#E6F1FC', floorDark: '#BDD4EC', accent: '#5FA8D8', ink: '#4D6B8E' },
+  obyvak:   { wall: '#FCE8C8', floor: '#EBC99B', floorDark: '#C79B68', accent: '#EF8B68', ink: '#7E5438' },
+  vesmir:   { wall: '#2B2B63', floor: '#BDC4DC', floorDark: '#949EC0', accent: '#FFD34D', ink: '#282A54' },
 };
 
 export function roomPalette(roomId) {
@@ -954,6 +957,274 @@ function wallDilna(c, L) {
   }
 }
 
+// ───── Zimní zahrada (snowy winter garden) ─────
+function floorZima(c, w, h, floorY, u) {
+  const fh = h - floorY;
+  c.fillStyle = vgrad(c, floorY, h, '#EAF3FC', '#D7E7F7'); c.fillRect(0, floorY, w, fh);
+  // soft snow drifts across the lawn
+  c.fillStyle = 'rgba(255,255,255,0.48)';
+  for (let i = 0; i < 4; i++) {
+    const dy = floorY + fh * (0.18 + i * 0.23);
+    c.beginPath(); c.ellipse(w * (0.25 + (i % 2) * 0.45), dy, w * 0.44, 18 * u, 0, 0, TAU); c.fill();
+  }
+  // icy shimmer speckles on the snow
+  const n = Math.min(70, Math.floor(w * fh / 11000));
+  for (let i = 0; i < n; i++) {
+    const x = rnd(i * 5 + 11) * w, y = floorY + 14 * u + rnd(i * 5 + 13) * (fh - 20 * u);
+    const r = (1.1 + rnd(i + 7) * 1.4) * u;
+    disc(c, x, y, r, i % 3 ? 'rgba(255,255,255,0.85)' : 'rgba(155,190,228,0.42)');
+  }
+  topShadow(c, w, floorY, u, '105,135,175', 0.22);
+  // soft snow bank along the fence base
+  c.fillStyle = '#F7FBFF'; c.beginPath(); c.moveTo(0, floorY + 2);
+  const sw = 28 * u;
+  for (let x = 0, i = 0; x < w + sw; x += sw, i++) {
+    c.quadraticCurveTo(x + sw * 0.5, floorY - (3 + rnd(i + 90) * 5) * u, x + sw, floorY + 1);
+  }
+  c.lineTo(w, floorY + 2); c.closePath(); c.fill();
+}
+
+function wallZima(c, L) {
+  const { W, T, avail } = L;
+  // pale winter sun
+  const sx = 34, sy = T + 26;
+  disc(c, sx, sy, 22, 'rgba(255,248,215,0.38)');
+  disc(c, sx, sy, 11.5, '#FFF2BE', '#EBC970', 0.9);
+  // snowy evergreens behind the fence
+  const pine = (x, s) => {
+    for (let k = 0; k < 3; k++) {
+      const y0 = -28 - k * s * 0.34, hw = s * (0.46 - k * 0.10), hh = s * 0.44;
+      c.beginPath(); c.moveTo(x, y0 - hh); c.lineTo(x + hw, y0); c.lineTo(x - hw, y0); c.closePath();
+      paint(c, '#6FA28C', '#4D7E6A', 1);
+      // snow tip on each tier
+      c.beginPath(); c.moveTo(x, y0 - hh); c.lineTo(x + hw * 0.56, y0 - hh * 0.45);
+      c.quadraticCurveTo(x, y0 - hh * 0.32, x - hw * 0.56, y0 - hh * 0.45); c.closePath();
+      c.fillStyle = '#F4F9FF'; c.fill();
+    }
+  };
+  for (let x = 18, i = 0; x < W + 40; x += 68, i++) pine(x + (i % 2) * 16, 48 + rnd(i + 5) * 18);
+
+  // wooden winter fence with snow caps
+  c.fillStyle = '#C9B199'; c.fillRect(0, -37, W, 5); c.fillRect(0, -16, W, 5);
+  c.beginPath();
+  for (let x = 2; x < W; x += 16) {
+    c.moveTo(x, 0); c.lineTo(x, -44); c.quadraticCurveTo(x, -49, x + 6.5, -52); c.quadraticCurveTo(x + 13, -49, x + 13, -44); c.lineTo(x + 13, 0);
+  }
+  paint(c, '#EDE2D5', '#B9A490');
+  // little snow caps on fence pickets
+  c.fillStyle = '#FFFFFF'; c.beginPath();
+  for (let x = 2; x < W; x += 16) {
+    c.moveTo(x + 13, -46); c.ellipse(x + 6.5, -49, 7, 3.6, 0, Math.PI, TAU);
+  }
+  c.fill();
+
+  // snowy bush with red winter berries on the left
+  blob(c, [[24, -10, 12], [40, -17, 14], [56, -10, 11], [38, -6, 12]], '#7CA98E', '#578269', 2.2);
+  blob(c, [[26, -19, 8], [41, -24, 10], [54, -18, 7]], '#FFFFFF', '#C8DCF0', 1.4);
+  for (const [bx, by] of [[24, -12], [36, -14], [48, -10], [32, -8], [52, -13]]) disc(c, bx, by, 2.2, '#E8535B', '#B8323B', 0.6);
+
+  if (avail >= 270) {
+    // garden lantern on a post + snowy birdhouse
+    box(c, 186, -68, 4, 68, 1.5, '#9F846E', '#755D4B', 0.9);
+    box(c, 179, -86, 18, 18, 3, '#FFF6D0', '#755D4B', 1.2);
+    c.beginPath(); c.moveTo(175, -86); c.lineTo(188, -96); c.lineTo(201, -86); c.closePath(); paint(c, '#6E7F96', '#4C5B70');
+    disc(c, 188, -77, 4.5, '#FFE27A');
+    // snowy shrub beside it
+    blob(c, [[222, -9, 11], [238, -14, 12], [252, -9, 9]], '#7CA98E', '#578269', 2);
+    blob(c, [[226, -16, 7], [240, -20, 8]], '#FFFFFF', '#C8DCF0', 1.2);
+  }
+  if (avail >= 395) {
+    // winter tree with red rowan berries and snow-dusted canopy
+    box(c, 336, -64, 9, 64, 3, '#9E7958', '#78583C');
+    blob(c, [[322, -78, 16], [340, -90, 18], [358, -78, 16], [340, -72, 17]], '#E4F0FC', '#B0C9E2', 2.2);
+    for (const [ax, ay] of [[326, -80], [344, -92], [354, -76], [336, -74], [348, -84]]) disc(c, ax, ay, 2.6, '#E8535B', '#B8323B', 0.7);
+  }
+}
+
+function animZima(c, L, t) {
+  const { W, T } = L;
+  // drifting snowflakes across the sky strip
+  c.fillStyle = '#FFFFFF';
+  for (let i = 0; i < 26; i++) {
+    const x = frac(rnd(i + 10) + Math.sin(t * 0.4 + i) * 0.02 + t * 0.008) * W;
+    const y = T + frac(rnd(i * 3 + 21) + t * (0.045 + rnd(i + 7) * 0.04)) * (-T);
+    const r = 1.1 + rnd(i + 3) * 1.5;
+    c.globalAlpha = 0.55 + 0.35 * Math.sin(t * 2 + i);
+    c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill();
+  }
+  c.globalAlpha = 1;
+}
+
+// ───── Pes Bobík (cozy living room) ─────
+function floorObyvak(c, w, h, floorY, u) {
+  const fh = h - floorY;
+  plankFloor(c, w, h, floorY, u, '#EED0A2', '#DFB682', 'rgba(155,105,55,0.22)');
+  // cheerful pastel living-room rug in the centre
+  const rx = Math.min(w * 0.36, 250 * u), ry = Math.min(fh * 0.25, rx * 0.58), cx = w * 0.48, cy = floorY + fh * 0.56;
+  if (ry > 24 * u) {
+    oval(c, cx, cy, rx, ry, '#FBF1DF', 'rgba(239,139,104,0.52)', 3 * u);
+    oval(c, cx, cy, rx - 10 * u, ry - 8 * u, null, 'rgba(118,186,180,0.45)', 2 * u);
+    oval(c, cx, cy, rx - 20 * u, ry - 15 * u, null, 'rgba(244,196,92,0.42)', 1.6 * u);
+  }
+  topShadow(c, w, floorY, u, '135,85,45', 0.20);
+}
+
+function wallObyvak(c, L) {
+  const { W, T, avail } = L, edge = '#D9BE9E';
+  // warm subtle wallpaper stripes
+  c.fillStyle = 'rgba(255,255,255,0.25)';
+  for (let x = 0; x < W; x += 28) c.fillRect(x, T, 14, -T);
+  baseboard(c, W, 9, '#FFFDF8', edge);
+
+  // cozy teal living-room sofa against the left wall
+  const sx = 12, sw = 120;
+  box(c, sx + 8, -50, sw - 16, 36, 9, '#7EC0B9', '#569790');
+  box(c, sx + 4, -26, sw - 8, 19, 6, '#92CFC8', '#569790');
+  // armrests & wooden feet
+  box(c, sx, -38, 14, 31, 6, '#7EC0B9', '#569790');
+  box(c, sx + sw - 14, -38, 14, 31, 6, '#7EC0B9', '#569790');
+  box(c, sx + 10, -7, 6, 7, 1.5, '#A87548', '#7A5230'); box(c, sx + sw - 16, -7, 6, 7, 1.5, '#A87548', '#7A5230');
+  // colorful throw pillows
+  c.save(); c.translate(sx + 26, -34); c.rotate(-0.15); box(c, -11, -9, 22, 18, 5, '#F6A47E', '#CE744E'); c.restore();
+  c.save(); c.translate(sx + sw - 28, -34); c.rotate(0.14); box(c, -11, -9, 22, 18, 5, '#FFE08A', '#D6AC46'); c.restore();
+  // framed dog-paw portrait above the sofa
+  const py = Math.min(-96, T + 16);
+  box(c, sx + 42, py, 36, 30, 4, '#FFFDF8', '#C99668', 3.2);
+  // paw print inside frame
+  disc(c, sx + 60, py + 18, 5, '#DFA058');
+  for (const [dx, dy] of [[-5.5, -5], [-2, -7.5], [2, -7.5], [5.5, -5]]) disc(c, sx + 60 + dx, py + 18 + dy, 2.1, '#DFA058');
+
+  if (avail >= 270) {
+    // warm floor lamp + bookshelf with books and plant
+    const lx = 158;
+    box(c, lx - 8, -5, 16, 4, 2, '#B98A5A', '#8A6038');
+    line(c, lx, -5, lx, -68, '#B98A5A', 3);
+    c.beginPath(); c.moveTo(lx - 15, -66); c.lineTo(lx - 10, -86); c.lineTo(lx + 10, -86); c.lineTo(lx + 15, -66); c.closePath();
+    paint(c, '#FFF0B8', '#D9A84A');
+    // small wooden bookcase
+    const bx = 190, bw = 72;
+    box(c, bx, -56, bw, 54, 3, '#DFB682', '#B08552');
+    box(c, bx + 4, -50, bw - 8, 19, 1.5, '#F5E4C8', '#C69D6B', 0.9);
+    box(c, bx + 4, -27, bw - 8, 21, 1.5, '#F5E4C8', '#C69D6B', 0.9);
+    const bks = [['#EF8B68', 8, 16], ['#7EC0B9', 7, 14], ['#FFE08A', 8, 17], ['#B79AE0', 7, 15], ['#F58FB0', 8, 16]];
+    let x0 = bx + 8;
+    for (const [col, w0, h0] of bks) { box(c, x0, -31 - h0, w0, h0, 1.2, col, 'rgba(110,70,40,0.35)', 0.8); x0 += w0 + 2; }
+    pottedPlant(c, bx + 20, -56, 9, '#EF8B68', '#89C98E', '#5CA063');
+    box(c, bx + 40, -68, 20, 12, 3, '#FFFDF8', '#C69D6B');
+    heart(c, bx + 50, -62, 6); paint(c, '#EF8B68');
+  }
+  if (avail >= 395) {
+    const wh = Math.min(72, -T - 44), wy = T + (-T - 9 - wh) * 0.36;
+    dayWindow(c, 294, wy, 86, wh, edge);
+  }
+}
+
+function animObyvak(c, L, t) {
+  if (L.avail >= 270) {
+    // warm breathing glow around the floor lamp
+    c.globalAlpha = 0.16 + 0.05 * Math.sin(t * 2.5);
+    disc(c, 158, -74, 24, '#FFE694');
+    c.globalAlpha = 1;
+  }
+}
+
+// ───── Vesmír (storybook Moon surface & starry cosmos) ─────
+function floorVesmir(c, w, h, floorY, u) {
+  const fh = h - floorY;
+  c.fillStyle = vgrad(c, floorY, h, '#C9CEE4', '#AEB6D4'); c.fillRect(0, floorY, w, fh);
+  // soft Moon craters across the floor
+  const craters = [[0.14, 0.24, 26], [0.42, 0.68, 34], [0.76, 0.42, 22], [0.28, 0.82, 18], [0.64, 0.84, 28], [0.86, 0.72, 16]];
+  for (const [fx, fy, sr] of craters) {
+    const x = w * fx, y = floorY + fh * fy, rx = sr * u, ry = rx * 0.44;
+    if (y + ry > h - 2 || y - ry < floorY + 4) continue;
+    oval(c, x, y, rx, ry, 'rgba(128,136,174,0.34)', 'rgba(242,246,255,0.45)', 1.8 * u);
+    oval(c, x + rx * 0.08, y + ry * 0.12, rx * 0.72, ry * 0.65, 'rgba(110,118,158,0.22)');
+  }
+  // scattered lunar pebbles
+  for (let i = 0; i < 36; i++) {
+    const x = rnd(i * 5 + 3) * w, y = floorY + 10 * u + rnd(i * 5 + 9) * (fh - 16 * u);
+    oval(c, x, y, (1.8 + rnd(i) * 2.2) * u, (1.1 + rnd(i + 2) * 1.2) * u, i % 2 ? 'rgba(115,122,162,0.42)' : 'rgba(245,248,255,0.52)');
+  }
+  topShadow(c, w, floorY, u, '42,42,95', 0.26);
+  // gentle curved lunar horizon mounds
+  c.fillStyle = '#C9CEE4'; c.beginPath(); c.moveTo(0, floorY + 2);
+  for (let x = 0, i = 0; x < w + 60 * u; x += 60 * u, i++) {
+    c.quadraticCurveTo(x + 30 * u, floorY - (4 + rnd(i + 40) * 7) * u, x + 60 * u, floorY + 1);
+  }
+  c.lineTo(w, floorY + 2); c.closePath(); c.fill();
+}
+
+function wallVesmir(c, L) {
+  const { W, T, avail } = L;
+  // soft pastel nebula glow
+  disc(c, W * 0.26, T * 0.56, 56, 'rgba(135,105,215,0.18)');
+  disc(c, W * 0.68, T * 0.42, 62, 'rgba(95,165,235,0.14)');
+  // static star field
+  for (let i = 0; i < 42; i++) {
+    const x = rnd(i * 7 + 1) * W, y = T + 6 + rnd(i * 7 + 2) * (-T - 18);
+    const r = 0.8 + rnd(i + 5) * 1.5;
+    if (i % 6 === 0) { star(c, x, y, r * 2.1); c.fillStyle = '#FFF5C2'; c.fill(); }
+    else disc(c, x, y, r, i % 3 ? '#FFFFFF' : '#CFE2FF');
+  }
+  // ringed pastel Saturn on the left
+  const px = 64, py = T + (-T) * 0.46, pr = 19;
+  c.save(); c.translate(px, py); c.rotate(-0.26);
+  // back half of ring
+  c.strokeStyle = '#FFD97A'; c.lineWidth = 5;
+  c.beginPath(); c.ellipse(0, 0, pr * 1.9, pr * 0.44, 0, Math.PI, TAU); c.stroke();
+  // planet body
+  disc(c, 0, 0, pr, '#E9B5D8', '#B87EA8', 1.4);
+  c.save(); c.beginPath(); c.arc(0, 0, pr, 0, TAU); c.clip();
+  c.fillStyle = 'rgba(255,235,205,0.45)'; c.fillRect(-pr, -pr * 0.35, pr * 2, pr * 0.24);
+  c.fillStyle = 'rgba(184,126,168,0.35)'; c.fillRect(-pr, pr * 0.16, pr * 2, pr * 0.22);
+  c.restore();
+  // front half of ring
+  c.strokeStyle = '#FFE499'; c.lineWidth = 5;
+  c.beginPath(); c.ellipse(0, 0, pr * 1.9, pr * 0.44, 0, 0, Math.PI); c.stroke();
+  c.restore();
+
+  if (avail >= 240) {
+    // friendly blue-green Earth glowing in the sky
+    const ex = 196, ey = T + (-T) * 0.38, er = 17;
+    disc(c, ex, ey, er * 1.38, 'rgba(140,210,255,0.16)');
+    disc(c, ex, ey, er, '#6FB8F0', '#4A8EC6', 1.2);
+    c.save(); c.beginPath(); c.arc(ex, ey, er, 0, TAU); c.clip();
+    oval(c, ex - 6, ey - 4, 8, 6, '#7CCB8B');
+    oval(c, ex + 7, ey + 5, 7, 5, '#7CCB8B');
+    oval(c, ex + 2, ey - 10, 6, 3, 'rgba(255,255,255,0.72)');
+    c.restore();
+  }
+  if (avail >= 395) {
+    // distant little moon rocks & tiny glowing star cluster
+    const mx = 342, my = T + (-T) * 0.48;
+    disc(c, mx, my, 12, '#FFE8A3', '#D9B65B', 1.1);
+    disc(c, mx - 4, my - 3, 2.5, 'rgba(205,165,80,0.45)');
+    disc(c, mx + 4, my + 3, 2, 'rgba(205,165,80,0.45)');
+  }
+}
+
+function animVesmir(c, L, t) {
+  const { W, T } = L;
+  // twinkling stars
+  for (let i = 0; i < 12; i++) {
+    const x = rnd(i * 11 + 50) * W, y = T + 8 + rnd(i * 11 + 53) * (-T - 20);
+    const tw = 0.5 + 0.5 * Math.sin(t * 2.8 + i * 1.7);
+    c.globalAlpha = 0.25 + 0.75 * tw;
+    star(c, x, y, 2.2 + tw * 1.8);
+    c.fillStyle = '#FFFBE0'; c.fill();
+  }
+  // occasional gentle shooting star
+  const ph = (t * 0.16) % 1;
+  if (ph < 0.22) {
+    const k = ph / 0.22, sx = W * (0.25 + k * 0.45), sy = T + 14 + k * 34;
+    c.globalAlpha = Math.sin(k * Math.PI) * 0.85;
+    c.strokeStyle = '#FFF8CC'; c.lineWidth = 1.8; c.lineCap = 'round';
+    c.beginPath(); c.moveTo(sx, sy); c.lineTo(sx - 22, sy - 8); c.stroke();
+    disc(c, sx, sy, 1.8, '#FFFFFF');
+  }
+  c.globalAlpha = 1;
+}
+
 const FLAMES = [[202, 20, '#FF9F4A', 0], [218, 18, '#FF9F4A', 2], [210, 26, '#FFB84A', 1], [210, 14, '#FFE27A', 3]];
 
 // ───── Public entry ─────
@@ -961,10 +1232,11 @@ const WALL_FILL = {
   pokoj: ['#FFEFE6', '#FFE3DC'], kuchyn: ['#E4F5EB', '#D5EEDF'], zahrada: ['#A9DDF9', '#E6F7FF'],
   koupelna: ['#DDF4F4', '#CCEDEE'], vanoce: ['#DB9087', '#CE7C73'],
   puda: ['#5E588E', '#514A80'], dilna: ['#F8ECD6', '#F1E0C2'],
+  zima: ['#B6D6F4', '#E2F1FD'], obyvak: ['#FFF1D8', '#F6DFBC'], vesmir: ['#1F2454', '#393275'],
 };
-const WALLS = { pokoj: wallPokoj, kuchyn: wallKuchyn, zahrada: wallZahrada, koupelna: wallKoupelna, vanoce: wallVanoce, puda: wallPuda, dilna: wallDilna };
-const FLOORS = { pokoj: floorPokoj, kuchyn: floorKuchyn, zahrada: floorZahrada, koupelna: floorKoupelna, vanoce: floorVanoce, puda: floorPuda, dilna: floorDilna };
-const ANIMS = { kuchyn: animKuchyn, zahrada: animZahrada, koupelna: animKoupelna, vanoce: animVanoce, puda: animPuda };
+const WALLS = { pokoj: wallPokoj, kuchyn: wallKuchyn, zahrada: wallZahrada, koupelna: wallKoupelna, vanoce: wallVanoce, puda: wallPuda, dilna: wallDilna, zima: wallZima, obyvak: wallObyvak, vesmir: wallVesmir };
+const FLOORS = { pokoj: floorPokoj, kuchyn: floorKuchyn, zahrada: floorZahrada, koupelna: floorKoupelna, vanoce: floorVanoce, puda: floorPuda, dilna: floorDilna, zima: floorZima, obyvak: floorObyvak, vesmir: floorVesmir };
+const ANIMS = { kuchyn: animKuchyn, zahrada: animZahrada, koupelna: animKoupelna, vanoce: animVanoce, puda: animPuda, zima: animZima, obyvak: animObyvak, vesmir: animVesmir };
 const LAYOUT = { W: 0, T: 0, avail: 0, d: 1 };
 
 // Design-unit scale: the wall strip is at least 120 units tall, the left half at least 135 wide

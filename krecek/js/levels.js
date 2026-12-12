@@ -15,6 +15,7 @@ export const ROOMS = [
   { id: 'vanoce',   name: 'Vánoční obývák',  stars: 40, home: 'terrarium', hide: 'gift',  hideName: 'dárek' },
   { id: 'puda',     name: 'Půda za tmy',     stars: 40, home: 'terrarium', hide: 'suitcase', hideName: 'kufr' },
   { id: 'dilna',    name: 'Dílna',           stars: 40, home: 'aquarium',  hide: 'bucket', hideName: 'kbelík' },
+  { id: 'zima',     name: 'Zimní zahrada',   stars: 40, home: 'terrarium', hide: 'birdhouse', hideName: 'budku' },
 ];
 export const LEVELS_PER_ROOM = 6;
 
@@ -80,6 +81,15 @@ const L = [
   { ham: ['sprinter', 'sprinter', 'obyc', 'zvedavec', 'jedlik', 'kopac', 'spac'], speed: 1.15, structs: ['hide'], belt: 2, car: 2, crumbs: 2,
     event: 'race', title: 'Velká cena dílny!', hint: 'Autíčko jede naplno a všichni chtějí řídit!' },
   { ham: ['kouzelnik', 'kopac', 'utekar', 'sprinter', 'jedlik', 'zvedavec', 'spac', 'obyc'], speed: 1.2, structs: ['hide', 'hide', 'wheel'], belt: 1, car: 1, balls: 1 },
+  // ── Zimní zahrada ── snow: footprints in the snow; magpie: 1 = occasional swoops, 2 = lively event
+  { ham: ['maminka', 'obyc', 'spac', 'zvedavec'], speed: 1.0, structs: ['hide'], snow: true, hint: 'Sleduj stopy ve sněhu! Maminku chyť i s mláďaty.' },
+  { ham: ['obyc', 'jedlik', 'sprinter', 'zvedavec'], speed: 1.05, structs: ['hide', 'bridge'], snow: true, magpie: 1, crumbs: 2, hint: 'Straka miluje lesklé věci. Ťukni na ni a uletí!' },
+  { ham: ['dvojce', 'dvojce', 'obyc', 'spac'], speed: 1.05, structs: ['hide', 'tube'], snow: true, magpie: 1, hint: 'Dvojčata chodí pořád spolu. Dones obě domů!' },
+  { ham: ['maminka', 'kopac', 'sprinter', 'jedlik', 'obyc'], speed: 1.1, structs: ['hide', 'wheel'], snow: true, magpie: 1, crumbs: 2 },
+  { ham: ['maminka', 'dvojce', 'dvojce', 'sprinter', 'zvedavec', 'obyc'], speed: 1.1, structs: ['hide', 'hide'], snow: true, magpie: 2,
+    event: 'magpie', title: 'Straka zlodějka!', hint: 'Straka dnes řádí! Chraň křečky i semínka!' },
+  { ham: ['zlaty', 'maminka', 'dvojce', 'dvojce', 'utekar', 'spac'], speed: 1.15, structs: ['hide', 'tube', 'wheel'], snow: true, magpie: 1, balls: 1,
+    hint: 'Zlatý křeček rozdává extra semínka!' },
 ];
 
 // Time limit and star thresholds in seconds [limit, 3 stars, 2 stars] —
@@ -95,6 +105,7 @@ const TIMES = [
   [75, 24, 45], [75, 25, 51], [75, 26, 46], [80, 31, 52], [85, 30, 61], [105, 40, 71],
   [60, 13, 28], [65, 16, 32], [65, 16, 34], [75, 20, 39], [100, 25, 53], [105, 27, 60],
   [60, 13, 27], [60, 16, 27], [65, 15, 31], [70, 19, 35], [80, 21, 40], [100, 25, 53],
+  [65, 15, 30], [70, 18, 34], [70, 18, 35], [80, 22, 42], [90, 26, 50], [95, 28, 54],
 ];
 
 export const MAX_LEVELS = L.length;
@@ -110,13 +121,16 @@ export function getLevel(n) {
   // thirty levels keep their pace no matter how many worlds follow)
   const t = Math.min(1, (n - 1) / 29);
   return _cache[n] = {
-    n, room,
+    n, num: n, room,
     ham: d.ham, hamsterCount: d.ham.length, hamsterSpeed: d.speed,
     timeLimit: limit || null, s3, s2,
     structures: d.structs.map(s => (s === 'hide' ? 'house' : s)),
     toys: d.toys || 0, balls: d.balls || 0, vacuum: d.vacuum || 0, cat: d.cat || null,
     pepper: !!d.pepper, crumbs: d.crumbs || 0, slippery: !!d.slippery,
     dark: d.dark || 0, moon: d.moon || 0, car: d.car || 0, belt: d.belt || 0,
+    snow: !!d.snow, magpie: d.magpie || 0, dog: d.dog || 0,
+    space: !!d.space, moonCat: d.moonCat || 0, ufo: !!d.ufo,
+    upsideDown: !!d.upsideDown, giantIndex: d.giantIndex ?? -1,
     event: d.event || null, title: d.title || null, hint: d.hint || null, tutorial: !!d.tutorial,
     hasLid: d.ham.includes('utekar'), homeType: room.home,
     coinInterval: 6 - 2.5 * t, bonusChance: n < 3 ? 0 : 0.25 + 0.3 * t,

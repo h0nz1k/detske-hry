@@ -231,17 +231,22 @@ const MOMENT_LOOK = {
   m_sova:     { eyes: 'wide', mouth: 'o', pose: 'held' },
   m_ridic:    { eyes: 'happy', mouth: 'grin', miner: true },
   m_pas:      { side: true, mouth: 'tongue' },
+  m_straka:   { eyes: 'wide', mouth: 'o', pose: 'held' },
+  m_bobik:    { eyes: 'happy', mouth: 'grin' },
+  m_mesicni:  { eyes: 'wide', pose: 'held' },
+  m_dvojcata: { twins: true, eyes: 'happy', mouth: 'grin' },
 };
 const TYPE_LOOK = {
   spac: { pose: 'sleep' }, jedlik: { cheeks: 1 }, zvedavec: { eyes: 'wide' }, utekar: { eyes: 'happy', mouth: 'grin' },
   prevlek: { disguise: true }, kral: { crown: true }, kouzelnik: { wizard: true, eyes: 'happy', mouth: 'grin' }, kopac: { miner: true }, sprinter: { side: true, mouth: 'tongue' },
+  maminka: { mum: true, eyes: 'happy', mouth: 'smile' }, dvojce: { twins: true }, zlaty: { gold: true, eyes: 'happy', mouth: 'grin' },
 };
 
 function albumCards() {
   const cards = [];
   Object.keys(TYPES).forEach((id, i) => cards.push({
     id: 't_' + id, group: 'Povahy', name: TYPES[id].name, fact: TYPES[id].fact, hint: ALBUM_HINTS.type,
-    variant: VARIANTS[i % 4], look: TYPE_LOOK[id] || {}, tall: id === 'kouzelnik',
+    variant: id === 'zlaty' ? VARIANTS[3] : VARIANTS[i % 4], look: TYPE_LOOK[id] || {}, tall: id === 'kouzelnik',
   }));
   VARIANTS.forEach(v => cards.push({
     id: 'c_' + v.id, group: 'Barvy kožíšku', name: v.name, fact: COAT_FACTS[v.id], hint: ALBUM_HINTS.coat, variant: v, look: { side: true },
@@ -261,9 +266,28 @@ function drawCardArt(c, card, found) {
   const w = 104, h = 92;
   c.style.width = w + 'px'; c.style.height = h + 'px';
   const ctx = sizeCanvas(c, w, h);
-  const { side, ...o } = card.look;
+  const { side, mum, twins, gold, ...o } = card.look;
   ctx.save();
-  if (side) {
+  if (gold) {
+    const gr = ctx.createRadialGradient(w / 2, h * 0.56, 6, w / 2, h * 0.56, 40);
+    gr.addColorStop(0, 'rgba(255,220,90,0.55)'); gr.addColorStop(1, 'rgba(255,220,90,0)');
+    ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(w / 2, h * 0.56, 40, 0, Math.PI * 2); ctx.fill();
+  }
+  if (twins) {
+    ctx.save(); ctx.translate(w * 0.34, h * 0.60);
+    drawHamsterFront(ctx, card.variant, 22, 1, { seed: false, shadow: false, t: 1, ...o });
+    ctx.restore();
+    ctx.save(); ctx.translate(w * 0.68, h * 0.60);
+    drawHamsterFront(ctx, card.variant, 22, 1.5, { seed: false, shadow: false, t: 1, ...o });
+    ctx.restore();
+  } else if (mum) {
+    ctx.save(); ctx.translate(w * 0.42, h * 0.58);
+    drawHamsterFront(ctx, card.variant, 28, 1, { seed: false, shadow: false, t: 1, ...o });
+    ctx.restore();
+    ctx.save(); ctx.translate(w * 0.76, h * 0.72);
+    drawHamsterFront(ctx, card.variant, 13, 1.3, { seed: false, shadow: false, t: 1 });
+    ctx.restore();
+  } else if (side) {
     ctx.translate(w / 2 - 2, h * 0.56);
     drawHamster(ctx, card.variant, 32, { ...o, footPhase: 1, t: 1 });
   } else {
@@ -377,6 +401,7 @@ function startLevel(n) {
       saveProgress(progress);
     },
     onDiscover: discover,
+    onSecret() { saveProgress(progress); },
   });
   game.start();
   updateHud();

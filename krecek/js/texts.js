@@ -23,6 +23,9 @@ export const TYPES = {
   kral:     { name: 'Král Křeček I.', tip: 'Jde domů první. Ostatní až po něm!',        fact: 'Vládne celému teráriu. Hlavně misce se semínky.' },
   kouzelnik: { name: 'Kouzelník',     tip: 'Čáry máry… a je jinde! Chyť ho, než dočaruje.', fact: 'Umí nechat zmizet semínko. Nejčastěji ve vlastní tvářičce.' },
   kopac:    { name: 'Kopáč',          tip: 'Zavrtá se a vykoukne jinde. Chyť ho nahoře!', fact: 'Hledá poklad. Zatím vykopal knoflík, dvě piliny a vlastní ocásek.' },
+  maminka:  { name: 'Maminka',        tip: 'Mláďátka jdou za ní. Chyť maminku a jdou s ní!', fact: 'Má oči i vzadu na hlavičce. Žádné mrně se jí ještě neztratilo.' },
+  dvojce:   { name: 'Dvojčata',       tip: 'Chodí pořád ve dvojici. Dones obě domů!', fact: 'Nikdo neví, které je které. Ani ony samy, ale smějí se tomu.' },
+  zlaty:    { name: 'Zlatý křeček',   tip: 'Třpytí se a rozdává extra semínka!',        fact: 'Všude, kudy běží, padají zlatá semínka. Prý má kapsy v kožíšku.' },
 };
 
 // Speech bubbles — short, kind, silly. Picked at random per situation.
@@ -43,6 +46,18 @@ export const LINES = {
   grabPrevlek: ['Já jsem plyšák! Píp.', 'Nejsem křeček. Jsem… lampa.', 'Jak jsi mě poznala?!'],
   grabKouzelnik: ['Kouzlo se nepovedlo!', 'Abraka… jejda.', 'Počkej, ještě králík z klobouku!'],
   grabKopac:  ['Ještě jsem nedokopal!', 'Byl jsem skoro v Austrálii!', 'Pozor, mám helmu!'],
+  grabMaminka: ['Děti, držíme se spolu!', 'Opatrně, mám s sebou mrňata!', 'Všichni nastoupit!'],
+  grabDvojce: ['Počkej, kde je moje dvojče?', 'Jsme dva, nezapomeň!', 'Spolu nám to jde líp!'],
+  grabZlaty:  ['Jejda, sypou se mi semínka!', 'Pozor, jsem vzácný!', 'Zlatý úlovek!'],
+  homeMaminka: ['Všechna mrňata v pelíšku!', 'A teď spinkat, prckové!'],
+  homeDvojce: ['Zase spolu!', 'Dvojčata kompletní!'],
+  homeZlaty:  ['Tady máš zlatý poklad!', 'Semínka pro všechny!'],
+  magpie:     ['Hej, já nejsem semínko!', 'Krá? Pusť mě, strako!', 'Já se nelesknu!'],
+  dog:        ['Pozor, Bobík běží!', 'Haf? Radši utíkám!', 'Pejsek si chce hrát!'],
+  moonCat:    ['Měsíční kočka! Hop!', 'Hej, netlapkej!', 'Ve vesmíru se jen vznáším!'],
+  ufo:        ['Jé, vznáším se!', 'Svítí na mě talíř!', 'Zdravím vesmír!'],
+  giant:      ['Uf, já jsem ale těžký!', 'Dup, dup! Velký křeček!', 'Trochu těsný pelíšek!'],
+  upsideDown: ['Svět se obrátil!', 'Kde je nahoře a kde dole?', 'Jdu po stropě!'],
   conjure:    ['Čáry máry…', 'Abraka dabra…', 'Hokus pokus…'],
   magic:      ['Tadá!', 'A jsem tady!', 'Potlesk, prosím!'],
   popup:      ['Kuk!', 'Tady poklad není?', 'Uf, čerstvý vzduch!'],
@@ -141,7 +156,7 @@ export const LEVELS_NEXT = (n) => `Zkus úroveň ${n}!`;
 export const LEVELS_WAIT = '6 dalších úrovní';
 export const LEVELS_GO = 'Hraj!';
 export const LEVELS_FIRST = (n) => `Nejdřív dokonči úroveň ${n}`;
-export const LEVELS_SOON = 'Křečci už hledají další skrýše…';
+export const LEVELS_SOON = 'Všech 10 světů je tady — najdeš i tajné úrovně?';
 export const HINT_NEED_STARS = (n) => `Ještě ${n} ${n === 1 ? 'hvězdička' : n < 5 ? 'hvězdičky' : 'hvězdiček'}`;
 
 // Coat colours (album)
@@ -166,6 +181,10 @@ export const MOMENTS = {
   m_ridic:    { name: 'Řidič závodník',   hint: 'V dílně jezdí autíčko. Kdo si sedne za volant?', fact: 'Řidičák nemá, bezpečnostní pás taky ne. Zato má helmu z ořechové skořápky.' },
   m_pas:      { name: 'Pojízdný chodník', hint: 'Nech křečka svézt se na pásu až na konec.', fact: 'Dojel na konec pásu a chtěl ještě jednou. A ještě jednou.' },
   m_pena:     { name: 'Pěnový vous',      hint: 'Dones domů křečka s pěnou na hlavě.',    fact: 'S pěnovým vousem vypadal jako křeččí dědeček.' },
+  m_straka:   { name: 'Straka zlodějka',  hint: 'V Zimní zahradě poletuje zvědavá straka.', fact: 'Straka chtěla křečka do hnízda, ale byl moc chlupatý.' },
+  m_bobik:    { name: 'Míček pro Bobíka', hint: 'Hoď Bobíkovi míček na druhý konec pokoje.', fact: 'Bobík aportuje s takovou radostí, že zapomněl i na křečky.' },
+  m_mesicni:  { name: 'Měsíční mňau',     hint: 'Ve vesmíru se potkáš s Měsíční kočkou.', fact: 'Když se Měsíční kočka pohladí po helmě, vrní až na Zem.' },
+  m_dvojcata: { name: 'Nerozlučná dvojka', hint: 'Dones domů obě dvojčata hned po sobě.', fact: 'Dvojčata se v pelíšku hned objala a začala si šeptat.' },
 };
 
 export const ALBUM_HINTS = {
