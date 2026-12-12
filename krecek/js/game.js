@@ -10,7 +10,7 @@ import {
 import { drawCat, drawVacuum, drawBall, drawToy, drawPepper, drawFood, drawBubble, bubbleBox, drawCard, drawBanner, drawCombo, drawMound } from './scene.js';
 import { drawRoomBackground } from './rooms.js';
 import { drawDarkness, drawFlashlight, drawWarmGlow, drawMoonPatch, drawMoonBeam, drawOwl, drawOwlPerch, drawCar, drawBelt } from './worlds.js';
-import { drawFootprints, drawPartyDecor, drawMagpiePerch, drawMagpie, drawMagpieTarget, drawSnowman, drawDogBed, drawDog, drawToyBall, drawMoonCat, drawUfo } from './worlds2.js';
+import { drawFootprints, drawPartyDecor, drawMagpiePerch, drawMagpie, drawMagpieTarget, drawSnowman, drawUfoBeam, drawDogBed, drawDog, drawToyBall, drawMoonCat, drawUfo } from './worlds2.js';
 import { Fx } from './fx.js';
 import { LINES, HAMSTER_NAMES, GREY_NAME, GREY_VARIANT, pick } from './texts.js';
 import { playSqueek, playCoin, playHome, playRelease, playWin, unlockAudio, sfx } from './audio.js';
@@ -1356,12 +1356,13 @@ export class Game {
         if (o.beamOn) this.sfx('ufo');
       }
       o.beam = clamp(o.beam + (o.beamOn ? 1 : -1) * dt * 2.4, 0, 1);
+      o.busy = false;
       if (o.beam > 0.45) {
         for (const h of this.hamsters) {
           if (!h.free && h.state !== 'sleep' && h.state !== 'eat') continue;
           if (Math.abs(h.x - o.x) < o.r * 1.15 && h.y > o.y && h.y < o.y + o.beamH + 20 * u) {
             if (h.beamLift < 4 * u) { o.lifts++; this.say(h, 'ufo'); }
-            h.beamLift = Math.min(44 * u, h.beamLift + dt * 95 * u);
+            h.beamLift = Math.min(44 * u, h.beamLift + dt * 95 * u); o.busy = true;
             if (Math.random() < dt * 4) this.fx.sparkle(h.x, h.y - h.lift, 1, u * 0.7, '#7CE8D0');
           }
         }
@@ -1921,6 +1922,8 @@ export class Game {
       : (lv.tutorial && this.levelTime < 10 ? 0.15 : 0);
     const rattle = this.picker ? Math.sin(t * 40) * 0.5 + 0.5 : 0;
     drawHomeFront(ctx, this.home, lv.homeType, this.hasLid ? this.lidAngle + rattle * 0.12 : null, u, glow, this.picker && this.picker.h ? t : 0);
+
+    if (this.ufo) drawUfoBeam(ctx, this.ufo, u, t);
 
     // Everything standing on the floor, sorted back to front
     const items = [];

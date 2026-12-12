@@ -677,30 +677,80 @@ export function drawMoonCat(ctx, c, u, t) {
 
 // Friendly pastel UFO saucer (event level 59)
 // o: { x, y, r, beam 0..1, off }
+// The tractor beam is drawn behind the floor things, so a hamster floating in it stays in front;
+// when nobody real is in it, a little hamster rides it up as a demo of what it does
+export function drawUfoBeam(ctx, o, u, t) {
+  if (o.beam <= 0.02) return;
+  const r = o.r, bob = Math.sin(t * 3.5) * 4 * u, bh = o.beamH || 130 * u, top = o.y + bob + r * 0.12, bot = o.y + bob + bh;
+  ctx.save();
+  ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  // glow pool on the ground
+  ctx.fillStyle = `rgba(124,232,208,${(0.38 * o.beam).toFixed(3)})`;
+  ctx.beginPath(); ctx.ellipse(o.x, bot, r * 1.3, r * 0.3, 0, 0, TAU); ctx.fill();
+  // the cone: brighter, with crisp edges
+  const g = ctx.createLinearGradient(0, top, 0, bot);
+  g.addColorStop(0, `rgba(150,255,230,${(0.78 * o.beam).toFixed(3)})`);
+  g.addColorStop(0.7, `rgba(124,232,208,${(0.42 * o.beam).toFixed(3)})`);
+  g.addColorStop(1, `rgba(124,232,208,${(0.12 * o.beam).toFixed(3)})`);
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.moveTo(o.x - r * 0.42, top); ctx.lineTo(o.x - r * 1.25, bot);
+  ctx.lineTo(o.x + r * 1.25, bot); ctx.lineTo(o.x + r * 0.42, top);
+  ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = `rgba(225,255,248,${(0.85 * o.beam).toFixed(3)})`; ctx.lineWidth = 2.2 * u;
+  ctx.beginPath(); ctx.moveTo(o.x - r * 0.42, top); ctx.lineTo(o.x - r * 1.25, bot);
+  ctx.moveTo(o.x + r * 0.42, top); ctx.lineTo(o.x + r * 1.25, bot); ctx.stroke();
+  // rising shimmer rings
+  ctx.strokeStyle = `rgba(235,255,250,${(0.8 * o.beam).toFixed(3)})`; ctx.lineWidth = 2.2 * u;
+  for (let i = 0; i < 3; i++) {
+    const k = (t * 0.9 + i / 3) % 1, yy = top + (bot - top) * (1 - k), ww = r * (0.45 + 0.8 * (1 - k));
+    ctx.beginPath(); ctx.ellipse(o.x, yy, ww, ww * 0.22, 0, 0, TAU); ctx.stroke();
+  }
+  // a little hamster floating up the middle, turning slowly
+  if (!o.busy && o.beam > 0.3) {
+    const k = (t * 0.32) % 1, hy = bot - (bot - top - r * 0.6) * k - r * 0.3, hr = r * 0.44;
+    ctx.globalAlpha = o.beam * Math.min(1, k * 6, (1 - k) * 5);
+    ctx.translate(o.x + Math.sin(t * 2.2) * r * 0.12, hy);
+    ctx.rotate(Math.sin(t * 1.7) * 0.35);
+    drawBeamHamster(ctx, hr, u, t);
+  }
+  ctx.restore();
+}
+
+function drawBeamHamster(ctx, r, u, t) {
+  const FUR = '#F1CF9E', DARK = '#9A6B3F', BELLY = '#FFF6E8';
+  ctx.lineWidth = 1.6 * u; ctx.strokeStyle = DARK;
+  // paddling legs
+  for (const d of [-1, 1]) {
+    ctx.beginPath(); ctx.ellipse(d * r * 0.42, r * 0.68 + Math.sin(t * 9 + d) * r * 0.08, r * 0.16, r * 0.11, 0, 0, TAU);
+    ctx.fillStyle = '#F5B8C4'; ctx.fill();
+  }
+  // ears
+  for (const d of [-1, 1]) {
+    ctx.beginPath(); ctx.arc(d * r * 0.5, -r * 0.62, r * 0.22, 0, TAU);
+    ctx.fillStyle = FUR; ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.arc(d * r * 0.5, -r * 0.62, r * 0.11, 0, TAU); ctx.fillStyle = '#F5B8C4'; ctx.fill();
+  }
+  // round body
+  ctx.beginPath(); ctx.ellipse(0, 0, r, r * 0.86, 0, 0, TAU);
+  ctx.fillStyle = FUR; ctx.fill(); ctx.stroke();
+  ctx.beginPath(); ctx.ellipse(0, r * 0.3, r * 0.62, r * 0.48, 0, 0, TAU); ctx.fillStyle = BELLY; ctx.fill();
+  // wide-eyed face: "I'm flying!"
+  ctx.fillStyle = '#2A1F1A';
+  for (const d of [-1, 1]) { ctx.beginPath(); ctx.arc(d * r * 0.32, -r * 0.18, r * 0.11, 0, TAU); ctx.fill(); }
+  ctx.fillStyle = '#FFFFFF';
+  for (const d of [-1, 1]) { ctx.beginPath(); ctx.arc(d * r * 0.32 - r * 0.03, -r * 0.22, r * 0.04, 0, TAU); ctx.fill(); }
+  ctx.beginPath(); ctx.arc(0, r * 0.02, r * 0.07, 0, TAU); ctx.fillStyle = '#E58A9B'; ctx.fill();
+  ctx.beginPath(); ctx.ellipse(0, r * 0.2, r * 0.08, r * 0.1, 0, 0, TAU); ctx.fillStyle = '#7A3B3B'; ctx.fill();
+  // little paws up in the air
+  ctx.fillStyle = '#F5B8C4';
+  for (const d of [-1, 1]) { ctx.beginPath(); ctx.arc(d * r * 0.86, -r * 0.18 + Math.sin(t * 6 + d) * r * 0.06, r * 0.13, 0, TAU); ctx.fill(); }
+}
+
 export function drawUfo(ctx, o, u, t) {
   const r = o.r, bob = Math.sin(t * 3.5) * 4 * u;
   ctx.save();
   ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-  // tractor beam cone underneath when active
-  if (o.beam > 0.02) {
-    const bh = o.beamH || 130 * u;
-    const g = ctx.createLinearGradient(0, o.y + bob, 0, o.y + bob + bh);
-    g.addColorStop(0, `rgba(140,245,220,${(0.45 * o.beam).toFixed(3)})`);
-    g.addColorStop(1, 'rgba(140,245,220,0)');
-    ctx.fillStyle = g;
-    ctx.beginPath();
-    ctx.moveTo(o.x - r * 0.42, o.y + bob + r * 0.12);
-    ctx.lineTo(o.x - r * 1.25, o.y + bob + bh);
-    ctx.lineTo(o.x + r * 1.25, o.y + bob + bh);
-    ctx.lineTo(o.x + r * 0.42, o.y + bob + r * 0.12);
-    ctx.closePath(); ctx.fill();
-    // rising shimmer rings in beam
-    ctx.strokeStyle = `rgba(210,255,245,${(0.55 * o.beam).toFixed(3)})`; ctx.lineWidth = 2 * u;
-    for (let i = 0; i < 3; i++) {
-      const k = (t * 0.9 + i / 3) % 1, yy = o.y + bob + bh * (1 - k), ww = r * (0.45 + 0.72 * (1 - k));
-      ctx.beginPath(); ctx.ellipse(o.x, yy, ww, ww * 0.22, 0, 0, TAU); ctx.stroke();
-    }
-  }
   ctx.translate(o.x, o.y + bob);
   // glass dome
   ctx.beginPath(); ctx.arc(0, -r * 0.08, r * 0.50, Math.PI, TAU);
