@@ -431,7 +431,7 @@ button { font-family: inherit; color: inherit; }
   display: flex; align-items: center; justify-content: center; font-size: 14px; line-height: 1; font-weight: 900;
   color: #fff; background: #8A5BC8; border: 2px solid #fff; box-shadow: 0 1px 0 #6A3FA6;
 }
-.level-btn.event.locked::before { background: #B9A3D6; box-shadow: none; }
+.level-btn.event.locked::before { content: none; display: none; }
 .level-btn.locked { background: #FBF1E6; border-color: #EBD6BF; color: #B59A84; cursor: not-allowed; box-shadow: 0 4px 0 #E3CDB4; }
 .level-btn.locked .lvl-lock .ic { opacity: 0.75; }
 /* the level to play next: the one tile with a pulsing ring and a bobbing arrow tag (the palette stays normal) */
