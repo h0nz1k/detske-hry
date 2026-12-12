@@ -281,7 +281,7 @@ export class Game {
         const w = 104 * u * k, h = 92 * u * k;
         const px = cx + jit((cell.w - w) / 2 - 6 * u), py = cy + h / 2;
         out.push({
-          type, px, py, w, h, sortY: py, skin: lv.room.hide, wob: 0,
+          type, px, py, w, h, sortY: py, skin: lv.hideSkin || lv.room.hide, wob: 0,
           doorX: px, doorW: w * 0.40, doorH: h * 0.45, doorY: py - h * 0.22,
           bbox: { x: px - w / 2, y: py - h, w, h },
         });

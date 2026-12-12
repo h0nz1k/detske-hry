@@ -511,9 +511,9 @@ export function drawHouse(ctx, s, u, occupants, t, outfit) {
   ctx.save();
   ctx.translate(px, py); ctx.rotate(wob); ctx.translate(-px, -py);
 
-  if (skin === 'foam' || skin === 'gift' || skin === 'suitcase' || skin === 'bucket' || skin === 'cushion' || skin === 'crater') {
+  if (skin === 'foam' || skin === 'gift' || skin === 'suitcase' || skin === 'bucket' || skin === 'cushion' || skin === 'crater' || skin === 'picture') {
     // the hamster pops out of the top
-    const topY = skin === 'foam' ? py - h * 0.62 : skin === 'suitcase' ? py - h * 0.50 : skin === 'bucket' ? py - h * 0.70 : skin === 'cushion' ? py - h * 0.54 : skin === 'crater' ? py - h * 0.58 : py - h * 0.60;
+    const topY = skin === 'foam' ? py - h * 0.62 : skin === 'suitcase' ? py - h * 0.50 : skin === 'bucket' ? py - h * 0.70 : skin === 'cushion' ? py - h * 0.54 : skin === 'crater' ? py - h * 0.58 : skin === 'picture' ? py - h * 0.78 : py - h * 0.60;
     const fr = w * 0.24;
     const hamster = () => {
       if (!peeking) return;
@@ -669,6 +669,31 @@ export function drawHouse(ctx, s, u, occupants, t, outfit) {
       if (occupants.length && !peeking) {   // eyes in the gap under the lid
         ctx.fillStyle = '#4A2E22'; ctx.fillRect(px - bw * 0.3, py - bh - lift - 1 * u, bw * 0.6, lift + 2 * u);
         if (!blink && lift > 1.5 * u) { ctx.fillStyle = '#fff'; for (const d of [-1, 1]) { ctx.beginPath(); ctx.arc(px + d * bw * 0.12, py - bh - lift / 2, 1.6 * u, 0, Math.PI * 2); ctx.fill(); } }
+      }
+    } else if (skin === 'picture') {
+      // framed flower picture on a little easel: a decoration, not a second home
+      const bw = w * 0.70, bh = h * 0.58, top = py - bh - 6 * u;
+      hamster();
+      ctx.strokeStyle = '#C9A27A'; ctx.lineWidth = 4 * u; ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(px - bw * 0.32, py - 1 * u); ctx.lineTo(px - bw * 0.06, top + bh * 0.72);
+      ctx.moveTo(px + bw * 0.32, py - 1 * u); ctx.lineTo(px + bw * 0.06, top + bh * 0.72);
+      ctx.stroke();
+      roundRect(ctx, px - bw / 2, top, bw, bh, 5 * u);
+      ctx.fillStyle = '#FFFDF8'; ctx.fill(); ctx.strokeStyle = '#C99668'; ctx.lineWidth = 5 * u; ctx.stroke();
+      roundRect(ctx, px - bw / 2 + 5 * u, top + 5 * u, bw - 10 * u, bh - 10 * u, 3 * u);
+      ctx.fillStyle = '#F4FBFF'; ctx.fill();
+      ctx.fillStyle = '#7CCB8B';
+      ctx.beginPath(); ctx.moveTo(px, top + bh * 0.78); ctx.quadraticCurveTo(px + 2 * u, top + bh * 0.55, px + 1 * u, top + bh * 0.42); ctx.lineWidth = 2 * u; ctx.strokeStyle = '#5CA86E'; ctx.stroke();
+      ctx.fillStyle = '#F58BA8';
+      for (let i = 0; i < 6; i++) {
+        const a = i * Math.PI / 3;
+        ctx.beginPath(); ctx.ellipse(px + Math.cos(a) * 7 * u, top + bh * 0.40 + Math.sin(a) * 7 * u, 4.2 * u, 6 * u, a, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.beginPath(); ctx.arc(px, top + bh * 0.40, 4.2 * u, 0, Math.PI * 2); ctx.fillStyle = '#FFE08A'; ctx.fill();
+      if (occupants.length && !peeking && !blink) {
+        ctx.fillStyle = '#2A1F1B';
+        for (const d of [-1, 1]) { ctx.beginPath(); ctx.arc(px + d * w * 0.08, top - 2 * u, 2.2 * u, 0, Math.PI * 2); ctx.fill(); }
       }
     } else {
       // pile of bath foam
