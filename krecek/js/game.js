@@ -333,15 +333,19 @@ export class Game {
       const sx = Math.min(this.home.x - sr * 1.8, lv.magpie ? 142 * u : 52 * u);
       this.snowman = { x: Math.max(sr * 1.3, sx), y: this.floorY + 3 * u, r: sr, wob: 0, taps: 0, flip: 0, flipTarget: 0 };
     }
-    // World 9: friendly dog Bobík + his rug + his throwable ball
+    // World 9: friendly dog Bobík + his rug + his throwable ball (placed in a free cell clear of cushions!)
     if (lv.dog) {
-      const dr = 34 * u, a = this.area;
-      const bx = clamp(a.minX + 42 * u, a.minX + dr, a.maxX - dr);
-      const by = clamp(a.maxY - 14 * u, a.minY + dr, a.maxY - 6 * u);
-      this.dog = { x: bx, y: by, bx, by, r: dr, dir: 1, state: 'lie', timer: lv.dog === 2 ? 1.5 : 2.2,
+      const dr = 38 * u, a = this.area;
+      const fcells = free();
+      const bedCell = fcells.length ? pickBest(fcells, (c) => gap(mid(c))) : null;
+      const bp = bedCell ? mid(bedCell) : { x: a.minX + 52 * u, y: a.maxY - 22 * u };
+      const bx = clamp(bp.x, a.minX + dr * 1.1, a.maxX - dr * 1.1);
+      const by = clamp(bp.y, a.minY + dr, a.maxY - 12 * u);
+      this.dog = { x: bx, y: by, bx, by, r: dr, dir: bx > W * 0.5 ? -1 : 1, state: 'lie', timer: lv.dog === 2 ? 1.5 : 2.2,
         ball: false, hat: lv.dog === 2, pet: 0, chases: 0, scatters: 0 };
       const br = 16 * u;
-      this.toyBall = { x: clamp(bx + 108 * u, a.minX + br, a.maxX - br), y: clamp(by - 56 * u, a.minY + br * 2, a.maxY - br),
+      const bdir = bx < W * 0.5 ? 1 : -1;
+      this.toyBall = { x: clamp(bx + bdir * 108 * u, a.minX + br, a.maxX - br), y: clamp(by - 48 * u, a.minY + br * 2, a.maxY - br),
         r: br, vx: 0, vy: 0, lift: 0, vz: 0, spin: 0, held: false, thrown: false };
     }
     // World 10: Měsíční kočka (Moon cat) & friendly UFO saucer
@@ -469,6 +473,7 @@ export class Game {
         h.state = 'wander'; h.inHouse = h.inWheel = h.tunnelData = h.fly = h.food = h.burrow = null; h.lift = 0; h.rot = 0;
       }
       if (h.state !== 'grabbed') { h._clamp(); if (h.free) h._pick(false); }
+      if (h.babies) { h.trail = []; for (const b of h.babies) { b.x = h.x; b.y = h.y; } }
     }
     this.footprints = [];
     for (const f of this.foods) { const p = this._freeSpot(30 * this.u); f.x = p.x; f.y = p.y; }
