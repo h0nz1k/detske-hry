@@ -1009,61 +1009,111 @@ function wallZima(c, L) {
   };
   for (let x = 18, i = 0; x < W + 40; x += 68, i++) pine(x + (i % 2) * 16, 48 + rnd(i + 5) * 18);
 
-  // wooden winter fence with snow caps
-  c.fillStyle = '#C9B199'; c.fillRect(0, -37, W, 5); c.fillRect(0, -16, W, 5);
+  // Snowman the secret riddle names, right of centre (the name pill is bottom-left).
+  // Feet sit on the snow at the fence line. Phone cards (d < 0.5) are 18% larger;
+  // the name and the star counter still clear the arms. Desktop uses the same drawing.
+  const d = L.d || 1;
+  const k = 1.9 * (d < 0.5 ? 1.18 : 1);
+  const snx = W * 0.64;
+  const sny = -4 * k;
+  const bodyR = 12 * k, headR = 8.5 * k;
+  const bodyY = sny - 8 * k, headY = sny - 26 * k;
+  const gapL = snx - bodyR - 4, gapR = snx + bodyR + 4;
+
+  // Near fir, darker than the pines behind the fence, so the white head and upper
+  // ball have a green field. Tiers are wide beside each ball (light is up-left).
+  {
+    const cols = ['#1B4634', '#163C2C', '#123226'];
+    const spec = [
+      [-3, bodyY - bodyR - 8, bodyR + 12, bodyY],
+      [headY + headR * 0.9, Math.max(T + 10, headY - headR - 16), headR + 14, headY],
+      [headY - headR * 0.15, Math.max(T + 4, headY - headR - 30), headR * 0.7, headY - headR * 0.45],
+    ];
+    spec.forEach(([yb, yt, hwEq, yEq], i) => {
+      const frac = (yEq - yt) / (yb - yt);
+      const hw = hwEq / Math.min(0.92, Math.max(0.35, frac));
+      c.beginPath(); c.moveTo(snx, yt); c.lineTo(snx + hw, yb); c.lineTo(snx - hw, yb); c.closePath();
+      paint(c, cols[i], '#0E2418', 1);
+      const drop = yb - yt;
+      c.beginPath();
+      c.moveTo(snx, yt);
+      c.lineTo(snx + hw * 0.26, yt + drop * 0.32);
+      c.quadraticCurveTo(snx - hw * 0.04, yt + drop * 0.16, snx - hw * 0.55, yt + drop * 0.4);
+      c.closePath();
+      c.fillStyle = '#F4F8FF'; c.fill();
+    });
+  }
+
+  // Fence, with a body-width gap so the fir shows behind the snowballs.
+  c.fillStyle = '#C9B199';
+  c.fillRect(0, -37, Math.max(0, gapL), 5); c.fillRect(gapR, -37, Math.max(0, W - gapR), 5);
+  c.fillRect(0, -16, Math.max(0, gapL), 5); c.fillRect(gapR, -16, Math.max(0, W - gapR), 5);
   c.beginPath();
   for (let x = 2; x < W; x += 16) {
+    if (x + 13 > gapL && x < gapR) continue;
     c.moveTo(x, 0); c.lineTo(x, -44); c.quadraticCurveTo(x, -49, x + 6.5, -52); c.quadraticCurveTo(x + 13, -49, x + 13, -44); c.lineTo(x + 13, 0);
   }
   paint(c, '#EDE2D5', '#B9A490');
-  // little snow caps on fence pickets
   c.fillStyle = '#FFFFFF'; c.beginPath();
   for (let x = 2; x < W; x += 16) {
+    if (x + 13 > gapL && x < gapR) continue;
     c.moveTo(x + 13, -46); c.ellipse(x + 6.5, -49, 7, 3.6, 0, Math.PI, TAU);
   }
   c.fill();
 
-  // snowman the secret riddle names. About 1.9× the first version, and right of
-  // centre: the world name sits in a pill at the bottom left of the card.
-  // Rim is drawn inside the discs, so the outer size stays. Desktop keeps ~2.5 CSS px.
+  // Snow in the opening, soft blue ground shadow, then the figure standing on it.
+  c.fillStyle = '#F7FBFF';
+  c.beginPath(); c.ellipse(snx, 2, bodyR + 8, 9, 0, Math.PI, TAU); c.fill();
   {
-    const k = 1.9;
-    const sx = W * 0.64, sy = -2;
-    const eyes = Math.max(2.8, 1.2 * k), coal = Math.max(2.4, 1.3 * k);
-    // Small cards (phone, d < 0.5) get a lighter thinner rim. Larger cards keep the r9 rim.
-    const d = L.d || 1;
-    const edge = d < 0.5 ? Math.max(1, 3 / d) : Math.max(2, 5 / d);
-    const ink = d < 0.5 ? '#3A6EA5' : '#2B527A';
-    c.fillStyle = 'rgba(45,78,130,0.65)';
-    c.beginPath(); c.ellipse(sx, sy - 0.6 * k, 20 * k, 4.5 * k, 0, 0, TAU); c.fill();
+    const rx = 20 * k, ry = 4.6 * k;
+    c.save();
+    c.translate(snx, 0.3);
+    c.scale(1, ry / rx);
+    const sg = c.createRadialGradient(0, 0, rx * 0.15, 0, 0, rx);
+    sg.addColorStop(0, 'rgba(110,150,200,0.35)');
+    sg.addColorStop(0.6, 'rgba(110,150,200,0.12)');
+    sg.addColorStop(1, 'rgba(110,150,200,0)');
+    c.fillStyle = sg;
+    c.beginPath(); c.arc(0, 0, rx, 0, TAU); c.fill();
+    c.restore();
+  }
+  c.lineCap = 'round';
+  line(c, snx - 11 * k, sny - 12 * k, snx - 22 * k, sny - 20 * k, '#4A2E1A', Math.max(4, 2.2 * k));
+  line(c, snx + 11 * k, sny - 12 * k, snx + 22 * k, sny - 19 * k, '#4A2E1A', Math.max(4, 2.2 * k));
+  c.lineCap = 'butt';
+  {
+    // 1.35 CSS px neutral rim. Shading, not the stroke, separates the balls:
+    // white at the upper left (the sun), cold blue-grey at the lower right.
+    const edge = 1.35 / d;
+    const ink = 'rgba(74,92,114,0.8)';
     const ball = (x, y, r) => {
-      c.beginPath(); c.arc(x, y, r, 0, TAU); c.fillStyle = '#FFFFFF'; c.fill();
-      c.save();
-      c.beginPath(); c.arc(x, y, r, 0, TAU); c.clip();
-      const g = c.createLinearGradient(x, y - r * 0.15, x, y + r);
-      g.addColorStop(0, 'rgba(118,156,198,0)');
-      g.addColorStop(0.55, 'rgba(104,146,188,0)');
-      g.addColorStop(1, 'rgba(55,95,155,0.70)');
-      c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2);
+      const g = c.createRadialGradient(x - r * 0.42, y - r * 0.48, r * 0.06, x + r * 0.16, y + r * 0.2, r);
+      g.addColorStop(0, '#FFFFFF');
+      g.addColorStop(0.5, '#F5F9FC');
+      g.addColorStop(1, '#D5E4F1');
+      const lin = c.createLinearGradient(x - r * 0.65, y - r * 0.7, x + r * 0.7, y + r * 0.72);
+      lin.addColorStop(0, 'rgba(185,205,227,0)');
+      lin.addColorStop(0.42, 'rgba(185,205,227,0)');
+      lin.addColorStop(1, '#B9CDE3');
       c.beginPath(); c.arc(x, y, r, 0, TAU);
+      c.fillStyle = g; c.fill();
+      c.fillStyle = lin; c.fill();
       c.strokeStyle = ink; c.lineWidth = edge; c.stroke();
-      c.restore();
     };
-    ball(sx, sy - 8 * k, 12 * k);
-    ball(sx, sy - 26 * k, 8.5 * k);
-    disc(c, sx - 3 * k, sy - 28.5 * k, eyes, '#3A2E2A');
-    disc(c, sx + 3 * k, sy - 28.5 * k, eyes, '#3A2E2A');
+    const eyes = Math.max(2.8, 1.2 * k), coal = Math.max(2.4, 1.3 * k);
+    ball(snx, bodyY, bodyR);
+    ball(snx, headY, headR);
+    disc(c, snx - 3 * k, sny - 28.5 * k, eyes, '#3A2E2A');
+    disc(c, snx + 3 * k, sny - 28.5 * k, eyes, '#3A2E2A');
     c.beginPath();
-    c.moveTo(sx + 1.2 * k, sy - 25.6 * k);
-    c.lineTo(sx + 13 * k, sy - 23.4 * k);
-    c.lineTo(sx + 1.2 * k, sy - 21.4 * k);
+    c.moveTo(snx + 1.2 * k, sny - 25.6 * k);
+    c.lineTo(snx + 13 * k, sny - 23.4 * k);
+    c.lineTo(snx + 1.2 * k, sny - 21.4 * k);
     c.closePath();
     c.fillStyle = '#F08A2A'; c.fill();
-    disc(c, sx, sy - 11 * k, coal, '#3A2E2A');
-    disc(c, sx, sy - 6 * k, coal, '#3A2E2A');
-    box(c, sx - 9 * k, sy - 18 * k, 18 * k, Math.max(5.2, 3.6 * k), 1.6 * k, '#E8535B', '#B8323B', 1);
-    line(c, sx - 11 * k, sy - 12 * k, sx - 22 * k, sy - 20 * k, '#8A623E', Math.max(3.2, 1.8 * k));
-    line(c, sx + 11 * k, sy - 12 * k, sx + 22 * k, sy - 19 * k, '#8A623E', Math.max(3.2, 1.8 * k));
+    disc(c, snx, sny - 11 * k, coal, '#3A2E2A');
+    disc(c, snx, sny - 6 * k, coal, '#3A2E2A');
+    box(c, snx - 9 * k, sny - 18 * k, 18 * k, Math.max(5.2, 3.6 * k), 1.6 * k, '#E8535B', '#B8323B', 1);
   }
 
   // snowy bush with red winter berries on the left
@@ -1085,7 +1135,7 @@ function wallZima(c, L) {
     // Rowan. On the wide world card it sits in the open band beside the snowman
     // and outshines him: tuck it left into the pines and quiet the berries.
     const d = L.d || 1;
-    const gapPx = (W * 0.64 - 22 * 1.9 - 358) * d;
+    const gapPx = (snx - bodyR - 358) * d;
     const tuck = (W * d) >= 440 && gapPx < 130;
     const tx = tuck ? 300 : 336;
     const canopy = tuck ? '#C9D8EA' : '#E4F0FC';
