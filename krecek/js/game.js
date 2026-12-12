@@ -385,9 +385,13 @@ export class Game {
       ...(this.dog ? [{ x: this.dog.x, y: this.dog.y }] : []),
     ];
     let pendingTwin = null;
+    const slots = lv.upsideDown ? this._upsideSlots(lv.ham.length) : null;
     lv.ham.forEach((type, i) => {
       // everybody gets some elbow room: the candidate farthest from the others wins
       let x = 0, y = 0, bestD = -1;
+      const near = (px, py) => others().some(o => Math.hypot(o.x - px, o.y - py) < this.hamR * 1.5);
+      if (slots) { x = slots[i].x; y = slots[i].y; }
+      else {
       // (on a crowded floor a few more tries, so that nobody starts on top of somebody else)
       const minGap = lv.giantIndex >= 0 ? this.hamR * 3.4 : this.hamR * 2.7;
       for (let k = 0; k < 14 || (k < 160 && bestD < minGap); k++) {
@@ -398,9 +402,9 @@ export class Game {
         if (d > this.hamR * 4) break;
       }
       // still shoulder to shoulder with somebody (a tiny, crowded floor): a few more picks, then a step to the right
-      const near = (px, py) => others().some(o => Math.hypot(o.x - px, o.y - py) < this.hamR * 1.5);
       for (let k = 0; k < 10 && near(x, y); k++) { const p = this._freeSpot(this.hamR * 1.4); x = p.x; y = p.y; }
       for (let k = 0; k < 12 && near(x, y); k++) { x += this.hamR * 0.8; if (x > a.maxX) { x = a.minX; y = clamp(y - this.hamR, a.minY, a.maxY); } }
+      }
       let variant = type === 'zlaty' ? VARIANTS[3] : VARIANTS[(i + num) % VARIANTS.length];
       if (type === 'dvojce' && pendingTwin) variant = pendingTwin.variant;
       // the grey hamster is always Semínko (the first grey one in a level; extras keep a normal name)
@@ -414,6 +418,8 @@ export class Game {
         giant: isGiant,
       });
       h._clamp();
+      // upside-down starts are already spaced and inset; a later shuffle would push one off the edge
+      if (!slots) {
       // (fitting it between the toys may have pushed it onto a neighbour: look for a better spot)
       const gap = () => Math.min(...others().map(o => Math.hypot(o.x - h.x, (o.y - h.y) * 1.4)), 9999);
       let bx = h.x, by = h.y, bd = gap();
@@ -425,6 +431,7 @@ export class Game {
       }
       h.x = bx; h.y = by;
       for (let k = 0; k < 12 && near(h.x, h.y); k++) { h.x += this.hamR * 0.8; if (h.x > a.maxX) h.x = a.minX; h._clamp(); }
+      }
       if (type === 'dvojce') {
         if (!pendingTwin) pendingTwin = h;
         else { pendingTwin.twin = h; h.twin = pendingTwin; pendingTwin = null; }
@@ -1435,6 +1442,57 @@ export class Game {
         }
       }
     }
+  }
+
+  // Secret level 1: five whole hamsters, clear of each other and of the wheel, inside the screen.
+  _upsideSlots(n) {
+    const r = this.hamR, a = this.area;
+    const extra = r * 0.72;
+    const x0 = a.minX + extra, x1 = a.maxX - extra;
+    const y0 = a.minY + r * 0.55, y1 = a.maxY - r * 0.55;
+    const blocks = this.structures.map(s => {
+      const q = s.bbox;
+      return { x: q.x - r * 1.2, y: q.y - r * 0.95, x1: q.x + q.w + r * 1.2, y1: q.y + q.h + r * 1.05 };
+    });
+    const hb = homeBounds(this.home);
+    blocks.push({ x: hb.x - r * 0.35, y: hb.y - r * 0.2, x1: hb.x + hb.w + r * 0.35, y1: hb.y + hb.h + r * 0.45 });
+    const blocked = (x, y) => x < x0 || x > x1 || y < y0 || y > y1 || blocks.some(b => x > b.x && x < b.x1 && y > b.y && y < b.y1);
+    const cands = [];
+    for (let c = 0; c < 6; c++) for (let row = 0; row < 8; row++) {
+      const x = x0 + (c + 0.5) * (x1 - x0) / 6;
+      const y = y0 + (row + 0.5) * (y1 - y0) / 8;
+      if (!blocked(x, y)) cands.push({ x, y });
+    }
+    const picked = [];
+    const take = (gap) => {
+      const left = cands.filter(p => !picked.includes(p));
+      let guard = 0;
+      while (picked.length < n && left.length && guard++ < 40) {
+        let best = -1, bestS = -1;
+        for (let i = 0; i < left.length; i++) {
+          if (picked.includes(left[i])) continue;
+          const p = left[i];
+          const d = picked.length ? Math.min(...picked.map(q => Math.hypot(q.x - p.x, (q.y - p.y) * 1.05))) : 1e9;
+          const edge = Math.min(p.x - x0, x1 - p.x, p.y - y0, y1 - p.y);
+          const score = picked.length ? d : edge;
+          if (score > bestS) { bestS = score; best = i; }
+        }
+        if (best < 0 || (picked.length && bestS < gap)) break;
+        picked.push(left[best]);
+      }
+    };
+    take(r * 2.45);
+    if (picked.length < n) take(r * 2.15);
+    let k = 0;
+    while (picked.length < n && k < 80) {
+      const x = x0 + (k % 5 + 0.5) * (x1 - x0) / 5;
+      const y = y0 + (Math.floor(k / 5) + 0.5) * r * 2.2;
+      k++;
+      if (y > y1 || blocked(x, y) || picked.some(q => Math.hypot(q.x - x, q.y - y) < r * 2.05)) continue;
+      picked.push({ x, y });
+    }
+    while (picked.length < n) picked.push({ x: clamp(x0 + r, a.minX, a.maxX), y: clamp(y0 + r * (picked.length + 1), a.minY, a.maxY) });
+    return picked.slice(0, n);
   }
 
   _freeSpot(margin) {
