@@ -786,6 +786,11 @@ function frontSpec(v, p) {
         blob(g, d * 0.63, 0.81 + bup, 0.179 + grow, 0.25 + grow, d * 0.46, col, 0.65);
       }
     }
+    // On the mandarin coat the white bib extends over both haunches.
+    // Lay it under the cheek shadows so the jaw still reads in a low pose.
+    if (v.id === 'mandarin') {
+      blob(g, hx * 0.39, 0.66 + bup, 0.923, 0.644 - bup, 0, [255, 255, 255], 0.29);
+    }
     for (const { d, c, side, y: cy, rx, ry } of cheeks) {
       const edge = hx + d * (0.56 + 0.129 * c);
       // Soft shadow under each cheek, then grow the pale bib up into it.
