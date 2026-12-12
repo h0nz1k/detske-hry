@@ -1069,6 +1069,18 @@ export class Game {
     }
   }
 
+  // Shoo the magpie off a raid (warning, swoop or carrying a hamster): she flies back to her branch
+  _shooMagpie() {
+    const mp = this.magpie;
+    if (!mp || (mp.state !== 'warn' && mp.state !== 'swoop' && mp.state !== 'carry')) return false;
+    if (mp.carried) this._releaseMagpieHamster();
+    mp.warn = 0; mp.target = null; mp.state = 'back'; mp.t = 0;
+    mp.from = { x: mp.x, y: mp.y }; mp.to = { x: mp.px, y: mp.py }; mp.hello = 0.8;
+    this.sfx('magpie'); this.sayAt(mp.x, mp.y - mp.r, 'Krá! Tak jindy!');
+    this._addCoins(1, mp.x + mp.r * 1.6, mp.y + mp.r * 0.2);   // beside her, not over her words
+    return true;
+  }
+
   _updateMagpie(dt) {
     const m = this.magpie;
     if (!m) return;
@@ -1554,6 +1566,10 @@ export class Game {
       if (h.state === 'in_ball' && h.containsPoint(x, y + h.radius * 0.28, 20 * u)) { h.popBall(); return false; }
     }
 
+    const mp = this.magpie;
+    // A finger right on the raiding magpie shoos her, even with her prey just under her
+    if (mp && (x - mp.x) ** 2 + (y - mp.y) ** 2 < (mp.r * 1.1) ** 2 && this._shooMagpie()) return false;
+
     // Grab a hamster
     let best = null, bestD = Infinity;
     const pad = (kind === 'touch' ? 18 : 12) * u;
@@ -1651,15 +1667,9 @@ export class Game {
     }
 
     // World 8: tapping the magpie shoos her away (or makes her drop what she took!)
-    const mp = this.magpie;
     if (mp && (x - mp.x) ** 2 + (y - mp.y) ** 2 < (mp.r * 1.7) ** 2) {
-      if (mp.state === 'warn' || mp.state === 'swoop' || mp.state === 'carry') {
-        if (mp.carried) this._releaseMagpieHamster();
-        mp.warn = 0; mp.target = null; mp.state = 'back'; mp.t = 0;
-        mp.from = { x: mp.x, y: mp.y }; mp.to = { x: mp.px, y: mp.py }; mp.hello = 0.8;
-        this.sfx('magpie'); this.sayAt(mp.x, mp.y - mp.r, 'Krá! Tak jindy!');
-        this._addCoins(1, mp.x + mp.r * 1.6, mp.y + mp.r * 0.2);   // beside her, not over her words
-      } else if (mp.state === 'back' && mp.coin) {
+      if (this._shooMagpie()) return false;
+      if (mp.state === 'back' && mp.coin) {
         mp.coin = false; this.sfx('magpie'); this.sayAt(mp.x, mp.y - mp.r, 'Krá! Tady máš!');
         this._addCoins(2, mp.x + mp.r * 1.6, mp.y + mp.r * 0.2);   // beside her, not over her words
       } else if (mp.hello <= 0) {
