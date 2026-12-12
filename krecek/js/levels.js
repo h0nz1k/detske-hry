@@ -127,17 +127,74 @@ const TIMES = [
   [75, 24, 45], [75, 25, 51], [75, 26, 46], [80, 31, 52], [85, 30, 61], [105, 40, 71],
   [60, 13, 28], [65, 16, 32], [65, 16, 34], [75, 20, 39], [100, 25, 53], [105, 27, 60],
   [60, 13, 27], [60, 16, 27], [65, 15, 31], [70, 19, 35], [80, 21, 40], [100, 25, 53],
-  [65, 15, 30], [70, 18, 34], [70, 18, 35], [80, 22, 42], [90, 26, 50], [95, 28, 54],
-  [65, 16, 31], [75, 19, 36], [80, 21, 40], [85, 24, 46], [95, 28, 54], [105, 32, 62],
-  [65, 16, 31], [75, 20, 38], [80, 22, 42], [90, 25, 48], [105, 30, 58], [120, 36, 68],
+  [60, 15, 28], [65, 14, 27], [65, 14, 26], [75, 18, 34], [85, 21, 38], [90, 20, 40],
+  [60, 15, 25], [65, 14, 26], [70, 14, 27], [75, 18, 33], [85, 20, 38], [100, 23, 47],
+  [65, 15, 28], [70, 15, 27], [70, 14, 25], [80, 18, 33], [90, 21, 39], [110, 26, 52],
 ];
 
 export const MAX_LEVELS = L.length;
 
+// Two discoverable secret bonus levels (played via id 's1' / 's2', kept separate
+// from MAX_LEVELS so regular progression 1..60 stays untouched).
+export const SECRET_LEVELS = [
+  {
+    id: 's1', num: 61, badge: 'T1', roomId: 'pokoj',
+    name: 'Svět vzhůru nohama!',
+    riddle: 'V Zimní zahradě stojí sněhulák. Co se stane, když na něj třikrát ťukneš?',
+    ham: ['obyc', 'sprinter', 'zvedavec', 'dvojce', 'dvojce'],
+    speed: 1.0, structs: ['hide', 'wheel'], upsideDown: true,
+    event: 'secret1', title: 'Svět vzhůru nohama!',
+    hint: 'Všechno je naopak! Nos křečky dolů do pelíšku!',
+    times: [90, 22, 42],
+  },
+  {
+    id: 's2', num: 62, badge: 'T2', roomId: 'zahrada',
+    name: 'Obr Křeček!',
+    riddle: 'Získej všechny tři hvězdičky v každé úrovni Zimní zahrady (43–48).',
+    ham: ['jedlik', 'zlaty', 'obyc', 'zvedavec'],
+    giantIndex: 0, speed: 1.0, structs: ['hide', 'bridge'], crumbs: 3,
+    event: 'secret2', title: 'Obr Křeček!',
+    hint: 'Jeden křeček snědl obří slunečnici! Dones obra domů!',
+    times: [85, 20, 38],
+  },
+];
+
 export function roomIndexOf(n) { return Math.floor((n - 1) / LEVELS_PER_ROOM); }
+
+export function isSecretUnlocked(id, progress) {
+  if (progress && Array.isArray(progress.secrets) && progress.secrets.includes(id)) return true;
+  if (id === 's2' && progress && progress.levelStars) {
+    // 3 stars on every level of World 8 (43–48)
+    for (let k = 43; k <= 48; k++) if ((progress.levelStars[k] || 0) < 3) return false;
+    return true;
+  }
+  return false;
+}
 
 const _cache = {};
 export function getLevel(n) {
+  if (typeof n === 'string') {
+    if (_cache[n]) return _cache[n];
+    const d = SECRET_LEVELS.find(s => s.id === n);
+    if (!d) return getLevel(1);
+    const room = ROOMS.find(r => r.id === d.roomId) || ROOMS[0];
+    const [limit, s3, s2] = d.times;
+    return _cache[n] = {
+      n: d.id, num: d.num, badge: d.badge, secret: true, room,
+      ham: d.ham, hamsterCount: d.ham.length, hamsterSpeed: d.speed,
+      timeLimit: limit || null, s3, s2,
+      structures: d.structs.map(s => (s === 'hide' ? 'house' : s)),
+      toys: d.toys || 0, balls: d.balls || 0, vacuum: d.vacuum || 0, cat: d.cat || null,
+      pepper: !!d.pepper, crumbs: d.crumbs || 0, slippery: !!d.slippery,
+      dark: d.dark || 0, moon: d.moon || 0, car: d.car || 0, belt: d.belt || 0,
+      snow: !!d.snow, magpie: d.magpie || 0, dog: d.dog || 0,
+      space: !!d.space, moonCat: d.moonCat || 0, ufo: !!d.ufo,
+      upsideDown: !!d.upsideDown, giantIndex: d.giantIndex ?? -1,
+      event: d.event || null, title: d.title || null, hint: d.hint || null, tutorial: false,
+      hasLid: d.ham.includes('utekar'), homeType: room.home,
+      coinInterval: 4, bonusChance: 0.45,
+    };
+  }
   n = Math.max(1, Math.min(MAX_LEVELS, n));
   if (_cache[n]) return _cache[n];
   const d = L[n - 1], room = ROOMS[roomIndexOf(n)], [limit, s3, s2] = TIMES[n - 1];
@@ -169,6 +226,7 @@ export function totalStars(progress) {
 
 // A level is open when the previous one is finished and its room has enough stars
 export function isUnlocked(n, progress) {
+  if (typeof n === 'string') return isSecretUnlocked(n, progress);
   if (n === 1) return true;
   if (!progress.levelStars[n - 1]) return false;
   return totalStars(progress) >= ROOMS[roomIndexOf(n)].stars;

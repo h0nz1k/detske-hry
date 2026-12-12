@@ -1,6 +1,6 @@
 // Main entry — screen management, HUD, level select, album, test hook
 import { loadProgress, saveProgress } from './storage.js';
-import { getLevel, MAX_LEVELS, ROOMS, LEVELS_PER_ROOM, roomIndexOf, totalStars, isUnlocked, roomGate } from './levels.js';
+import { getLevel, MAX_LEVELS, ROOMS, LEVELS_PER_ROOM, SECRET_LEVELS, roomIndexOf, totalStars, isUnlocked, isSecretUnlocked, roomGate } from './levels.js';
 import { createCourseBuilder } from './draha.js';
 import { Game } from './game.js';
 import { Shop } from './shop.js';
@@ -206,6 +206,36 @@ function buildLevelSelect(keepScroll = null) {
     const ctx = sizeCanvas(c, w, h);
     drawRoomBackground(ctx, room.id, w, h, 0, h * 0.66, 0.55, 3);
   });
+
+  // Two sparkly secret bonus levels at the bottom of the list
+  const secBox = document.createElement('div');
+  secBox.className = 'secrets-box';
+  secBox.innerHTML = `<div class="secrets-head">${icon('star', 20)}<h3>Tajné úrovně</h3>${icon('star', 20)}</div><div class="secrets-list"></div>`;
+  const sList = secBox.querySelector('.secrets-list');
+  SECRET_LEVELS.forEach((s, idx) => {
+    const open = isSecretUnlocked(s.id, progress);
+    const stars = progress.levelStars[s.id] || 0;
+    const card = document.createElement(open ? 'button' : 'div');
+    card.className = 'secret-card ' + (open ? 'unlocked' : 'locked');
+    card.dataset.secret = s.id;
+    if (open) {
+      card.innerHTML =
+        `<span class="secret-sparkle s-a">${icon('star', 14)}</span><span class="secret-sparkle s-b">${icon('star', 12)}</span>` +
+        `<span class="secret-badge">${s.badge}</span>` +
+        `<span class="secret-info"><b>${s.name}</b><small>Tajná bonusová úroveň</small></span>` +
+        `<span class="secret-stars">${starsHtml(stars, 17)}</span>`;
+      card.setAttribute('aria-label', `Tajná úroveň ${s.name}, hvězdičky: ${stars}`);
+      card.addEventListener('click', () => { unlockAudio(); startLevel(s.id); });
+    } else {
+      card.innerHTML =
+        `<span class="secret-sparkle s-a">${icon('star', 14)}</span><span class="secret-sparkle s-b">${icon('star', 12)}</span>` +
+        `<span class="secret-lock">${icon('lock', 26)}</span>` +
+        `<span class="secret-info"><b>Tajná úroveň ${idx + 1}</b><small>${s.riddle}</small></span>`;
+    }
+    sList.appendChild(card);
+  });
+  grid.appendChild(secBox);
+
   grid.insertAdjacentHTML('beforeend', `<p class="rooms-soon">${LEVELS_SOON}</p>`);
   // the world with the level to play next is the one on the screen
   if (current && keepScroll === null) {
@@ -387,7 +417,7 @@ function startLevel(n) {
 
   // HUD initial state
   const lvl = getLevel(n);
-  hudLevel.textContent = n;
+  hudLevel.textContent = lvl.badge || n;
   hudTimerWrap.classList.toggle('stopwatch', !lvl.timeLimit);
   hudTimerWrap.classList.remove('low');
   hudCoins.textContent = fmtCoins(progress.coins);
@@ -416,22 +446,29 @@ function startLevel(n) {
 function onLevelComplete(result) {
   // The finished level keeps rendering behind the popup, input is blocked by the overlay
   updateHud();
-  const n = result.levelNum, next = n + 1;
-  const nextWasOpen = next <= MAX_LEVELS && isUnlocked(next, progress);
+  const n = result.levelNum, isSecret = typeof n === 'string', next = isSecret ? MAX_LEVELS + 1 : n + 1;
+  const nextWasOpen = !isSecret && next <= MAX_LEVELS && isUnlocked(next, progress);
+  const s2WasOpen = isSecretUnlocked('s2', progress);
 
   // Update progress
   const prev = progress.levelStars[n] || 0;
   if (result.stars > prev) progress.levelStars[n] = result.stars;
   progress.coins += result.coinsEarned;
-  if (n >= (progress.unlockedLevel || 1)) progress.unlockedLevel = Math.min(MAX_LEVELS, next);
+  if (!isSecret && n >= (progress.unlockedLevel || 1)) progress.unlockedLevel = Math.min(MAX_LEVELS, next);
+  const s2JustOpened = !s2WasOpen && isSecretUnlocked('s2', progress);
+  if (s2JustOpened) {
+    if (!progress.secrets) progress.secrets = [];
+    if (!progress.secrets.includes('s2')) progress.secrets.push('s2');
+  }
   saveProgress(progress);
   hudCoins.textContent = fmtCoins(progress.coins);
 
   // Build complete screen
-  mood = result.stars === 3 || n === 60 ? { eyes: 'happy', mouth: 'grin', seed: false } : {};
-  $('complete-title').textContent = n === 60 ? 'Mistr vesmíru!' : pick(WIN_TITLES[result.stars] || WIN_TITLES[1]);
+  mood = result.stars === 3 || n === 60 || isSecret ? { eyes: 'happy', mouth: 'grin', seed: false } : {};
+  $('complete-title').textContent = n === 60 ? 'Mistr vesmíru!' : isSecret ? 'Tajný úspěch!' : pick(WIN_TITLES[result.stars] || WIN_TITLES[1]);
   $('complete-line').textContent = n === 60
     ? 'Všech šedesát úrovní je za tebou! Křečci mávají z rakety a děkují za nejlepší dobrodružství.'
+    : isSecret ? 'Zvládla jsi tajnou bonusovou úroveň! Křečci tleskají tlapkami.'
     : pick(WIN_LINES);
   $('complete-stars').innerHTML = starsHtml(result.stars, 52);
   $('complete-coins').innerHTML = `${icon('coin', 26)}<b>+${result.coinsTotal}</b>`;
@@ -442,10 +479,14 @@ function onLevelComplete(result) {
   const news = [];
   const cards = result.newCards.length;
   if (cards) news.push(`${icon('album', 22)}<span>${cards} ${plural(cards, 'nová kartička', 'nové kartičky', 'nových kartiček')} v albu!</span>`);
+  if (s2JustOpened) news.push(`${icon('star', 22)}<span>Odemkla se tajná úroveň: Obr Křeček!</span>`);
   const nextBtn = $('btn-next-level');
-  if (next > MAX_LEVELS) {
+  if (isSecret) {
     nextBtn.style.display = 'none';
-    news.push(`${icon('heart', 22)}<span>Všechny pokoje jsou uklizené. Křečci ti mávají tlapkami!</span>`);
+    news.push(`${icon('star', 22)}<span>Tajná úroveň splněna! Zkus ji zlepšit na všechny tři hvězdičky.</span>`);
+  } else if (next > MAX_LEVELS) {
+    nextBtn.style.display = 'none';
+    news.push(`${icon('heart', 22)}<span>Všech deset světů je uklizených. Křečci ti mávají z rakety!</span>`);
   } else if (isUnlocked(next, progress)) {
     nextBtn.style.display = '';
     if (!nextWasOpen && roomIndexOf(next) !== roomIndexOf(n)) news.push(`${icon('home', 22)}<span>Nový pokoj: ${ROOMS[roomIndexOf(next)].name}!</span>`);

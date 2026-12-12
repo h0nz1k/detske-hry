@@ -379,7 +379,8 @@ export class Game {
       // everybody gets some elbow room: the candidate farthest from the others wins
       let x = 0, y = 0, bestD = -1;
       // (on a crowded floor a few more tries, so that nobody starts on top of somebody else)
-      for (let k = 0; k < 14 || (k < 160 && bestD < this.hamR * 2.7); k++) {
+      const minGap = lv.giantIndex >= 0 ? this.hamR * 3.4 : this.hamR * 2.7;
+      for (let k = 0; k < 14 || (k < 160 && bestD < minGap); k++) {
         const p = this._freeSpot(this.hamR * 1.4);
         // (a hamster is wider than tall, and one standing just above another hides it: height counts for more)
         const d = Math.min(...others().map(o => Math.hypot(o.x - p.x, (o.y - p.y) * 1.4)), 9999);
@@ -1441,7 +1442,10 @@ export class Game {
 
   _canvasPos(e) {
     const rect = this.canvas.getBoundingClientRect();
-    return { x: e.clientX - rect.left, y: e.clientY - rect.top };
+    const x = e.clientX - rect.left;
+    let y = e.clientY - rect.top;
+    if (this.level.upsideDown) y = HUD_H + this.H - y;
+    return { x, y };
   }
 
   _onDown(e) {
@@ -1524,7 +1528,8 @@ export class Game {
       const hx = best.x, hy = best.y - best.lift;
       this.grabbedHamster = best;
       best.grab(hx, hy);
-      this.hold = { ox: hx - x, oy: hy - y, ty: kind === 'touch' ? -best.radius * 1.7 : -best.radius * 0.2, vx: 0, vy: 0, t0: this.time, x0: x, y0: y, moved: false };
+      const tyOff = kind === 'touch' ? best.radius * 1.7 : best.radius * 0.2;
+      this.hold = { ox: hx - x, oy: hy - y, ty: this.level.upsideDown ? tyOff : -tyOff, vx: 0, vy: 0, t0: this.time, x0: x, y0: y, moved: false };
       this.card = { h: best, t: 0, dur: 3.2 };
       this.banner = null;
       if (!this.sim) playSqueek();
@@ -1828,6 +1833,14 @@ export class Game {
     ctx.save();
     ctx.scale(dpr, dpr);
     ctx.clearRect(0, 0, W, H);
+    const up = !!lv.upsideDown;
+    if (up) {
+      // Secret level 1: the whole room is flipped upside down below the HUD!
+      ctx.fillStyle = '#FFEFE6'; ctx.fillRect(0, 0, W, HUD_H);
+      ctx.save();
+      ctx.beginPath(); ctx.rect(0, HUD_H, W, H - HUD_H); ctx.clip();
+      ctx.translate(0, HUD_H + H); ctx.scale(1, -1);
+    }
     drawRoomBackground(ctx, lv.room.id, W, H, HUD_H, this.floorY, u, t);
     const sh = this.fx.offset();
     ctx.translate(sh.x, sh.y);
@@ -1958,14 +1971,21 @@ export class Game {
       }
     }
 
+    // The hamster being carried is always on top
+    if (grabbed) grabbed.draw(ctx, outfit);
+
+    // End upside-down world flip before right-side-up UI overlays (hints, cards, bubbles, texts)
+    if (up) {
+      ctx.translate(-sh.x, -sh.y);
+      ctx.restore();
+      ctx.translate(sh.x, sh.y);
+    }
+
     // Hint: on the wall after the banner; it makes room for the hamster's card
     if (lv.hint && !this.intro && !this.card) {
       const t0 = lv.title || this.banner ? 2.7 : 0;
-      this.hintBox = drawHint(ctx, lv.hint, u, clamp(Math.min((this.levelTime - t0) * 3, t0 + 7.5 - this.levelTime), 0, 1), this._bannerRegion());
+      this.hintBox = drawHint(ctx, lv.hint, u, clamp(Math.min((this.levelTime - t0) * 3, t0 + 7.5 - this.levelTime), 0, 1), this._bannerRegion(up));
     } else this.hintBox = null;
-
-    // The hamster being carried is always on top
-    if (grabbed) grabbed.draw(ctx, outfit);
 
     if (this.card) {
       const c = this.card;
@@ -1988,6 +2008,7 @@ export class Game {
         const top = h.state === 'hiding' ? h.inHouse.py - h.inHouse.h * 0.9 : home ? this.home.y - 2 * u : h.topY;
         x = h.x; y = top - 4 * u;
       }
+      if (up) y = Math.max(HUD_H + 54 * u, HUD_H + H - y - 16 * u);
       const box = bubbleBox(ctx, x, y, b.text, u, W, HUD_H), gap = 6 * u;
       let lift = 0, free = false;
       for (let n = 0; n <= placed.length && !free; n++) {
@@ -2006,7 +2027,13 @@ export class Game {
       const b = p.b;
       drawBubble(ctx, p.x, p.y, b.text, u, Math.min(1, b.age * 6, (b.dur - b.age) * 4), W, HUD_H, b.lift);
     }
-    this.fx.drawTexts(ctx, FONT, W);
+    if (up) {
+      for (const ft of this.fx.texts) ft._oy = ft.y, ft.y = HUD_H + H - ft.y;
+      this.fx.drawTexts(ctx, FONT, W);
+      for (const ft of this.fx.texts) ft.y = ft._oy;
+    } else {
+      this.fx.drawTexts(ctx, FONT, W);
+    }
     ctx.translate(-sh.x, -sh.y);
 
     // The last ten seconds: the edges of the room throb red with every tick
@@ -2018,21 +2045,22 @@ export class Game {
       ctx.fillStyle = vg; ctx.fillRect(0, HUD_H, W, H - HUD_H);
     }
 
-    drawCombo(ctx, this.combo, this.comboT / COMBO_TIME, W - 10 * u, this.home.y + this.home.h + 54 * u, u, t - (this.comboPop || -9));
-    this.bannerBox = this.banner ? drawBanner(ctx, this.banner, u, this.bannerT / 2.6, this._bannerRegion()) : null;
+    drawCombo(ctx, this.combo, this.comboT / COMBO_TIME, W - 10 * u, up ? HUD_H + 14 * u : this.home.y + this.home.h + 54 * u, u, t - (this.comboPop || -9));
+    this.bannerBox = this.banner ? drawBanner(ctx, this.banner, u, this.bannerT / 2.6, this._bannerRegion(up)) : null;
 
     ctx.restore();
   }
 
   // The banner lives on the wall strip, clear of the floor (hamsters) and the home
-  _bannerRegion() {
+  _bannerRegion(up = false) {
     const u = this.u, top = HUD_H + 8 * u, bottom = this.floorY - this.hamR * 1.35;
     const x0 = 8 * u;
     let x1 = this.W - 8 * u, maxH = Math.min(Math.max(44 * u, bottom - top), 84 * u);
     const overHome = this.home.y - 6 * u - top;
     if (overHome >= 60 * u) maxH = Math.min(maxH, overHome);   // fits above the home
     else x1 = this.home.x - 10 * u;                             // low wall: beside it
-    return { cx: (x0 + x1) / 2, cy: top + maxH / 2, maxW: x1 - x0, maxH };
+    const cy = up ? this.H - (top + maxH / 2 - HUD_H) : top + maxH / 2;
+    return { cx: (x0 + x1) / 2, cy, maxW: x1 - x0, maxH };
   }
 
   // ---- Public state for test hook ----
