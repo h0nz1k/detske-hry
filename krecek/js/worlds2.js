@@ -353,8 +353,9 @@ export function drawPartyDecor(ctx, W, top, floorY, home, u, t) {
 
 // ───── Secret level 1, the world upside down: drawn in room coordinates under the flip, so the
 // ceiling with its molding and the hanging lamp end up at the bottom of the screen, the lamp
-// standing up on its cord like everything else that hangs ─────
-export function drawCeiling(ctx, W, top, floorY, home, u, t) {
+// standing up on its cord like everything else that hangs. hint: the hint's region on the wall
+// in room coordinates (the _bannerRegion of the unflipped room) ─────
+export function drawCeiling(ctx, W, top, floorY, home, u, t, hint) {
   ctx.save();
   ctx.lineJoin = 'round'; ctx.lineCap = 'round';
   // room corners: the side walls fold away into soft shade
@@ -381,8 +382,13 @@ export function drawCeiling(ctx, W, top, floorY, home, u, t) {
   // the pendant lamp above the home (or in the middle when the wall is low there)
   const room = home.y - top - ch;
   const lx = room > 64 * u ? home.x + home.w * 0.5 : W * 0.5;
-  const len = Math.max(14 * u, Math.min(40 * u, (room > 64 * u ? room : floorY - top - ch) - 40 * u));
   const sw = Math.sin(t * 1.4) * 0.1, y0 = top + ch + 7 * u;
+  let len = Math.max(14 * u, Math.min(40 * u, (room > 64 * u ? room : floorY - top - ch) - 40 * u));
+  // a longer cord when the shade would hide behind the hint (as far as the room allows)
+  if (hint && Math.abs(lx - hint.cx) < hint.maxW / 2 + 20 * u) {
+    const want = hint.cy + hint.maxH / 2 + 4 * u - y0, limit = (room > 64 * u ? home.y : floorY) - 6 * u - y0 - 20 * u;
+    len = Math.max(len, Math.min(want, limit));
+  }
   ctx.translate(lx, y0); ctx.rotate(sw);
   ctx.fillStyle = '#C9A98F'; roundRect(ctx, -8 * u, -2 * u, 16 * u, 5 * u, 2 * u); ctx.fill();
   ctx.strokeStyle = '#6B5A50'; ctx.lineWidth = 1.8 * u;

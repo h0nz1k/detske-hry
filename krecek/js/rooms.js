@@ -287,7 +287,7 @@ function floorVanoce(c, w, h, floorY, u, d) {
 }
 
 // ───── Walls (design units: y = 0 is the floor line, y = T the top of the strip) ─────
-function wallPokoj(c, L) {
+function wallPokoj(c, L, flipped) {
   const { W, T, avail } = L, edge = '#E8CFC0';
   // Wallpaper dots
   c.fillStyle = 'rgba(244,160,180,0.24)'; c.beginPath();
@@ -298,7 +298,10 @@ function wallPokoj(c, L) {
   baseboard(c, W, 9, '#FFFDF8', edge);
 
   // Window with curtains
-  const ww = 92, wh = Math.min(82, -T - 50), wx = 22, wy = T + (-T - 9 - wh) * 0.42;
+  // (in the upside-down secret level a smaller one sits low by the baseboard: on the flipped
+  // screen its rod and the rising curtains stay clear of the hint along the bottom edge)
+  const ww = flipped ? 82 : 92, wh = flipped ? Math.min(54, -T - 46) : Math.min(82, -T - 50);
+  const wx = 22, wy = flipped ? -17 - wh : T + (-T - 9 - wh) * 0.42;
   dayWindow(c, wx, wy, ww, wh, edge);
   for (const s of [1, -1]) {
     const cx = s > 0 ? wx - 4 : wx + ww + 4;
@@ -313,6 +316,8 @@ function wallPokoj(c, L) {
   }
   c.lineCap = 'round'; line(c, wx - 10, wy - 7, wx + ww + 10, wy - 7, '#C9A27A', 3.2);
   disc(c, wx - 10, wy - 7, 2.6, '#E2B77E', '#B5895A', 0.9); disc(c, wx + ww + 10, wy - 7, 2.6, '#E2B77E', '#B5895A', 0.9);
+  // a flower pot on the sill (upside down it hangs from the top of the window)
+  if (flipped) pottedPlant(c, wx + ww * 0.7, wy + wh + 1.5, 11, '#F7A8B8', '#9ED6A5', '#6DB37B');
 
   if (avail >= 270) {
     // Framed heart + shelf with books and a plant
@@ -1254,7 +1259,7 @@ function enterWall(c, w, hudH, floorY, d) {
   c.lineCap = 'butt'; c.lineJoin = 'miter'; c.globalAlpha = 1;
 }
 
-function drawStatic(c, id, w, h, hudH, floorY, u) {
+function drawStatic(c, id, w, h, hudH, floorY, u, flipped) {
   const L = setLayout(w, hudH, floorY, u), wf = WALL_FILL[id];
   c.save();
   c.lineCap = 'butt'; c.lineJoin = 'miter'; c.globalAlpha = 1;
@@ -1262,7 +1267,7 @@ function drawStatic(c, id, w, h, hudH, floorY, u) {
   c.fillStyle = vgrad(c, hudH, floorY, wf[0], wf[1]); c.fillRect(0, hudH, w, floorY - hudH);
   FLOORS[id](c, w, h, floorY, u, L.d);
   enterWall(c, w, hudH, floorY, L.d);
-  WALLS[id](c, L);
+  WALLS[id](c, L, flipped);
   c.restore();
   c.restore();
 }
@@ -1272,21 +1277,21 @@ const CACHE = [];
 const CACHE_MAX = 8;
 let cacheTick = 0;
 
-function cachedScene(id, w, h, hudH, floorY, u, sx, sy) {
+function cachedScene(id, w, h, hudH, floorY, u, sx, sy, flipped) {
   for (let i = 0; i < CACHE.length; i++) {
     const e = CACHE[i];
-    if (e.id === id && e.w === w && e.h === h && e.hudH === hudH && e.floorY === floorY && e.u === u && e.sx === sx && e.sy === sy) {
+    if (e.id === id && e.flipped === flipped && e.w === w && e.h === h && e.hudH === hudH && e.floorY === floorY && e.u === u && e.sx === sx && e.sy === sy) {
       e.tick = ++cacheTick; return e.cv;
     }
   }
   let e;
   if (CACHE.length < CACHE_MAX) { e = { cv: document.createElement('canvas') }; CACHE.push(e); }
   else { e = CACHE[0]; for (const o of CACHE) if (o.tick < e.tick) e = o; }
-  e.id = id; e.w = w; e.h = h; e.hudH = hudH; e.floorY = floorY; e.u = u; e.sx = sx; e.sy = sy; e.tick = ++cacheTick;
+  e.id = id; e.flipped = flipped; e.w = w; e.h = h; e.hudH = hudH; e.floorY = floorY; e.u = u; e.sx = sx; e.sy = sy; e.tick = ++cacheTick;
   e.cv.width = Math.max(1, Math.ceil(w * sx)); e.cv.height = Math.max(1, Math.ceil(h * sy));
   const c = e.cv.getContext('2d');
   c.setTransform(e.cv.width / w, 0, 0, e.cv.height / h, 0, 0);
-  drawStatic(c, id, w, h, hudH, floorY, u);
+  drawStatic(c, id, w, h, hudH, floorY, u, flipped);
   return e.cv;
 }
 
@@ -1295,7 +1300,8 @@ export function flushRooms() { CACHE.length = 0; }
 
 const quant = (s) => Math.min(4, Math.max(1, Math.ceil(s * 2 - 0.01) / 2));
 
-export function drawRoomBackground(ctx, roomId, w, h, hudH, floorY, u, t) {
+// flipped: the room is drawn under an upside-down transform (secret level 1)
+export function drawRoomBackground(ctx, roomId, w, h, hudH, floorY, u, t, flipped = false) {
   const id = WALLS[roomId] ? roomId : 'pokoj';
   t = t || 0; u = u || 1; hudH = hudH || 0;
   if (!(w > 0 && h > 0)) return;
@@ -1304,9 +1310,9 @@ export function drawRoomBackground(ctx, roomId, w, h, hudH, floorY, u, t) {
   let cv = null;
   if (typeof document !== 'undefined' && ctx.getTransform && w * h < 6e6) {
     const m = ctx.getTransform();
-    cv = cachedScene(id, w, h, hudH, floorY, u, quant(Math.hypot(m.a, m.b)), quant(Math.hypot(m.c, m.d)));
+    cv = cachedScene(id, w, h, hudH, floorY, u, quant(Math.hypot(m.a, m.b)), quant(Math.hypot(m.c, m.d)), flipped);
   }
-  if (cv) ctx.drawImage(cv, 0, 0, w, h); else drawStatic(ctx, id, w, h, hudH, floorY, u);
+  if (cv) ctx.drawImage(cv, 0, 0, w, h); else drawStatic(ctx, id, w, h, hudH, floorY, u, flipped);
 
   // Animated details on top
   const anim = ANIMS[id];

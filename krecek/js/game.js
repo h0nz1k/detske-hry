@@ -1899,9 +1899,9 @@ export class Game {
       ctx.beginPath(); ctx.rect(0, HUD_H, W, H - HUD_H); ctx.clip();
       ctx.translate(0, HUD_H + H); ctx.scale(1, -1);
     }
-    drawRoomBackground(ctx, lv.room.id, W, H, HUD_H, this.floorY, u, t);
+    drawRoomBackground(ctx, lv.room.id, W, H, HUD_H, this.floorY, u, t, up);
     if (lv.dog === 2) drawPartyDecor(ctx, W, HUD_H, this.floorY, this.home, u, t);
-    if (up) drawCeiling(ctx, W, HUD_H, this.floorY, this.home, u, t);
+    if (up) drawCeiling(ctx, W, HUD_H, this.floorY, this.home, u, t, this._bannerRegion());
     const sh = this.fx.offset();
     ctx.translate(sh.x, sh.y);
 
