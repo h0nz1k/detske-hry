@@ -428,9 +428,11 @@ function onLevelComplete(result) {
   hudCoins.textContent = fmtCoins(progress.coins);
 
   // Build complete screen
-  mood = result.stars === 3 ? { eyes: 'happy', mouth: 'grin', seed: false } : {};
-  $('complete-title').textContent = pick(WIN_TITLES[result.stars] || WIN_TITLES[1]);
-  $('complete-line').textContent = pick(WIN_LINES);
+  mood = result.stars === 3 || n === 60 ? { eyes: 'happy', mouth: 'grin', seed: false } : {};
+  $('complete-title').textContent = n === 60 ? 'Mistr vesmíru!' : pick(WIN_TITLES[result.stars] || WIN_TITLES[1]);
+  $('complete-line').textContent = n === 60
+    ? 'Všech šedesát úrovní je za tebou! Křečci mávají z rakety a děkují za nejlepší dobrodružství.'
+    : pick(WIN_LINES);
   $('complete-stars').innerHTML = starsHtml(result.stars, 52);
   $('complete-coins').innerHTML = `${icon('coin', 26)}<b>+${result.coinsTotal}</b>`;
   const combo = $('complete-combo');

@@ -17,6 +17,7 @@ export const ROOMS = [
   { id: 'dilna',    name: 'Dílna',           stars: 40, home: 'aquarium',  hide: 'bucket', hideName: 'kbelík' },
   { id: 'zima',     name: 'Zimní zahrada',   stars: 40, home: 'terrarium', hide: 'birdhouse', hideName: 'budku' },
   { id: 'obyvak',   name: 'Pes Bobík',       stars: 40, home: 'terrarium', hide: 'cushion', hideName: 'polštář' },
+  { id: 'vesmir',   name: 'Vesmír',          stars: 40, home: 'rocket',    hide: 'crater', hideName: 'kráter' },
 ];
 export const LEVELS_PER_ROOM = 6;
 
@@ -100,6 +101,17 @@ const L = [
   { ham: ['maminka', 'dvojce', 'dvojce', 'sprinter', 'jedlik', 'obyc'], speed: 1.15, structs: ['hide', 'hide'], dog: 2,
     event: 'bobik', title: 'Bobík má narozeniny!', hint: 'Bobík slaví a míček skáče všude! Odveď ho hodem!' },
   { ham: ['zlaty', 'dvojce', 'dvojce', 'kopac', 'utekar', 'sprinter', 'obyc'], speed: 1.18, structs: ['hide', 'tube', 'wheel'], dog: 1, balls: 1 },
+  // ── Vesmír ── space: low-gravity floating hops; moonCat: 1 = calm, 2 = playful; ufo: tractor-beam saucer
+  { ham: ['obyc', 'spac', 'zvedavec', 'jedlik'], speed: 0.95, structs: ['hide'], space: true,
+    hint: 'Ve vesmíru se křečci vznášejí! Dones je do rakety.' },
+  { ham: ['maminka', 'sprinter', 'obyc', 'zvedavec'], speed: 1.0, structs: ['hide', 'tube'], space: true, moonCat: 1,
+    hint: 'Měsíční kočka ráda tlapká. Pohlaď ji, ať vrní!' },
+  { ham: ['dvojce', 'dvojce', 'kouzelnik', 'jedlik'], speed: 1.05, structs: ['hide', 'bridge'], space: true, moonCat: 1, crumbs: 2 },
+  { ham: ['maminka', 'kopac', 'utekar', 'sprinter', 'spac'], speed: 1.08, structs: ['hide', 'wheel'], space: true, moonCat: 1, balls: 1 },
+  { ham: ['maminka', 'dvojce', 'dvojce', 'kouzelnik', 'sprinter', 'obyc'], speed: 1.1, structs: ['hide', 'hide'], space: true, moonCat: 2, ufo: true,
+    event: 'spaceParty', title: 'Vesmírná párty!', hint: 'Létající talíř nadnáší křečky! Chytej je ve vzduchu!' },
+  { ham: ['kral', 'zlaty', 'maminka', 'dvojce', 'dvojce', 'utekar', 'sprinter', 'spac'], speed: 1.12, structs: ['hide', 'tube', 'wheel'], space: true, moonCat: 1, balls: 1,
+    event: 'spaceFinale', title: 'Velké vesmírné finále!', hint: 'Velké finále! Král Křeček nastupuje do rakety první!' },
 ];
 
 // Time limit and star thresholds in seconds [limit, 3 stars, 2 stars] —
@@ -117,6 +129,7 @@ const TIMES = [
   [60, 13, 27], [60, 16, 27], [65, 15, 31], [70, 19, 35], [80, 21, 40], [100, 25, 53],
   [65, 15, 30], [70, 18, 34], [70, 18, 35], [80, 22, 42], [90, 26, 50], [95, 28, 54],
   [65, 16, 31], [75, 19, 36], [80, 21, 40], [85, 24, 46], [95, 28, 54], [105, 32, 62],
+  [65, 16, 31], [75, 20, 38], [80, 22, 42], [90, 25, 48], [105, 30, 58], [120, 36, 68],
 ];
 
 export const MAX_LEVELS = L.length;

@@ -158,6 +158,7 @@ export class Game {
     this.cat = null; this.toys = null; this.pepper = null; this.moons = []; this.owl = null;
     this.magpie = null; this.snowman = null;
     this.dog = null; this.toyBall = null;
+    this.moonCat = null; this.ufo = null;
     const W = this.W, H = this.H, u = this.u, block = this.area.block;
     const num = lv.num || this.levelNum;
     const rng = seededRng(num * 7919);
@@ -342,6 +343,21 @@ export class Game {
       const br = 16 * u;
       this.toyBall = { x: clamp(bx + 108 * u, a.minX + br, a.maxX - br), y: clamp(by - 56 * u, a.minY + br * 2, a.maxY - br),
         r: br, vx: 0, vy: 0, lift: 0, vz: 0, spin: 0, held: false, thrown: false };
+    }
+    // World 10: Měsíční kočka (Moon cat) & friendly UFO saucer
+    if (lv.moonCat) {
+      const a = this.area, cr = 34 * u;
+      const cx = clamp(W * 0.42, a.minX + cr * 1.4, Math.max(a.minX + cr * 1.4, a.block.x0 - cr * 1.2));
+      const cy = (Math.max(a.minY + cr * 1.4, this.floorY + 60 * u) + a.maxY - cr) / 2;
+      const ampX = clamp((a.block.x0 - a.minX) * 0.24, 18 * u, 74 * u);
+      const ampY = clamp((a.maxY - a.minY) * 0.18, 16 * u, 48 * u);
+      this.moonCat = { x: cx, y: cy, cx, cy, ampX, ampY, ph: 0, r: cr, reach: cr * 2.45, dir: 1,
+        state: 'float', warn: 0, purr: 0, patT: 0, cd: 1.0, showReach: false, look: null, pats: 0 };
+    }
+    if (lv.ufo) {
+      const a = this.area, ur = 36 * u;
+      this.ufo = { x: (a.minX + a.block.x0) * 0.5, y: this.floorY + 34 * u, r: ur, ph: 0, beam: 0, beamH: Math.min(180 * u, (this.H - this.floorY) * 0.45),
+        beamT: 1.5, beamOn: false, off: 0, lifts: 0 };
     }
     return out;
   }
@@ -740,7 +756,7 @@ export class Game {
 
     this._updateHomeLife(dt);
     this._updateLid(dt);
-    if (!frozen) { this._updateCat(dt); this._updateVacuum(dt); this._updateOwl(dt); this._updateMagpie(dt); this._updateDog(dt); }
+    if (!frozen) { this._updateCat(dt); this._updateVacuum(dt); this._updateOwl(dt); this._updateMagpie(dt); this._updateDog(dt); this._updateSpace(dt); }
     if (this.snowman) {
       const s = this.snowman;
       if (s.wob > 0) s.wob = Math.max(0, s.wob - dt);
@@ -1224,6 +1240,82 @@ export class Game {
     }
   }
 
+  // ───── World 10: Měsíční kočka (Moon cat) & friendly UFO saucer ─────
+  _updateSpace(dt) {
+    const u = this.u, a = this.area;
+    const c = this.moonCat;
+    if (c) {
+      const fast = this.level.moonCat === 2;
+      c.ph += dt * (fast ? 0.65 : 0.46);
+      const maxCx = Math.max(a.minX + c.r, a.block.x0 - c.r * 0.65);
+      c.x = clamp(c.cx + Math.sin(c.ph) * c.ampX, a.minX + c.r, maxCx);
+      c.y = clamp(c.cy + Math.sin(c.ph * 1.35) * c.ampY, a.minY + c.r, a.maxY - c.r * 0.7);
+      const g = this.grabbedHamster;
+      c.showReach = !!g; c.look = g ? { x: g.x, y: g.y } : null;
+      if (c.purr > 0) {
+        c.purr -= dt; c.warn = 0; c.state = 'purr';
+        if (c.purr <= 0) c.state = 'float';
+      } else if (c.patT > 0) {
+        c.patT -= dt;
+        if (c.patT <= 0) c.state = 'float';
+      } else {
+        if (c.cd > 0) c.cd -= dt;
+        const near = g && c.cd <= 0 && Math.hypot(g.x - c.x, g.y - c.y) < c.reach;
+        if (near) {
+          c.dir = g.x >= c.x ? 1 : -1;
+          if (c.warn <= 0) {
+            this.sfx('meow');
+            this.fx.text(g.x, g.y - g.radius * 1.5, 'Pozor, kočka!', { col: '#E0742B', size: 19 * u, life: 1.1 });
+          }
+          c.state = 'warn';
+          c.warn += dt / (fast ? 0.95 : 1.15);
+          if (c.warn >= 1) {
+            c.warn = 0; c.state = 'pat'; c.patT = 0.55; c.cd = 2.0; c.pats++;
+            this.grabbedHamster = null; this.hold = null; this.drops++;
+            this.combo = 0; this.comboT = 0;
+            const dx = g.x - c.x || 1, dy = g.y - c.y, d = Math.hypot(dx, dy) || 1;
+            g.y = clamp(g.y, a.minY, a.maxY);
+            g.launch(g.x + dx / d * 120 * u, g.y + dy / d * 95 * u, { T: 0.65, H: 58, next: 'wander' });
+            this.say(g, 'moonCat', true);
+            this.sayAt(c.x, c.y - c.r * 1.4, 'Měsíční mňau!');
+            this.sfx('boing');
+            this.discover('m_mesicni');
+          }
+        } else if (c.warn > 0) {
+          c.warn = Math.max(0, c.warn - dt * 2.2);
+          if (c.warn <= 0) c.state = 'float';
+        }
+      }
+    }
+    const o = this.ufo;
+    if (o) {
+      o.ph += dt * 0.55;
+      const x0 = a.minX + o.r, x1 = Math.max(x0 + 20 * u, a.block.x0 - o.r);
+      o.x = (x0 + x1) * 0.5 + Math.sin(o.ph) * ((x1 - x0) * 0.45);
+      if (o.off > 0) {
+        o.off -= dt; o.beam = Math.max(0, o.beam - dt * 3);
+        return;
+      }
+      o.beamT -= dt;
+      if (o.beamT <= 0) {
+        o.beamOn = !o.beamOn;
+        o.beamT = o.beamOn ? 3.4 : 2.2;
+        if (o.beamOn) this.sfx('ufo');
+      }
+      o.beam = clamp(o.beam + (o.beamOn ? 1 : -1) * dt * 2.4, 0, 1);
+      if (o.beam > 0.45) {
+        for (const h of this.hamsters) {
+          if (!h.free && h.state !== 'sleep' && h.state !== 'eat') continue;
+          if (Math.abs(h.x - o.x) < o.r * 1.15 && h.y > o.y && h.y < o.y + o.beamH + 20 * u) {
+            if (h.beamLift < 4 * u) { o.lifts++; this.say(h, 'ufo'); }
+            h.beamLift = Math.min(44 * u, h.beamLift + dt * 95 * u);
+            if (Math.random() < dt * 4) this.fx.sparkle(h.x, h.y - h.lift, 1, u * 0.7, '#7CE8D0');
+          }
+        }
+      }
+    }
+  }
+
   _updateVacuum(dt) {
     const v = this.vacuum;
     if (!v) return;
@@ -1467,6 +1559,25 @@ export class Game {
       this.vacHold = { ox: v.x - x, oy: v.y - y, x0: x, y0: y, moved: false };
       v.held = true;
       if (v.rider) v.rider.hopOff();
+      return false;
+    }
+
+    // World 10: pet the Moon cat so she purrs and lets you pass safely!
+    const mc = this.moonCat;
+    if (mc && (x - mc.x) ** 2 + (y - mc.y) ** 2 < (mc.r * 1.45) ** 2) {
+      mc.purr = 3.8; mc.warn = 0; mc.state = 'purr';
+      this.sfx('purr'); this.fx.icons('heart', mc.x, mc.y - mc.r, 4, u, 55);
+      this.sayAt(mc.x, mc.y - mc.r * 1.4, 'Vrrr… měsíční vrnění!');
+      this.discover('m_mesicni');
+      return false;
+    }
+
+    // World 10: tap the friendly UFO to chime & switch its beam off for a moment
+    const ufo = this.ufo;
+    if (ufo && (x - ufo.x) ** 2 + ((y - ufo.y) * 1.5) ** 2 < (ufo.r * 1.3) ** 2) {
+      ufo.off = 4.0; ufo.beamOn = false;
+      this.sfx('ufo'); this.fx.ring(ufo.x, ufo.y, u, '#7CE8D0');
+      this.sayAt(ufo.x, ufo.y - ufo.r * 0.7, 'Píp-píp! Vesmírný pozdrav!');
       return false;
     }
 
@@ -1768,6 +1879,7 @@ export class Game {
       const tb = this.toyBall;
       items.push({ y: tb.y + tb.r * 0.8 + (tb.held ? 520 : 0), draw: () => drawToyBall(ctx, tb, u, t) });
     }
+    if (this.moonCat) items.push({ y: this.moonCat.y + this.moonCat.r * 0.6, draw: () => drawMoonCat(ctx, this.moonCat, u, t) });
     if (this.vacuum) {
       const v = this.vacuum;
       const rider = v.rider && v.rider !== grabbed ? v.rider : null;
@@ -1804,6 +1916,7 @@ export class Game {
 
     for (const c of this.coins) drawCoin(ctx, c, u);
     for (const b of this.bonuses) drawBonus(ctx, b, u);
+    if (this.ufo) drawUfo(ctx, this.ufo, u, t);
     if (this.magpie) {
       drawMagpiePerch(ctx, this.magpie, u);
       if (this.magpie.carried) this.magpie.carried.draw(ctx, outfit);
