@@ -1025,12 +1025,30 @@ function wallZima(c, L) {
 
   // snowman the secret riddle names. About 1.9× the first version, and right of
   // centre: the world name sits in a pill at the bottom left of the card.
+  // Outline is ~2.5 CSS px (drawn inside the discs, so the outer size stays).
   {
     const k = 1.9;
     const sx = W * 0.64, sy = -2;
     const eyes = Math.max(2.8, 1.2 * k), coal = Math.max(2.4, 1.3 * k);
-    disc(c, sx, sy - 8 * k, 12 * k, '#FFFFFF', '#B7C9E0', 1.5);
-    disc(c, sx, sy - 26 * k, 8.5 * k, '#FFFFFF', '#B7C9E0', 1.4);
+    const edge = 5 / (L.d || 1);
+    const ink = '#5B7392';
+    c.fillStyle = 'rgba(70,104,146,0.34)';
+    c.beginPath(); c.ellipse(sx, sy - 0.6 * k, 17 * k, 3.6 * k, 0, 0, TAU); c.fill();
+    const ball = (x, y, r) => {
+      c.beginPath(); c.arc(x, y, r, 0, TAU); c.fillStyle = '#FFFFFF'; c.fill();
+      c.save();
+      c.beginPath(); c.arc(x, y, r, 0, TAU); c.clip();
+      const g = c.createLinearGradient(x, y - r * 0.15, x, y + r);
+      g.addColorStop(0, 'rgba(118,156,198,0)');
+      g.addColorStop(0.55, 'rgba(104,146,188,0)');
+      g.addColorStop(1, 'rgba(72,114,162,0.45)');
+      c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2);
+      c.beginPath(); c.arc(x, y, r, 0, TAU);
+      c.strokeStyle = ink; c.lineWidth = edge; c.stroke();
+      c.restore();
+    };
+    ball(sx, sy - 8 * k, 12 * k);
+    ball(sx, sy - 26 * k, 8.5 * k);
     disc(c, sx - 3 * k, sy - 28.5 * k, eyes, '#3A2E2A');
     disc(c, sx + 3 * k, sy - 28.5 * k, eyes, '#3A2E2A');
     c.beginPath();
@@ -1062,10 +1080,20 @@ function wallZima(c, L) {
     blob(c, [[226, -16, 7], [240, -20, 8]], '#FFFFFF', '#C8DCF0', 1.2);
   }
   if (avail >= 395) {
-    // winter tree with red rowan berries and snow-dusted canopy
-    box(c, 336, -64, 9, 64, 3, '#9E7958', '#78583C');
-    blob(c, [[322, -78, 16], [340, -90, 18], [358, -78, 16], [340, -72, 17]], '#E4F0FC', '#B0C9E2', 2.2);
-    for (const [ax, ay] of [[326, -80], [344, -92], [354, -76], [336, -74], [348, -84]]) disc(c, ax, ay, 2.6, '#E8535B', '#B8323B', 0.7);
+    // Rowan. On the wide world card it sits in the open band beside the snowman
+    // and outshines him: tuck it left into the pines and quiet the berries.
+    const d = L.d || 1;
+    const gapPx = (W * 0.64 - 22 * 1.9 - 358) * d;
+    const tuck = (W * d) >= 440 && gapPx < 130;
+    const tx = tuck ? 300 : 336;
+    const canopy = tuck ? '#C9D8EA' : '#E4F0FC';
+    const canopyInk = tuck ? '#93A9C2' : '#B0C9E2';
+    const berry = tuck ? '#C98B93' : '#E8535B';
+    const berryInk = tuck ? '#A86E76' : '#B8323B';
+    const br = tuck ? 1.8 : 2.6;
+    box(c, tx, -64, 9, 64, 3, tuck ? '#C6A888' : '#9E7958', tuck ? '#AA8C70' : '#78583C');
+    blob(c, [[tx - 14, -78, 16], [tx + 4, -90, 18], [tx + 22, -78, 16], [tx + 4, -72, 17]], canopy, canopyInk, 2.2);
+    for (const [ax, ay] of [[tx - 10, -80], [tx + 8, -92], [tx + 18, -76], [tx, -74], [tx + 12, -84]]) disc(c, ax, ay, br, berry, berryInk, 0.7);
   }
 }
 
