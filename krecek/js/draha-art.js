@@ -1408,7 +1408,8 @@ export function paintCheer(canvas, time = 0) {
   const ctx = canvas.getContext('2d');
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, width, height);
-  const radius = Math.min(width / 2.6, height / 2.3);
+  // Leave room on both sides for the wider cheek as Semínko chews.
+  const radius = Math.min(width / 3.64, height / 2.3);
   ctx.translate(width / 2, height * 0.52);
   drawHamsterFront(ctx, SEMINKO, radius, time, { pose: 'nibble', cheeks: 1, eyes: time % 2.9 < 0.16 ? 'blink' : 'happy', shadow: true });
 }
