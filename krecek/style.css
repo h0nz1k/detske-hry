@@ -337,13 +337,13 @@ button { font-family: inherit; color: inherit; }
 /* a locked room keeps its colours under a light veil; a padlock card says what waits inside */
 .room-locked { background: rgba(255,249,240,0.9); }
 .room-locked .room-thumb { filter: saturate(0.6) brightness(1.04) opacity(0.7); }
-/* the locked card, top to bottom: stars in the top right corner, the name in the middle of the upper two thirds, the padlock pill at the bottom */
+/* locked cards use the same corners as open ones: name bottom-left, stars bottom-right */
 .room-locked .room-head { height: 128px; }
-.room-locked .room-head h3 { color: #8A6A52; left: 50%; bottom: auto; top: 37%; transform: translate(-50%, -50%); white-space: nowrap; }
-.room-locked .room-badge { bottom: auto; top: 4px; right: 6px; font-size: 13px; padding: 0 9px 0 6px; }
+.room-locked .room-head h3 { color: #8A6A52; left: 10px; right: auto; bottom: 8px; top: auto; transform: none; white-space: nowrap; }
+.room-locked .room-badge { top: auto; bottom: 8px; right: 10px; font-size: 16px; padding: 2px 11px 2px 7px; }
 .room-wait { border-color: #E9D9B6; color: #8A6A52; }
 .room-gate {
-  position: absolute; left: 50%; bottom: 6px; transform: translateX(-50%);
+  position: absolute; left: 50%; bottom: 52px; transform: translateX(-50%);
   display: flex; align-items: center; gap: 8px; white-space: nowrap;
   background: rgba(255,253,248,0.94); border: 2px solid #F0D3A6; border-radius: 16px;
   padding: 4px 12px 4px 8px; box-shadow: 0 3px 0 rgba(214,170,110,0.45);
