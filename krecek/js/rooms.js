@@ -1030,10 +1030,10 @@ function wallZima(c, L) {
     const k = 1.9;
     const sx = W * 0.64, sy = -2;
     const eyes = Math.max(2.8, 1.2 * k), coal = Math.max(2.4, 1.3 * k);
-    const edge = 5 / (L.d || 1);
-    const ink = '#5B7392';
-    c.fillStyle = 'rgba(70,104,146,0.34)';
-    c.beginPath(); c.ellipse(sx, sy - 0.6 * k, 17 * k, 3.6 * k, 0, 0, TAU); c.fill();
+    const edge = Math.max(3, 8 / (L.d || 1));
+    const ink = '#1A3A5C';
+    c.fillStyle = 'rgba(45,78,130,0.65)';
+    c.beginPath(); c.ellipse(sx, sy - 0.6 * k, 20 * k, 4.5 * k, 0, 0, TAU); c.fill();
     const ball = (x, y, r) => {
       c.beginPath(); c.arc(x, y, r, 0, TAU); c.fillStyle = '#FFFFFF'; c.fill();
       c.save();
@@ -1041,7 +1041,7 @@ function wallZima(c, L) {
       const g = c.createLinearGradient(x, y - r * 0.15, x, y + r);
       g.addColorStop(0, 'rgba(118,156,198,0)');
       g.addColorStop(0.55, 'rgba(104,146,188,0)');
-      g.addColorStop(1, 'rgba(72,114,162,0.45)');
+      g.addColorStop(1, 'rgba(55,95,155,0.70)');
       c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2);
       c.beginPath(); c.arc(x, y, r, 0, TAU);
       c.strokeStyle = ink; c.lineWidth = edge; c.stroke();
