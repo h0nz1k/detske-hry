@@ -379,29 +379,45 @@ export function drawCeiling(ctx, W, top, floorY, home, u, t, hint) {
   ctx.beginPath(); ctx.moveTo(0, top + ch); ctx.lineTo(W, top + ch); ctx.moveTo(0, top + ch + 7 * u); ctx.lineTo(W, top + ch + 7 * u); ctx.stroke();
   ctx.fillStyle = '#E6CBB9';
   for (let x = 6 * u; x < W; x += 16 * u) ctx.fillRect(x, top + ch + 1.5 * u, 7 * u, 4 * u);
-  // the pendant lamp above the home (or in the middle when the wall is low there)
-  const room = home.y - top - ch;
-  const lx = room > 64 * u ? home.x + home.w * 0.5 : W * 0.5;
-  const sw = Math.sin(t * 1.4) * 0.1, y0 = top + ch + 7 * u;
-  let len = Math.max(14 * u, Math.min(40 * u, (room > 64 * u ? room : floorY - top - ch) - 40 * u));
-  // a longer cord when the shade would hide behind the hint (as far as the room allows)
-  if (hint && Math.abs(lx - hint.cx) < hint.maxW / 2 + 20 * u) {
-    const want = hint.cy + hint.maxH / 2 + 4 * u - y0, limit = (room > 64 * u ? home.y : floorY) - 6 * u - y0 - 20 * u;
-    len = Math.max(len, Math.min(want, limit));
+  // Pendant lamp. After the flip the ceiling is the bottom edge, the same band as the
+  // hint pill. The whole lamp (mount, cord, shade, glow) hangs on the inner side of
+  // that band, and the band itself is clipped out so decoration never paints the hint.
+  const shadeH = 18 * u;
+  const yCeil = top + ch + 7 * u;
+  const forbid = hint ? {
+    l: hint.cx - hint.maxW / 2 - 2 * u,
+    r: hint.cx + hint.maxW / 2 + 2 * u,
+    t: hint.cy - hint.maxH / 2 - 2 * u,
+    b: hint.cy + hint.maxH / 2 + 4 * u,
+  } : null;
+  // left of the home: the terrarium keeps the right side, the lamp the open wall
+  let lx = home.x > W * 0.45 ? Math.max(34 * u, Math.min(W * 0.22, home.x - 46 * u)) : Math.min(W - 34 * u, Math.max(W * 0.78, home.x + home.w + 36 * u));
+  let y0 = yCeil;
+  if (forbid && lx > forbid.l - 30 * u && lx < forbid.r + 30 * u) y0 = Math.max(yCeil, forbid.b + 3 * u);
+  const roomBelow = Math.min(home.x < lx && lx < home.x + home.w ? home.y - 10 * u : floorY - 12 * u, floorY - 12 * u) - y0;
+  const len = clamp(roomBelow * 0.42, 14 * u, 34 * u);
+  const sw = Math.sin(t * 1.4) * 0.08;
+  ctx.save();
+  if (forbid) {
+    ctx.beginPath();
+    ctx.rect(0, top - 4 * u, W, floorY - top + 8 * u);
+    ctx.rect(forbid.l, forbid.t, Math.max(0, forbid.r - forbid.l), Math.max(0, forbid.b - forbid.t));
+    ctx.clip('evenodd');
   }
   ctx.translate(lx, y0); ctx.rotate(sw);
   ctx.fillStyle = '#C9A98F'; roundRect(ctx, -8 * u, -2 * u, 16 * u, 5 * u, 2 * u); ctx.fill();
   ctx.strokeStyle = '#6B5A50'; ctx.lineWidth = 1.8 * u;
   ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, len); ctx.stroke();
-  // warm light cone
-  const lg = ctx.createRadialGradient(0, len + 20 * u, 2 * u, 0, len + 20 * u, 46 * u);
-  lg.addColorStop(0, 'rgba(255,226,140,0.45)'); lg.addColorStop(1, 'rgba(255,226,140,0)');
-  ctx.fillStyle = lg; ctx.beginPath(); ctx.arc(0, len + 20 * u, 46 * u, 0, TAU); ctx.fill();
-  // shade
+  // glow only past the shade, toward the floor — it must not wash back over the hint
+  const gy = len + shadeH + 8 * u;
+  const lg = ctx.createRadialGradient(0, gy, 2 * u, 0, gy, 26 * u);
+  lg.addColorStop(0, 'rgba(255,226,140,0.42)'); lg.addColorStop(1, 'rgba(255,226,140,0)');
+  ctx.fillStyle = lg; ctx.beginPath(); ctx.arc(0, gy, 26 * u, 0, TAU); ctx.fill();
   ctx.beginPath();
-  ctx.moveTo(-7 * u, len); ctx.lineTo(7 * u, len); ctx.lineTo(19 * u, len + 18 * u); ctx.lineTo(-19 * u, len + 18 * u); ctx.closePath();
+  ctx.moveTo(-7 * u, len); ctx.lineTo(7 * u, len); ctx.lineTo(19 * u, len + shadeH); ctx.lineTo(-19 * u, len + shadeH); ctx.closePath();
   ctx.fillStyle = '#F2679B'; ctx.fill(); ctx.strokeStyle = '#C24778'; ctx.lineWidth = 1.6 * u; ctx.stroke();
-  ctx.beginPath(); ctx.arc(0, len + 19 * u, 6 * u, 0, Math.PI); ctx.fillStyle = '#FFE58A'; ctx.fill();
+  ctx.beginPath(); ctx.arc(0, len + shadeH, 6 * u, 0, Math.PI); ctx.fillStyle = '#FFE58A'; ctx.fill();
+  ctx.restore();
   ctx.restore();
 }
 
