@@ -1023,20 +1023,27 @@ function wallZima(c, L) {
   }
   c.fill();
 
-  // small snowman the secret-level riddle points at
+  // snowman the secret riddle names. About 1.9× the first version, and right of
+  // centre: the world name sits in a pill at the bottom left of the card.
   {
-    const sx = 128, sy = -2;
-    disc(c, sx, sy - 8, 12, '#FFFFFF', '#B7C9E0', 1.3);
-    disc(c, sx, sy - 26, 8.5, '#FFFFFF', '#B7C9E0', 1.2);
-    disc(c, sx - 3, sy - 28.5, 1.2, '#3A2E2A');
-    disc(c, sx + 3, sy - 28.5, 1.2, '#3A2E2A');
-    c.beginPath(); c.moveTo(sx + 1.2, sy - 25.2); c.lineTo(sx + 11, sy - 23.6); c.lineTo(sx + 1.2, sy - 22.4); c.closePath();
+    const k = 1.9;
+    const sx = W * 0.64, sy = -2;
+    const eyes = Math.max(2.8, 1.2 * k), coal = Math.max(2.4, 1.3 * k);
+    disc(c, sx, sy - 8 * k, 12 * k, '#FFFFFF', '#B7C9E0', 1.5);
+    disc(c, sx, sy - 26 * k, 8.5 * k, '#FFFFFF', '#B7C9E0', 1.4);
+    disc(c, sx - 3 * k, sy - 28.5 * k, eyes, '#3A2E2A');
+    disc(c, sx + 3 * k, sy - 28.5 * k, eyes, '#3A2E2A');
+    c.beginPath();
+    c.moveTo(sx + 1.2 * k, sy - 25.6 * k);
+    c.lineTo(sx + 13 * k, sy - 23.4 * k);
+    c.lineTo(sx + 1.2 * k, sy - 21.4 * k);
+    c.closePath();
     c.fillStyle = '#F08A2A'; c.fill();
-    disc(c, sx, sy - 11, 1.3, '#3A2E2A');
-    disc(c, sx, sy - 6, 1.3, '#3A2E2A');
-    box(c, sx - 9, sy - 17, 18, 3.6, 1.6, '#E8535B', '#B8323B', 0.8);
-    line(c, sx - 11, sy - 12, sx - 20, sy - 18, '#8A623E', 1.8);
-    line(c, sx + 11, sy - 12, sx + 20, sy - 17, '#8A623E', 1.8);
+    disc(c, sx, sy - 11 * k, coal, '#3A2E2A');
+    disc(c, sx, sy - 6 * k, coal, '#3A2E2A');
+    box(c, sx - 9 * k, sy - 18 * k, 18 * k, Math.max(5.2, 3.6 * k), 1.6 * k, '#E8535B', '#B8323B', 1);
+    line(c, sx - 11 * k, sy - 12 * k, sx - 22 * k, sy - 20 * k, '#8A623E', Math.max(3.2, 1.8 * k));
+    line(c, sx + 11 * k, sy - 12 * k, sx + 22 * k, sy - 19 * k, '#8A623E', Math.max(3.2, 1.8 * k));
   }
 
   // snowy bush with red winter berries on the left
