@@ -45,12 +45,45 @@ function star5(ctx, cx, cy, R) {
   ctx.closePath();
 }
 
-// Jet-black glossy bead eyes with one highlight, drawn live over the sprite
-// (so blinking and moods cost nothing). m: sprite meta.
-function drawEyes(ctx, m, r, mood) {
+// Short locks grow back from the bridge of the nose. Keep their tips over
+// the moving eye, with the longer hair and socket baked into the sprite.
+let browTips, cheekTips;
+function bead(ctx, v, x, y, rx, ry, flip, angle) {
+  if (!browTips) {
+    browTips = new Path2D('M.93 -.71 Q.54 -.89 .21 -.58 L.61 -.69 L.39 -.49 Q.78 -.64 1.12 -.35 Z ' +
+      'M-.17 -.96 L-.94 -.32 L-.71 -.64 L-1.09 -.29 Q-.83 -.96 -.17 -.96');
+    cheekTips = new Path2D('M-1.24 .28 L-.74 .35 L-.93 .47 L-.56 .5 L-.81 .63 L-.33 .65 Q-.93 .97 -1.24 .28 ' +
+      'M1.12 .36 Q.73 .42 .45 .64 L.81 .56 L.58 .73 Q1 .66 1.12 .36');
+  }
+  ctx.save();
+  ctx.translate(x, y); ctx.rotate(angle); ctx.scale(flip * rx, ry);
+  // One corner is tucked under the brow and the other points at the nose.
+  ctx.beginPath(); ctx.moveTo(-1.06, -0.07);
+  ctx.bezierCurveTo(-0.74, -0.99, 0.53, -1.21, 1.01, 0.16);
+  ctx.bezierCurveTo(0.64, 0.95, -0.78, 1.13, -1.06, -0.07);
+  const glass = ctx.createLinearGradient(0, -0.86, 0.1, 0.8);
+  glass.addColorStop(0, '#0f0b0c'); glass.addColorStop(0.31, '#26232b');
+  glass.addColorStop(0.53, '#100d11'); glass.addColorStop(0.81, '#100b0b'); glass.addColorStop(1, '#49352a');
+  ctx.fillStyle = glass; ctx.fill();
+  // A soft reflection with a single small point of light.
+  const gleam = ctx.createRadialGradient(-0.27 * flip, -0.27, 0, -0.27 * flip, -0.27, 0.46);
+  gleam.addColorStop(0, 'rgba(204,222,239,0.28)'); gleam.addColorStop(1, 'rgba(204,222,239,0)');
+  ctx.fillStyle = gleam; ctx.fill();
+  oval(ctx, -0.29 * flip, -0.29, 0.145, 0.105, -0.49 * flip);
+  ctx.fillStyle = 'rgba(255,254,250,0.91)'; ctx.fill();
+  ctx.globalAlpha *= 0.64;
+  ctx.fillStyle = v.fur; ctx.fill(browTips);
+  ctx.globalAlpha *= 0.76;
+  ctx.fillStyle = v.band; ctx.fill(cheekTips);
+  ctx.restore();
+}
+
+function drawEyes(ctx, m, r, mood, v) {
+  // Retain a readable dot and blink on the small playing pieces.
+  const scale = 1 + 0.34 * Math.max(0, Math.min(1, (72 - r) / 40));
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   for (const [ex, ey, eR, sq] of m.eyes) {
-    const x = ex * r, y = ey * r, R = eR * r, flip = m.view === 'side' || ex < 0 ? 1 : -1;
+    const x = ex * r, y = ey * r, R = eR * r * scale, flip = m.view === 'side' || ex < 0 ? 1 : -1;
     ctx.strokeStyle = EYE; ctx.lineWidth = Math.max(1, R * 0.32);
     if (mood === 'closed' || mood === 'blink') {
       ctx.beginPath(); ctx.moveTo(x - R, y - R * 0.14);
@@ -82,31 +115,7 @@ function drawEyes(ctx, m, r, mood) {
         ctx.fillStyle = '#fffefa'; ctx.fill();
         continue;
       }
-      // The upper lid trims the sphere of the eye. A dark inner corner
-      // follows the mask, a sliver of reflected light follows the lower lid.
-      ctx.beginPath();
-      ctx.moveTo(x - flip * rx * 1.244, y + ry * 0.1);
-      ctx.bezierCurveTo(x - flip * rx, y - ry * 1.43, x + flip * rx * 0.62, y - ry * 1.40, x + flip * rx * 1.095, y + ry * 0.14);
-      ctx.quadraticCurveTo(x, y + ry * 1.89, x - flip * rx * 1.244, y + ry * 0.1);
-      ctx.fillStyle = 'rgba(55,40,40,0.59)'; ctx.fill();
-      ctx.beginPath();
-      ctx.moveTo(x - rx, y + ry * 0.065);
-      ctx.bezierCurveTo(x - rx * 1.04, y - ry * 1.232, x + rx * 0.92, y - ry * 1.43, x + rx, y + ry * 0.012);
-      ctx.bezierCurveTo(x + rx * 1.01, y + ry * 1.21, x - rx * 0.926, y + ry * 1.27, x - rx, y + ry * 0.065);
-      const glass = ctx.createLinearGradient(x, y - ry, x + rx * 0.11, y + ry);
-      glass.addColorStop(0, '#15131d'); glass.addColorStop(0.35, '#202236');
-      glass.addColorStop(0.47, '#0f0b10'); glass.addColorStop(0.78, '#100b0b'); glass.addColorStop(1, '#654f44');
-      ctx.fillStyle = glass; ctx.fill();
-      ctx.beginPath(); ctx.moveTo(x - rx * 0.91, y);
-      ctx.bezierCurveTo(x - rx * 0.55, y - ry, x + rx * 0.27, y - ry, x + rx * 0.56, y - ry * 0.47);
-      ctx.quadraticCurveTo(x - rx * 0.09, y - ry * 0.33, x - rx * 0.61, y + ry * 0.21);
-      const gleam = ctx.createLinearGradient(x - rx, y, x + rx * 0.55, y - ry * 0.42);
-      gleam.addColorStop(0, 'rgba(196,219,242,0.02)'); gleam.addColorStop(0.35, 'rgba(196,219,242,0.44)');
-      gleam.addColorStop(1, 'rgba(196,219,242,0)'); ctx.fillStyle = gleam; ctx.fill();
-      oval(ctx, x + rx * 0.49, y + ry * 0.52, rx * 0.176, ry * 0.053, -0.62);
-      ctx.fillStyle = 'rgba(255,235,211,0.64)'; ctx.fill();
-      oval(ctx, x - rx * 0.36, y - ry * 0.393, rx * 0.224, ry * 0.189, -0.57);
-      ctx.fillStyle = '#fffefa'; ctx.fill();
+      bead(ctx, v, x, y, rx, ry, flip, m.H ? m.H.a : 0.083 * flip);
     }
   }
 }
@@ -151,7 +160,7 @@ function wear(ctx, v, r, s, o, eyes, t) {
     ctx.restore();
   }
   if (costume && dressed) costumeFace(ctx, costume, r, m);
-  if (!o.toy) drawEyes(ctx, m, r, eyes);
+  if (!o.toy) drawEyes(ctx, m, r, eyes, v);
   if (!dressed) {
     if (o.crown) drawHat(ctx, { id: 'korunka', color: '#FFC83D' }, r, m, 1.1);
     else if (typeHat(o)) drawHat(ctx, typeHat(o), r, m, 1.1);

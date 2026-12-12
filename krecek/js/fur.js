@@ -351,6 +351,17 @@ function socket(g, P, x, y, r, d) {
   blob(g, x, y + r * 0.82, r * 1.29, r * 0.60, d * -0.13, P.band, 0.84, 0.77);
 }
 
+// Comb short hairs around each lid. Use the same roots in every frame,
+// regardless of how many strokes were needed for the moving ears and paws.
+function eyeTufts(g, R, P, x, y, r, d) {
+  if (R < 64) return;
+  const rand = mulberry(317 + d);
+  g.save(); g.translate(x, y); g.scale(d, 1);
+  wisps(g, R, rand, 0.39 * r, -1.14 * r, 0.88 * r, 0.24 * r, -3.08, 0.95 * r, mixc(P.fur, P.stripe, 0.38));
+  wisps(g, R, rand, 0.48 * r, 0.92 * r, 0.81 * r, 0.21 * r, 2.73, 1.13 * r, P.band);
+  g.restore();
+}
+
 // Taper the whiskers in pairs from separate pores. Near and far pads are
 // foreshortened differently in profile.
 function fan(g, R, d, length, twitch, far = false) {
@@ -420,7 +431,7 @@ function muzzle(g, R, p, side, mouth) {
 
 // The same skull, fold of the ear, eye socket and short muzzle are used on
 // all fours, sitting up and curled up. Keep hats in this coordinate system.
-const EX = 0.561, EY = -0.278, NX = 0.905, NY = -0.042;
+const EX = 0.561, EY = -0.278, ER = 0.063, NX = 0.905, NY = -0.042;
 function profileHead(a, dx, dy, scale = 1, fold = 0) {
   const px = 0.31, py = -0.21, ca = Math.cos(a) * scale, sa = Math.sin(a) * scale;
   const point = (x, y) => [px + dx + (x - px) * ca - (y - py) * sa, py + dy + (x - px) * sa + (y - py) * ca];
@@ -429,7 +440,7 @@ function profileHead(a, dx, dy, scale = 1, fold = 0) {
     [0.059 - 0.027 * fold, -0.637 + 0.036 * fold, 0.179, 0.206 - 0.027 * fold, -0.46 - 0.12 * fold]];
   const meta = {
     H: { px, py, a, dx, dy, qx: px, qy: py, kx: scale, ky: scale },
-    eyes: [[...point(EX, EY), 0.085 * scale, 1.055]],
+    eyes: [[...point(EX, EY), ER * scale, 1.055]],
     ears: ears.map(([x, y, rx, ry, rot]) => [...point(x, y), rx * scale, ry * scale, rot + a]),
   };
   return {
@@ -444,6 +455,7 @@ function profileHead(a, dx, dy, scale = 1, fold = 0) {
     finish(g, R, rand, P, p, mouth) {
       g.save(); apply(g);
       ear(g, R, rand, P, ...ears[1], 1);
+      eyeTufts(g, R, P, EX, EY, ER, 1);
       g.translate(NX, NY); muzzle(g, R, p, true, mouth); g.restore();
     },
   };
@@ -507,6 +519,26 @@ function flankArches(g, P) {
   g.restore();
 }
 
+// The pouch sits behind the whisker pad. Shade its contact with the head
+// first, leaving a crescent under the lit volume. Fur will cross both edges.
+function cheekPouch(g, P, full, x, y, rx, ry, angle, d) {
+  if (full <= 0.3) return;
+  g.save(); g.translate(x, y); g.rotate(angle); g.scale(rx * d, ry);
+  g.globalAlpha *= sstep(0.3, 1, full);
+  blob(g, -0.07, 0.135, 1.095, 1.08, 0, SHADE, 0.28, 0.72);
+  const volume = g.createRadialGradient(-0.2, -0.18, 0.09, 0, 0, 1.045);
+  volume.addColorStop(0, rgba(mixc(P.band, P.belly, 0.46)));
+  volume.addColorStop(0.52, rgba(P.band));
+  volume.addColorStop(0.84, rgba(mixc(P.band, P.fur, 0.66)));
+  volume.addColorStop(0.94, rgba(P.fur, 0.89));
+  volume.addColorStop(1, rgba(P.fur, 0));
+  g.fillStyle = volume; g.fillRect(-1.05, -1.05, 2.1, 2.1);
+  // The mantle laps over the top, the white bib fans towards the muzzle.
+  blob(g, 0.08, -0.76, 0.92, 0.61, 0.17, P.mantle, 0.83, 0.77);
+  blob(g, -0.46, 0.18, 0.86, 0.66, 0.13, P.belly, 0.82, 0.69);
+  g.restore();
+}
+
 function profileCoat(g, P, head, full, mouth) {
   g.save(); head.apply(g);
   // A dark eye-mask and a pale brow above it. The cheek sweeps all the way
@@ -527,12 +559,13 @@ function profileCoat(g, P, head, full, mouth) {
   blob(g, 0.096 - full * 0.18, 0.133 + full * 0.112, 0.118, 0.284, -0.68, SHADE, 0.98, 0.19 + full * 0.29);
   blob(g, 0.549, 0.256 + full * 0.083, 0.269, 0.072, -0.32, SHADE, 0.94, 0.27);
   blob(g, 0.358 - full * 0.084, 0.077, 0.395, 0.272, -0.07, P.band, 0.92, 0.34 + 0.26 * full);
+  cheekPouch(g, P, full, 0.325 - 0.103 * full, 0.079, 0.391 + 0.045 * full, 0.308 + 0.072 * full, 0.09, -1);
   // The white chin and whisker pad overlap the lower lip.
   blob(g, 0.794, 0.169 + mouth * 0.086, 0.248, 0.144, -0.17, P.belly, 0.30);
   blob(g, 0.853, 0.018, 0.261, 0.159, 0.12, P.belly, 0.67);
   blob(g, 0.804, -0.012, 0.158, 0.092, -0.32, LIGHT, 0.76, 0.81);
   blob(g, 0.911, -0.040, 0.12, 0.092, 0, P.ear, 0.94, 0.53);
-  socket(g, P, EX, EY, 0.093, 1);
+  socket(g, P, EX, EY, 0.078, 1);
   blob(g, 0.113, -0.506, 0.249, 0.193, -0.17, P.stripe, 0.86, 0.84);
   g.restore();
 }
@@ -677,23 +710,33 @@ function frontSpec(v, p) {
   const fy = up + bow - 0.025 * rise, nx = dx + look * 0.096;
   const ny = fy - 0.061 - rise * 0.036 + (p.bow ? 0.017 * chew : 0);
   const width = 0.905 - 0.084 * rise - (held ? 0.062 : 0);
-  const pouch = d => full + Math.max(0, d * chew) * 0.159;
-  const half = d => {
-    const c = pouch(d), w = 1 - 0.104 * d * look, side = hx + d * w * (0.906 + 0.199 * c - 0.058 * rise);
+  // Chewing alternately stretches one side. Lift the bulge away from the
+  // shoulder and tuck its lower edge back in, even on a turned head.
+  const cheeks = [-1, 1].map(d => {
+    const c = full + Math.max(0, d * chew) * 0.159;
+    const w = 1 - 0.104 * d * look, side = hx + d * w * (0.906 + 0.256 * c - 0.058 * rise);
+    const y = crown - 0.021 + 0.073 * c;
+    const rx = w * (0.381 + 0.069 * c), ry = 0.32 + 0.082 * c;
+    return { d, c, w, side, y, rx, ry };
+  });
+  const half = ({ d, c, w, side, y }) => {
+    const swell = sstep(0.3, 1, c);
     return [[hx, -0.952 + crown], [hx + d * 0.303 * w, -0.903 + crown],
-      [hx + d * 0.568 * w, -0.76 + crown], [hx + d * (0.775 + 0.109 * c) * w, -0.507 + crown],
-      [side - d * (0.038 + 0.018 * c), -0.264 + crown], [side, -0.021 + crown],
-      [side - d * (0.02 + 0.035 * c), 0.161 + crown + 0.056 * c],
-      [hx * 0.62 + d * (0.857 + 0.062 * c - 0.12 * rise), 0.354 + up * 0.85 + 0.046 * c],
+      [hx + d * 0.568 * w, -0.76 + crown], [hx + d * (0.775 + 0.018 * c) * w, -0.507 + crown],
+      [side - d * w * (0.038 + 0.224 * c), -0.264 + crown - 0.109 * c],
+      [side - d * w * (0.012 + 0.069 * c), -0.152 + crown - 0.072 * c], [side, y],
+      [side - d * w * (0.02 + 0.041 * c), 0.161 + crown + 0.113 * c],
+      [hx * 0.78 + d * w * (0.876 + 0.09 * c - 0.09 * rise), 0.303 + crown + 0.101 * c],
+      [hx * 0.62 + d * (0.845 - 0.074 * swell - 0.12 * rise), 0.411 + up * 0.85 + 0.067 * swell],
       [hx * 0.26 + d * (width - 0.092 + rise * 0.04), 0.573 + bup],
       [d * (width - 0.222 + rise * 0.07), 0.774 + 0.3 * bup],
       [d * (0.447 + 0.05 * rise), 0.909], [d * 0.161, 0.975]];
   };
-  const outline = loop([...half(1), ...half(-1).slice(1).reverse()]);
+  const outline = loop([...half(cheeks[1]), ...half(cheeks[0]).slice(1).reverse()]);
   const ears = [-1, 1].map(d => [hx + d * 0.563 - look * 0.097, -0.732 + crown + 0.053 * d * look,
     0.168 * (1 - 0.24 * d * look), 0.189 - 0.028 * Math.abs(look), d * 0.51]);
   const eyes = [-1, 1].map(d => [dx + d * (0.369 - 0.039 * look * look), -0.361 + fy + 0.019 * d * look,
-    0.102, 0.975 - 0.252 * Math.max(0, d * look)]);
+    0.076, 0.975 - 0.252 * Math.max(0, d * look)]);
   const coat = g => {
     wash(g, gradient(g, hx, crown - 1, hx - 0.09, crown + 0.48,
       [0, rgba(P.top)], [0.50, rgba(P.mantle)], [1, rgba(P.band)]));
@@ -703,8 +746,8 @@ function frontSpec(v, p) {
         blob(g, d * 0.63, 0.81 + bup, 0.179 + grow, 0.25 + grow, d * 0.46, col, 0.65);
       }
     }
-    for (const d of [-1, 1]) {
-      const c = pouch(d), edge = hx + d * (0.56 + 0.129 * c);
+    for (const { d, c, side, y: cy, rx, ry } of cheeks) {
+      const edge = hx + d * (0.56 + 0.129 * c);
       // Soft shadow under each cheek, then grow the pale bib up into it.
       blob(g, edge, 0.244 + crown + 0.096 * c, 0.446 + 0.093 * c, 0.144, -0.26 * d, SHADE, 0.93, 0.40);
       blob(g, edge - d * 0.045, -0.042 + crown, 0.485 + c * 0.141, 0.323 + c * 0.08, d * -0.37, P.fur, 0.60);
@@ -712,10 +755,11 @@ function frontSpec(v, p) {
       blob(g, edge - d * 0.248, 0.095 + fy, 0.431 + 0.078 * c, 0.192 + 0.036 * c, -d * 0.19, P.belly, 0.79);
       blob(g, edge, -0.119 + crown, 0.29 + 0.138 * c, 0.226 + 0.043 * c, d * -0.37, LIGHT, 0.84, 0.27 + c * 0.18);
       blob(g, edge + d * 0.123, 0.123 + crown + 0.087 * c, 0.298, 0.09, d * -0.35, P.fur, 0.99, 0.52);
+      cheekPouch(g, P, c, side - d * rx, cy, rx, ry, -d * 0.12, d);
       const [x, y, r] = eyes[d < 0 ? 0 : 1];
       blob(g, x + d * 0.093, y - 0.085, 0.295, 0.102, -d * 0.57, P.stripe, 0.87, 0.53);
       blob(g, x - d * 0.096, y - 0.18, 0.136, 0.316, d * 0.614, P.band, 0.82, 0.62);
-      socket(g, P, x, y, r, -d);
+      socket(g, P, x, y, r * 1.14, -d);
     }
     const root = hx - look * 0.029;
     stripe(g, P, [[dx, fy - 0.437], [hx + look * 0.063, crown - 0.768], [root, crown - 1.063]]);
@@ -739,11 +783,12 @@ function frontSpec(v, p) {
     (0.65 + 0.35 * sstep(-0.787, -0.258, y - crown)) * (1 - 0.44 * sstep(0.734, 0.975, y));
   const warp = (x, y) => {
     const w = sstep(0.92, 0.09, y);
-    return [x + w * (hx + look * 0.124 * (1 - x * x)) + x * 0.189 * full * sstep(0.46, 0.05, Math.abs(y)), y + crown * w];
+    const bulge = 0.253 * full * sstep(0.47, 0.10, Math.abs(y - full * 0.052));
+    return [x * (1 + bulge) + w * (hx + look * 0.124 * (1 - x * x)), y + crown * w];
   };
   const shade = g => {
     blob(g, hx - 0.31, crown - 0.684, 0.517, 0.306, -0.36, LIGHT, 0.89, 0.31);
-    blob(g, hx + 0.91 + full * 0.205, crown - 0.086, 0.358, 0.76, -0.15, SHADE, 0.93, 0.42);
+    blob(g, hx + 0.91 + full * 0.26, crown - 0.086, 0.358, 0.76, -0.15, SHADE, 0.93, 0.42);
     blob(g, -0.22, 0.507 + bup, 0.39, 0.475, 0, LIGHT, 0.93, 0.24);
     for (const d of [-1, 1]) {
       blob(g, d * 0.437, 0.686 + bup * 0.45, 0.085, 0.209, d * -0.63, SHADE, 0.97, 0.26);
@@ -806,6 +851,7 @@ function frontSpec(v, p) {
     layers: [{ outline, coat, flow, len, shade, warp, rest: [-1.149, -1.074, 1.149, 1.014], felt: p.toy, contour: rgba(P.line, 0.49) }],
     over(g, R, rand) {
       for (const [i, flap] of ears.entries()) ear(g, R, rand, P, ...flap, i === 0 ? 1 : -1);
+      if (!p.toy) for (const [i, [x, y, r]] of eyes.entries()) eyeTufts(g, R, P, x, y, r, i === 0 ? 1 : -1);
       g.save(); g.translate(nx, ny); muzzle(g, R, p, false, mouth); g.restore();
       if (p.toy) {
         g.strokeStyle = 'rgba(90,60,50,0.55)'; g.lineWidth = 0.025; g.setLineDash([0.049, 0.051]);
