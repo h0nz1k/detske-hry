@@ -4,7 +4,6 @@
 // once — soft base, hundreds of short tapered hairs in the coat colours,
 // fluffy tufts along the edge — and cached per variant × pose × frame × size.
 // The game then only blits sprites.
-import { drawIcon } from './icons.js';
 
 const TAU = Math.PI * 2;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -23,15 +22,11 @@ const hex = (h) => { const n = parseInt(h.slice(1), 16); return [n >> 16, (n >> 
 const rgba = (c, a = 1) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
 const mixc = (a, b, k) => [0, 1, 2].map(i => Math.round(a[i] + (b[i] - a[i]) * k));
 
-const POUCH = [252, 220, 178], POUCH_RIM = [176, 126, 92];
-const SKIN = [243, 190, 186], SKIN_D = [220, 160, 160], NOSE = [226, 132, 146], NOSE_S = [204, 122, 134], INK = [84, 58, 52];
-
 const _pal = {};
 function pal(v) {
   return _pal[v.id] || (_pal[v.id] = {
     fur: hex(v.fur), top: hex(v.furTop), band: hex(v.band), belly: hex(v.belly), stripe: hex(v.stripe),
     line: hex(v.line), ear: mixc(hex(v.ear), hex(v.furTop), 0.35),
-    pouch: mixc(hex(v.belly), POUCH, 0.55),   // the cheek pouches: warm cream, lighter than the coat, warmer than the belly
   });
 }
 
@@ -74,714 +69,737 @@ function blob(g, x, y, rx, ry, rot, col, soft = 0.5, alpha = 1) {
   g.restore();
 }
 
-// A cheek pouch is a round, stuffed ball: over the finished fur it gets a shadow all along its
-// lower rim (angles a0…a1, 0 = +x, clockwise on the screen), a fainter crease along the rest
-// and a light on top. Soft blobs only, so it never reads as a drawn line.
-function pouchShade(g, x, y, rx, ry, a0, a1, k = 1, col = null) {
-  if (col) {   // the ball itself, filled in over the fur: pale on top, tan towards a rim that holds at any size
-    g.save(); g.translate(x, y); g.scale(rx, ry);
-    const gr = g.createRadialGradient(-0.08, -0.3, 0.08, 0, 0, 1);
-    gr.addColorStop(0, rgba(mixc(col, [255, 255, 255], 0.45), 0.62)); gr.addColorStop(0.66, rgba(col, 0.62));
-    gr.addColorStop(0.9, rgba(mixc(col, POUCH_RIM, 0.42), 0.6)); gr.addColorStop(1, rgba(mixc(col, POUCH_RIM, 0.42), 0));
-    g.fillStyle = gr; g.beginPath(); g.arc(0, 0, 1, 0, TAU); g.fill();
-    g.restore();
+// One coat per cached sprite. Draw the pigment and light in a single pass,
+// then comb that colour out from the roots. A lock of fur shares a direction
+// and tone, but has a fine, longer guard hair catching light at its tip.
+// No filters, per-hair canvas calls or work in the animation loop.
+let swatch;
+
+// Deposit a tapered strand between adjacent pixels along its major axis.
+// On the silhouette the same stroke blends into transparent air.
+function strand(data, width, x, y, dx, dy, r, g, b, strength) {
+  const horizontal = Math.abs(dx) >= Math.abs(dy);
+  const length = Math.max(1, Math.abs(dx), Math.abs(dy));
+  const across = horizontal ? width * 4 : 4;
+  dx /= length; dy /= length;
+  for (let i = 0; i < length; i++, x += dx, y += dy) {
+    const ix = Math.floor(x), iy = Math.floor(y);
+    let at = (iy * width + ix) * 4;
+    if (ix < 0 || ix >= width - 1 || at < 0 || at + across >= data.length) continue;
+    const t = i / length, opacity = strength * (1 - t * t) * Math.min(1, 0.46 + 2.8 * t);
+    const f = horizontal ? y - iy : x - ix;
+    for (let j = 0; j < 2; j++, at += across) {
+      let a = opacity * (j ? f : 1 - f);
+      if (a < 0.015) continue;
+      if (data[at + 3] < 255) {
+        const alpha = a + (1 - a) * data[at + 3] / 255;
+        data[at + 3] = 255 * alpha;
+        a /= alpha;
+      }
+      data[at] += (r - data[at]) * a;
+      data[at + 1] += (g - data[at + 1]) * a;
+      data[at + 2] += (b - data[at + 2]) * a;
+    }
   }
-  const n = 9;
-  for (let i = 0; i <= n; i++) {
-    const a = a0 + (a1 - a0) * i / n, e = Math.sin(Math.PI * i / n);
-    blob(g, x + Math.cos(a) * rx * 0.93, y + Math.sin(a) * ry * 0.93, 0.085 + 0.03 * e, 0.085 + 0.03 * e, 0, [70, 46, 36], 1, (0.10 + 0.13 * e) * k);
-  }
-  for (let i = 1; i < n; i++) {
-    const a = a1 + (a0 + TAU - a1) * i / n;
-    blob(g, x + Math.cos(a) * rx * 0.97, y + Math.sin(a) * ry * 0.97, 0.07, 0.07, 0, [70, 46, 36], 1, 0.075 * k);
-  }
-  blob(g, x - rx * 0.05, y - ry * 0.28, rx * 0.66, ry * 0.52, 0, [255, 255, 255], 1, 0.42);
 }
 
-// ───────────────────────────────────────────────────────────── fur engine
-
-let _map = null;    // low-res coat map (read back)
-const _pool = [];   // scratch canvases the bodies are built on
-
-function hairSizes(R) {
-  // about 3–8 device px long whatever the sprite size: short, fine, dense — fluff, not spines
-  const len = clamp(0.105 * R, 3.4, 8.5) / R;
-  return { len, w: Math.max(len * 0.22, 0.95 / R) };
-}
-
-// One furry body. L: { outline, coat(g), flow(x,y), len(x,y), shade(g), contour, felt,
-// warp(x,y), rest }. The hairs are seeded in the resting body (rest: its bounds)
-// and carried into the pose by warp, so the coat moves with the animal instead of
-// shimmering in place. A generator: it yields between small chunks of work.
 function* furLayer(ctx, L, R, box, rand) {
-  const [x0, y0, x1, y1] = box, pl = L.outline;
-  // low-res copy of the coat, clipped to the silhouette: colour + inside test for the hairs
-  const Rm = clamp(R * 0.5, 12, 40);
-  const mw = Math.ceil((x1 - x0) * Rm), mh = Math.ceil((y1 - y0) * Rm);
-  const mm = _map || (_map = document.createElement('canvas'));
-  mm.width = mw; mm.height = mh;
-  const mc = mm.getContext('2d', { willReadFrequently: true });
-  mc.setTransform(Rm, 0, 0, Rm, -x0 * Rm, -y0 * Rm);
-  mc.save(); trace(mc, pl); mc.clip(); L.coat(mc); mc.restore();
-  const img = mc.getImageData(0, 0, mw, mh).data;
-  const at = (x, y) => {
-    const ix = ((x - x0) * Rm) | 0, iy = ((y - y0) * Rm) | 0;
-    if (ix < 0 || iy < 0 || ix >= mw || iy >= mh) return -1;
-    const i = (iy * mw + ix) * 4;
-    return img[i + 3] > 140 ? i : -1;
-  };
-
-  // the body is built on the scratch canvas: a silhouette whose edge fades out
-  // over a few pixels, then everything is painted "atop" it, so the coat ends
-  // in a soft fuzzy rim instead of a hard line
-  const m = _pool.pop() || document.createElement('canvas');
-  m.width = ctx.canvas.width; m.height = ctx.canvas.height;
-  const g = m.getContext('2d');
+  // Read once. After a yield another sprite can use this same canvas.
+  const w = ctx.canvas.width, h = ctx.canvas.height;
+  const canvas = swatch || (swatch = document.createElement('canvas'));
+  canvas.width = w; canvas.height = h;
+  const g = canvas.getContext('2d', { willReadFrequently: true });
+  const [x0, y0] = box, path = L.outline;
   g.setTransform(R, 0, 0, R, -x0 * R, -y0 * R);
-  g.lineJoin = 'round'; g.lineCap = 'round';
-  const fe = clamp(2.4 / R, 0.018, 0.07);
-  g.strokeStyle = g.fillStyle = '#888';
-  for (const [w, a] of [[2.6, 0.22], [1.7, 0.3], [0.9, 0.45]]) { trace(g, pl); g.globalAlpha = a; g.lineWidth = fe * w; g.stroke(); }
-  g.globalAlpha = 1; trace(g, pl); g.fill();
-  g.globalCompositeOperation = 'source-atop';
-  L.coat(g);
-  yield;
-
-  if (!L.felt) {
-    const { len: len0, w: w0 } = hairSizes(R);
-    let A = 0, bx0 = 9, by0 = 9, bx1 = -9, by1 = -9;
-    for (let i = 0; i < pl.length; i++) {
-      const p = pl[i], q = pl[(i + 1) % pl.length];
-      A += p[0] * q[1] - q[0] * p[1];
-      bx0 = Math.min(bx0, p[0]); bx1 = Math.max(bx1, p[0]); by0 = Math.min(by0, p[1]); by1 = Math.max(by1, p[1]);
-    }
-    const sign = A > 0 ? 1 : -1; A = Math.abs(A) / 2;
-    if (L.warp) [bx0, by0, bx1, by1] = L.rest;
-    const N = Math.round(clamp(1.4 * A / (len0 * w0 * 0.5), 40, 16000) * (L.density || 1));
-    let groups = new Map();
-    const hair = (x, y, a, l, w, i, u) => {
-      let r = img[i], gg = img[i + 1], b = img[i + 2];
-      const lum = (r + gg + b) / 3;
-      // gentle agouti ticking on the back, quiet grey shadows in the white fur
-      const k = lum > 222 ? (u < 0.26 ? -0.06 : u < 0.36 ? -0.11 : 0.03)
-                          : (u < 0.26 ? -0.11 : u < 0.36 ? -0.20 : u < 0.66 ? 0.09 : u < 0.76 ? 0.17 : 0);
-      if (k < 0) { r *= 1 + k; gg *= 1 + k; b *= 1 + k; } else { r += (255 - r) * k; gg += (255 - gg) * k; b += (255 - b) * k; }
-      const key = ((r >> 3) << 10) | ((gg >> 3) << 5) | (b >> 3);
-      let arr = groups.get(key);
-      if (!arr) groups.set(key, arr = []);
-      const ca = Math.cos(a), sa = Math.sin(a), hw = w / 2;
-      arr.push(x - sa * hw, y + ca * hw, x + sa * hw, y - ca * hw, x + ca * l, y + sa * l);
-    };
-    const paint = function* (alpha) {
-      g.globalAlpha = alpha;
-      let n = 0;
-      for (const [key, arr] of groups) {
-        g.fillStyle = `rgb(${((key >> 10) << 3) | 4},${(((key >> 5) & 31) << 3) | 4},${((key & 31) << 3) | 4})`;
-        g.beginPath();
-        for (let i = 0; i < arr.length; i += 6) {
-          g.moveTo(arr[i], arr[i + 1]); g.lineTo(arr[i + 2], arr[i + 3]); g.lineTo(arr[i + 4], arr[i + 5]); g.closePath();
-        }
-        g.fill();
-        if ((n += arr.length) > 6000) { n = 0; yield; }
-      }
-      g.globalAlpha = 1;
-    };
-    const jit = L.jitter || 0.55;
-    for (let n = 0, tries = 0; n < N && tries < N * 5; tries++) {
-      let x = bx0 + rand() * (bx1 - bx0), y = by0 + rand() * (by1 - by0);
-      const u = rand(), ja = rand(), jl = rand();
-      if (L.warp) [x, y] = L.warp(x, y);
-      const i = at(x, y);
-      if (i < 0) continue;
-      n++;
-      hair(x, y, L.flow(x, y) + (ja - 0.5) * jit, len0 * (0.65 + 0.7 * jl) * L.len(x, y), w0, i, u);
-      if (n % 500 === 0) yield;
-    }
-    yield* paint(0.82);
-    // fine wisps breaking the silhouette
-    groups = new Map();
-    g.globalCompositeOperation = 'source-over';
-    const step = w0 * 0.95;
-    let acc = 0;
-    for (let i = 0; i < pl.length; i++) {
-      const p = pl[i], q = pl[(i + 1) % pl.length];
-      const ex = q[0] - p[0], ey = q[1] - p[1], el = Math.hypot(ex, ey) || 1e-6;
-      const nx = sign * ey / el, ny = -sign * ex / el;   // outward normal
-      for (acc += el; acc > 0; acc -= step) {
-        const t = rand(), x = p[0] + ex * t, y = p[1] + ey * t;
-        const ci = at(x - nx * 0.07, y - ny * 0.07);
-        if (ci < 0) continue;
-        const f = L.flow(x - nx * 0.05, y - ny * 0.05), fx = Math.cos(f), fy = Math.sin(f);
-        const d = fx * nx + fy * ny;
-        if (d < -0.5) continue;                       // the fur lies flat here
-        const a = Math.atan2(fy * 0.8 + ny * 0.45, fx * 0.8 + nx * 0.45) + (rand() - 0.5) * 0.5;
-        const ll = len0 * (0.35 + 0.5 * rand()) * L.len(x, y) * (1 - 0.5 * Math.max(0, d));
-        hair(x - nx * 0.035, y - ny * 0.035, a, ll, w0 * 1.15, ci, rand());
-      }
-    }
-    yield* paint(0.62);
-    g.globalCompositeOperation = 'source-atop';
+  g.lineJoin = g.lineCap = 'round';
+  g.beginPath();
+  let area = 0;
+  for (let i = 0; i < path.length; i++) {
+    const [x, y] = path[i], q = path[(i + 1) % path.length];
+    g.lineTo(x, y); area += x * q[1] - y * q[0];
   }
-  // form shading on top of the fur
-  if (L.shade) L.shade(g);
-  g.globalCompositeOperation = 'source-over';
-  // a faint darker halo keeps a pale hamster readable on a pale floor
+  g.closePath();
+  g.save(); g.clip(); L.coat(g); L.shade(g); g.restore();
+  // A trace of reflected colour at the very edge, especially on white fur.
   if (L.contour) {
-    ctx.lineJoin = 'round';
-    for (const [w, a] of [[2.2, 0.35], [1, 0.8]]) { trace(ctx, pl); ctx.globalAlpha = a; ctx.strokeStyle = L.contour; ctx.lineWidth = clamp(2.6 / R, 0.022, 0.075) * w; ctx.stroke(); }
-    ctx.globalAlpha = 1;
+    g.strokeStyle = L.contour; g.lineWidth = Math.max(0.008, 0.95 / R); g.stroke();
   }
-  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(m, 0, 0); ctx.restore();
-  m.width = m.height = 1;
-  _pool.push(m);
-}
-
-// A few loose hairs over an ellipse (ear base, paws sunk in fur…)
-function furPatch(ctx, R, rand, cx, cy, rx, ry, col, ang, n, lenK = 1, rot = 0) {
-  const { len, w } = hairSizes(R), cr = Math.cos(rot), sr = Math.sin(rot);
-  for (let i = 0; i < n; i++) {
-    const a = rand() * TAU, d = Math.sqrt(rand());
-    const ex = Math.cos(a) * rx * d, ey = Math.sin(a) * ry * d;
-    const x = cx + ex * cr - ey * sr, y = cy + ex * sr + ey * cr;
-    const u = rand(), k = u < 0.3 ? -0.14 : u < 0.6 ? 0.12 : 0;
-    const c = k < 0 ? col.map(v => v * (1 + k)) : col.map(v => v + (255 - v) * k);
-    const an = ang + (rand() - 0.5) * 0.6, l = len * lenK * (0.6 + 0.7 * rand());
-    const ca = Math.cos(an), sa = Math.sin(an), hw = w * 0.6;
-    ctx.fillStyle = `rgb(${c[0] | 0},${c[1] | 0},${c[2] | 0})`;
-    ctx.beginPath(); ctx.moveTo(x - sa * hw, y + ca * hw); ctx.lineTo(x + sa * hw, y - ca * hw); ctx.lineTo(x + ca * l, y + sa * l); ctx.closePath(); ctx.fill();
-  }
-}
-
-// Short furry limb (tapered capsule) from a to b
-function furLimb(ctx, R, rand, ax, ay, ar, bx, by, br, col, line) {
-  const a = Math.atan2(by - ay, bx - ax), nx = -Math.sin(a), ny = Math.cos(a);
-  const shape = () => {
-    ctx.beginPath();
-    ctx.moveTo(ax + nx * ar, ay + ny * ar); ctx.lineTo(bx + nx * br, by + ny * br);
-    ctx.arc(bx, by, br, a + Math.PI / 2, a - Math.PI / 2, true);
-    ctx.lineTo(ax - nx * ar, ay - ny * ar);
-    ctx.arc(ax, ay, ar, a - Math.PI / 2, a + Math.PI / 2, true);
-    ctx.closePath();
-  };
-  if (line) { shape(); ctx.strokeStyle = line; ctx.lineWidth = 0.06; ctx.stroke(); }
-  shape(); ctx.fillStyle = rgba(col); ctx.fill();
-  const L = Math.hypot(bx - ax, by - ay), hs = hairSizes(R);
-  const n = Math.round(clamp(1.6 * (L + br) * (ar + br) / (hs.len * hs.w * 0.5), 8, 500));
-  furPatch(ctx, R, rand, (ax + bx) / 2, (ay + by) / 2, L / 2 + br * 0.6, (ar + br) / 2, col, a, n, 0.8, a);
-}
-
-// Tiny pink paw with fingers
-function paw(ctx, R, x, y, rx, ry, rot, far = false) {
-  ctx.save(); ctx.translate(x, y); ctx.rotate(rot);
-  oval(ctx, 0, 0, rx, ry); ctx.fillStyle = rgba(far ? SKIN_D : SKIN); ctx.fill();
-  ctx.strokeStyle = 'rgba(150,84,90,0.45)'; ctx.lineWidth = Math.max(0.012, 0.8 / R); ctx.stroke();
-  if (R * rx > 3.2) {
-    ctx.strokeStyle = 'rgba(160,90,96,0.6)'; ctx.lineWidth = Math.max(0.011, 0.7 / R); ctx.lineCap = 'round';
-    for (const k of [-0.42, 0, 0.42]) { ctx.beginPath(); ctx.moveTo(rx * 0.25, ry * k * 1.3); ctx.lineTo(rx * 0.95, ry * k * 1.5); ctx.stroke(); }
-  }
-  ctx.restore();
-}
-
-// Long fine whisker: dark hairline with a light one beside it, so it reads on any room
-function whisker(ctx, R, x, y, a, len, bend) {
-  const ex = x + Math.cos(a) * len, ey = y + Math.sin(a) * len;
-  const mx = (x + ex) / 2 - Math.sin(a) * bend, my = (y + ey) / 2 + Math.cos(a) * bend;
-  const lw = Math.max(0.008, 0.75 / R);
-  ctx.lineCap = 'round';
-  ctx.beginPath(); ctx.moveTo(x, y); ctx.quadraticCurveTo(mx, my, ex, ey);
-  ctx.strokeStyle = 'rgba(74,56,50,0.36)'; ctx.lineWidth = lw * 1.4; ctx.stroke();
-  ctx.strokeStyle = 'rgba(255,255,255,0.62)'; ctx.lineWidth = lw * 0.7; ctx.stroke();
-}
-
-function earFlap(ctx, P, x, y, rx, ry, rot, far) {
-  // small rounded flap: darker furry rim, grey-pink inside with a soft shadow; no outline
-  const rim = mixc(P.top, [84, 66, 62], 0.3);
-  ctx.save(); ctx.translate(x, y); ctx.rotate(rot);
-  oval(ctx, 0, 0, rx, ry); ctx.fillStyle = rgba(rim); ctx.fill();
-  if (!far) {
-    const g = ctx.createLinearGradient(0, -ry, 0, ry);
-    g.addColorStop(0, rgba(mixc(P.ear, [255, 240, 236], 0.25))); g.addColorStop(0.55, rgba(P.ear)); g.addColorStop(1, rgba(mixc(P.ear, [96, 66, 70], 0.45)));
-    oval(ctx, rx * 0.04, ry * 0.10, rx * 0.70, ry * 0.76); ctx.fillStyle = g; ctx.fill();
-    ctx.beginPath(); ctx.ellipse(0, 0, rx * 0.93, ry * 0.93, 0, Math.PI * 1.05, Math.PI * 1.75);     // light catching the rim
-    ctx.strokeStyle = 'rgba(255,255,255,0.28)'; ctx.lineWidth = rx * 0.10; ctx.lineCap = 'round'; ctx.stroke();
-  }
-  ctx.restore();
-}
-
-// ───────────────────────────────────────────────────────────── side view
-// True profile, nose at +x, feet on y = 0.68, about 2 units long. A Dzungarian
-// is a pear lying on its side: short blunt muzzle, cheek pouch hanging below
-// the jaw, the ear close behind the eye, the back highest over the hips.
-// p: leg (walk phase), gallop (phase; -1 gathered … 1 stretched), headUp, cheeks,
-//    mouth, tongue, whisk, paw (front paw lifted), yawn, scratch
-
-const BK = 0.70;   // side view: rump pulled in, back raised (a round body)
-function sideSpec(v, p) {
-  const P = pal(v);
-  // the pouches are always there (a hamster, not a mouse); stuffed ones bulge further
-  const c = 1.0 + 0.45 * (p.cheeks || 0), hu = p.headUp || 0, yawn = p.yawn || 0, mouth = Math.max(p.mouth || 0, yawn);
-  // stretch: the long, low body of the gallop without its legs (the fall in the course builder)
-  const gal = p.gallop === undefined ? null : p.gallop, s = gal === null ? (p.stretch || 0) : Math.cos(gal);
-  const walk = p.leg === undefined || p.leg === null ? null : p.leg;
-  const scr = p.scratch === undefined ? null : p.scratch;
-  const air = Math.max(0, s);
-  const lift = (gal !== null ? 0.11 + 0.11 * air : walk !== null ? 0.095 + Math.abs(Math.sin(walk)) * 0.03 : 0);
-  const ha = -0.46 * hu + 0.20 * yawn + (scr !== null ? 0.28 : 0) - 0.07 * s;
-  const hdx = 0.10 * yawn + 0.13 * s, hdy = 0.16 * yawn - 0.03 * hu - lift + (scr !== null ? 0.05 : 0) + 0.06 * air;
-  const px = 0.25, py = -0.25, ca = Math.cos(ha), sa = Math.sin(ha);
-  const hk = 1 + 0.10 * c;   // stuffed pouches make the whole head wider
-  // a big head (a baby face, ~45 % of the length): scaled up around the throat, so the pouch stays on the floor
-  const HS = 1.13, qx = 0.30, qy = 0.45;
-  const hs = (x, y) => [qx + (x - qx) * hk * HS, qy + (y - qy) * HS];
-  const hp = (x, y) => { [x, y] = hs(x, y); return [px + (x - px) * ca - (y - py) * sa + hdx, py + (x - px) * sa + (y - py) * ca + hdy]; };
-  // the back of the head turns only half as much, so the nape never folds
-  const hpn = (x, y) => { const a = ha * 0.5, c2 = Math.cos(a), s2 = Math.sin(a); [x, y] = hs(x, y); return [px + (x - px) * c2 - (y - py) * s2 + hdx, py + (x - px) * s2 + (y - py) * c2 + hdy]; };
-  const H = (g) => { g.translate(px + hdx, py + hdy); g.rotate(ha); g.translate(qx - px, qy - py); g.scale(hk * HS, HS); g.translate(-qx, -qy); };
-  // the cheek pouch: a round cream ball half way up the cheek, between the eye and the muzzle.
-  // It stands out of the outline in front: a notch between it and the muzzle, another one
-  // under it, where the white chest comes forward (a pouch, not a chin: there is face below it)
-  const pcx = 0.715 - 0.01 * (c - 1), pcy = 0.09 + 0.02 * (c - 1), prx = 0.265 + 0.09 * (c - 1), pry = 0.225 + 0.07 * (c - 1);
-  const pale = sstep(150, 215, (P.fur[0] + P.fur[1] + P.fur[2]) / 3);   // pearl, mandarin: little contrast between coat and pouch
-  const EX = 0.62, EY = -0.255;   // the eye: over the middle of the pouch, well behind the muzzle
-  // squash & stretch around the belly line: long and low in full flight, bunched up when gathered
-  const sx = 1 + 0.17 * s, sy = 1 - 0.11 * s, ry = -0.24 * yawn;
-  const wig = walk !== null ? Math.sin(walk) * 0.02 : 0;   // shoulders and hips take turns
-  // a ball, not a loaf: the rump is pulled in towards the shoulders and the back rises over it
-  const bx = (x) => x * sx * (x < 0 ? BK : 1);
-  const B = (x, y) => [bx(x), (y - 0.655) * sy + 0.655 - lift];
-
-  // a dome from the nape over the round rump (a hamster is a ball, not a loaf)
-  const back = [[0.10, -0.665 + wig], [-0.16, -0.875 + ry * 0.3], [-0.40, -0.89 + ry * 0.4], [-0.74, -0.73 + ry - wig], [-0.96, -0.45 + ry - wig], [-1.03, -0.10 + ry * 0.6]];
-  // one unbroken line from the rump over the crown: the shoulder point lies on the arc
-  // between the back and the top of the head (never below it: a dip there reads as a neck)
-  const crown = hpn(0.42, -0.60), hump = B(back[1][0], back[1][1]);
-  const nape = [(crown[0] + hump[0]) / 2, (crown[1] + hump[1]) / 2 - 0.035];
-  const pts = [
-    hp(0.99, -0.20), hp(0.968, -0.325), hp(0.875, -0.465), hp(0.66, -0.555), crown,   // a round dome of a face: no mouse taper
-    nape, ...back.slice(1).map(([x, y]) => B(x, y)), B(-0.96, 0.24 + ry * 0.3),
-    B(-0.74, 0.50), B(-0.42, 0.655), B(-0.15, 0.68), B(0.20, 0.675), B(0.42, 0.66), B(0.56, 0.635),
-    // the chest under the chin, a notch where the pouch sits on it, then the round pouch from below and in front
-    hp(0.56, 0.53 - 0.03 * hu), hp(0.535, 0.40 - 0.03 * hu),
-    ...[1.9, 1.5, 1.1, 0.7, 0.3, -0.1, -0.45].map(t => hp(pcx + Math.cos(t) * prx, pcy + Math.sin(t) * pry)).map(([x, y]) => [x, Math.min(y, 0.69)]),   // never under the floor
-    // the pouch swells out in front as well: the chin is a notch above it, and the short
-    // muzzle over the notch is narrower than the pouch
-    hp(0.895, -0.045 + 0.03 * mouth), hp(0.982, -0.125),
-  ];
-  const outline = loop(pts, 7);
-  const nose = hp(0.90, -0.14);
-
-  const coat = (g) => {
-    g.fillStyle = rgba(P.fur); g.fillRect(-2, -2, 4, 4);
-    const lg = g.createLinearGradient(0, -0.88 - lift, 0, -0.08 - lift);
-    lg.addColorStop(0, rgba(P.top, 1)); lg.addColorStop(1, rgba(P.top, 0));
-    g.fillStyle = lg; g.fillRect(-2, -2, 4, 2.3);
-    // darker bars that run down between the arches
-    for (const [x, y, rx, ry2, rot] of [[0.33, 0.08, 0.10, 0.28, 0.25], [-0.12, 0.10, 0.10, 0.20, 0], [-0.57, 0.12, 0.10, 0.20, -0.1]]) {
-      blob(g, bx(x), y - lift, rx, ry2, rot, P.stripe, 0.9, 0.30);
-    }
-    for (const [grow, col] of [[0.085, P.band], [0, P.belly]]) {
-      blob(g, bx(-0.25), 0.84 - lift, 1.3 * (1 + BK) / 2, 0.48 + grow, 0, col, 0.3);
-      blob(g, 0.0 * sx, 0.46 - lift, 0.15 + grow, 0.24 + grow, 0.12, col, 0.6);       // the three arches on the flank
-      blob(g, bx(-0.35), 0.42 - lift, 0.22 + grow, 0.30 + grow, 0, col, 0.6);
-      blob(g, bx(-0.78), 0.44 - lift, 0.20 + grow, 0.30 + grow, -0.12, col, 0.6);
-      g.save(); H(g);
-      blob(g, pcx - 0.03, pcy + 0.03, prx + 0.04 + grow, pry + 0.05 + grow, -0.08, col, 0.4);   // the lower cheek
-      blob(g, 0.50, 0.50, 0.17 + grow, 0.17 + grow, 0, col, 0.5);                              // chin and chest
-      blob(g, 0.89, -0.13, 0.11 + grow * 0.5, 0.11 + grow * 0.5, 0, col, 0.55);         // muzzle
-      g.restore();
-    }
-    // the neck behind the pouch stays in the darker side colour, so the white pouch reads as a ball of its own
-    g.save(); H(g);
-    blob(g, pcx - prx - 0.05, pcy + 0.04, 0.16, pry + 0.17, 0.12, mixc(P.top, P.fur, 0.45), 0.7, 1);
-    blob(g, pcx, pcy, prx * 1.04, pry * 1.04, 0, P.pouch, 0.3);   // the pouch itself, warm cream
-    g.restore();
-    // diffuse dark crown, thin dorsal stripe from the forehead to the rump
-    const fh = hp(0.50, -0.43);
-    blob(g, fh[0], fh[1], 0.24, 0.13, ha + 0.55, P.stripe, 0.9, 0.5);
-    // (it runs straight along the spine and melts away over the hips: no hook down the rump)
-    const sp = [hp(0.66, -0.35), hpn(0.44, -0.47), [nape[0], nape[1] + 0.125], ...back.slice(1, 3).map(([x, y]) => B(x, y + 0.125)), B(-0.82, -0.66 + ry - wig)];
-    const fade = (al) => {
-      const lg2 = g.createLinearGradient(sp[0][0], 0, sp[sp.length - 1][0], 0);
-      lg2.addColorStop(0, rgba(P.stripe, 0)); lg2.addColorStop(0.12, rgba(P.stripe, al)); lg2.addColorStop(0.70, rgba(P.stripe, al)); lg2.addColorStop(1, rgba(P.stripe, 0));
-      return lg2;
+  const image = g.getImageData(0, 0, w, h);
+  const data = image.data;
+  yield;
+  if (!L.felt) {
+    const source = data.slice();
+    const [left, top, right, bottom] = L.rest || box;
+    const length = clamp(R * 0.085, 2.8, 17);
+    // Keep roots in body space as shoulders, cheeks and hips move.
+    const count = Math.ceil((right - left) * (bottom - top) * R * R * 1.22 / length);
+    const index = (x, y) => {
+      const col = Math.floor((x - x0) * R), row = Math.floor((y - y0) * R);
+      return col < 0 || row < 0 || col >= w || row >= h ? -1 : (row * w + col) * 4;
     };
-    g.lineCap = 'round'; g.lineJoin = 'round';
-    curve(g, sp); g.strokeStyle = fade(0.24); g.lineWidth = 0.19; g.stroke();
-    curve(g, sp); g.strokeStyle = fade(0.95); g.lineWidth = 0.066; g.stroke();
-  };
+    for (let i = 0; i < count; i++) {
+      if (i && i % 600 === 0) yield;
+      let x = left + rand() * (right - left), y = top + rand() * (bottom - top);
+      const turn = rand(), tone = rand(), size = rand(), glint = rand();
+      if (L.warp) [x, y] = L.warp(x, y);
+      const root = index(x, y);
+      if (root < 0 || source[root + 3] < 230) continue;
+      const a = L.flow(x, y) + (turn - 0.5) * 0.46;
+      const l = length * L.len(x, y) * (0.55 + size * 0.75);
+      const co = Math.cos(a), si = Math.sin(a);
+      const px = (x - x0) * R, py = (y - y0) * R;
+      const r = source[root], green = source[root + 1], b = source[root + 2];
+      const v = (tone - 0.51) * (green > 222 ? 60 : 90);
+      strand(data, w, px, py, l * co, l * si, r + v, green + v, b + v, 0.66);
+      if (R >= 55) {
+        // The soft undercoat: neighbouring strokes fan out ever so slightly.
+        const d = 0.6 + size * 1.15;
+        strand(data, w, px - si * d, py + co * d, l * co * 0.85 + si, l * si * 0.85 - co,
+          r + v, green + v, b + v, 0.43);
+      }
+      if (glint < 0.28) {
+        const light = glint < 0.13 ? -42 : 53;
+        strand(data, w, px + si, py - co, l * co * 1.3, l * si * 1.3,
+          r + light, green + light, b + light, 0.54);
+      }
+    }
 
+    // Work along the outline at even arc lengths. Tufts lean with the coat
+    // and only the ends reach past the body. Keep the nose and soles tidy.
+    const sign = Math.sign(area);
+    let offset = 0;
+    for (let i = 0; i < path.length; i++) {
+      const [x, y] = path[i], q = path[(i + 1) % path.length];
+      const dx = q[0] - x, dy = q[1] - y, dist = Math.hypot(dx, dy);
+      if (!dist) continue;
+      const nx = sign * dy / dist, ny = -sign * dx / dist;
+      for (; offset < dist; offset += 0.72 / R) {
+        const u = x + dx * offset / dist, v = y + dy * offset / dist;
+        const root = index(u - nx * 0.04, v - ny * 0.04);
+        const a = L.flow(u, v), k = L.len(u, v);
+        const cx = Math.cos(a), cy = Math.sin(a);
+        const dot = cx * nx + cy * ny;
+        const t = (rand() - 0.5) * 0.55, z = rand(), c = (rand() - 0.5) * 76;
+        if (root < 0 || source[root + 3] < 170 || k < 0.35) continue;
+        const sweep = (cx * ny - cy * nx + t) * (0.45 + z * 0.62);
+        const reach = 0.10 + z * z * 0.24 + 0.16 * dot;
+        const l = length * k;
+        strand(data, w, (u - x0) * R - nx * 1.5, (v - y0) * R - ny * 1.5,
+          nx * (1.5 + l * reach) + ny * l * sweep, ny * (1.5 + l * reach) - nx * l * sweep,
+          source[root] + c, source[root + 1] + c, source[root + 2] + c, 0.85);
+      }
+      offset -= dist;
+    }
+    yield;
+  }
+  // The sprite can already contain the far ear and legs. Composite the
+  // finished pelt over them, leaving room for the near limbs and the face.
+  if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+  g.putImageData(image, 0, 0);
+  ctx.save(); ctx.resetTransform(); ctx.drawImage(canvas, 0, 0); ctx.restore();
+}
+
+// Short fur overlaps at the joints and where the ear folds into the coat.
+function wisps(g, R, rand, x, y, rx, ry, angle, length, col) {
+  const count = clamp(Math.ceil(rx * R * 1.46), 4, 48);
+  for (const light of [false, true]) {
+    g.beginPath();
+    for (let i = 0; i < count; i++) {
+      const px = x + (rand() * 2 - 1) * rx, py = y + (rand() * 2 - 1) * ry;
+      const a = angle + (rand() - 0.5) * 0.86, l = length * (0.32 + rand() * 0.8);
+      const w = Math.max(0.0025, 0.54 / R);
+      g.moveTo(px - Math.sin(a) * w, py + Math.cos(a) * w);
+      g.lineTo(px + Math.cos(a) * l, py + Math.sin(a) * l);
+      g.lineTo(px + Math.sin(a) * w, py - Math.cos(a) * w); g.closePath();
+    }
+    g.fillStyle = rgba(mixc(col, light ? LIGHT : SHADE, light ? 0.45 : 0.32), 0.66); g.fill();
+  }
+}
+
+const SHADE = [52, 39, 43], LIGHT = [255, 249, 232];
+function gradient(g, x, y, x1, y1, ...stops) {
+  const c = g.createLinearGradient(x, y, x1, y1);
+  stops.forEach(([at, col]) => c.addColorStop(at, col));
+  return c;
+}
+function wash(g, paint) {
+  g.fillStyle = paint; g.fillRect(-3, -3, 6, 6);
+}
+function contact(g, x, y, rx, opacity = 0.44) {
+  blob(g, x + rx * 0.09, y, rx, 0.055 + rx * 0.042, 0, SHADE, 0.95, opacity);
+}
+
+// Rounded shoulder flowing into a tapered wrist. Shade the underside and
+// soften the root with a fringe of the same colour as the chest.
+function furLimb(g, R, rand, ax, ay, ar, bx, by, br, col, shadow) {
+  const a = Math.atan2(by - ay, bx - ax), len = Math.hypot(by - ay, bx - ax);
+  g.save(); g.translate(ax, ay); g.rotate(a);
+  if (shadow) blob(g, len * 0.53, ar * 0.62, len * 0.68 + ar, ar * 1.43, 0, SHADE, 0.79, 0.32);
+  g.beginPath(); g.moveTo(0, -ar);
+  g.quadraticCurveTo(len * 0.57, -ar * 0.90, len, -br);
+  g.arc(len, 0, br, -Math.PI / 2, Math.PI / 2);
+  g.quadraticCurveTo(len * 0.46, ar * 1.03, 0, ar);
+  g.arc(0, 0, ar, Math.PI / 2, 1.5 * Math.PI);
+  const k = Math.cos(a) - Math.sin(a) > 0 ? 1 : -1;
+  g.fillStyle = gradient(g, 0, -ar * k, 0, ar * k,
+    [0, rgba(mixc(col, SHADE, 0.10))], [0.26, rgba(mixc(col, LIGHT, 0.38))],
+    [0.6, rgba(col)], [1, rgba(mixc(col, SHADE, 0.32))]);
+  g.fill();
+  if (R > 36) {
+    wisps(g, R, rand, len * 0.335, 0, len * 0.52, ar * 0.86, 0, 0.112, col);
+    wisps(g, R, rand, 0, 0, ar * 0.82, ar * 0.879, Math.PI, 0.08, col);
+    wisps(g, R, rand, len * 0.69, 0, len * 0.272, br, 0.022, 0.084, col);
+  }
+  g.restore();
+}
+
+// A little palm with overlapping toes. The wrist lies at the -x end.
+function paw(g, R, x, y, rx, ry, rot, far = false) {
+  g.save(); g.translate(x, y); g.rotate(rot); g.scale(rx, ry);
+  const hi = far ? '#e5aea1' : '#ffded0', mid = far ? '#c78781' : '#eeaaa1';
+  const low = far ? '#965f5d' : '#b86869';
+  g.fillStyle = gradient(g, 0, -1, 0, 1, [0, mid], [0.32, hi], [0.72, mid], [1, low]);
+  oval(g, -0.22, 0, 0.85, 0.94); g.fill();
+  const toes = R * rx > 4 ? 4 : 3;
+  for (let i = 0; i < toes; i++) {
+    const t = i / (toes - 1) * 2 - 1;
+    const tx = 0.424 - t * t * 0.14, ty = t * 0.70;
+    oval(g, tx, ty, 0.61 - t * t * 0.06, 0.364, t * 0.23);
+    g.strokeStyle = 'rgba(126,65,58,0.42)'; g.lineWidth = Math.max(0.085, 0.39 / (R * ry)); g.stroke(); g.fill();
+    if (R * rx > 6) {
+      oval(g, tx + 0.43, ty + t * 0.088 - 0.04, 0.154, 0.094, t * 0.13);
+      g.save(); g.fillStyle = 'rgba(255,244,222,0.77)'; g.fill(); g.restore();
+    }
+  }
+  g.restore();
+}
+
+// A folded, thin pinna. Leave the lower rim open and bury it in the fur.
+function ear(g, R, rand, P, x, y, rx, ry, rot, dir, far = false) {
+  const rim = mixc(P.top, SHADE, 0.46);
+  g.save(); g.translate(x, y); g.rotate(rot); g.scale(dir * rx, ry);
+  g.beginPath(); g.moveTo(-0.74, 0.81);
+  g.bezierCurveTo(-0.97, 0.18, -1.08, -0.74, -0.47, -0.957);
+  g.bezierCurveTo(0.102, -1.155, 0.855, -0.862, 0.865, -0.236);
+  g.bezierCurveTo(0.869, 0.216, 0.623, 0.733, 0.214, 0.92);
+  g.fillStyle = gradient(g, -0.9, -1, 0.4, 0.94, [0, rgba(P.band)], [0.43, rgba(rim)], [1, rgba(P.top)]);
+  g.fill();
+  if (!far) {
+    g.beginPath(); g.moveTo(-0.611, 0.451);
+    g.bezierCurveTo(-0.693, -0.074, -0.837, -0.644, -0.314, -0.793);
+    g.bezierCurveTo(0.167, -0.939, 0.818, -0.53, 0.707, -0.161);
+    g.quadraticCurveTo(0.473, 0.18, 0.499, 0.466);
+    g.quadraticCurveTo(-0.02, 0.904, -0.611, 0.451);
+    g.fillStyle = gradient(g, -0.44, -0.894, 0.16, 0.522, [0, '#ffdcc8'],
+      [0.36, rgba(P.ear)], [0.78, rgba(mixc(P.ear, SHADE, 0.74))], [1, rgba(rim)]); g.fill();
+    blob(g, 0.016, 0.094, 0.623, 0.542, -0.34, SHADE, 0.82, 0.73);
+    g.beginPath(); g.moveTo(-0.505, -0.677);
+    g.bezierCurveTo(-0.784, -0.12, -0.292, 0.064, 0.024, 0.457);
+    g.quadraticCurveTo(-0.353, 0.358, -0.53, 0.279);
+    g.fillStyle = rgba(P.ear, 0.68); g.fill();
+    g.beginPath(); g.moveTo(-0.703, -0.68); g.quadraticCurveTo(-0.264, -1.085, 0.255, -0.816);
+    g.lineWidth = 0.052; g.strokeStyle = rgba(LIGHT, 0.68); g.stroke();
+  }
+  g.restore();
+  g.save(); g.translate(x, y); g.rotate(rot); g.scale(dir, 1);
+  if (!far) {
+    blob(g, 0, ry * 0.691, rx * 1.27, ry * 0.73, 0, P.fur, 0.86, 0.99);
+    wisps(g, R, rand, 0, ry * 0.688, rx * 0.87, ry * 0.24, -2.251, ry * 0.654, P.fur);
+    wisps(g, R, rand, -rx * 0.657, ry * 0.088, rx * 0.252, ry * 0.546, -1.771, ry * 0.598, P.fur);
+    wisps(g, R, rand, rx * 0.725, ry * 0.136, rx * 0.177, ry * 0.366, -1.21, ry * 0.429, P.band);
+  }
+  if (R > 42) wisps(g, R, rand, -rx * 0.38, -ry * 0.775, rx * 0.377, ry * 0.179, -0.533, ry * 0.405, P.band);
+  g.restore();
+}
+
+// Inset the lids in the colour map so short hair softens their outer edges.
+// The moving, reflective part of the eye is painted live in hamsterart.js.
+function socket(g, P, x, y, r, d) {
+  blob(g, x - d * r * 0.44, y - r * 0.94, r * 2.12, r * 1.15, d * 0.22, P.band, 0.93, 0.86);
+  blob(g, x - d * r * 0.54, y, r * 2.66, r * 1.3, d * 0.15, P.stripe, 0.86, 0.64);
+  blob(g, x, y - r * 0.13, r * 1.55, r * 1.38, 0, SHADE, 0.74, 0.72);
+  blob(g, x, y + r * 0.82, r * 1.29, r * 0.60, d * -0.13, P.band, 0.84, 0.77);
+}
+
+// Taper the whiskers in pairs from separate pores. Near and far pads are
+// foreshortened differently in profile.
+function fan(g, R, d, length, twitch, far = false) {
+  g.save(); g.scale(d, 1);
+  const n = R < 48 ? 3 : far ? 4 : 7;
+  for (let i = 0; i < n; i++) {
+    const t = i / (n - 1);
+    const x = 0.088 + (i % 3) * 0.035, y = 0.015 + 0.076 * t;
+    const dx = length * (0.73 + 0.27 * Math.sin(t * Math.PI) - (i % 2) * 0.13);
+    const dy = length * ((t - 0.5) * 0.82 + twitch);
+    const mx = x + dx * 0.52, my = y + dy * 0.28 - length * (0.06 + 0.055 * t);
+    const w = Math.max(0.0039, 0.46 / R);
+    g.beginPath(); g.moveTo(x, y - w);
+    g.quadraticCurveTo(mx, my - w * 0.65, x + dx, y + dy);
+    g.quadraticCurveTo(mx, my + w * 0.65, x, y + w);
+    g.fillStyle = i % 3 === 1 ? 'rgba(255,251,238,0.66)' : rgba(SHADE, far ? 0.31 : 0.44); g.fill();
+    if (R > 58) {
+      oval(g, x, y, 0.007, 0.005);
+      g.fillStyle = rgba(SHADE, 0.53); g.fill();
+    }
+  }
+  g.restore();
+}
+
+// Local origin on the upper edge of the split lip. In profile the far half
+// of the muzzle is compressed into the last few hairs at the tip.
+function muzzle(g, R, p, side, mouth) {
+  const jaw = 0.11 * mouth;
+  const x = side ? -0.053 : 0;
+  const y = p.nose ? -0.013 : 0;
+  g.save(); g.translate(0, y);
+  blob(g, x * 1.31, 0.138 + jaw, side ? 0.083 : 0.147, 0.033, 0, SHADE, 1, 0.35);
+  if (mouth > 0.04) {
+    oval(g, x, 0.112 + jaw * 0.39, 0.060 + 0.027 * mouth, 0.019 + jaw * 0.57, side ? 0.15 : 0);
+    g.fillStyle = '#532b32'; g.fill();
+    oval(g, x, 0.118 + jaw * 0.76, 0.053 * mouth, 0.029 * mouth);
+    g.fillStyle = '#e58084'; g.fill();
+    g.fillStyle = '#fff6da'; g.fillRect(x - 0.025, 0.092, 0.047, 0.016 + 0.019 * mouth);
+  }
+  if (p.tongue) {
+    oval(g, x, 0.16, 0.047, 0.062, 0.24); g.fillStyle = '#eb8d92'; g.fill();
+  }
+  g.beginPath(); g.moveTo(0, 0.024); g.quadraticCurveTo(0.002, 0.068, x * 0.52, 0.083);
+  g.bezierCurveTo(-0.034, 0.118, -0.083, 0.125, -0.123, 0.089);
+  g.moveTo(x * 0.52, 0.083);
+  if (side) g.quadraticCurveTo(0.004, 0.10, 0.018, 0.084);
+  else g.bezierCurveTo(0.034, 0.118, 0.083, 0.125, 0.123, 0.089);
+  g.strokeStyle = 'rgba(72,42,38,0.88)'; g.lineWidth = Math.max(0.011, 0.68 / R); g.stroke();
+  g.save(); g.scale(side ? 0.78 : 1, 1);
+  g.beginPath(); g.moveTo(0, 0.051);
+  g.bezierCurveTo(-0.028, 0.048, -0.094, -0.004, -0.060, -0.038);
+  g.quadraticCurveTo(-0.038, -0.056, 0, -0.046);
+  g.quadraticCurveTo(0.038, -0.056, 0.060, -0.038);
+  g.bezierCurveTo(0.094, -0.004, 0.028, 0.048, 0, 0.051);
+  g.fillStyle = gradient(g, -0.02, -0.047, 0.008, 0.05, [0, '#ffb9ab'], [0.46, '#e78c88'], [1, '#a35157']); g.fill();
+  for (const d of [-1, 1]) {
+    oval(g, d * 0.041, 0.007, 0.018, 0.009, -d * 0.48);
+    g.fillStyle = 'rgba(103,46,54,0.74)'; g.fill();
+  }
+  oval(g, -0.014, -0.023, 0.016, 0.009, -0.25); g.fillStyle = 'rgba(255,241,222,0.8)'; g.fill();
+  g.restore();
+  fan(g, R, -1, side ? 0.56 : 0.91, p.whisk || 0);
+  if (side) g.translate(-0.159, 0);
+  fan(g, R, 1, side ? 0.48 : 0.91, p.whisk || 0, side);
+  g.restore();
+}
+
+// The same skull, fold of the ear, eye socket and short muzzle are used on
+// all fours, sitting up and curled up. Keep hats in this coordinate system.
+const EX = 0.561, EY = -0.278, NX = 0.905, NY = -0.042;
+function profileHead(a, dx, dy, scale = 1) {
+  const px = 0.31, py = -0.21, ca = Math.cos(a) * scale, sa = Math.sin(a) * scale;
+  const point = (x, y) => [px + dx + (x - px) * ca - (y - py) * sa, py + dy + (x - px) * sa + (y - py) * ca];
+  const apply = g => { g.translate(px + dx, py + dy); g.rotate(a); g.scale(scale, scale); g.translate(-px, -py); };
+  const ears = [[0.412, -0.82, 0.112, 0.183, 0.10], [0.074, -0.566, 0.168, 0.198, -0.617]];
+  const meta = {
+    H: { px, py, a, dx, dy, qx: px, qy: py, kx: scale, ky: scale },
+    eyes: [[...point(EX, EY), 0.085 * scale, 1.055]],
+    ears: ears.map(([x, y, rx, ry, rot]) => [...point(x, y), rx * scale, ry * scale, rot + a]),
+  };
+  return {
+    point, apply, meta, nose: point(NX, NY),
+    brow: [point(0.965, -0.032), point(0.924, -0.164), point(0.868, -0.293),
+      point(0.783, -0.501), point(0.622, -0.715), point(0.399, -0.862)],
+    chin: mouth => [point(0.756, 0.252 + mouth * 0.067), point(0.884, 0.168 + mouth * 0.107),
+      point(0.949, 0.075 + mouth * 0.094), point(0.964, 0.021)],
+    farEar(g, R, rand, P) {
+      g.save(); apply(g); ear(g, R, rand, P, ...ears[0], 1, true); g.restore();
+    },
+    finish(g, R, rand, P, p, mouth) {
+      g.save(); apply(g);
+      ear(g, R, rand, P, ...ears[1], 1);
+      g.translate(NX, NY); muzzle(g, R, p, true, mouth); g.restore();
+    },
+  };
+}
+
+function stripe(g, P, spine) {
+  const [[x, y]] = spine, [x1, y1] = spine[spine.length - 1];
+  curve(g, spine);
+  for (const [width, alpha] of [[0.202, 0.27], [0.116, 0.60], [0.065, 0.96]]) {
+    g.strokeStyle = gradient(g, x, y, x1, y1, [0, rgba(P.stripe, 0)], [0.12, rgba(P.stripe, alpha)],
+      [0.82, rgba(P.stripe, alpha)], [1, rgba(P.stripe, 0.18 * alpha)]);
+    g.lineWidth = width; g.stroke();
+  }
+}
+
+function profileCoat(g, P, head, full, mouth) {
+  g.save(); head.apply(g);
+  // A dark eye-mask and a pale brow above it. The cheek sweeps all the way
+  // back under the ear. Filling it displaces this seam towards the shoulder.
+  const back = 0.031 - 0.221 * full;
+  blob(g, 0.54, -0.375, 0.495, 0.399, 0.24, P.fur, 0.64);
+  blob(g, 0.402, -0.396, 0.326, 0.135, 0.45, P.stripe, 0.87, 0.69);
+  blob(g, 0.63, -0.535, 0.243, 0.136, 0.07, P.band, 0.94, 0.54);
+  blob(g, 0.802, -0.268, 0.079, 0.28, -0.61, P.band, 0.97, 0.68);
+  blob(g, 0.842, -0.168, 0.09, 0.179, -0.6, P.top, 0.95, 0.58);
+  blob(g, back - 0.063, -0.043, 0.154, 0.471, -0.141, P.stripe, 0.86, 0.46 + full * 0.22);
+  blob(g, 0.404 - 0.097 * full, 0.014, 0.453 + 0.116 * full, 0.309 + 0.04 * full, -0.20, P.band, 0.65);
+  blob(g, 0.527 - 0.13 * full, 0.234, 0.469 + 0.169 * full, 0.234 + 0.085 * full, -0.17, P.belly, 0.52);
+  blob(g, 0.387 - 0.11 * full, 0.059, 0.321 + 0.115 * full, 0.181, -0.33, P.fur, 0.95, 0.64);
+  blob(g, 0.266 - 0.145 * full, -0.126, 0.238, 0.124, -0.52, P.band, 0.8, 0.79);
+  blob(g, 0.314 - 0.098 * full, 0.298 + 0.135 * full, 0.36 + 0.067 * full, 0.116, 0.065, SHADE, 0.96, 0.20 + full * 0.31);
+  blob(g, 0.27 - 0.092 * full, -0.004, 0.36, 0.242, 0.25, LIGHT, 0.93, 0.25 + 0.36 * full);
+  blob(g, 0.096 - full * 0.18, 0.133 + full * 0.112, 0.118, 0.284, -0.68, SHADE, 0.98, 0.19 + full * 0.29);
+  blob(g, 0.549, 0.256 + full * 0.083, 0.269, 0.072, -0.32, SHADE, 0.94, 0.27);
+  blob(g, 0.358 - full * 0.084, 0.077, 0.395, 0.272, -0.07, P.band, 0.92, 0.34 + 0.26 * full);
+  // The white chin and whisker pad overlap the lower lip.
+  blob(g, 0.794, 0.169 + mouth * 0.086, 0.248, 0.144, -0.17, P.belly, 0.30);
+  blob(g, 0.853, 0.018, 0.261, 0.159, 0.12, P.belly, 0.67);
+  blob(g, 0.804, -0.012, 0.158, 0.092, -0.32, LIGHT, 0.76, 0.81);
+  blob(g, 0.911, -0.040, 0.12, 0.092, 0, P.ear, 0.94, 0.53);
+  socket(g, P, EX, EY, 0.093, 1);
+  blob(g, 0.151, -0.458, 0.223, 0.162, -0.17, P.stripe, 0.86, 0.84);
+  g.restore();
+}
+
+function shadeFloor(g, y, depth) {
+  wash(g, gradient(g, 0, y - depth, 0, y,
+    [0, rgba(SHADE, 0)], [0.53, rgba(SHADE, 0.066)], [0.84, rgba(SHADE, 0.24)], [1, rgba(SHADE, 0.51)]));
+}
+
+function sideSpec(v, p) {
+  const P = pal(v), full = p.cheeks || 0, hu = p.headUp || 0, yawn = p.yawn || 0;
+  const mouth = Math.max(yawn, p.mouth || 0);
+  const gal = p.gallop, walk = p.leg, scr = p.scratch;
+  const stretch = gal === undefined ? p.stretch || 0 : Math.cos(gal);
+  const air = Math.max(0, stretch);
+  const lift = gal !== undefined ? 0.058 + 0.132 * air : walk !== undefined ? 0.055 + Math.abs(Math.sin(walk)) * 0.037 : 0;
+  const turn = -0.49 * hu - 0.24 * yawn + (scr !== undefined ? 0.23 : 0) - 0.04 * stretch;
+  const head = profileHead(turn, 0.104 * stretch + 0.03 * yawn, -lift - 0.077 * hu - 0.028 * yawn + 0.035 * air);
+  const { point: hp, nose } = head;
+  const sx = 1 + 0.14 * stretch, sy = 1 - 0.11 * stretch;
+  const B = (x, y) => [x * sx, 0.56 + (y - 0.56) * sy - lift];
+  // One continuous dome from brow to rump. The underside is a shallow arc
+  // between the legs. Even with full pouches the nose stays put.
+  const crown = hp(0.399, -0.862);
+  const shoulder = B(-0.122, -0.965 - 0.042 * hu);
+  const nape = [(crown[0] + shoulder[0]) / 2, (crown[1] + shoulder[1]) / 2 - 0.031];
+  const throat = hp(0.609 + 0.1 * full, 0.349 + 0.083 * full);
+  const chest = B(0.376 + 0.076 * full, 0.471 + 0.077 * full - 0.086 * hu);
+  const outline = loop([...head.brow, nape, shoulder, B(-0.415, -0.902), B(-0.662, -0.748),
+    B(-0.858, -0.499), B(-0.944, -0.191), B(-0.893, 0.131), B(-0.722, 0.398),
+    B(-0.463, 0.55), B(-0.156, 0.602), B(0.153, 0.557 + 0.03 * full), chest, throat, ...head.chin(mouth)]);
+  const coat = g => {
+    wash(g, gradient(g, ...B(-0.28, -0.87), ...B(-0.18, 0.34),
+      [0, rgba(P.top)], [0.58, rgba(P.fur)], [1, rgba(P.band)]));
+    g.save(); g.translate(0, 0.56 - lift); g.scale(sx, sy); g.translate(0, -0.56);
+    // Three uneven arches where the dark mantle meets the ivory flanks.
+    for (const [x, y, rot] of [[-0.64, 0.113, -0.16], [-0.252, 0.13, 0.07], [0.082, 0.083, 0.27]]) {
+      blob(g, x, y, 0.095, 0.263, rot, P.stripe, 0.74, 0.56);
+    }
+    for (const [extra, col] of [[0.061, P.band], [0, P.belly]]) {
+      blob(g, -0.12, 0.692, 1.27, 0.4 + extra, 0, col, 0.22);
+      for (const [x, y, rx, ry, a] of [[-0.834, 0.333, 0.166, 0.308, -0.32], [-0.463, 0.464, 0.242, 0.45, -0.07],
+        [-0.073, 0.42, 0.179, 0.337, 0.16], [0.425, 0.37, 0.302, 0.331, 0.22]]) {
+        blob(g, x, y, rx + extra * 0.48, ry + extra, a, col, 0.32);
+      }
+    }
+    // Haunch tucked into the flank with a soft occlusion on the front edge.
+    blob(g, -0.285, 0.215, 0.111, 0.312, 0.275, SHADE, 0.95, 0.24);
+    blob(g, -0.588, -0.08, 0.375, 0.44, 0.07, LIGHT, 0.98, 0.19);
+    g.restore();
+    profileCoat(g, P, head, full, mouth);
+    stripe(g, P, [hp(0.772, -0.406), hp(0.556, -0.673), [nape[0], nape[1] + 0.089],
+      B(-0.238, -0.876), B(-0.534, -0.773), B(-0.775, -0.498), B(-0.904, -0.045)]);
+  };
+  const shade = g => {
+    blob(g, ...B(-0.491, -0.542), 0.592, 0.379, -0.25, LIGHT, 0.89, 0.38);
+    blob(g, ...B(-0.913, -0.305), 0.092, 0.37, 0.2, LIGHT, 0.96, 0.34);
+    // A ridge of lighter hair just below the ear, above the white chest.
+    blob(g, ...B(-0.04, -0.257), 0.326, 0.354, -0.15, P.band, 0.91, 0.48);
+    wash(g, gradient(g, -0.53, -0.69 - lift, 0.47, 0.64 - lift,
+      [0, rgba(LIGHT, 0.11)], [0.39, rgba(LIGHT, 0)], [1, rgba(SHADE, 0.28)]));
+    blob(g, ...hp(0.534, -0.577), 0.318, 0.266, turn, LIGHT, 0.92, 0.21);
+    shadeFloor(g, 0.647 - lift, 0.63);
+  };
   const flow = (x, y) => {
-    const w = sstep(0.18, 0.55, x);
-    let hx = x - nose[0], hy = y - nose[1]; const hl = Math.hypot(hx, hy) || 1; hx /= hl; hy /= hl;
-    const d = 0.8 * clamp(y + lift + 0.15, 0, 0.8) + (x < -0.6 ? (y + lift > 0 ? 0.5 : -0.5) * sstep(-0.6, -1.0, x) : 0);
-    const bx = -Math.cos(d), by = Math.sin(d);
-    return Math.atan2(hy * w + by * (1 - w), hx * w + bx * (1 - w));
+    const w = sstep(-0.075 - full * 0.17, 0.43 - full * 0.17, x);
+    const a = 1.89 + 1.25 * sstep(0.294, -0.748, y + lift) + 0.22 * Math.sin((x + 0.2) * 5);
+    return Math.atan2((y - nose[1]) * w + Math.sin(a) * (1 - w), (x - nose[0]) * w + Math.cos(a) * (1 - w));
   };
-  const len = (x, y) => {
-    const dn = Math.hypot(x - nose[0], y - nose[1]);
-    return dn < 0.30 ? 0.5 : dn < 0.5 ? 0.75 : (x < -0.7 || (y + lift > 0.2 && x > 0.3)) ? 1.15 : 1;
-  };
+  const len = (x, y) => (0.28 + 0.63 * sstep(0.16, 0.72, Math.hypot(x - nose[0], y - nose[1]))) *
+    (1 - 0.5 * sstep(0.36, 0.59, y + lift));
   const warp = (x, y) => {
-    const w = sstep(0.18, 0.55, x), b = B(x, y), h = hp(x, y);
+    const w = sstep(-0.16, 0.49, x), b = B(x, y), h = hp(x, y);
     return [b[0] + (h[0] - b[0]) * w, b[1] + (h[1] - b[1]) * w];
   };
-  const shade = (g) => {
-    const sh = g.createLinearGradient(0, 0.05 - lift, 0, 0.72 - lift);
-    sh.addColorStop(0, 'rgba(70,46,36,0)'); sh.addColorStop(1, 'rgba(70,46,36,0.24)');
-    g.fillStyle = sh; g.fillRect(-2, -2, 4, 4);
-    blob(g, bx(-0.42), -0.72 - lift, 0.75 * BK, 0.22, 0, [255, 255, 255], 1, 0.13);
-    // the round haunch
-    blob(g, bx(-0.30), 0.30 - lift, 0.10, 0.36, 0.15, [70, 46, 36], 1, 0.10);
-    g.save(); H(g);
-    // the head is its own round shape: a soft shadow down the neck, behind the ear and the pouch
-    // (soft blobs, no lines: a line here reads as a collar)
-    for (const [x, y, ry2] of [[0.29, -0.26, 0.20], [0.25, 0.06, 0.22], [0.28 - 0.10 * c, 0.36, 0.20]]) blob(g, x, y, 0.10, ry2, 0, [70, 46, 36], 1, 0.13);
-    // the cheek pouch: a cream ball of its own, lit from above, a soft shadow along its back and belly
-    // (blobs only: a stroke here reads as a collar)
-    pouchShade(g, pcx, pcy, prx, pry, 0.15 * Math.PI, 1.15 * Math.PI, 1 + 0.35 * pale, P.pouch);
-    blob(g, 0.85, -0.07 + 0.03 * mouth, 0.09, 0.035, 0.12, [70, 46, 36], 1, 0.30);    // the crease where the muzzle sits on the pouch
-    blob(g, pcx - 0.10, pcy + pry + 0.05, 0.17, 0.06, -0.1, [70, 46, 36], 1, 0.26);   // the chest in the shadow of the pouch
-    blob(g, EX, EY, 0.145, 0.145, 0, [255, 255, 255], 1, 0.16);       // pale ring around the eye
-    g.restore();
-  };
-
-  // legs: [hip x, hip y, hip radius, ankle x, ankle y, foot length, foot angle, far, hind]
+  // Diagonal pairs alternate at a walk. At a gallop the hind feet push off
+  // together and tuck under the belly as the front feet land.
   const legs = [];
-  const hipY = 0.42 - lift;
-  if (gal !== null) {
-    for (const far of [true, false]) {
-      const q = far ? Math.cos(gal - 0.7) : s, u = (q + 1) / 2, o = far ? 0.09 : 0, up = Math.max(0, q);
-      legs.push([0.42 * sx, hipY, 0.17, 0.68 + 0.46 * q + o, 0.645 - 0.20 * up - o * 0.3, 0.11, 0.5 - 0.8 * u, far, false]);
-      legs.push([bx(-0.55), hipY, 0.22, BK * (-0.62 + o) - 0.76 * q, 0.64 - 0.15 * up - o * 0.3, 0.16, u * (Math.PI + 0.25), far, true]);
+  for (const far of [true, false]) for (const hind of [true, false]) {
+    if (scr !== undefined && hind && !far) continue;
+    const ax = (hind ? -0.547 : 0.463) * sx + (far ? 0.14 : 0);
+    const ay = (hind ? 0.386 : 0.353) - lift;
+    let x = ax + (hind ? -0.017 : 0.057 + yawn * 0.14);
+    let y = far ? 0.577 : 0.621, angle = 0.04;
+    if (gal !== undefined) {
+      const q = Math.cos(gal - (far ? 0.62 : 0));
+      x += (hind ? -0.52 : 0.47) * q;
+      y -= 0.18 * Math.max(0, q);
+      angle = hind ? (q + 1) * 1.64 : 0.36 - 0.56 * q;
+    } else if (walk !== undefined) {
+      const ph = walk + (hind === far ? 0 : Math.PI);
+      const up = Math.max(0, -Math.sin(ph));
+      x += Math.cos(ph) * (p.stride || 0.235);
+      y -= up * (p.step || 0.14);
+      angle = up * 0.55;
+    } else if (p.splay !== undefined) {
+      x = (hind ? -1 : 1) * ((far ? 1 : 0.78) + Math.sin(p.splay * TAU) * 0.064);
+      y = far ? 0.684 : 0.802;
+      angle = Math.atan2(y - ay, x - ax);
+    } else if (!far && !hind && p.paw) {
+      x += 0.102 * p.paw; y -= 0.214 * p.paw; angle = 0.54 * p.paw;
     }
-  } else if (p.splay !== undefined) {
-    // all four legs flung out in a fall (the course builder)
-    const w = Math.sin(p.splay * TAU) * 0.06;
-    for (const [hx, hy, tx, ty, far] of [[0.52, 0.36, 1.00 + w, 0.70, true], [-0.48, 0.40, -1.00 - w, 0.70, true],
-      [0.40, 0.44, 0.80 - w, 0.84, false], [-0.60, 0.44, -0.84 + w, 0.84, false]]) {
-      const a = Math.atan2(ty - hy, tx - hx);
-      legs.push([hx * sx, hy - lift, 0.14, tx, ty + 0.03, 0.11, a, far, tx < 0]);
-    }
-  } else if (walk !== null) {
-    const st = (ph) => [Math.cos(ph) * (p.stride || 0.27), -Math.max(0, Math.sin(ph)) * (p.step || 0.14)];
-    const A1 = st(walk), A2 = st(walk + Math.PI);
-    legs.push([0.50, hipY, 0.14, 0.58 + A2[0], 0.635 + A2[1], 0.095, -A2[1] * 3.5, true, false], [BK * -0.46, hipY, 0.17, BK * -0.42 + A1[0], 0.635 + A1[1], 0.135, -A1[1] * 3.5, true, true],
-              [0.40, hipY, 0.14, 0.42 + A1[0], 0.65 + A1[1], 0.095, -A1[1] * 3.5, false, false], [BK * -0.58, hipY, 0.17, BK * -0.60 + A2[0], 0.65 + A2[1], 0.135, -A2[1] * 3.5, false, true]);
-  } else {
-    const pw = p.paw || 0, fwd = 0.22 * yawn;   // front paws slide forward in a stretch
-    legs.push([0, 0, 0, 0.58 + fwd, 0.64, 0.085, 0, true, false], [0, 0, 0, BK * -0.40, 0.64, 0.12, 0, true, true]);
-    if (pw) legs.push([0.38, 0.44, 0.14, 0.46 + 0.10 * pw + fwd, 0.655 - 0.22 * pw, 0.085, 0.5 * pw, false, false]);
-    else legs.push([0, 0, 0, 0.44 + fwd, 0.658, 0.085, 0, false, false]);
-    if (scr === null) legs.push([0, 0, 0, BK * -0.56, 0.658, 0.12, 0, false, true]);
+    legs.push({ ax, ay, x, y, angle, far, hind });
   }
-
+  function foot(g, R, rand, { ax, ay, x, y, angle, far, hind }) {
+    const col = far ? mixc(P.band, SHADE, 0.25) : mixc(P.belly, P.band, hind ? 0.33 : 0.10);
+    const l = hind ? 0.106 : 0.085;
+    furLimb(g, R, rand, ax, ay, hind ? 0.125 : 0.10, x, y - 0.028, 0.071, col, !far);
+    paw(g, R, x + Math.cos(angle) * l * 0.80, y + Math.sin(angle) * l * 0.80, l, 0.055, angle, far);
+    if (!far) wisps(g, R, rand, x, y - 0.045, 0.069, 0.027, 1.08, 0.042, col);
+  }
   return {
-    box: p.splay !== undefined ? [-1.5, -1.35, 1.8, 0.98] : [gal !== null ? -1.68 : -1.34, -1.24, gal !== null ? 1.86 : 1.72, 0.84],
+    box: p.splay !== undefined ? [-1.5, -1.35, 1.8, 1.05] : [gal !== undefined ? -1.68 : -1.34, -1.24, gal !== undefined ? 1.86 : 1.72, 0.84],
     under(g, R, rand) {
-      for (const [hx, hy, hr, x, y, l, rot, far] of legs) {
-        if (hr) furLimb(g, R, rand, hx, hy, hr, x, y - 0.03, gal !== null ? 0.07 : 0.058, far ? mixc(P.band, P.fur, 0.5) : P.belly, far ? null : rgba(INK, 0.22));
-        paw(g, R, x + Math.cos(rot) * l * 0.75, y + Math.sin(rot) * l * 0.75, l, 0.046, rot, far);
+      if (p.splay === undefined && air < 0.6) {
+        contact(g, -0.12, 0.647, 0.89, 0.36 - lift * 1.25);
+        for (const { x, y, far } of legs) if (y > 0.55) contact(g, x + 0.08, far ? 0.631 : 0.673, 0.235);
       }
+      head.farEar(g, R, rand, P);
+      for (const leg of legs) foot(g, R, rand, leg);
     },
-    layers: [{ outline, coat, flow, len, shade, warp, rest: [-1.1, -0.9, 1.1, 0.75], contour: rgba(mixc(P.line, INK, 0.35), 0.5) }],
+    layers: [{ outline, coat, flow, len, shade, warp, rest: [-1.05, -0.98, 1.08, 0.62], contour: rgba(P.line, 0.48) }],
     over(g, R, rand) {
-      g.save(); H(g);
-      // near ear, close behind the eye, its base sunk in the fur
-      earFlap(g, P, 0.35, -0.595, 0.105, 0.125, -0.30, false);
-      furPatch(g, R, rand, 0.41, -0.48, 0.12, 0.075, mixc(P.fur, P.top, 0.5), Math.PI + 0.9, Math.round(clamp(R * 0.3, 8, 40)), 0.9);
-      // the rim of the pouch: a soft grey line round its back, belly and front (open under the eye),
-      // stronger on the pale coats, where white lies on white
-      for (const [w, a] of [[2.6, 0.30], [1, 0.75]]) {
-        g.beginPath(); g.ellipse(pcx, pcy, prx * 0.985, pry * 0.985, 0, -0.3, 3.75);
-        g.strokeStyle = rgba(mixc(P.line, INK, 0.3), a * (0.26 + 0.34 * pale)); g.lineWidth = Math.max(0.016, 0.8 / R) * w; g.lineCap = 'round'; g.stroke();
-      }
-      // a small round button of a nose on the blunt front; the mouth is shut: one fine line under it
-      g.translate(0, -0.04); const nt = p.nose ? -0.012 : 0;   // a twitch of the nose
-      oval(g, 0.952, -0.118 + nt, 0.047, 0.052, 0.1); g.fillStyle = rgba(NOSE_S); g.fill();
-      oval(g, 0.958, -0.138 + nt, 0.013, 0.013); g.fillStyle = 'rgba(255,255,255,0.5)'; g.fill();
-      if (mouth > 0.05) {
-        g.beginPath(); g.moveTo(0.955, -0.045); g.lineTo(0.83, -0.005); g.quadraticCurveTo(0.86, 0.04 + 0.13 * mouth, 0.935, 0.02 + 0.08 * mouth); g.closePath();
-        g.fillStyle = '#6E3340'; g.fill();
-        if (mouth > 0.4) { oval(g, 0.885, 0.01 + 0.06 * mouth, 0.04, 0.02 + 0.03 * mouth, 0.2); g.fillStyle = '#EE8C9C'; g.fill(); }
-        g.fillStyle = '#FFFDF4'; g.fillRect(0.918, -0.035, 0.024, 0.038);
-      } else {
-        g.beginPath(); g.moveTo(0.945, -0.052); g.quadraticCurveTo(0.915, -0.022, 0.865, -0.012);
-        g.strokeStyle = rgba(INK, 0.5); g.lineWidth = Math.max(0.014, 0.7 / R); g.lineCap = 'round'; g.stroke();
-      }
-      if (p.tongue) { oval(g, 0.90, 0.05, 0.036, 0.062, 0.35); g.fillStyle = '#EE8C9C'; g.fill(); }
-      const wq = p.whisk || 0;
-      // short whiskers: long ones stretch the muzzle into a mouse
-      for (const [a, l, b] of [[-0.85, 0.21, 0.02], [-0.45, 0.26, 0.02], [-0.10, 0.27, 0.01], [0.28, 0.24, -0.015], [1.25, 0.17, -0.02], [1.95, 0.19, -0.03], [2.5, 0.21, -0.03]]) {
-        if (R < 64 && (a === -0.45 || a === 0.28 || a === 1.95)) continue;   // small hamster: fewer whiskers
-        whisker(g, R, 0.90, -0.075, a + wq * (a < 1 ? 1 : -0.6), l, b);
-      }
-      g.restore();
-      if (scr !== null) {   // hind leg folded up, the foot scratching behind the ear
-        const j = Math.sin(scr * TAU) * 0.05, e = hp(0.34, -0.30);
-        const kx = -0.03, ky = 0.10, ax = e[0] - 0.13 + j, ay = e[1] + 0.20 - j, col = mixc(P.fur, P.band, 0.45), ln = rgba(mixc(P.line, INK, 0.5), 0.45);
-        // thigh: part of the flank, no outline — only a soft shadow under it and behind the knee
-        blob(g, BK * -0.20, 0.40, 0.36, 0.13, -0.50, [70, 46, 36], 1, 0.22);
-        furLimb(g, R, rand, BK * -0.46, 0.36, 0.24, kx, ky, 0.12, col, null);
-        blob(g, BK * -0.30, 0.16, 0.22, 0.10, -0.52, [255, 255, 255], 1, 0.16);
-        // shin and the long pink foot, toes at the ear
-        const sa2 = Math.atan2(ay - ky, ax - kx);
-        furLimb(g, R, rand, kx, ky, 0.105, ax, ay, 0.06, mixc(col, P.belly, 0.45), ln);
-        paw(g, R, ax + Math.cos(sa2 - 0.25) * 0.13, ay + Math.sin(sa2 - 0.25) * 0.13, 0.17, 0.058, sa2 - 0.25);
-        if (R > 30) { g.strokeStyle = rgba(INK, 0.35); g.lineWidth = Math.max(0.015, 0.8 / R); g.lineCap = 'round';   // it itches!
-          for (const q of [0, 1]) { g.beginPath(); g.arc(e[0] - 0.02, e[1] - 0.02, 0.22 + q * 0.07, -2.5 + j * 4, -1.9 + j * 4); g.stroke(); } }
+      head.finish(g, R, rand, P, p, mouth);
+      if (scr !== undefined) {
+        const j = Math.sin(scr * TAU) * 0.078, [x, y] = hp(0.098, -0.414);
+        const col = mixc(P.band, P.fur, 0.39);
+        furLimb(g, R, rand, -0.46, 0.218, 0.211, -0.088, 0.255, 0.163, col, true);
+        furLimb(g, R, rand, -0.088, 0.255, 0.163, x - 0.152 + j, y + 0.224 - j, 0.061, P.band, true);
+        paw(g, R, x - 0.067 + j, y + 0.124 - j, 0.14, 0.064, -1.01);
       }
     },
-    meta: { view: 'side', H: { px, py, a: ha, dx: hdx, dy: hdy, qx, qy, kx: hk * HS, ky: HS }, eyes: [[...hp(EX, EY), 0.085 * HS, 1]], outline, lift, sx,
-      ears: [[...hp(0.35, -0.595), 0.105 * HS, 0.125 * HS, -0.30 + ha]] },
+    meta: { view: 'side', ...head.meta, outline, lift, sx, full },
   };
 }
 
-// ───────────────────────────────────────────────────────────── front view
-// Sitting / standing / dangling, centred on x = 0, sitting on y = 1.
-// p: rise 0..1 (standing tall: a pear on flat hind feet), look -1..1 (head turned),
-//    sway (the upper body leans), bow 0..1 (head bent down to the paws), cheeks,
-//    chew (-1|1: the cheek that is busy), mouth, tongue,
-//    arms 'tuck'|'seed'|'wash'|'out'|'fist', armK, legs 'sit'|'dangle', legK, seedRot, toy
-
+// Facing us. The skull turns on the shoulders. The nose travels further
+// than the eyes and the far side of the face recedes as the head turns.
 function frontSpec(v, p) {
-  const P = pal(v);
-  const rs = p.rise || 0, look = p.look || 0, mouth = p.mouth || 0, bow = p.bow || 0, chew = p.chew || 0;
-  const c = 0.85 + 0.45 * Math.max(p.cheeks || 0, p.puff || 0);   // chubby pouches even when empty
-  const arms = p.arms || 'tuck', legs = p.legs || 'sit', armK = p.armK || 0, legK = p.legK || 0;
-  const up = -0.40 * rs + (arms === 'wash' ? 0.03 * armK : 0), bup = up * 0.5;
-  const hup = up + 0.06 * bow;                       // head outline
-  const hx = look * 0.12 + (p.sway || 0);            // the head (and with it the shoulders) moves…
-  const dx = hx + look * 0.12;                       // …and the face turns further on it
-  const fy = hup + 0.07 * bow - 0.04 * rs;           // face: down to the paws, or nose in the air
-  const half = (d) => {
-    const w = 1 - 0.13 * d * look, cc = c + (chew * d > 0 ? 0.14 : 0);
-    // a wide head: the round pouches puff out past the eyes and overhang the shoulders
-    return [[hx, -0.98 + hup], [hx + d * 0.40 * w, -0.95 + hup], [hx + d * 0.68 * w, -0.76 + hup], [hx + d * (0.84 + 0.10 * cc) * w, -0.50 + hup],
-      [hx + d * (0.88 + 0.32 * cc - 0.04 * rs) * w, -0.22 + hup + 0.02 * cc], [hx + d * (0.88 + 0.34 * cc - 0.05 * rs) * w, 0.07 + hup + 0.05 * cc],
-      [hx + d * (0.76 + 0.22 * cc - 0.05 * rs) * w, 0.30 + hup + 0.05 * cc],
-      [hx * 0.6 + d * (0.78 + 0.03 * cc + 0.08 * rs), 0.43 + up * 0.62 + 0.04 * cc],   // tucked in under the round pouch
-      [hx * 0.3 + d * (0.93 + 0.12 * rs), 0.60 + up * 0.30], [d * (0.82 + 0.24 * rs), 0.90 - 0.10 * rs], [d * (0.62 + 0.22 * rs), 0.98], [d * 0.26, 1.0]];   // standing: a squat pear, the round belly widest
+  const P = pal(v), rise = p.rise || 0, look = p.look || 0, chew = p.chew || 0;
+  const full = Math.max(p.cheeks || 0, p.puff || 0), mouth = p.mouth || 0;
+  const arms = p.arms || 'tuck', held = p.legs === 'dangle', washK = p.armK || 0;
+  const bow = (p.bow || 0) * 0.077 + (arms === 'wash' ? 0.095 * washK : 0);
+  const up = -0.417 * rise, bup = up * 0.48, crown = up + bow * 0.56;
+  const hx = look * 0.123 + (p.sway || 0), dx = hx + look * 0.15;
+  const fy = up + bow - 0.025 * rise, nx = dx + look * 0.096;
+  const ny = fy - 0.061 - rise * 0.036 + (p.bow ? 0.017 * chew : 0);
+  const width = 0.905 - 0.084 * rise - (held ? 0.062 : 0);
+  const pouch = d => full + Math.max(0, d * chew) * 0.159;
+  const half = d => {
+    const c = pouch(d), w = 1 - 0.104 * d * look, side = hx + d * w * (0.906 + 0.221 * c - 0.058 * rise);
+    return [[hx, -0.952 + crown], [hx + d * 0.303 * w, -0.903 + crown],
+      [hx + d * 0.568 * w, -0.76 + crown], [hx + d * (0.775 + 0.053 * c) * w, -0.507 + crown],
+      [side - d * (0.038 + 0.044 * c), -0.264 + crown], [side, -0.021 + crown],
+      [side - d * (0.02 + 0.067 * c), 0.161 + crown + 0.056 * c],
+      [hx * 0.62 + d * (0.857 + 0.046 * c - 0.12 * rise), 0.354 + up * 0.85 + 0.046 * c],
+      [hx * 0.26 + d * (width - 0.092 + rise * 0.04), 0.573 + bup],
+      [d * (width - 0.222 + rise * 0.07), 0.774 + 0.3 * bup],
+      [d * (0.447 + 0.05 * rise), 0.909], [d * 0.161, 0.975]];
   };
-  const outline = loop([...half(1), ...half(-1).slice(1).reverse()], 7);
-  const fcx = dx, fcy = -0.15 + fy;
-  const hipW = 1 + 0.22 * rs;
-  // the pouches as balls beside the muzzle: [x, y, rx, ry] for side d
-  const pouch = (d) => { const cc = c + (chew * d > 0 ? 0.14 : 0); return [hx + (dx - hx) * 0.6 + d * (0.50 + 0.28 * cc), 0.0 + fy + 0.01 * cc, 0.21 + 0.21 * cc, 0.17 + 0.14 * cc]; };
-
-  const coat = (g) => {
-    g.fillStyle = rgba(P.fur); g.fillRect(-2, -3, 4, 6);
-    const lg = g.createLinearGradient(0, -1.0 + hup, 0, -0.30 + hup + 0.10 * bow);
-    lg.addColorStop(0, rgba(P.top, 1)); lg.addColorStop(1, rgba(P.top, 0));
-    g.fillStyle = lg; g.fillRect(-2, -3, 4, 3 - 0.3 + hup + 0.10 * bow);
-    for (const [grow, col] of [[0.075, P.band], [0, P.belly]]) {
-      blob(g, hx * 0.2, 0.58 + up * 0.38, (0.64 + grow) * hipW, 0.62 + grow - up * 0.42, 0, col, 0.4);
+  const outline = loop([...half(1), ...half(-1).slice(1).reverse()]);
+  const ears = [-1, 1].map(d => [hx + d * 0.563 - look * 0.097, -0.732 + crown + 0.053 * d * look,
+    0.168 * (1 - 0.24 * d * look), 0.189 - 0.028 * Math.abs(look), d * 0.51]);
+  const eyes = [-1, 1].map(d => [dx + d * (0.369 - 0.039 * look * look), -0.361 + fy + 0.019 * d * look,
+    0.102, 0.975 - 0.252 * Math.max(0, d * look)]);
+  const coat = g => {
+    wash(g, gradient(g, hx, crown - 1, hx - 0.09, crown + 0.48,
+      [0, rgba(P.top)], [0.50, rgba(P.fur)], [1, rgba(P.band)]));
+    for (const [grow, col] of [[0.106, P.band], [0, P.belly]]) {
+      blob(g, hx * 0.39, 0.65 + bup, 0.705 + grow, 0.792 + grow - bup, 0, col, 0.34);
       for (const d of [-1, 1]) {
-        blob(g, d * 0.74 + hx * 0.3, 0.46 + up * 0.25, 0.17 + grow, 0.17 + grow, 0, col, 0.6);
-        blob(g, d * 0.72 * hipW, 0.86 - 0.10 * rs, 0.20 + grow, 0.20 + grow, 0, col, 0.6);
-        blob(g, d * (0.50 + 0.14 * c) + hx + (dx - hx) * 0.6, 0.05 + fy, 0.38 + 0.28 * c + grow, 0.25 + 0.09 * c + grow, d * 0.18, col, 0.5);
+        blob(g, d * 0.63, 0.81 + bup, 0.179 + grow, 0.25 + grow, d * 0.46, col, 0.65);
       }
-      blob(g, dx, -0.09 + fy, 0.24 + grow, 0.23 + grow, 0, col, 0.5);
-      blob(g, hx + (dx - hx) * 0.6, 0.17 + fy, 0.34 + grow, 0.20 + grow, 0, col, 0.5);
     }
-    for (const d of [-1, 1]) { const [qx, qy, qrx, qry] = pouch(d); blob(g, qx, qy, qrx * 1.06, qry * 1.06, 0, P.pouch, 0.3); }   // the pouches themselves, warm cream
-    blob(g, dx, 0.0 + fy, 0.19, 0.20, 0, P.belly, 0.6);   // the white muzzle between them
-    blob(g, hx + (dx - hx) * 0.4, -0.84 + hup + 0.05 * bow, 0.34, 0.20 + 0.06 * bow, 0, P.stripe, 0.9, 0.42);
-    const sg = g.createLinearGradient(0, -1.0 + hup, 0, -0.46 + fy);
-    sg.addColorStop(0, rgba(P.stripe, 0.95)); sg.addColorStop(0.6, rgba(P.stripe, 0.8)); sg.addColorStop(1, rgba(P.stripe, 0));
-    g.beginPath(); g.moveTo(hx + (dx - hx) * 0.2, -1.03 + hup); g.quadraticCurveTo(hx + (dx - hx) * 0.6, -0.75 + hup, dx * 0.97, -0.46 + fy);
-    g.strokeStyle = sg; g.lineWidth = 0.07; g.lineCap = 'round'; g.stroke();
+    for (const d of [-1, 1]) {
+      const c = pouch(d), edge = hx + d * (0.56 + 0.129 * c);
+      // Soft shadow under each cheek, then grow the pale bib up into it.
+      blob(g, edge, 0.244 + crown + 0.096 * c, 0.446 + 0.093 * c, 0.144, -0.26 * d, SHADE, 0.93, 0.40);
+      blob(g, edge - d * 0.045, -0.042 + crown, 0.485 + c * 0.141, 0.323 + c * 0.08, d * -0.37, P.fur, 0.60);
+      blob(g, edge - d * 0.128, 0.078 + fy, 0.447 + 0.158 * c, 0.179 + 0.071 * c, -0.17 * d, P.band, 0.62);
+      blob(g, edge - d * 0.248, 0.095 + fy, 0.431 + 0.078 * c, 0.158 + 0.032 * c, d * 0.07, P.belly, 0.79);
+      blob(g, edge, -0.119 + crown, 0.29 + 0.138 * c, 0.226 + 0.043 * c, d * -0.37, LIGHT, 0.84, 0.27 + c * 0.18);
+      blob(g, edge + d * 0.123, 0.123 + crown + 0.087 * c, 0.298, 0.09, d * -0.35, P.fur, 0.99, 0.52);
+      const [x, y, r] = eyes[d < 0 ? 0 : 1];
+      blob(g, x + d * 0.093, y - 0.085, 0.295, 0.102, -d * 0.57, P.stripe, 0.87, 0.53);
+      blob(g, x - d * 0.096, y - 0.18, 0.136, 0.316, d * 0.614, P.band, 0.82, 0.62);
+      socket(g, P, x, y, r, -d);
+    }
+    const root = hx - look * 0.029;
+    stripe(g, P, [[dx, fy - 0.437], [hx + look * 0.063, crown - 0.768], [root, crown - 1.063]]);
+    blob(g, nx, ny + 0.267, 0.363, 0.126, 0, SHADE, 0.96, 0.46);
+    blob(g, nx, ny + 0.134 + mouth * 0.06, 0.231, 0.131, 0, P.belly, 0.4);
+    // Short, slightly darker bridge between the two whisker pads.
+    for (const d of [-1, 1]) {
+      blob(g, nx + d * 0.108, ny - 0.087, 0.090, 0.272, 0.31 * d, P.top, 0.95, 0.47);
+      blob(g, nx + d * 0.132, ny + 0.04, 0.197, 0.12, -0.32 * d, P.belly, 0.72);
+    }
+    blob(g, nx - 0.028, ny - 0.171, 0.117, 0.246, look * 0.36, P.band, 0.91, 0.77);
+    blob(g, nx, ny, 0.124, 0.10, 0, P.ear, 0.93, 0.63);
   };
   const flow = (x, y) => {
-    const w = sstep(0.42 + up, 0.08 + up, y);
-    let ax = x - fcx, ay2 = y - fcy; const hl = Math.hypot(ax, ay2) || 1; ax /= hl; ay2 /= hl;
-    let bx = x * 0.6, by = 1; const bl = Math.hypot(bx, by); bx /= bl; by /= bl;
-    return Math.atan2(ay2 * w + by * (1 - w), ax * w + bx * (1 - w));
+    const w = sstep(0.35 + crown + full * 0.052, 0.07 + crown, y);
+    const ax = x - nx, ay = y - ny;
+    return Math.atan2(ay * w + (1 - w) * 0.65, (ax * 1.32 + look * ay * 0.27) * w + x * 0.32 * (1 - w));
   };
-  const len = (x, y) => {
-    const dn = Math.hypot(x - fcx, y - fcy);
-    if (dn < 0.26) return 0.5;
-    if (dn < 0.44) return 0.75;
-    if (Math.abs(x) > 0.5 && y > -0.3 + up && y < 0.3 + up) return 1.0;
-    return y > 0.2 + up && Math.abs(x) < 0.5 ? 1.15 : 0.9;
+  const len = (x, y) => (0.32 + 0.63 * sstep(0.131, 0.593, Math.hypot(x - nx, y - ny))) *
+    (0.65 + 0.35 * sstep(-0.787, -0.258, y - crown)) * (1 - 0.44 * sstep(0.734, 0.975, y));
+  const warp = (x, y) => {
+    const w = sstep(0.92, 0.09, y);
+    return [x + w * (hx + look * 0.124 * (1 - x * x)) + x * 0.189 * full * sstep(0.46, 0.05, Math.abs(y)), y + crown * w];
   };
-  const warp = (x, y) => { const w = sstep(0.85, 0.15, y); return [x * (1 + (hipW - 1) * (1 - w) * sstep(0.2, 0.7, y)) + hx * w, y + hup * w]; };
-  const shade = (g) => {
-    const sh = g.createLinearGradient(0, 0.45, 0, 1.02);
-    sh.addColorStop(0, 'rgba(70,46,36,0)'); sh.addColorStop(1, 'rgba(70,46,36,0.20)');
-    g.fillStyle = sh; g.fillRect(-2, -3, 4, 6);
-    blob(g, hx + (dx - hx) * 0.5, 0.31 + up * 0.9 + 0.08 * bow, 0.60, 0.10 + 0.03 * bow, 0, [70, 46, 36], 1, 0.10 + 0.06 * bow);       // under the chin
-    blob(g, hx - 0.2, -0.70 + hup, 0.5, 0.25, 0, [255, 255, 255], 1, 0.10);
-    // round cheek pouches; the thighs it sits on
-    g.lineCap = 'round';
+  const shade = g => {
+    blob(g, hx - 0.31, crown - 0.684, 0.517, 0.306, -0.36, LIGHT, 0.89, 0.31);
+    blob(g, hx + 0.91 + full * 0.205, crown - 0.086, 0.358, 0.76, -0.15, SHADE, 0.93, 0.42);
+    blob(g, -0.22, 0.507 + bup, 0.39, 0.475, 0, LIGHT, 0.93, 0.24);
     for (const d of [-1, 1]) {
-      const [qx, qy, qrx, qry] = pouch(d);
-      pouchShade(g, qx, qy, qrx, qry, d > 0 ? 0.08 * Math.PI : 0.22 * Math.PI, d > 0 ? 0.78 * Math.PI : 0.92 * Math.PI, 0.9 + 0.1 * c, P.pouch);
-      blob(g, hx + d * (0.70 + 0.18 * c), 0.33 + hup + 0.05 * c, 0.34, 0.085, d * 0.35, [70, 46, 36], 1, 0.26);
-      g.beginPath(); g.ellipse(d * 0.58 * hipW, 0.84 - 0.08 * rs, 0.30 + 0.05 * rs, 0.26 + 0.10 * rs, 0, d > 0 ? Math.PI * 0.95 : Math.PI * 1.45, d > 0 ? Math.PI * 1.55 : Math.PI * 2.05);
-      g.strokeStyle = `rgba(70,46,36,${0.05 + 0.02 * rs})`; g.lineWidth = 0.13; g.stroke();
-      g.strokeStyle = `rgba(70,46,36,${0.05 + 0.02 * rs})`; g.lineWidth = 0.05; g.stroke();
+      blob(g, d * 0.437, 0.686 + bup * 0.45, 0.085, 0.209, d * -0.63, SHADE, 0.97, 0.26);
+      blob(g, d * 0.61, 0.566 + bup, 0.162, 0.214, d * 0.31, LIGHT, 0.89, 0.23);
     }
+    wash(g, gradient(g, -0.42, up - 0.59, 0.76, 0.638,
+      [0, rgba(LIGHT, 0.063)], [0.49, rgba(LIGHT, 0)], [1, rgba(SHADE, 0.21)]));
+    shadeFloor(g, 1.011, 0.614);
   };
-
-  const ay = 0.22 + up * 0.62;   // paws at the chest
-  const al = arms === 'tuck' ? sstep(0, 0.55, rs) : 1;   // 0: front paws on the ground, 1: lifted
+  function hands(g, R, rand) {
+    const seed = arms === 'seed', washing = arms === 'wash';
+    const sx = nx - 0.012, sy = ny + 0.313;
+    if (seed) {
+      blob(g, sx, sy + 0.119, 0.216, 0.245, 0, SHADE, 0.83, 0.48);
+      g.save(); g.translate(sx, sy); g.rotate(0.10 + Math.sin(p.seedRot * 2.65) * 0.27);
+      sunSeed(g, 0.452); g.restore();
+    }
+    for (const d of [-1, 1]) {
+      const col = d < 0 ? P.belly : mixc(P.belly, P.band, 0.28);
+      const ax = d * 0.309 + hx * 0.53, ay = 0.519 + up * 0.77;
+      let x = nx * 0.51 + d * 0.109, y = 0.385 + up * 0.64, a = 0.10;
+      if (washing) {
+        x = nx + d * (0.151 + 0.015 * (1 - washK));
+        y = ny - 0.315 + 0.463 * washK;
+        a = -1.30 + 0.42 * washK;
+      } else if (seed) {
+        x = sx + d * 0.145; y = sy + 0.043 + d * 0.016 * chew; a = -0.75;
+      } else if (held) {
+        x = d * (0.988 + full * 0.125); y = 0.318 + 0.074 * Math.sin(washK * TAU + d); a = 2.76;
+        if (d === 1 && arms === 'fist') {
+          x = 1.048 + full * 0.135; y = -0.384 + Math.sin(washK * TAU * 2) * 0.105; a = -1.96;
+        }
+      }
+      const rot = d > 0 ? Math.PI - a : a;
+      const bx = x - 0.075 * Math.cos(rot), by = y - 0.075 * Math.sin(rot);
+      furLimb(g, R, rand, held ? d * 0.661 : ax, held ? 0.228 : ay - (washing ? 0.164 : 0),
+        0.114, bx, by, 0.072, col, true);
+      paw(g, R, x, y, 0.083, 0.064, rot);
+      wisps(g, R, rand, bx, by, 0.043, 0.045, rot, 0.038, col);
+    }
+  }
   return {
-    box: [-1.5, -1.36 + up, 1.5, 1.2],
+    box: [-1.5, -1.302 + up, 1.5, held ? 1.39 : 1.17],
     under(g, R, rand) {
+      if (!held) contact(g, 0, 0.97, 0.947, 0.4);
       for (const d of [-1, 1]) {
-        earFlap(g, P, hx + d * 0.56 - look * 0.06, -0.83 + hup + 0.05 * bow, 0.125 * (1 - 0.3 * Math.max(0, d * look)), 0.15 - 0.03 * bow, d * 0.45, false);
-        if (legs === 'dangle') {   // short legs, pink feet paddling
-          const k = Math.sin(legK * TAU + (d > 0 ? Math.PI : 0));
-          furLimb(g, R, rand, d * 0.36, 0.86, 0.20, d * (0.36 + 0.03 * k), 1.02 + 0.05 * k, 0.12, P.belly, rgba(INK, 0.25));
-          paw(g, R, d * (0.37 + 0.05 * k), 1.13 + 0.06 * k, 0.15, 0.065, Math.PI / 2 - d * (0.25 + 0.3 * k));
-        }
-        if (arms === 'out' || (arms === 'fist' && d < 0)) {
-          const k = Math.sin(armK * TAU + d) * 0.05;
-          furLimb(g, R, rand, d * 0.62, 0.16 + bup, 0.15, d * 0.93, 0.27 + bup + k, 0.085, mixc(P.fur, P.band, 0.5), rgba(INK, 0.25));
-          paw(g, R, d * 1.00, 0.29 + bup + k, 0.085, 0.06, d > 0 ? 0.3 : Math.PI - 0.3);
-        } else if (arms === 'fist') {   // shaking a tiny fist
-          const k = Math.sin(armK * TAU * 2) * 0.10;
-          furLimb(g, R, rand, 0.66, 0.14 + bup, 0.16, 1.10 + k * 0.3, -0.28 + bup + k, 0.095, mixc(P.fur, P.band, 0.5), rgba(INK, 0.3));
-          oval(g, 1.15 + k * 0.3, -0.38 + bup + k, 0.105, 0.105); g.fillStyle = rgba(SKIN); g.fill();
-          g.strokeStyle = 'rgba(150,84,90,0.5)'; g.lineWidth = Math.max(0.014, 0.8 / R); g.stroke();
-          g.beginPath(); g.moveTo(1.10 + k * 0.3, -0.40 + bup + k); g.lineTo(1.20 + k * 0.3, -0.37 + bup + k); g.stroke();
+        if (held) {
+          const k = d * Math.sin(p.legK * TAU);
+          const x = d * (0.383 + 0.058 * k), y = 1.092 + 0.067 * k;
+          furLimb(g, R, rand, d * 0.312, 0.799, 0.156, x, y - 0.064, 0.096, P.band, true);
+          paw(g, R, x + d * 0.041, y + 0.058, 0.134, 0.086, 1.57 - d * (0.34 + 0.29 * k));
+        } else {
+          const x = d * (0.511 + rise * 0.072);
+          contact(g, x, 0.996, 0.257);
+          blob(g, x, 0.873, 0.158, 0.125, -0.16 * d, P.band, 0.37);
+          paw(g, R, x, 0.929, 0.129, 0.085, d > 0 ? 0.405 : Math.PI - 0.405);
         }
       }
     },
-    layers: [{ outline, coat, flow, len, shade, warp, rest: [-1.25, -1.1, 1.25, 1.05], jitter: 1.1, felt: !!p.toy, contour: rgba(mixc(P.line, INK, 0.35), 0.5) }],
+    layers: [{ outline, coat, flow, len, shade, warp, rest: [-1.149, -1.074, 1.149, 1.014], felt: p.toy, contour: rgba(P.line, 0.49) }],
     over(g, R, rand) {
-      // ear bases sunk in the fur
-      for (const d of [-1, 1]) furPatch(g, R, rand, hx + d * 0.50 - look * 0.06, -0.735 + hup + 0.05 * bow, 0.12, 0.07, mixc(P.fur, P.top, 0.7), -Math.PI / 2 + d * 0.5, Math.round(clamp(R * 0.25, 6, 36)), 0.9);
-      if (p.toy) {   // plush decoy: stitches, a patch, button eyes
-        g.strokeStyle = 'rgba(90,60,50,0.55)'; g.lineWidth = 0.035; g.setLineDash([0.06, 0.07]);
-        g.beginPath(); g.moveTo(0, 0.22); g.lineTo(0, 1.0); g.stroke();
-        g.fillStyle = '#F6A9B9'; g.fillRect(0.22, 0.50, 0.30, 0.26); g.setLineDash([0.05, 0.05]); g.strokeRect(0.22, 0.50, 0.30, 0.26); g.setLineDash([]);
-        for (const d of [-1, 1]) {
-          oval(g, d * 0.40, -0.37, 0.12, 0.12); g.fillStyle = '#4A3B33'; g.fill();
-          g.fillStyle = '#C9B8A8'; oval(g, d * 0.40 - 0.04, -0.37, 0.024, 0.024); g.fill(); oval(g, d * 0.40 + 0.04, -0.37, 0.024, 0.024); g.fill();
+      for (const [i, flap] of ears.entries()) ear(g, R, rand, P, ...flap, i === 0 ? 1 : -1);
+      g.save(); g.translate(nx, ny); muzzle(g, R, p, false, mouth); g.restore();
+      if (p.toy) {
+        g.strokeStyle = 'rgba(90,60,50,0.55)'; g.lineWidth = 0.025; g.setLineDash([0.049, 0.051]);
+        g.beginPath(); g.moveTo(0, 0.22); g.lineTo(0, 0.967); g.stroke();
+        g.fillStyle = '#F6A9B9'; g.fillRect(0.18, 0.41, 0.28, 0.24); g.strokeRect(0.18, 0.41, 0.28, 0.24); g.setLineDash([]);
+        for (const [x, y] of eyes) {
+          oval(g, x, y, 0.116, 0.116); g.fillStyle = '#4A3B33'; g.fill();
+          for (const d of [-1, 1]) { oval(g, x + d * 0.04, y, 0.024, 0.024); g.fillStyle = '#C9B8A8'; g.fill(); }
         }
-      }
-      // nose, split lip
-      const nx = dx + look * 0.03, ny = -0.205 + fy;
-      g.beginPath(); g.moveTo(nx - 0.058, ny - 0.02); g.quadraticCurveTo(nx, ny - 0.05, nx + 0.058, ny - 0.02);
-      g.quadraticCurveTo(nx + 0.03, ny + 0.045, nx, ny + 0.05); g.quadraticCurveTo(nx - 0.03, ny + 0.045, nx - 0.058, ny - 0.02); g.closePath();
-      g.fillStyle = rgba(NOSE); g.fill();
-      oval(g, nx - 0.015, ny - 0.012, 0.016, 0.011); g.fillStyle = 'rgba(255,255,255,0.5)'; g.fill();
-      g.lineCap = 'round'; g.strokeStyle = rgba(INK, 0.7); g.lineWidth = Math.max(0.019, 0.9 / R);
-      if (mouth > 0.05) {
-        oval(g, nx, ny + 0.12 + 0.03 * mouth, 0.045 + 0.03 * mouth, 0.03 + 0.06 * mouth); g.fillStyle = '#6E3340'; g.fill();
-        if (mouth > 0.5) { oval(g, nx, ny + 0.15 + 0.05 * mouth, 0.04, 0.03); g.fillStyle = '#EE8C9C'; g.fill(); }
-        g.fillStyle = '#FFFDF4'; g.fillRect(nx - 0.022, ny + 0.085, 0.044, 0.035);
-        g.beginPath(); g.moveTo(nx, ny + 0.05); g.lineTo(nx, ny + 0.085); g.stroke();
-      } else {
-        g.beginPath(); g.moveTo(nx, ny + 0.05); g.lineTo(nx, ny + 0.095);
-        g.moveTo(nx - 0.065, ny + 0.125); g.quadraticCurveTo(nx - 0.02, ny + 0.135, nx, ny + 0.095); g.quadraticCurveTo(nx + 0.02, ny + 0.135, nx + 0.065, ny + 0.125);
-        g.stroke();
-      }
-      if (p.tongue) { oval(g, nx, ny + 0.16, 0.04, 0.05); g.fillStyle = '#EE8C9C'; g.fill(); }
-      const wq = p.whisk || 0;
-      for (const d of [-1, 1]) for (const [a, l, b] of [[-0.42, 0.50, 0.04], [-0.16, 0.62, 0.03], [0.10, 0.64, 0.0], [0.36, 0.52, -0.04]]) {
-        if (R < 64 && (a === -0.16 || a === 0.36)) continue;
-        whisker(g, R, dx + d * 0.17, -0.085 + fy, d > 0 ? a + wq : Math.PI - a - wq, l * (R < 64 ? 0.85 : 1), d * b);
-      }
-      // hind feet: flat on the floor, toes forward; long and splayed when it stands on them
-      if (legs === 'sit') for (const d of [-1, 1]) {
-        const fa = 0.12 + 0.22 * rs, fl = 0.125, fx = d * (0.47 + 0.12 * rs);   // tiny feet, even standing
-        if (rs > 0.3) furPatch(g, R, rand, fx - d * 0.02, 0.95, 0.12, 0.04, P.belly, Math.PI / 2 + d * 0.5, Math.round(clamp(R * 0.14, 4, 18)), 0.7);
-        paw(g, R, fx + d * Math.cos(fa) * fl * 0.5, 0.98 + Math.sin(fa) * fl * 0.5 + 0.01 * rs, fl, 0.05 + 0.006 * rs, d > 0 ? fa : Math.PI - fa);
-      }
-      // little hands
-      if (arms === 'tuck') {
-        // on the floor between the hind feet while it sits, hanging at the chest when it stands up
-        for (const d of [-1, 1]) {
-          const wx = d * (0.19 - 0.05 * al) + hx * 0.4 * al, wy = 0.93 + (ay + 0.01 - 0.93) * al;
-          furLimb(g, R, rand, d * (0.27 + 0.02 * al) + hx * 0.4 * al, 0.56 + (ay - 0.13 - 0.56) * al, 0.11, wx, wy - 0.05, 0.07, P.belly, rgba(mixc(P.band, INK, 0.5), 0.3));
-          paw(g, R, wx - d * 0.02 * al, wy + 0.02, 0.078, 0.055, d > 0 ? 1.57 - 0.25 + 0.98 * al : 1.57 + 0.25 - 0.98 * al);
-        }
-      } else if (arms === 'seed') {
-        const sy = 0.07 + fy + 0.03 * bow, sxx = dx * 0.8;
-        g.save(); g.translate(sxx, sy); g.rotate(p.seedRot || 0); drawIcon(g, 'seed', 0, 0, 0.50); g.restore();
-        for (const d of [-1, 1]) {
-          furLimb(g, R, rand, d * 0.46 + hx * 0.5, sy + 0.36, 0.11, sxx + d * 0.25, sy + 0.15, 0.075, P.belly, rgba(mixc(P.band, INK, 0.5), 0.3));
-          paw(g, R, sxx + d * 0.17, sy + 0.08, 0.085, 0.058, d > 0 ? -2.2 : -0.94);
-        }
-      } else if (arms === 'wash') {
-        const wy = -0.30 + up + 0.36 * armK;
-        for (const d of [-1, 1]) {
-          furPatch(g, R, rand, dx + d * 0.22, wy + 0.16, 0.10, 0.14, P.belly, -Math.PI / 2, Math.round(clamp(R * 0.14, 4, 18)), 0.8);
-          paw(g, R, dx + d * 0.12, wy, 0.09, 0.06, d > 0 ? -1.9 : -1.24);
-        }
-      }
+      } else hands(g, R, rand);
     },
-    meta: {
-      view: 'front', up: fy, dx, bup, nar: 1 - 0.10 * rs, outline,
-      ears: [-1, 1].map(d => [hx + d * 0.56 - look * 0.06, -0.83 + hup + 0.05 * bow, 0.125 * (1 - 0.3 * Math.max(0, d * look)), 0.15 - 0.03 * bow, d * 0.45]),
-      eyes: [[-0.46 + dx, -0.37 + fy, 0.118, 1 - 0.28 * Math.max(0, -look)], [0.46 + dx, -0.37 + fy, 0.118, 1 - 0.28 * Math.max(0, look)]],
-    },
+    meta: { view: 'front', up: fy, dx, bup, nar: 1 - 0.10 * rise, outline, ears, eyes, full },
   };
 }
 
-// ─────────────────────────────────────────────────────────── sleeping ball
-// Curled up, nose tucked in; same frame as the front view (sits on y = 1).
-
+// Sleeping on the haunch, chin tucked against the forepaws.
 function curlSpec(v) {
-  const P = pal(v);
-  const pts = [];
-  for (let i = 0; i < 12; i++) {
-    const a = i / 12 * TAU, f = Math.sin(a) > 0.6 ? 0.93 : 1;
-    pts.push([Math.cos(a) * 0.98, 0.26 + Math.sin(a) * 0.76 * f]);
-  }
-  const outline = loop(pts, 6);
-  const coat = (g) => {
-    g.fillStyle = rgba(P.fur); g.fillRect(-2, -2, 4, 4);
-    const lg = g.createLinearGradient(0, -0.5, 0, 0.2);
-    lg.addColorStop(0, rgba(P.top, 1)); lg.addColorStop(1, rgba(P.top, 0));
-    g.fillStyle = lg; g.fillRect(-2, -2, 4, 2.4);
-    for (const [grow, col] of [[0.08, P.band], [0, P.belly]]) {
-      blob(g, 0.15, 1.02, 0.85 + grow, 0.30 + grow, 0, col, 0.4);
-      blob(g, 0.62, 0.66, 0.30 + grow, 0.24 + grow, 0.3, col, 0.5);
-      blob(g, -0.20, 0.80, 0.18 + grow, 0.22 + grow, 0, col, 0.55);
-      blob(g, -0.62, 0.76, 0.17 + grow, 0.20 + grow, 0, col, 0.55);
+  const P = pal(v), head = profileHead(0.594, 0.059, 0.434, 0.919);
+  const { point: hp, nose } = head;
+  const outline = loop([...head.brow, [0.492, -0.395], [0.19, -0.521], [-0.163, -0.538],
+    [-0.514, -0.431], [-0.784, -0.208], [-0.936, 0.106], [-0.932, 0.424], [-0.798, 0.694],
+    [-0.546, 0.878], [-0.209, 0.959], [0.13, 0.934], [0.375, 0.858], ...head.chin(0)]);
+  const coat = g => {
+    wash(g, gradient(g, -0.13, -0.49, 0.02, 0.82, [0, rgba(P.top)], [0.68, rgba(P.fur)], [1, rgba(P.band)]));
+    for (const [grow, col] of [[0.071, P.band], [0, P.belly]]) {
+      blob(g, 0.10, 0.973, 0.708, 0.324 + grow, 0, col, 0.42);
+      blob(g, -0.214, 0.919, 0.208 + grow, 0.345 + grow, 0.49, col, 0.54);
+      blob(g, -0.586, 0.794, 0.164 + grow, 0.281 + grow, 0.80, col, 0.6);
     }
-    blob(g, 0.52, 0.12, 0.22, 0.14, 0.7, P.stripe, 0.9, 0.5);
-    const sp = [[0.72, 0.36], [0.50, 0.02], [0.10, -0.33], [-0.40, -0.33], [-0.78, 0.0], [-0.84, 0.40]];
-    g.lineCap = 'round';
-    curve(g, sp); g.strokeStyle = rgba(P.stripe, 0.22); g.lineWidth = 0.17; g.stroke();
-    curve(g, sp); g.strokeStyle = rgba(P.stripe, 0.95); g.lineWidth = 0.068; g.stroke();
+    profileCoat(g, P, head, 0, 0);
+    stripe(g, P, [hp(0.766, -0.408), hp(0.529, -0.683), [0.356, -0.363], [-0.087, -0.476],
+      [-0.486, -0.336], [-0.825, -0.036], [-0.893, 0.405]]);
+    // The arc of the haunch in front of the sleeping muzzle.
+    blob(g, -0.225, 0.426, 0.369, 0.526, -0.637, P.fur, 0.61, 0.99);
+    blob(g, 0.052, 0.542, 0.144, 0.38, -0.497, SHADE, 0.91, 0.53);
+    blob(g, -0.336, 0.384, 0.442, 0.327, 0.572, LIGHT, 0.94, 0.32);
   };
-  const flow = (x, y) => { const a = Math.atan2(y - 0.3, x); return Math.atan2(-Math.cos(a) + 0.25 * Math.sin(a), Math.sin(a) + 0.25 * Math.cos(a)); };
-  const len = (x, y) => (Math.hypot(x - 0.8, y - 0.66) < 0.25 ? 0.55 : 1.15);
-  const shade = (g) => {
-    const sh = g.createLinearGradient(0, 0.4, 0, 1.02);
-    sh.addColorStop(0, 'rgba(70,46,36,0)'); sh.addColorStop(1, 'rgba(70,46,36,0.22)');
-    g.fillStyle = sh; g.fillRect(-2, -2, 4, 4);
-    blob(g, -0.2, -0.25, 0.6, 0.2, 0, [255, 255, 255], 1, 0.12);
-    g.beginPath(); g.moveTo(0.28, 0.30); g.quadraticCurveTo(0.20, 0.70, 0.50, 0.98);    // the head rests on the paws
-    g.strokeStyle = 'rgba(70,46,36,0.12)'; g.lineWidth = 0.08; g.lineCap = 'round'; g.stroke();
+  const flow = (x, y) => {
+    const w = sstep(-0.2, 0.38, x);
+    const a = 1.94 + 0.708 * sstep(0.01, -0.41, y) - 0.821 * sstep(0.09, 0.912, y);
+    return Math.atan2((y - nose[1]) * w + Math.sin(a) * (1 - w), (x - nose[0]) * w + Math.cos(a) * (1 - w));
   };
+  const shade = g => {
+    // The curled back faces the light. Leave the thin dorsal stripe in
+    // silhouette and let the lighter guard hairs show even in the attic.
+    blob(g, -0.177, -0.176, 0.705, 0.286, -0.29, LIGHT, 0.86, 0.47);
+    shadeFloor(g, 1, 0.768);
+  };
+  const len = (x, y) => 0.31 + 0.694 * sstep(0.087, 0.51, Math.hypot(x - nose[0], y - nose[1]));
   return {
-    box: [-1.45, -1.0, 1.55, 1.3],
-    under(g, R) { paw(g, R, -0.22, 0.99, 0.15, 0.055, 0.1); },
-    layers: [{ outline, coat, flow, len, shade, contour: rgba(mixc(P.line, INK, 0.35), 0.55)}],
+    box: [-1.34, -0.86, 1.35, 1.23],
+    under(g, R, rand) {
+      contact(g, -0.074, 0.964, 0.97);
+      head.farEar(g, R, rand, P);
+      furLimb(g, R, rand, 0.161, 0.786, 0.148, 0.49, 0.873, 0.072, P.belly, true);
+      paw(g, R, 0.619, 0.844, 0.113, 0.063, -0.07, true);
+      paw(g, R, 0.547, 0.905, 0.118, 0.067, 0.096);
+    },
+    layers: [{ outline, coat, flow, len, shade, rest: [-0.97, -0.57, 0.89, 0.98], contour: rgba(P.line, 0.44) }],
     over(g, R, rand) {
-      earFlap(g, P, 0.30, 0.10, 0.15, 0.19, -0.9, false);
-      furPatch(g, R, rand, 0.40, 0.20, 0.12, 0.08, mixc(P.fur, P.top, 0.5), Math.PI + 0.6, Math.round(clamp(R * 0.25, 6, 30)), 0.9);
-      oval(g, 0.935, 0.68, 0.045, 0.05); g.fillStyle = rgba(NOSE); g.fill();
-      paw(g, R, 0.70, 0.90, 0.10, 0.05, 0.2);
-      g.beginPath(); g.arc(0.66, 0.42, 0.085, 0.15 * Math.PI, 0.85 * Math.PI);
-      g.strokeStyle = 'rgba(40,28,24,0.85)'; g.lineWidth = Math.max(0.03, 1.1 / R); g.lineCap = 'round'; g.stroke();
-      for (const [a, l] of [[0.5, 0.40], [0.9, 0.42], [-0.1, 0.36]]) whisker(g, R, 0.86, 0.74, a, l, 0.03);
+      head.finish(g, R, rand, P, {}, 0);
+      g.save(); head.apply(g);
+      g.beginPath(); g.moveTo(EX - 0.114, EY - 0.026);
+      g.quadraticCurveTo(EX - 0.004, EY + 0.082, EX + 0.096, EY - 0.018);
+      g.strokeStyle = '#2c1d20'; g.lineWidth = Math.max(0.026, 1.06 / R); g.stroke();
+      g.restore();
     },
     meta: { view: 'curl', up: 0, dx: 0, bup: 0, nar: 1, outline, eyes: [] },
   };
 }
-
-
-// ───────────────────────────────────────────────── side view, sitting up
-// Profile on the haunches (the course builder): the head of the side view on
-// a pear-shaped body, feet on y = 0.68, nose at +x.
-// p: arm [x, y] (wrist), seed (held at the mouth), seedRot, nod, cheeks, mouth,
-//    feet (0 tucked … 1 pushed forward), whisk
 
 // Striped sunflower seed, pointed end up, about `size` long
 export function sunSeed(g, size) {
@@ -806,161 +824,73 @@ export function sunSeed(g, size) {
   g.restore();
 }
 
+// Sitting up in profile in the course builder, including reaching, sliding
+// and eating. Anchor the kernel to the moving lip, and the hands to the seed.
 function upSpec(v, p) {
-  const P = pal(v);
-  // pouch: cheeks already stuffed (it eats); the head is the blunt, round head of the side view
-  const c = Math.min(1.25, (p.cheeks || 0) * (p.pouch ? 0.45 : 1) + (p.chew || 0) + (p.pouch || 0)), nod = p.nod || 0, mouth = p.mouth || 0, ft = p.feet || 0;
-  // low: leaning back on the slide; otherwise standing tall on the hind legs
-  const tall = !p.low;
-  const tx = tall ? -0.35 : -0.25, ty = tall ? -0.80 : -0.55, px = tall ? 0.02 : 0.10, py = tall ? -0.66 : -0.42;
-  const ca = Math.cos(nod), sa = Math.sin(nod);
-  const hk = 1 + 0.13 * c;
-  // head points are given in the frame of the side view's head
-  const hp = (x, y) => { x = 0.25 + (x - 0.25) * hk + tx; y += ty; return [px + (x - px) * ca - (y - py) * sa, py + (x - px) * sa + (y - py) * ca]; };
-  const H = (g) => { g.translate(px, py); g.rotate(nod); g.translate(tx - px, ty - py); g.translate(0.25, 0); g.scale(hk, 1); g.translate(-0.25, 0); };
-  const body = tall
-    ? [[-0.56, -1.00], [-0.76, -0.60], [-0.88, -0.12], [-0.90, 0.28], [-0.70, 0.60], [-0.24, 0.672], [0.30, 0.664],
-      [0.60, 0.48], [0.58, 0.18], [0.47, -0.08], [0.36, -0.22]]
-    : [[-0.49, -0.72], [-0.74, -0.30], [-0.86, 0.20], [-0.70, 0.57], [-0.26, 0.665], [0.26 + 0.10 * ft, 0.655], [0.54, 0.42], [0.52, 0.12]];
-  const pts = [
-    hp(0.935, 0.0), hp(0.865, -0.22), hp(0.69, -0.46), hp(0.38, -0.63), hp(0.03, -0.52),
-    ...body,
-    hp(0.55 - 0.10 * c, 0.57 + 0.15 * c), hp(0.80, 0.47 + 0.10 * c + 0.05 * mouth), hp(0.925, 0.30 + 0.03 * mouth), hp(0.96, 0.14),
-  ];
-  const outline = loop(pts, 7);
-  const nose = hp(0.96, 0.09);
-
-  const coat = (g) => {
-    g.fillStyle = rgba(P.fur); g.fillRect(-2, -2, 4, 4);
-    const lg = tall ? g.createLinearGradient(-0.76, -0.1, -0.12, 0.06) : g.createLinearGradient(-0.86, -0.1, -0.06, 0.12);
-    lg.addColorStop(0, rgba(P.top, 1)); lg.addColorStop(1, rgba(P.top, 0));
-    g.fillStyle = lg; g.fillRect(-2, -2, 4, 4);
-    const cr = hp(0.36, -0.52);
-    blob(g, cr[0], cr[1], 0.52, 0.26, nod - 0.25, P.top, 0.9, 0.9);
-    for (const [grow, col] of [[0.085, P.band], [0, P.belly]]) {
-      if (tall) {
-        blob(g, 0.52, 0.14, 0.54 + grow, 0.80 + grow, 0.06, col, 0.22);                // white chest and belly
-        blob(g, 0.02, -0.22, 0.17 + grow, 0.19 + grow, 0, col, 0.6);                  // the arches on the flank
-        blob(g, -0.04, 0.12, 0.17 + grow, 0.19 + grow, 0, col, 0.6);
-        blob(g, 0.06, 0.64, 0.50 + grow, 0.15 + grow, 0, col, 0.55);
-      } else {
-        blob(g, 0.62, 0.34, 0.44 + grow, 0.62 + grow, 0.08, col, 0.35);               // chest and belly
-        blob(g, 0.14, -0.02, 0.20 + grow, 0.20 + grow, 0, col, 0.6);                  // the arches on the flank
-        blob(g, 0.06, 0.30, 0.20 + grow, 0.20 + grow, 0, col, 0.6);
-        blob(g, 0.00, 0.62, 0.36 + grow, 0.18 + grow, 0, col, 0.6);
-      }
-      g.save(); H(g);
-      blob(g, 0.65 - 0.08 * c, 0.38 + 0.07 * c, 0.36 + grow + 0.10 * c, 0.28 + grow + 0.12 * c, -0.12, col, 0.45);   // cheek pouch + chin
-      blob(g, 0.88, 0.21, 0.15 + grow * 0.5, 0.18 + grow * 0.5, 0, col, 0.55);                                       // muzzle
-      g.restore();
+  const P = pal(v), nod = p.nod || 0, mouth = p.mouth || 0;
+  const full = Math.min(1, (p.cheeks || 0) * (p.pouch ? 0.45 : 1) + (p.chew || 0) + (p.pouch || 0));
+  const low = !!p.low;
+  const head = profileHead(nod, low ? -0.214 : -0.256, low ? -0.28 : -0.562, 0.975);
+  const { point: hp, nose } = head;
+  const body = low
+    ? [[-0.174, -1.065], [-0.501, -0.799], [-0.753, -0.382], [-0.855, 0.068],
+      [-0.766, 0.413], [-0.521, 0.607], [-0.136, 0.651], [0.276, 0.593], [0.51, 0.381], [0.535, 0.116]]
+    : [[-0.209, -1.326], [-0.583, -1.064], [-0.837, -0.575], [-0.921, -0.105],
+      [-0.882, 0.268], [-0.683, 0.528], [-0.34, 0.639], [0.079, 0.632], [0.413, 0.506],
+      [0.55, 0.254], [0.526, -0.012], [0.425, -0.245]];
+  const outline = loop([...head.brow, ...body, ...head.chin(mouth)]);
+  const coat = g => {
+    wash(g, gradient(g, -0.834, -0.427, 0.283, -0.106, [0, rgba(P.top)], [0.56, rgba(P.fur)], [1, rgba(P.band)]));
+    for (const [grow, col] of [[0.088, P.band], [0, P.belly]]) {
+      blob(g, 0.615, 0.123, 0.484 + grow, 0.805 + grow, 0.054, col, 0.23);
+      blob(g, 0.168, -0.286, 0.166 + grow, 0.247 + grow, -0.253, col, 0.562);
+      blob(g, 0.092, 0.092, 0.171 + grow, 0.225 + grow, 0.128, col, 0.471);
+      blob(g, 0.012, 0.589, 0.524 + grow, 0.201 + grow, 0, col, 0.514);
     }
-    const fh = hp(0.52, -0.43);
-    blob(g, fh[0], fh[1], 0.24, 0.13, nod + 0.55, P.stripe, 0.9, 0.5);
-    const sp = [hp(0.72, -0.30), hp(0.42, -0.52), hp(0.06, -0.46),
-      ...(tall ? [[-0.46, -0.98], [-0.63, -0.56], [-0.74, -0.10], [-0.76, 0.28], [-0.62, 0.50]] : [[-0.40, -0.62], [-0.60, -0.22], [-0.69, 0.20], [-0.60, 0.46]])];
-    g.lineCap = 'round'; g.lineJoin = 'round';
-    curve(g, sp); g.strokeStyle = rgba(P.stripe, 0.22); g.lineWidth = 0.17; g.stroke();
-    curve(g, sp); g.strokeStyle = rgba(P.stripe, 0.95); g.lineWidth = 0.068; g.stroke();
+    blob(g, -0.298, 0.301, 0.405, 0.316, 0, P.band, 0.92, 0.50);
+    blob(g, -0.087, 0.151, 0.275, 0.271, 0, LIGHT, 0.905, 0.377);
+    blob(g, 0.162, 0.338, 0.119, 0.309, -0.27, SHADE, 0.921, 0.306);
+    profileCoat(g, P, head, full, mouth);
+    stripe(g, P, [hp(0.764, -0.383), hp(0.543, -0.719), hp(0.202, -0.829),
+      ...body.slice(0, 6).map(([x, y]) => [x + 0.089, y + 0.045])]);
   };
-  const headY = tall ? -0.25 : 0;
+  const shade = g => {
+    blob(g, -0.411, -0.606, 0.299, 0.592, 0.329, LIGHT, 0.97, 0.231);
+    shadeFloor(g, 0.68, 0.687);
+  };
   const flow = (x, y) => {
-    const w = sstep(-0.22 + headY, -0.52 + headY, y) * sstep(-0.45, -0.1, x);
-    let hx = x - nose[0], hy = y - nose[1]; const hl = Math.hypot(hx, hy) || 1; hx /= hl; hy /= hl;
-    const d = 0.55 * clamp(x + 0.2, -0.6, 0.7);           // down the back, forward over the belly
-    const bx = Math.sin(d) - 0.12, by = Math.cos(d);
-    return Math.atan2(hy * w + by * (1 - w), hx * w + bx * (1 - w));
+    const w = sstep(nose[1] + 0.534, nose[1] + 0.086, y) * sstep(-0.689, -0.196, x);
+    return Math.atan2((y - nose[1]) * w + 0.74 * (1 - w), (x - nose[0]) * w + (x * 0.55 - 0.068) * (1 - w));
   };
-  const len = (x, y) => {
-    const dn = Math.hypot(x - nose[0], y - nose[1]);
-    if (y > 0.56) return 0.4;                              // short and tidy where it sits
-    return dn < 0.30 ? 0.5 : dn < 0.5 ? 0.75 : (y > 0.25 || x > 0.25) ? (tall ? 1.1 : 1.25) : 1;
-  };
-  const shade = (g) => {
-    const sh = g.createLinearGradient(0, 0.10, 0, 0.72);
-    sh.addColorStop(0, 'rgba(70,46,36,0)'); sh.addColorStop(1, 'rgba(70,46,36,0.24)');
-    g.fillStyle = sh; g.fillRect(-2, -2, 4, 4);
-    if (tall) {
-      blob(g, -0.40, -0.62, 0.22, 0.50, 0.25, [255, 255, 255], 1, 0.12);
-      // the round haunch: light on the thigh, a shadow tucked in front of and above it
-      blob(g, -0.06, 0.36, 0.30, 0.27, 0, [255, 255, 255], 1, 0.16);
-      for (const [w, a] of [[0.15, 0.07], [0.07, 0.09]]) {
-        g.beginPath(); g.ellipse(-0.04, 0.42, 0.42, 0.36, 0, -1.5, 0.35);
-        g.strokeStyle = `rgba(70,46,36,${a})`; g.lineWidth = w; g.lineCap = 'round'; g.stroke();
-      }
-      blob(g, 0.24, -0.30, 0.28, 0.08, 0.1, [70, 46, 36], 1, 0.18);       // under the chin
-    } else {
-      blob(g, -0.42, -0.50, 0.30, 0.42, 0.5, [255, 255, 255], 1, 0.12);
-      blob(g, 0.20, 0.30, 0.09, 0.34, -0.25, [70, 46, 36], 1, 0.11);        // the thigh
-      blob(g, 0.36, -0.03, 0.30, 0.08, 0.1, [70, 46, 36], 1, 0.16);         // under the chin
-    }
-    g.save(); H(g);
-    // the cheek pouch of the side view: a little bag under the eye, lit from above, shadowed below
-    blob(g, 0.56 - 0.07 * c, 0.52 + 0.10 * c, 0.27 + 0.08 * c, 0.085, 0.12, [70, 46, 36], 1, 0.20 + 0.10 * c);
-    blob(g, 0.35 - 0.12 * c, 0.36 + 0.03 * c, 0.08, 0.19 + 0.05 * c, 0.1, [70, 46, 36], 1, 0.12 + 0.10 * c);
-    blob(g, 0.62 - 0.06 * c, 0.22 + 0.04 * c, 0.20 + 0.08 * c, 0.15 + 0.07 * c, 0, [255, 255, 255], 1, 0.30 + 0.2 * c);
-    blob(g, 0.66, -0.12, 0.17, 0.17, 0, [255, 255, 255], 1, 0.16);       // pale ring around the eye
-    if (c > 0.3) {   // a stuffed pouch is a round ball on the side of the face
-      for (const [w, a] of [[0.15, 0.08], [0.06, 0.15]]) {
-        g.beginPath(); g.ellipse(0.50 - 0.07 * c, 0.22 + 0.03 * c, 0.28 + 0.07 * c, 0.26 + 0.07 * c, 0, 0.5, 3.3);
-        g.strokeStyle = `rgba(70,46,36,${a * (0.5 + 0.6 * c)})`; g.lineWidth = w; g.lineCap = 'round'; g.stroke();
-      }
-      blob(g, 0.46 - 0.07 * c, 0.14, 0.15 + 0.05 * c, 0.12 + 0.04 * c, -0.3, [255, 255, 255], 1, 0.22 * c);
-    }
-    g.restore();
-  };
-  // wrists are given for the low pose; standing tall the shoulders sit higher
-  const raw = p.arm || [0.56, 0.16], arm = tall ? [raw[0] - 0.05, raw[1] - 0.27] : raw;
-  const sh = tall ? [0.10, -0.14] : [0.26, 0.20], shFar = tall ? [0.24, -0.20] : [0.36, 0.14];
-  const seedSize = tall ? 0.43 : 0.54, seedAt = tall ? [arm[0] + 0.15, arm[1] - 0.10] : [arm[0] + 0.175, arm[1] - 0.135];
-  const farPaw = p.seed && tall ? [seedAt[0] + 0.115, seedAt[1] + 0.0] : [arm[0] + 0.12, arm[1] - 0.06];
-  const armCol = mixc(P.belly, P.band, 0.85);
+  const len = (x, y) => (0.32 + 0.654 * sstep(0.131, 0.504, Math.hypot(x - nose[0], y - nose[1]))) * (1 - 0.64 * sstep(0.41, 0.644, y));
+  const [sx, sy] = hp(0.979, 0.229);
+  const raw = p.arm || [0.488, 0.18];
+  const [x, y] = p.seed ? [sx - 0.105, sy + 0.07] : [raw[0], raw[1] - (low ? 0 : 0.287)];
+  const foot = low ? 0.56 : 0.277;
   return {
-    box: [-1.5, tall ? -1.6 : -1.35, 1.8, 0.95],
+    box: [-1.5, low ? -1.35 : -1.69, 1.8, 0.95],
     under(g, R, rand) {
-      if (tall) furLimb(g, R, rand, -0.62, 0.46, 0.08, -0.80, 0.52, 0.045, P.fur, null);
-      else furLimb(g, R, rand, -0.70, 0.40, 0.085, -0.86, 0.47, 0.045, P.fur, null);   // stubby tail
-      furLimb(g, R, rand, shFar[0], shFar[1], 0.12, farPaw[0] - 0.05, farPaw[1] + 0.015, 0.058, mixc(P.band, P.fur, 0.4), null);
-      if (!(p.seed && tall)) paw(g, R, farPaw[0], farPaw[1], 0.08, 0.05, -0.5, true);
-      if (tall) paw(g, R, 0.61, 0.648, 0.125, 0.042, -0.08, true);           // the far hind foot peeks out in front
-      else paw(g, R, 0.42 + 0.26 * ft, 0.648 - 0.07 * ft, 0.16, 0.046, -0.5 * ft, true);
+      contact(g, -0.115, 0.665, 0.86, 0.47);
+      head.farEar(g, R, rand, P);
+      furLimb(g, R, rand, 0.294, low ? 0.135 : -0.077, 0.106, x + 0.108, y - 0.038, 0.066, P.band, false);
+      if (!p.seed) paw(g, R, x + 0.147, y - 0.066, 0.084, 0.052, -0.42, true);
+      paw(g, R, foot + 0.224, low ? 0.502 : 0.594, 0.139, 0.057, low ? -0.56 : -0.047, true);
+      furLimb(g, R, rand, 0.133, 0.478, 0.128, foot - 0.049, 0.564, 0.075, P.belly, true);
+      contact(g, foot, 0.663, 0.218);
+      paw(g, R, foot + 0.048, low ? 0.573 : 0.614, 0.137, 0.067, low ? -0.48 : 0.033);
     },
-    layers: [{ outline, coat, flow, len, shade, contour: rgba(mixc(P.line, INK, 0.35), 0.55),
-      tuft: tall ? (x, y) => (y > 0.5 ? 0 : 1) : null }],
+    layers: [{ outline, coat, flow, len, shade, rest: [-0.93, -1.55, 0.87, 0.69], contour: rgba(P.line, 0.47) }],
     over(g, R, rand) {
-      if (tall) {   // nothing hangs below the feet
-        g.save(); g.globalCompositeOperation = 'destination-out'; g.fillRect(-2, 0.692, 4, 1); g.restore();
+      head.finish(g, R, rand, P, p, mouth);
+      if (p.seed) {
+        g.save(); g.translate(sx, sy); g.rotate(-0.563 + p.seedRot * 0.59); sunSeed(g, 0.395); g.restore();
+        paw(g, R, sx + 0.102, sy + 0.006, 0.081, 0.052, 2.45, true);
       }
-      g.save(); H(g);
-      // near ear close behind the eye, as in the side view
-      earFlap(g, P, 0.345, -0.535, 0.13, 0.18, -0.45, false);
-      furPatch(g, R, rand, 0.415, -0.40, 0.13, 0.085, mixc(P.fur, P.top, 0.5), Math.PI + 0.9, Math.round(clamp(R * 0.3, 8, 40)), 0.9);
-      g.translate(-0.062, 0.0);   // the blunt muzzle
-      oval(g, 1.012, 0.085, 0.05, 0.06, 0.1); g.fillStyle = rgba(NOSE); g.fill();
-      oval(g, 1.022, 0.062, 0.016, 0.016); g.fillStyle = 'rgba(255,255,255,0.55)'; g.fill();
-      if (mouth > 0.05) {
-        g.beginPath(); g.moveTo(0.995, 0.16); g.lineTo(0.84, 0.28); g.quadraticCurveTo(0.90, 0.33 + 0.16 * mouth, 0.965, 0.27 + 0.10 * mouth); g.closePath();
-        g.fillStyle = '#6E3340'; g.fill();
-        g.fillStyle = '#FFFDF4'; g.fillRect(0.955, 0.18, 0.028, 0.05);
-      } else {
-        g.beginPath(); g.moveTo(1.0, 0.145); g.quadraticCurveTo(0.965, 0.21, 0.94, 0.27); g.quadraticCurveTo(0.90, 0.31, 0.85, 0.30);
-        g.strokeStyle = rgba(INK, 0.7); g.lineWidth = Math.max(0.02, 0.9 / R); g.lineCap = 'round'; g.stroke();
-      }
-      const wq = p.whisk || 0;
-      for (const [a, l, b] of [[-0.95, 0.40, 0.05], [-0.55, 0.50, 0.04], [-0.18, 0.54, 0.02], [0.22, 0.48, -0.03], [1.15, 0.34, -0.05], [1.85, 0.38, -0.06], [2.45, 0.42, -0.06]]) {
-        if (R < 64 && (a === -0.55 || a === 0.22 || a === 1.85)) continue;
-        whisker(g, R, 0.92, 0.18, a + wq * (a < 1 ? 1 : -0.6), l * (R < 64 ? 0.85 : 1), b);
-      }
-      g.restore();
-      // big hind foot flat on the ground, then the near arm (and the seed in the paws)
-      if (tall) paw(g, R, 0.36, 0.657, 0.17, 0.05, -0.02, false);
-      else paw(g, R, 0.34 + 0.26 * ft, 0.66 - 0.06 * ft, 0.175, 0.05, -0.5 * ft, false);
-      if (p.seed) { g.save(); g.translate(seedAt[0], seedAt[1]); g.rotate(0.42 + (p.seedRot || 0)); sunSeed(g, seedSize); g.restore(); }
-      if (p.seed && tall) paw(g, R, farPaw[0], farPaw[1], 0.07, 0.046, 2.5, true);       // far paw hooked over the seed
-      furLimb(g, R, rand, sh[0], sh[1], 0.115, arm[0], arm[1], 0.062, armCol, rgba(INK, 0.13));
-      if (p.seed && tall) paw(g, R, seedAt[0] - 0.075, seedAt[1] + 0.075, 0.082, 0.05, -0.62, false);
-      else paw(g, R, arm[0] + (p.seed ? 0.09 : 0.06), arm[1] - (p.seed ? 0.0 : 0.02), 0.085, 0.052, p.seed ? -0.75 : 0.5, false);
+      furLimb(g, R, rand, low ? 0.243 : 0.077, low ? 0.155 : -0.037,
+        0.124, x - 0.045, y + 0.024, 0.074, mixc(P.band, P.belly, 0.62), true);
+      paw(g, R, x + 0.035, y, 0.094, 0.067, p.seed ? -0.636 : 0.342);
     },
-    meta: { view: 'side', H: { px: 0.25, py: -0.25, a: nod, dx: tx, dy: ty }, eyes: [[...hp(0.665, -0.125), 0.092, 1]], outline, lift: 0, sx: 1 },
+    meta: { view: 'side', ...head.meta, outline, lift: 0, sx: 1, full },
   };
 }
 
@@ -970,7 +900,7 @@ function upSpec(v, p) {
 function backSpec(v, p) {
   const P = pal(v);
   const k = (p.climb || 0) * TAU, sw = Math.sin(k) * 0.035;
-  const half = [[0, -1.0], [0.20, -0.93], [0.36, -0.70], [0.50, -0.38], [0.62, 0.05], [0.68, 0.48], [0.58, 0.84], [0.28, 0.99]];
+  const half = [[0, -1.0], [0.24, -0.927], [0.445, -0.724], [0.555, -0.443], [0.648, -0.042], [0.705, 0.364], [0.606, 0.734], [0.336, 0.946]];
   const outline = loop([...half, [0, 1.0], ...half.slice(1).reverse().map(([x, y]) => [-x, y])].map(([x, y]) => [x + sw * (1 - y) * 0.5, y]), 7);
   const coat = (g) => {
     g.fillStyle = rgba(P.fur); g.fillRect(-2, -2, 4, 4);
@@ -1007,24 +937,24 @@ function backSpec(v, p) {
     box: [-1.5, -1.35, 1.8, 1.35],
     under(g, R, rand) {
       for (const [ax, ay, bx, by, l] of limbs) {
-        furLimb(g, R, rand, ax, ay, 0.15, bx, by, 0.07, mixc(P.fur, P.band, 0.45), rgba(INK, 0.22));
+        furLimb(g, R, rand, ax, ay, 0.15, bx, by, 0.07, mixc(P.fur, P.band, 0.45), false);
         paw(g, R, bx + (bx > 0 ? 0.05 : -0.05), by - 0.05, l, 0.055, bx > 0 ? -1.0 : -2.14);
       }
-      furLimb(g, R, rand, 0, 0.94, 0.07, 0.02, 1.09, 0.04, P.fur, null);
-      for (const d of [-1, 1]) for (const [a, l] of [[-0.5, 0.34], [-0.15, 0.40]]) whisker(g, R, sw + d * 0.12, -0.90, d > 0 ? a : Math.PI - a, l, d * 0.03);
-    },
-    layers: [{ outline, coat, flow, len, shade, contour: rgba(mixc(P.line, INK, 0.35), 0.55) }],
-    over(g, R, rand) {
+      furLimb(g, R, rand, 0, 0.94, 0.085, 0.022, 1.038, 0.04, P.band, false);
       for (const d of [-1, 1]) {
-        const rim = mixc(P.top, [84, 66, 62], 0.3);
-        g.save(); g.translate(sw + d * 0.33, -0.60); g.rotate(d * 0.45);
-        oval(g, 0, 0, 0.13, 0.17); g.fillStyle = rgba(rim); g.fill();
-        oval(g, 0, 0.02, 0.09, 0.12); g.fillStyle = rgba(mixc(rim, P.fur, 0.45)); g.fill();
-        g.restore();
-        furPatch(g, R, rand, sw + d * 0.30, -0.50, 0.13, 0.08, mixc(P.fur, P.top, 0.6), Math.PI / 2, Math.round(clamp(R * 0.25, 6, 30)), 0.9);
+        g.save(); g.translate(sw, -0.937); g.rotate(d * -0.45); fan(g, R, d, 0.428, 0, true); g.restore();
       }
     },
-    meta: { view: 'side', H: { px: 0, py: 0, a: 0, dx: 0, dy: 0 }, eyes: [], outline, lift: 0, sx: 1 },
+    layers: [{ outline, coat, flow, len, shade, rest: [-0.74, -1.035, 0.74, 1.025], contour: rgba(P.line, 0.53) }],
+    over(g, R, rand) {
+      for (const d of [-1, 1]) {
+        const x = sw + d * 0.368;
+        ear(g, R, rand, P, x, -0.622, 0.128, 0.179, d * 0.54, -d, true);
+        blob(g, x, -0.51, 0.16, 0.155, d * 0.34, P.fur, 0.92, 0.89);
+        wisps(g, R, rand, x, -0.537, 0.096, 0.054, 1.57, 0.084, P.top);
+      }
+    },
+    meta: { view: 'side', H: { px: 0, py: 0, a: 0, dx: 0, dy: 0, qx: 0, qy: 0, kx: 1, ky: 1 }, eyes: [], outline, lift: 0, sx: 1 },
   };
 }
 
@@ -1085,7 +1015,7 @@ function* renderSteps(spec, R, seed) {
   const c = document.createElement('canvas');
   c.addEventListener('contextlost', flushSprites);
   c.width = Math.ceil((x1 - x0) * R); c.height = Math.ceil((y1 - y0) * R);
-  const g = c.getContext('2d');
+  const g = c.getContext('2d', { willReadFrequently: true });
   g.setTransform(R, 0, 0, R, -x0 * R, -y0 * R);
   g.lineJoin = 'round'; g.lineCap = 'round';
   const rand = mulberry(seed), born = gen;
@@ -1207,7 +1137,7 @@ export function warmJobs(variants, R, cheeks = [0]) {
 // (eyes, shadows) is left. Forget them all; they are rendered again on demand.
 export function flushSprites() {
   cache.clear(); pixels = 0; gen++;
-  dropUrgent(); pumpQ.length = 0; _pool.length = 0;
+  dropUrgent(); pumpQ.length = 0;
 }
 
 export const spriteCount = () => cache.size;
