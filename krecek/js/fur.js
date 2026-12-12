@@ -495,27 +495,56 @@ function profileStripe(g, P, outline, start, end) {
   }
 }
 
-// Each successive layer of pale fur starts a little lower. The same three
-// arches run through the flank band and the white belly without gaps.
+// Keep the narrow dark roots visible even through pearl-white guard hairs.
+function flankRoots(P) {
+  const roots = mixc(P.stripe, P.top, 0.44);
+  const luma = 0.2126 * roots[0] + 0.7152 * roots[1] + 0.0722 * roots[2];
+  const scale = Math.min(1, 120 / luma);
+  return roots.map(c => Math.round(c * scale));
+}
+
+// Lay the two pigments directly against each other. Only the guard hairs
+// cross the boundary, keeping the three scallops distinct at game scale.
 function flankArches(g, P) {
   g.save();
-  blob(g, -0.664, 0.01, 0.152, 0.268, -0.13, P.stripe, 0.93, 0.34);
-  blob(g, -0.248, 0.01, 0.157, 0.267, 0.14, P.stripe, 0.93, 0.32);
   const path = new Path2D();
   path.moveTo(-1.06, 0.23);
   path.bezierCurveTo(-0.91, 0.19, -0.91, -0.13, -0.792, -0.13);
   path.bezierCurveTo(-0.723, -0.13, -0.722, 0.028, -0.658, 0.028);
   path.bezierCurveTo(-0.571, 0.028, -0.61, -0.201, -0.457, -0.201);
-  path.bezierCurveTo(-0.327, -0.201, -0.349, 0.056, -0.252, 0.056);
-  path.bezierCurveTo(-0.16, 0.056, -0.212, -0.162, -0.063, -0.162);
-  path.bezierCurveTo(0.039, -0.162, 0.027, 0.031, 0.143, 0.055);
+  path.bezierCurveTo(-0.34, -0.201, -0.363, 0.056, -0.28, 0.056);
+  path.bezierCurveTo(-0.188, 0.056, -0.234, -0.162, -0.122, -0.162);
+  path.bezierCurveTo(-0.01, -0.162, 0.027, 0.031, 0.143, 0.055);
+  g.lineWidth = 0.26; g.strokeStyle = rgba(P.top, 0.61); g.stroke(path);
+  g.lineWidth = 0.18; g.strokeStyle = rgba(flankRoots(P)); g.stroke(path);
   path.lineTo(1, 0.135); path.lineTo(1, 1); path.lineTo(-1.06, 1); path.closePath();
-  for (const col of [P.band, P.belly]) {
-    for (const alpha of [0.24, 0.52, 1]) {
-      g.fillStyle = rgba(col, alpha); g.fill(path);
-      g.translate(0, 0.031);
-    }
-  }
+  g.fillStyle = rgba(mixc(P.band, P.belly, 0.48)); g.fill(path);
+  g.translate(0, 0.034);
+  g.fillStyle = rgba(P.belly); g.fill(path);
+  g.restore();
+}
+
+// In a sitting pose the visible part of each flank curves down from
+// just behind the cheek, round the white bib, towards the hind paw.
+function frontArches(g, P, d, width, up) {
+  g.save();
+  g.translate(0, up * 0.82);
+  g.scale(d * width / 0.905, 1 - up * 0.82);
+  const path = new Path2D();
+  path.moveTo(0.49, 0.145);
+  path.bezierCurveTo(0.54, 0.182, 0.724, 0.157, 0.724, 0.26);
+  path.bezierCurveTo(0.724, 0.31, 0.503, 0.267, 0.503, 0.37);
+  path.bezierCurveTo(0.503, 0.454, 0.691, 0.396, 0.691, 0.48);
+  path.bezierCurveTo(0.691, 0.54, 0.468, 0.49, 0.468, 0.597);
+  path.bezierCurveTo(0.468, 0.683, 0.591, 0.63, 0.591, 0.706);
+  path.bezierCurveTo(0.591, 0.809, 0.38, 0.78, 0.364, 0.903);
+  const fade = col => gradient(g, 0, 0.145, 0, 0.903,
+    [0, rgba(col, 0)], [0.14, rgba(col)], [0.81, rgba(col)], [1, rgba(col, 0)]);
+  g.lineWidth = 0.18; g.strokeStyle = fade(mixc(P.belly, P.band, 0.22)); g.stroke(path);
+  path.lineTo(1.6, 0.903); path.lineTo(1.6, 0.145); path.closePath();
+  g.fillStyle = fade(P.top); g.fill(path);
+  g.clip(path);
+  g.lineWidth = 0.18; g.strokeStyle = fade(flankRoots(P)); g.stroke(path);
   g.restore();
 }
 
@@ -637,7 +666,7 @@ function sideSpec(v, p) {
     blob(g, ...B(-0.491, -0.542), 0.592, 0.379, -0.25, LIGHT, 0.89, 0.38);
     blob(g, ...B(-0.913, -0.305), 0.092, 0.37, 0.2, LIGHT, 0.96, 0.34);
     // A ridge of lighter hair just below the ear, above the white chest.
-    blob(g, ...B(-0.03, -0.32), 0.316, 0.288, -0.15, P.band, 0.86, 0.44);
+    blob(g, ...B(-0.03, -0.39), 0.316, 0.197, -0.15, P.band, 0.86, 0.44);
     blob(g, ...B(-0.53, 0.321), 0.242, 0.23, -0.23, LIGHT, 0.94, 0.37);
     blob(g, ...B(0.308, 0.413), 0.245, 0.123, -0.19, SHADE, 0.92, 0.31);
     wash(g, gradient(g, -0.53, -0.69 - lift, 0.47, 0.64 - lift,
@@ -796,6 +825,7 @@ function frontSpec(v, p) {
       blob(g, edge - d * 0.248, 0.095 + fy, 0.431 + 0.078 * c, 0.192 + 0.036 * c, -d * 0.19, P.belly, 0.79);
       blob(g, edge, -0.119 + crown, 0.29 + 0.138 * c, 0.226 + 0.043 * c, d * -0.37, LIGHT, 0.84, 0.27 + c * 0.18);
       blob(g, edge + d * 0.123, 0.123 + crown + 0.087 * c, 0.298, 0.09, d * -0.35, P.fur, 0.99, 0.52);
+      frontArches(g, P, d, width, up);
       cheekPouch(g, P, c, side - d * rx, cy, rx, ry, filled ? 0 : -d * 0.12, d);
       const [x, y, r] = eyes[d < 0 ? 0 : 1];
       blob(g, x + d * 0.093, y - 0.085, 0.295, 0.102, -d * 0.57, P.stripe, 0.87, 0.53);
@@ -834,7 +864,7 @@ function frontSpec(v, p) {
     blob(g, -0.22, 0.507 + bup, 0.39, 0.475, 0, LIGHT, 0.93, 0.24);
     for (const d of [-1, 1]) {
       blob(g, d * 0.437, 0.686 + bup * 0.45, 0.085, 0.209, d * -0.63, SHADE, 0.97, 0.26);
-      blob(g, d * 0.61, 0.566 + bup, 0.162, 0.214, d * 0.31, LIGHT, 0.89, 0.23);
+      blob(g, d * 0.61, 0.484 + bup, 0.125, 0.091, d * 0.31, LIGHT, 0.89, 0.23);
     }
     wash(g, gradient(g, -0.42, up - 0.59, 0.76, 0.638,
       [0, rgba(LIGHT, 0.063)], [0.49, rgba(LIGHT, 0)], [1, rgba(SHADE, 0.21)]));
