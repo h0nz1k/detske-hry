@@ -597,18 +597,18 @@ function pouchLayer(P, b) {
   };
 }
 
-// In profile the near pouch is an egg from behind the cheek down into the
-// throat, bulging out of the jaw line towards the chest. The far one lies
-// under the body and only its rim shows past the near one.
+// The near pouch starts behind the whisker pad and rounds out the jaw.
+// The far pouch sits under the coat, with only its rim exposed.
 function pouchBalls(head, cheeks, scale) {
   const k = clamp(((cheeks || 0) - 0.2) / 0.8, 0, 1);
   if (!k) return { far: [], near: [] };
-  const a = head.meta.H.a, nose = head.nose, r = scale * (0.27 + 0.10 * k);
-  const [x, y] = head.point(0.41 + 0.03 * k, 0.17 + 0.05 * k);
+  const a = head.meta.H.a, nose = head.nose;
+  const r = scale * (0.32 + 0.11 * k);
+  const [x, y] = head.point(0.38 + 0.075 * k, 0.12 - 0.035 * k);
   const [fx, fy] = head.point(0.52 + 0.03 * k, 0.2 + 0.05 * k);
   return {
-    far: [{ d: 1, k, x: fx, y: fy, r: r * 0.9, sx: 1.12, rot: a + 0.45, nose, far: true }],
-    near: [{ d: -1, k, x, y, r, sx: 1.12, rot: a + 0.45, nose, crease: true }],
+    far: [{ d: 1, k, x: fx, y: fy, r: scale * (0.27 + 0.10 * k) * 0.9, sx: 1.12, rot: a + 0.45, nose, far: true }],
+    near: [{ d: -1, k, x, y, r, sx: 1.38, rot: a + 0.6, nose, crease: true }],
   };
 }
 
