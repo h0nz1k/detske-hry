@@ -22,7 +22,7 @@ export const ACTIONS = {
   treat: { label: 'Pamlsek', icon: 'star', activity: 'eating', sound: 'nibble', boosts: { hunger: 22, joy: 20 }, lines: [
     'Mňam! Druhou tvář mám ještě volnou.', 'Pamlsek zmizel. Záhada!', 'Pusou hlásím plno. Ještě kousek?',
   ] },
-  water: { label: 'Doplnit lahvičku', icon: 'drop', activity: 'drinking', sound: 'pop', boosts: { thirst: 78 }, lines: [
+  water: { label: 'Doplnit lahvičku', icon: 'drop', activity: 'drinking', sound: 'pop', boosts: { thirst: 80 }, lines: [
     'Lok, lok. To bylo osvěžení.', 'Dnešní voda je výborně vodová.', 'Cink! Lahvička je zase plná.',
   ] },
   bedding: { label: 'Vyměnit podestýlku', icon: 'bedding', activity: 'tidying', sound: 'dig', boosts: { cleanliness: 54 }, lines: [

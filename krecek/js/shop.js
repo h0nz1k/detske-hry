@@ -136,9 +136,12 @@ export class Shop {
     footer.className = 'shop-footer';
     const resetBtn = document.createElement('button');
     resetBtn.className = 'btn btn-warn';
-    resetBtn.textContent = 'Začít celou hru znovu';
+    resetBtn.textContent = 'Začít hlavní hru znovu';
     resetBtn.addEventListener('click', () => {
-      if (confirm('Opravdu chceš začít znovu? Přijdeš o všechno!')) { resetProgress(); location.reload(); }
+      if (confirm('Začít hlavní hru znovu? Smažou se mince, hvězdičky, album a oblečky.')) {
+        resetProgress();
+        location.reload();
+      }
     });
     footer.appendChild(resetBtn);
     list.appendChild(footer);

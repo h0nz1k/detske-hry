@@ -77,7 +77,9 @@ export function createCareMode(root, onBack) {
           <canvas aria-hidden="true"></canvas>
           <button type="button" class="pece-hamster" aria-label="Semínko, pohladit"></button>
         </div>
-        <p class="pece-bubble" role="status" data-scene-probe></p>
+        <div class="pece-speech" data-scene-probe>
+          <p class="pece-bubble" role="status"></p>
+        </div>
       </section>
       <nav class="pece-actions" aria-label="Činnosti" data-probe>
         ${Object.entries(PANELS).filter(([, panel]) => panel.label).map(([id, panel]) =>
@@ -100,6 +102,7 @@ export function createCareMode(root, onBack) {
   const activity = find('[data-activity]');
   const mood = find('[data-mood]');
   const bubble = find('.pece-bubble');
+  const back = find('[data-back]');
   const mute = find('[data-mute]');
   const dialog = find('dialog');
   const body = find('.pece-dialog-body');
@@ -110,6 +113,8 @@ export function createCareMode(root, onBack) {
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   let fixedNow = null;
   let state;
+  let view;
+  let lastRefresh = 0;
   let equipment = [];
   let page = '';
   let timer = 0;
@@ -153,9 +158,13 @@ export function createCareMode(root, onBack) {
     return view;
   }
 
-  function draw() {
-    const view = refresh();
-    paintCare(canvas, hit, state, view, equipment, reducedMotion.matches ? 1 : performance.now() / 1000);
+  function draw(force = true) {
+    const time = performance.now();
+    if (force || time - lastRefresh >= 500) {
+      view = refresh();
+      lastRefresh = time;
+    }
+    paintCare(canvas, hit, state, view, equipment, reducedMotion.matches ? 1 : time / 1000);
   }
 
   function say(line) {
@@ -378,7 +387,8 @@ export function createCareMode(root, onBack) {
       speech = null;
       syncMute();
       draw();
-      timer = setInterval(() => { if (!document.hidden) draw(); }, 70);
+      back.focus();
+      timer = setInterval(() => { if (!document.hidden) draw(false); }, 70);
       if ('serviceWorker' in navigator) {
         navigator.serviceWorker.register(new URL('../draha-offline.js', import.meta.url)).catch(() => {});
       }

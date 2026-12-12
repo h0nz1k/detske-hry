@@ -121,6 +121,7 @@
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   line-height: 1.2;
+  white-space: nowrap;
 }
 .pece-need meter { display: block; width: 100%; min-width: 0; height: 8px; appearance: none; }
 .pece-need meter::-webkit-meter-bar { background: #eae8df; border: 0; border-radius: 12px; }
@@ -185,18 +186,37 @@
   cursor: pointer;
   touch-action: none;
 }
-.pece-bubble {
+.pece-speech {
   display: flex;
   align-items: center;
   justify-content: center;
   min-height: 51px;
-  padding: 5px 10px;
+  padding: 6px 8px 4px;
+  background: #f2eddf;
+  border-top: 1px solid #d5c6af;
+}
+.pece-bubble {
+  position: relative;
+  padding: 4px 11px;
   text-align: center;
   font-size: 16px;
   font-weight: 670;
   line-height: 1.24;
-  background: #fbf8ee;
-  border-top: 1px solid #d5c6af;
+  background: var(--pece-paper);
+  border: 1px solid #d5c6af;
+  border-radius: 14px;
+}
+.pece-bubble::before {
+  content: '';
+  position: absolute;
+  top: -5px;
+  left: calc(50% - 4px);
+  width: 8px;
+  height: 8px;
+  transform: rotate(45deg);
+  border-top: inherit;
+  border-left: inherit;
+  background: inherit;
 }
 
 .pece-actions {
@@ -286,7 +306,7 @@
     gap: clamp(4px, 1.15vh, 10px);
   }
   .pece-need {
-    grid-template-columns: 90px minmax(0, 1fr) 42px;
+    grid-template-columns: 90px minmax(0, 1fr) 48px;
     align-items: center;
     justify-items: start;
     gap: 8px;
@@ -299,7 +319,7 @@
 }
 
 @media (min-width: 700px) and (max-height: 460px) {
-  .pece-bubble { min-height: 39px; }
+  .pece-speech { min-height: 39px; }
   .pece-dialog-body { padding-block: 8px; }
   .pece-shop-list li { padding-block: 3px; }
 }

@@ -31,5 +31,10 @@ export function saveProgress(progress) {
 }
 
 export function resetProgress() {
-  localStorage.removeItem(KEY);
+  const { peceEquipment } = loadProgress();
+  if (Array.isArray(peceEquipment) && peceEquipment.length) {
+    saveProgress({ ...DEFAULTS(), peceEquipment });
+  } else {
+    localStorage.removeItem(KEY);
+  }
 }

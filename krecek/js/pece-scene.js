@@ -115,6 +115,18 @@ function litter(ctx, w, h, floor, cleanliness, day) {
   }
 }
 
+function playpen(ctx, w, h, base, s) {
+  const centerY = base + (h - base) * 0.48;
+  const depth = Math.max(12, (h - base) * 0.34);
+  oval(ctx, w * 0.5, centerY, w * 0.37, depth, '#BB9570');
+  oval(ctx, w * 0.5, centerY - 3, w * 0.37, depth, '#CDE5D2');
+  oval(ctx, w * 0.5, centerY - 3, w * 0.31, depth * 0.66, '#DEEEDF');
+  block(ctx, w * 0.14, base - 20 * s, w * 0.72, 4 * s, 2, '#A8704E');
+  for (let i = 0; i < 9; i++) {
+    block(ctx, w * (0.14 + i * 0.09) - 2 * s, base - 27 * s, 4 * s, 27 * s, 2, '#B27B59');
+  }
+}
+
 export function paintCare(canvas, hit, state, view, equipment, t) {
   const w = canvas.clientWidth;
   const h = canvas.clientHeight;
@@ -143,6 +155,7 @@ export function paintCare(canvas, hit, state, view, equipment, t) {
   wheel(ctx, w * 0.82, base, s, equipment.includes('mintWheel'), activity === 'running' ? t * 5 : 0);
   bottle(ctx, w * 0.075, base - 127 * s, s, state.needs.thirst / 100);
   bowl(ctx, w * 0.22, h - 18, s, equipment.includes('paintedBowl'));
+  if (activity === 'roaming') playpen(ctx, w, h, base, s);
 
   const r = Math.min(w * 0.167, h * 0.28, 94);
   let x = w * 0.50;
@@ -164,9 +177,10 @@ export function paintCare(canvas, hit, state, view, equipment, t) {
     ctx.scale(activity === 'drinking' || (activity === 'roaming' && Math.cos(t * 2.4) < 0) ? -1 : 1, 1);
     drawHamster(ctx, variant, r * 0.68, { pose: activity === 'drinking' ? 'sniff' : 'run', k: t * 3, t });
   } else {
+    const look = activity === 'awake' && !sad && t % 17 > 14;
     const pose = {
       sleeping: 'sleep', eating: 'nibble', tidying: 'wash', trick: 'stand',
-    }[activity] ?? 'sit';
+    }[activity] ?? (look ? 'stand' : 'sit');
     const cheeks = pose === 'nibble' ? 0.70 + (1 + Math.sin(t * 3)) * 0.12 : 0;
     const eyes = pose === 'sleep' ? 'closed' : activity === 'petting' ? 'happy'
       : (sad || activity === 'drowsy') && t % 3 < 1.9 ? 'closed' : undefined;
