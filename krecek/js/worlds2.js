@@ -292,6 +292,65 @@ export function drawSnowman(ctx, s, u, t) {
   ctx.restore();
 }
 
+// ───── Bobík's birthday party (event level 53): bunting, balloons and streamers on the wall ─────
+const PARTY = ['#F2679B', '#FFC93C', '#4FC1B5', '#9B7BE0', '#FF8A4C'];
+export function drawPartyDecor(ctx, W, top, floorY, home, u, t) {
+  ctx.save();
+  ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  // two swags of bunting across the wall, each pennant swaying a little
+  const y0 = top + 10 * u, sag = 24 * u, ends = [8 * u, W * 0.5, W - 8 * u];
+  let n = 0;
+  for (let s = 0; s < 2; s++) {
+    const xa = ends[s], xb = ends[s + 1];
+    const at = (k) => ({ x: xa + (xb - xa) * k, y: y0 + Math.sin(Math.PI * k) * sag });
+    ctx.strokeStyle = '#B98A5E'; ctx.lineWidth = 1.8 * u;
+    ctx.beginPath(); ctx.moveTo(xa, y0); ctx.quadraticCurveTo((xa + xb) / 2, y0 + sag * 2, xb, y0); ctx.stroke();
+    const count = Math.max(4, Math.round((xb - xa) / (27 * u)));
+    for (let i = 0; i < count; i++) {
+      const k = (i + 0.5) / count, p = at(k), w = 9 * u, hgt = 19 * u, sw = Math.sin(t * 2.3 + n * 1.7) * 0.09;
+      ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(sw);
+      ctx.beginPath(); ctx.moveTo(-w, 0); ctx.lineTo(w, 0); ctx.lineTo(0, hgt); ctx.closePath();
+      ctx.fillStyle = PARTY[n++ % PARTY.length]; ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.75)'; ctx.lineWidth = 1.4 * u; ctx.stroke();
+      ctx.restore();
+    }
+  }
+  // curly streamers hanging from the bunting
+  for (const [k, len, c] of [[0.06, 46, 2], [0.5, 34, 0], [0.94, 52, 3], [0.29, 26, 1], [0.71, 30, 4]]) {
+    const x = 8 * u + (W - 16 * u) * k, s = k < 0.5 ? k * 2 : (k - 0.5) * 2, y = y0 + Math.sin(Math.PI * s) * sag;
+    ctx.strokeStyle = PARTY[c]; ctx.lineWidth = 3.2 * u;
+    ctx.beginPath(); ctx.moveTo(x, y);
+    for (let i = 1; i <= 16; i++) {
+      const q = i / 16;
+      ctx.lineTo(x + Math.sin(q * 14 + t * 2.6 + k * 9) * 4.5 * u * q, y + q * len * u);
+    }
+    ctx.stroke();
+  }
+  // balloon bunches: one on the left of the wall, one beside the home
+  const bunch = (bx, by, cols, ph) => {
+    const knot = { x: bx, y: by };
+    const spots = [[-13, -62, 15], [12, -70, 16], [-1, -88, 14]];
+    spots.forEach(([dx, dy, r], i) => {
+      const bob = Math.sin(t * 1.6 + ph + i * 2.1) * 3 * u, x = bx + dx * u + Math.sin(t * 1.1 + ph + i) * 2 * u, y = by + dy * u + bob, rr = r * u;
+      ctx.strokeStyle = 'rgba(120,100,90,0.7)'; ctx.lineWidth = 1.2 * u;
+      ctx.beginPath(); ctx.moveTo(knot.x, knot.y); ctx.quadraticCurveTo((x + knot.x) / 2 + 5 * u, (y + knot.y) / 2, x, y + rr * 1.15); ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(x, y, rr * 0.88, rr * 1.08, 0, 0, TAU);
+      ctx.fillStyle = cols[i]; ctx.fill();
+      ctx.strokeStyle = 'rgba(0,0,0,0.14)'; ctx.lineWidth = 1.2 * u; ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(x - 3 * u, y + rr * 1.06); ctx.lineTo(x + 3 * u, y + rr * 1.06); ctx.lineTo(x, y + rr * 1.22); ctx.closePath();
+      ctx.fillStyle = cols[i]; ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.55)';
+      ctx.beginPath(); ctx.ellipse(x - rr * 0.32, y - rr * 0.42, rr * 0.18, rr * 0.3, -0.5, 0, TAU); ctx.fill();
+    });
+    ctx.fillStyle = '#B98A5E'; ctx.beginPath(); ctx.arc(knot.x, knot.y, 2.4 * u, 0, TAU); ctx.fill();
+  };
+  const wallH = floorY - top;
+  const by = floorY - Math.min(18 * u, wallH * 0.1);
+  bunch(36 * u, by, [PARTY[0], PARTY[1], PARTY[3]], 0);
+  if (home.x > W * 0.4) bunch(home.x - 22 * u, Math.min(by, home.y + home.h * 0.55), [PARTY[2], PARTY[4], PARTY[0]], 1.3);
+  ctx.restore();
+}
+
 // ───── Friendly Dog Bobík & His Ball ─────
 // d: { x, y, r, dir, state: 'lie'|'run'|'chew'|'happy'|'held'|'sit', ball, hat, pet, bx, by }
 export function drawDogBed(ctx, d, u) {
