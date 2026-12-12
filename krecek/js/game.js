@@ -1523,8 +1523,9 @@ export class Game {
     let best = null, bestD = Infinity;
     const pad = (kind === 'touch' ? 18 : 12) * u;
     for (const h of this.hamsters) {
-      // (Vilda's rider is caught by his body only: a finger on Vilda's rim picks up Vilda)
-      if (h.isGrabbable() && h.containsPoint(x, y, h.state === 'riding' && this.vacuum && !this.vacuum.car ? 0 : pad)) {
+      // (Vilda's or the car's rider is caught by his body only: a finger on the vehicle's rim
+      // picks up the vehicle, so a tap on the car stops it and the driver hops off)
+      if (h.isGrabbable() && h.containsPoint(x, y, h.state === 'riding' && this.vacuum ? 0 : pad)) {
         const d = (x - h.x) ** 2 + (y - (h.y - h.lift)) ** 2;
         if (d < bestD) { bestD = d; best = h; }
       }
