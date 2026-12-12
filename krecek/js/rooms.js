@@ -1020,28 +1020,43 @@ function wallZima(c, L) {
   const bodyY = sny - 8 * k, headY = sny - 26 * k;
   const gapL = snx - bodyR - 4, gapR = snx + bodyR + 4;
 
-  // Near fir, darker than the pines behind the fence, so the white head and upper
-  // ball have a green field. Tiers are wide beside each ball (light is up-left).
+  // Near fir, shifted left so the crown is not a hat. Three flared tiers stacked
+  // like the pines (lower half of each ~30% wider), lighter than the r11 wedge.
+  // A short snow hem sits on each tip; the lowest bough still fills the fence gap.
   {
-    const cols = ['#1B4634', '#163C2C', '#123226'];
+    const fx = snx - headR * 1.5;
+    const yTip = Math.max(T + 8, headY - headR - 16);
+    const cols = ['#2B5442', '#235040', '#1A3C30'];
+    const inks = ['#214838', '#1A3C30', '#12281F'];
     const spec = [
-      [-3, bodyY - bodyR - 8, bodyR + 12, bodyY],
-      [headY + headR * 0.9, Math.max(T + 10, headY - headR - 16), headR + 14, headY],
-      [headY - headR * 0.15, Math.max(T + 4, headY - headR - 30), headR * 0.7, headY - headR * 0.45],
+      [headY - headR * 0.45, -2, headR * 3.5],
+      [headY - headR * 1.35, headY + headR * 0.2, headR * 2.75],
+      [yTip, headY - headR * 0.4, headR * 1.9],
     ];
-    spec.forEach(([yb, yt, hwEq, yEq], i) => {
-      const frac = (yEq - yt) / (yb - yt);
-      const hw = hwEq / Math.min(0.92, Math.max(0.35, frac));
-      c.beginPath(); c.moveTo(snx, yt); c.lineTo(snx + hw, yb); c.lineTo(snx - hw, yb); c.closePath();
-      paint(c, cols[i], '#0E2418', 1);
-      const drop = yb - yt;
+    spec.forEach(([yt, yb, hwMid], i) => {
+      const yMid = (yt + yb) * 0.5, hwBase = hwMid * 1.3;
       c.beginPath();
-      c.moveTo(snx, yt);
-      c.lineTo(snx + hw * 0.26, yt + drop * 0.32);
-      c.quadraticCurveTo(snx - hw * 0.04, yt + drop * 0.16, snx - hw * 0.55, yt + drop * 0.4);
+      c.moveTo(fx, yt);
+      c.lineTo(fx + hwMid, yMid);
+      c.lineTo(fx + hwBase, yb);
+      c.lineTo(fx - hwBase, yb);
+      c.lineTo(fx - hwMid, yMid);
       c.closePath();
-      c.fillStyle = '#F4F8FF'; c.fill();
+      paint(c, cols[i], inks[i], 1);
+      const drop = Math.min((yb - yt) * 0.32, headR * 0.55);
+      const sw = hwMid * 0.5;
+      c.beginPath();
+      c.moveTo(fx, yt);
+      c.lineTo(fx + sw, yt + drop);
+      c.quadraticCurveTo(fx, yt + drop * 0.58, fx - sw, yt + drop);
+      c.closePath();
+      c.fillStyle = '#F4F9FF'; c.fill();
     });
+    const topYt = spec[2][0];
+    const capRx = Math.max(3.2, headR * 0.46), capRy = Math.max(1.5, headR * 0.18);
+    c.beginPath();
+    c.ellipse(fx, topYt + capRy * 0.25, capRx, capRy, 0, 0, TAU);
+    c.fillStyle = '#FFFFFF'; c.fill();
   }
 
   // Fence, with a body-width gap so the fir shows behind the snowballs.
@@ -1063,14 +1078,14 @@ function wallZima(c, L) {
 
   // Snow in the opening, soft blue ground shadow, then the figure standing on it.
   c.fillStyle = '#F7FBFF';
-  c.beginPath(); c.ellipse(snx, 2, bodyR + 8, 9, 0, Math.PI, TAU); c.fill();
+  c.beginPath(); c.ellipse(snx, 2, bodyR + 5, 9, 0, Math.PI, TAU); c.fill();
   {
-    const rx = 20 * k, ry = 4.6 * k;
+    const rx = bodyR + 5, ry = 4.6 * k;
     c.save();
     c.translate(snx, 0.3);
     c.scale(1, ry / rx);
     const sg = c.createRadialGradient(0, 0, rx * 0.15, 0, 0, rx);
-    sg.addColorStop(0, 'rgba(110,150,200,0.35)');
+    sg.addColorStop(0, 'rgba(110,150,200,0.42)');
     sg.addColorStop(0.6, 'rgba(110,150,200,0.12)');
     sg.addColorStop(1, 'rgba(110,150,200,0)');
     c.fillStyle = sg;
@@ -1083,14 +1098,14 @@ function wallZima(c, L) {
   c.lineCap = 'butt';
   {
     // 1.35 CSS px neutral rim. Shading, not the stroke, separates the balls:
-    // white at the upper left (the sun), cold blue-grey at the lower right.
+    // highlight up-left (the sun), colder blue-grey toward the lower right.
     const edge = 1.35 / d;
     const ink = 'rgba(74,92,114,0.8)';
     const ball = (x, y, r) => {
-      const g = c.createRadialGradient(x - r * 0.42, y - r * 0.48, r * 0.06, x + r * 0.16, y + r * 0.2, r);
+      const g = c.createRadialGradient(x - r * 0.50, y - r * 0.52, r * 0.08, x - r * 0.50, y - r * 0.52, r);
       g.addColorStop(0, '#FFFFFF');
-      g.addColorStop(0.5, '#F5F9FC');
-      g.addColorStop(1, '#D5E4F1');
+      g.addColorStop(0.5, '#EFF6FC');
+      g.addColorStop(1, '#C9DCF0');
       const lin = c.createLinearGradient(x - r * 0.65, y - r * 0.7, x + r * 0.7, y + r * 0.72);
       lin.addColorStop(0, 'rgba(185,205,227,0)');
       lin.addColorStop(0.42, 'rgba(185,205,227,0)');
