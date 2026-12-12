@@ -546,13 +546,14 @@ function cheekPouch(g, P, full, x, y, rx, ry, angle, d) {
 // rot, nose: [x, y] }. The body layer stays as it was.
 function pouchShape(b) {
   const pts = [];
+  const scaleX = b.scaleX ?? 1, scaleY = b.scaleY ?? 1;
   for (let i = 0; i < 48; i++) {
     const t = i / 48 * TAU, s = Math.sin(t);
     // a touch fuller at the bottom, where the seeds sink
     const q = b.r * (1 + 0.07 * s) * (1 - 0.03 * Math.cos(2 * t));
     const x = Math.cos(t) * q * (b.sx || 1), y = s * q;
     const cr = Math.cos(b.rot || 0), sr = Math.sin(b.rot || 0);
-    pts.push([b.x + x * cr - y * sr, b.y + x * sr + y * cr]);
+    pts.push([b.x + (x * cr - y * sr) * scaleX, b.y + (x * sr + y * cr) * scaleY]);
   }
   return pts;
 }
@@ -562,7 +563,7 @@ function pouchShadow(g, b) {
   blob(g, b.x, b.y + 0.02, b.r * 1.22 * (b.sx || 1), b.r * 1.2, 0, SHADE, 0.36, 0.42 * a);
   blob(g, b.x - b.d * b.r * 0.12, b.y + b.r * 0.86, b.r * 0.98, b.r * 0.42, 0, SHADE, 0.85, 0.42 * a);
   // crease: a tight dark fold where the balloon presses into the cheek
-  if (b.crease) blob(g, b.x, b.y + b.r * 0.03, b.r * 1.13 * b.sx, b.r * 1.12, b.rot, SHADE, 0.2, 0.5 * a);
+  if (b.crease) blob(g, b.x, b.y + b.r * 0.03, b.r * 1.13 * b.sx, b.r * 1.12, b.rot, SHADE, 0.2, b.crease * a);
 }
 function pouchLayer(P, b) {
   const outline = pouchShape(b), r = b.r, sx = b.sx || 1;
@@ -603,12 +604,13 @@ function pouchBalls(head, cheeks, scale) {
   const k = clamp(((cheeks || 0) - 0.2) / 0.8, 0, 1);
   if (!k) return { far: [], near: [] };
   const a = head.meta.H.a, nose = head.nose;
-  const r = scale * (0.32 + 0.11 * k);
-  const [x, y] = head.point(0.38 + 0.075 * k, 0.12 - 0.035 * k);
+  const r = scale * (0.42 + 0.14 * k);
+  const [x, y] = head.point(0.33 + 0.04 * k, 0.14 + 0.04 * k);
   const [fx, fy] = head.point(0.52 + 0.03 * k, 0.2 + 0.05 * k);
   return {
     far: [{ d: 1, k, x: fx, y: fy, r: scale * (0.27 + 0.10 * k) * 0.9, sx: 1.12, rot: a + 0.45, nose, far: true }],
-    near: [{ d: -1, k, x, y, r, sx: 1.38, rot: a + 0.6, nose, crease: true }],
+    // Let the cheek round out in front of the jaw without cutting it off at the sprite's lower edge.
+    near: [{ d: -1, k, x, y, r, sx: 1.38, scaleX: 1.22, scaleY: 0.8, rot: a + 0.9, nose, crease: 0.74 }],
   };
 }
 
