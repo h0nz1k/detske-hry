@@ -5,7 +5,7 @@ import { outfitFrom } from './items.js';
 import {
   drawRug, drawHomeBack, drawHomeFront, homeSlotPos, rocketHome, homeBounds,
   drawTube, drawHouse, drawWheel, drawBridge,
-  drawCoin, drawBonus, drawTutorialArrow, homeLabelBox, drawHint, drawPowerUpGlow, drawPowerUpBadge, FONT,
+  drawCoin, drawBonus, drawTutorialArrow, homeLabelBox, drawHomeLabel, drawHint, drawPowerUpGlow, drawPowerUpBadge, FONT,
 } from './render.js';
 import { drawCat, drawVacuum, drawBall, drawToy, drawPepper, drawFood, drawBubble, bubbleBox, drawCard, drawBanner, drawCombo, drawMound } from './scene.js';
 import { drawRoomBackground } from './rooms.js';
@@ -1930,7 +1930,7 @@ export class Game {
     const glow = grabbed ? 0.5 + 0.5 * Math.sin(t * 6)
       : (lv.tutorial && this.levelTime < 10 ? 0.15 : 0);
     const rattle = this.picker ? Math.sin(t * 40) * 0.5 + 0.5 : 0;
-    drawHomeFront(ctx, this.home, lv.homeType, this.hasLid ? this.lidAngle + rattle * 0.12 : null, u, glow, this.picker && this.picker.h ? t : 0);
+    drawHomeFront(ctx, this.home, lv.homeType, this.hasLid ? this.lidAngle + rattle * 0.12 : null, u, glow, up);
 
     if (this.ufo) drawUfoBeam(ctx, this.ufo, u, t);
 
@@ -2044,6 +2044,12 @@ export class Game {
       ctx.translate(-sh.x, -sh.y);
       ctx.restore();
       ctx.translate(sh.x, sh.y);
+      // "Domov" stays readable: same screen rect as the flipped pill, letters upright
+      const box = homeLabelBox(ctx, this.home, u);
+      ctx.save();
+      ctx.translate(0, HUD_H + H - 2 * box.y - box.h);
+      drawHomeLabel(ctx, this.home, lv.homeType, u);
+      ctx.restore();
     }
 
     // Speech bubbles: two at once never cover each other — the newer one climbs above the older.

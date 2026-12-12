@@ -141,9 +141,24 @@ export function drawHomeBack(ctx, home, homeType, u) {
   ctx.restore();
 }
 
+// The "Domov" pill. Readable on its own, so an upside-down level can draw it
+// after the scene flip and keep the letters the right way up.
+export function drawHomeLabel(ctx, home, homeType, u) {
+  const rocket = homeType === 'rocket' || !!home.hull;
+  const { x: px, y: py, w: pw, h: pH, fs } = homeLabelBox(ctx, home, u);
+  roundRect(ctx, px, py, pw, pH, pH / 2);
+  ctx.fillStyle = '#FFFDF8'; ctx.fill();
+  ctx.strokeStyle = rocket ? '#7A66F0' : '#F27BA5'; ctx.lineWidth = 2; ctx.stroke();
+  drawIcon(ctx, 'home', px + pH * 0.62, py + pH / 2, fs * 1.3);
+  ctx.fillStyle = '#A61E4D';
+  ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+  ctx.fillText('Domov', px + pH * 1.2, py + pH / 2 + 1);
+}
+
 // Glass front, frame, lid and label — drawn over the hamsters inside.
 // lidAngle: null = no lid, 0 = closed … 1 = fully open. glow 0..1 = drop hint.
-export function drawHomeFront(ctx, home, homeType, lidAngle, u, glow) {
+// skipLabel: true leaves the pill out (the upside-down level draws it upright later).
+export function drawHomeFront(ctx, home, homeType, lidAngle, u, glow, skipLabel) {
   const { x, y, w, h } = home;
   const isAqua = homeType === 'aquarium';
   const isRocket = homeType === 'rocket';
@@ -151,15 +166,7 @@ export function drawHomeFront(ctx, home, homeType, lidAngle, u, glow) {
 
   if (isRocket) {
     drawRocketFront(ctx, home, lidAngle, u, glow);
-    // Label
-    const { x: px, y: py, w: pw, h: pH, fs } = homeLabelBox(ctx, home, u);
-    roundRect(ctx, px, py, pw, pH, pH / 2);
-    ctx.fillStyle = '#FFFDF8'; ctx.fill();
-    ctx.strokeStyle = '#7A66F0'; ctx.lineWidth = 2; ctx.stroke();
-    drawIcon(ctx, 'home', px + pH * 0.62, py + pH / 2, fs * 1.3);
-    ctx.fillStyle = '#A61E4D';
-    ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-    ctx.fillText('Domov', px + pH * 1.2, py + pH / 2 + 1);
+    if (skipLabel !== true) drawHomeLabel(ctx, home, homeType, u);
     return;
   }
 
@@ -226,15 +233,7 @@ export function drawHomeFront(ctx, home, homeType, lidAngle, u, glow) {
     ctx.setLineDash([]);
   }
 
-  // Label
-  const { x: px, y: py, w: pw, h: pH, fs } = homeLabelBox(ctx, home, u);
-  roundRect(ctx, px, py, pw, pH, pH / 2);
-  ctx.fillStyle = '#FFFDF8'; ctx.fill();
-  ctx.strokeStyle = '#F27BA5'; ctx.lineWidth = 2; ctx.stroke();
-  drawIcon(ctx, 'home', px + pH * 0.62, py + pH / 2, fs * 1.3);
-  ctx.fillStyle = '#A61E4D';
-  ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-  ctx.fillText('Domov', px + pH * 1.2, py + pH / 2 + 1);
+  if (skipLabel !== true) drawHomeLabel(ctx, home, homeType, u);
 }
 
 // ───── World 10's home: an upright rocket ─────
