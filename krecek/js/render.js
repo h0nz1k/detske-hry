@@ -44,89 +44,14 @@ export function drawHomeBack(ctx, home, homeType, u) {
   const isRocket = homeType === 'rocket';
   ctx.lineJoin = 'round'; ctx.lineCap = 'round';
 
-  // Shadow on the floor
-  ctx.fillStyle = isRocket ? 'rgba(50,55,105,0.24)' : 'rgba(120,80,40,0.20)';
-  ctx.beginPath(); ctx.ellipse(x + w / 2, y + h + 9 * u, w * 0.56, 11 * u, 0, 0, Math.PI * 2); ctx.fill();
-
   if (isRocket) {
-    // An upright storybook rocket: launch pad, swept fins, a round hull with the cabin
-    // window (the home itself) and a pointed nose cone rising above it
-    roundRect(ctx, x - 6 * u, y + h - 3 * u, w + 12 * u, 11 * u, 5 * u);
-    ctx.fillStyle = '#8F9BB8'; ctx.fill(); ctx.strokeStyle = '#5E6B8A'; ctx.lineWidth = 1.6 * u; ctx.stroke();
-    // Engine bell under the hull
-    ctx.fillStyle = '#6B7794'; ctx.strokeStyle = '#4A5572'; ctx.lineWidth = 1.6 * u;
-    ctx.beginPath();
-    ctx.moveTo(x + w * 0.36, y + h - 2 * u); ctx.lineTo(x + w * 0.64, y + h - 2 * u);
-    ctx.lineTo(x + w * 0.70, y + h + 5 * u); ctx.lineTo(x + w * 0.30, y + h + 5 * u);
-    ctx.closePath(); ctx.fill(); ctx.stroke();
-    // Big swept-back fins (coral red) + a middle fin seen edge-on
-    ctx.fillStyle = '#EF6B6B'; ctx.strokeStyle = '#B83D3D'; ctx.lineWidth = 2 * u;
-    // (they stay on screen: the home stands close to the right edge)
-    const cw = ctx.canvas.clientWidth || Infinity;
-    for (const d of [-1, 1]) {
-      const fx = d < 0 ? x + 3 * u : x + w - 3 * u;
-      const fin = Math.max(8 * u, Math.min(w * 0.17, 26 * u, d < 0 ? x - 3 * u : cw - x - w - 3 * u));
-      ctx.beginPath();
-      ctx.moveTo(fx, y + h * 0.36);
-      ctx.quadraticCurveTo(fx + d * fin * 0.95, y + h * 0.62, fx + d * fin, y + h + 5 * u);
-      ctx.lineTo(fx - d * 4 * u, y + h - 2 * u);
-      ctx.closePath(); ctx.fill(); ctx.stroke();
-    }
-    // Pointed nose cone (as tall as the wall above the home allows)
-    // (a short cone gets straighter sides, so it stays a point and never turns into a dome)
-    const coneH = Math.max(16 * u, Math.min(w * 0.5, y - 72 * u)), flat = Math.max(0, Math.min(1, 1 - coneH / (w * 0.5)));
-    const k1 = 0.06 + 0.17 * flat, k2 = 0.36 + 0.1 * flat;
-    ctx.beginPath();
-    ctx.moveTo(x + 2 * u, y + 6 * u);
-    ctx.bezierCurveTo(x + w * k1, y - coneH * 0.55, x + w * k2, y - coneH * 0.92, x + w / 2, y - coneH);
-    ctx.bezierCurveTo(x + w * (1 - k2), y - coneH * 0.92, x + w * (1 - k1), y - coneH * 0.55, x + w - 2 * u, y + 6 * u);
-    ctx.closePath();
-    const cg = ctx.createLinearGradient(x, 0, x + w, 0);
-    cg.addColorStop(0, '#F58A8A'); cg.addColorStop(0.45, '#EF6B6B'); cg.addColorStop(1, '#C94C4C');
-    ctx.fillStyle = cg; ctx.fill(); ctx.strokeStyle = '#B83D3D'; ctx.lineWidth = 2.2 * u; ctx.stroke();
-    // a tiny tip light on the very point
-    ctx.beginPath(); ctx.arc(x + w / 2, y - coneH, 3.4 * u, 0, Math.PI * 2);
-    ctx.fillStyle = '#FFD34D'; ctx.fill(); ctx.strokeStyle = '#C99018'; ctx.lineWidth = 1.2 * u; ctx.stroke();
-    // a little porthole in the cone and a shine along its left side
-    const pr = Math.min(coneH * 0.2, 11 * u);
-    if (pr > 4 * u) {
-      ctx.beginPath(); ctx.arc(x + w / 2, y - coneH * 0.4, pr, 0, Math.PI * 2);
-      ctx.fillStyle = '#9FD8F5'; ctx.fill(); ctx.strokeStyle = '#FFD34D'; ctx.lineWidth = 3 * u; ctx.stroke();
-      ctx.beginPath(); ctx.arc(x + w / 2 - pr * 0.3, y - coneH * 0.4 - pr * 0.3, pr * 0.3, 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(255,255,255,0.8)'; ctx.fill();
-    }
-    ctx.strokeStyle = 'rgba(255,255,255,0.45)'; ctx.lineWidth = 3 * u;
-    ctx.beginPath(); ctx.moveTo(x + w * 0.16, y - 2 * u); ctx.quadraticCurveTo(x + w * 0.24, y - coneH * 0.55, x + w * 0.42, y - coneH * 0.86); ctx.stroke();
-    // Main hull: a round (cylindrical) body, shaded at the edges
-    const rr = Math.min(w, h) * 0.12;
-    roundRect(ctx, x, y, w, h, rr);
-    const hg = ctx.createLinearGradient(x, y, x + w, y);
-    hg.addColorStop(0, '#C9D2E8'); hg.addColorStop(0.3, '#FFFDF8'); hg.addColorStop(0.7, '#F2F5FC'); hg.addColorStop(1, '#B7C2DE');
-    ctx.fillStyle = hg; ctx.fill(); ctx.strokeStyle = '#6C7A9C'; ctx.lineWidth = 2.4 * u; ctx.stroke();
-    // Red band where the cone sits, yellow trim, and a band at the bottom
-    ctx.save(); roundRect(ctx, x, y, w, h, rr); ctx.clip();
-    ctx.fillStyle = '#EF6B6B'; ctx.fillRect(x, y, w, h * 0.12); ctx.fillRect(x, y + h * 0.94, w, h * 0.06);
-    ctx.fillStyle = '#FFD34D'; ctx.fillRect(x, y + h * 0.12, w, 3 * u);
-    ctx.restore();
-    // Big panoramic cabin window (back pane)
-    const wx = x + 10 * u, wy = y + h * 0.20, ww = w - 20 * u, wh = h * 0.72;
-    roundRect(ctx, wx, wy, ww, wh, Math.min(ww, wh) * 0.22);
-    const wg = ctx.createLinearGradient(wx, wy, wx, wy + wh);
-    wg.addColorStop(0, '#363C74'); wg.addColorStop(1, '#585FA0');
-    ctx.fillStyle = wg; ctx.fill();
-    ctx.save(); roundRect(ctx, wx, wy, ww, wh, Math.min(ww, wh) * 0.22); ctx.clip();
-    // Cozy cabin floor cushion + control console lights
-    ctx.fillStyle = '#E6D6F7'; ctx.fillRect(wx, wy + wh * 0.72, ww, wh * 0.30);
-    ctx.strokeStyle = '#B79AE0'; ctx.lineWidth = 1.6 * u;
-    ctx.beginPath(); ctx.moveTo(wx, wy + wh * 0.72); ctx.lineTo(wx + ww, wy + wh * 0.72); ctx.stroke();
-    // Little twinkling cabin indicator lights
-    for (let i = 0; i < 4; i++) {
-      ctx.beginPath(); ctx.arc(wx + ww * (0.22 + i * 0.18), wy + wh * 0.20, 2.8 * u, 0, Math.PI * 2);
-      ctx.fillStyle = ['#FFE27A', '#7CE8D0', '#FF8FB8', '#9FD8F5'][i]; ctx.fill();
-    }
-    ctx.restore();
+    drawRocketBack(ctx, home, u);
     return;
   }
+
+  // Shadow on the floor
+  ctx.fillStyle = 'rgba(120,80,40,0.20)';
+  ctx.beginPath(); ctx.ellipse(x + w / 2, y + h + 9 * u, w * 0.56, 11 * u, 0, 0, Math.PI * 2); ctx.fill();
 
   // Stand: wooden tray (terrarium) / soft mat (aquarium)
   if (isAqua) {
@@ -225,46 +150,12 @@ export function drawHomeFront(ctx, home, homeType, lidAngle, u, glow) {
   ctx.lineJoin = 'round'; ctx.lineCap = 'round';
 
   if (isRocket) {
-    const wx = x + 10 * u, wy = y + h * 0.20, ww = w - 20 * u, wh = h * 0.72, wr = Math.min(ww, wh) * 0.22;
-    // Glass sheen over cabin window
-    ctx.save(); roundRect(ctx, wx, wy, ww, wh, wr); ctx.clip();
-    ctx.fillStyle = 'rgba(255,255,255,0.22)';
-    ctx.beginPath();
-    ctx.moveTo(wx + ww * 0.16, wy); ctx.lineTo(wx + ww * 0.28, wy);
-    ctx.lineTo(wx + ww * 0.12, wy + wh); ctx.lineTo(wx, wy + wh); ctx.closePath(); ctx.fill();
-    ctx.restore();
-    // Silver porthole bezel + rivets
-    roundRect(ctx, wx, wy, ww, wh, wr);
-    ctx.strokeStyle = '#9EAAC4'; ctx.lineWidth = 4.5 * u; ctx.stroke();
-    ctx.strokeStyle = '#5E6B8A'; ctx.lineWidth = 1.5 * u; ctx.stroke();
-    ctx.fillStyle = '#FFFFFF';
-    for (const rx of [wx + 6 * u, wx + ww - 6 * u]) for (const ry of [wy + 6 * u, wy + wh - 6 * u]) {
-      ctx.beginPath(); ctx.arc(rx, ry, 1.8 * u, 0, Math.PI * 2); ctx.fill();
-    }
-    // Hatch lid if escape artist is present
-    if (lidAngle !== null && lidAngle !== undefined) {
-      const lh = 12 * u, lw = w * 0.76;
-      ctx.save();
-      ctx.translate(x + w * 0.12, y - 2 * u);
-      ctx.rotate(-lidAngle * 0.30);
-      roundRect(ctx, 0, -lh, lw, lh, 5 * u);
-      ctx.fillStyle = '#C9D6EC'; ctx.fill(); ctx.strokeStyle = '#5E6B8A'; ctx.lineWidth = 2.4 * u; ctx.stroke();
-      roundRect(ctx, lw / 2 - 10 * u, -lh - 5 * u, 20 * u, 6 * u, 3 * u);
-      ctx.fillStyle = '#FFD34D'; ctx.fill(); ctx.strokeStyle = '#C99018'; ctx.lineWidth = 1.4; ctx.stroke();
-      ctx.restore();
-    }
-    if (glow > 0) {
-      ctx.strokeStyle = `rgba(255,214,90,${0.4 + glow * 0.5})`;
-      ctx.lineWidth = (3 + glow * 3) * u;
-      ctx.setLineDash([10 * u, 8 * u]); ctx.lineDashOffset = -performance.now() / 40;
-      roundRect(ctx, x - 9 * u, y - 9 * u, w + 18 * u, h + 22 * u, 16 * u); ctx.stroke();
-      ctx.setLineDash([]);
-    }
+    drawRocketFront(ctx, home, lidAngle, u, glow);
     // Label
     const { x: px, y: py, w: pw, h: pH, fs } = homeLabelBox(ctx, home, u);
     roundRect(ctx, px, py, pw, pH, pH / 2);
     ctx.fillStyle = '#FFFDF8'; ctx.fill();
-    ctx.strokeStyle = '#EF6B6B'; ctx.lineWidth = 2; ctx.stroke();
+    ctx.strokeStyle = '#7A66F0'; ctx.lineWidth = 2; ctx.stroke();
     drawIcon(ctx, 'home', px + pH * 0.62, py + pH / 2, fs * 1.3);
     ctx.fillStyle = '#A61E4D';
     ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
@@ -346,16 +237,183 @@ export function drawHomeFront(ctx, home, homeType, lidAngle, u, glow) {
   ctx.fillText('Domov', px + pH * 1.2, py + pH / 2 + 1);
 }
 
+// ───── World 10's home: an upright rocket ─────
+// The home rect is the cabin window the hamsters live in; it sits in a hull twice as tall
+// as it is wide, under a slim nose cone (≈ 58° at the tip), with fins and an engine bell
+// below. The hamsters ride on three little decks. The rocket stands in the right column,
+// on a phone it reaches into the floor, on a wide screen almost down to the bottom.
+export function rocketHome(W, H, hudH, floorY, u) {
+  const top = hudH + 8 * u;
+  // (on a wide screen the "Domov" pill under the engine still has to fit)
+  const floor = W > H * 1.1 ? H - 36 * u : floorY + (H - floorY) * 0.45;
+  const hw = Math.min(130 * u, W * 0.34, (floor - top) / 3.16);
+  const fin = hw * 0.26, coneH = hw;
+  const hx = W - 12 * u - fin - hw, hy = top + coneH;
+  const cw = hw * 0.68, ch = hw * 1.1;
+  return { x: hx + (hw - cw) / 2, y: hy + hw * 0.6, w: cw, h: ch, decks: 3,
+    hull: { x: hx, y: hy, w: hw, h: hw * 2 }, coneH, fin };
+}
+
+// Everything the home covers on screen (the rocket with its cone, fins and engine)
+export function homeBounds(home) {
+  if (!home.hull) return home;
+  const { x, y, w, h } = home.hull;
+  return { x: x - home.fin, y: y - home.coneH, w: w + home.fin * 2, h: h + home.coneH + w * 0.16 };
+}
+
+const deckY = (home, d) => home.y + home.h * (0.95 - d * 0.31);
+
+function rocketCone(ctx, home, u) {
+  const { x, y, w } = home.hull, cx = x + w / 2, apex = y - home.coneH;
+  ctx.beginPath();
+  ctx.moveTo(x + 1 * u, y + 3 * u);
+  ctx.quadraticCurveTo(x + w * 0.22, y - home.coneH * 0.5, cx, apex);
+  ctx.quadraticCurveTo(x + w * 0.78, y - home.coneH * 0.5, x + w - 1 * u, y + 3 * u);
+  ctx.closePath();
+}
+
+function drawRocketBack(ctx, home, u) {
+  const { x: hx, y: hy, w: hw, h: hh } = home.hull, cx = hx + hw / 2, bot = hy + hh, TAU = Math.PI * 2;
+  const nzH = hw * 0.16;
+  // Shadow on the moon dust
+  ctx.fillStyle = 'rgba(40,40,95,0.28)';
+  ctx.beginPath(); ctx.ellipse(cx, bot + nzH + 2 * u, hw * 0.82, 9 * u, 0, 0, TAU); ctx.fill();
+  // Engine bell under the hull
+  ctx.beginPath();
+  ctx.moveTo(cx - hw * 0.2, bot - 2 * u); ctx.lineTo(cx + hw * 0.2, bot - 2 * u);
+  ctx.lineTo(cx + hw * 0.3, bot + nzH); ctx.quadraticCurveTo(cx, bot + nzH + 5 * u, cx - hw * 0.3, bot + nzH);
+  ctx.closePath();
+  const ng = ctx.createLinearGradient(cx - hw * 0.3, 0, cx + hw * 0.3, 0);
+  ng.addColorStop(0, '#7C8199'); ng.addColorStop(0.4, '#A9AEC4'); ng.addColorStop(1, '#4C5068');
+  ctx.fillStyle = ng; ctx.fill(); ctx.strokeStyle = '#2F3248'; ctx.lineWidth = 2 * u; ctx.stroke();
+  ctx.strokeStyle = 'rgba(47,50,72,0.55)'; ctx.lineWidth = 1.6 * u;
+  ctx.beginPath(); ctx.moveTo(cx - hw * 0.24, bot + nzH * 0.45); ctx.lineTo(cx + hw * 0.24, bot + nzH * 0.45); ctx.stroke();
+  // Side fins, swept back down past the hull (they stay on screen: fin ≤ the margin)
+  const fg = ctx.createLinearGradient(hx - home.fin, 0, hx + hw + home.fin, 0);
+  fg.addColorStop(0, '#A797FF'); fg.addColorStop(0.5, '#7A66F0'); fg.addColorStop(1, '#5644C8');
+  for (const d of [-1, 1]) {
+    const sx = d < 0 ? hx + 2 * u : hx + hw - 2 * u;
+    ctx.beginPath();
+    ctx.moveTo(sx, bot - hh * 0.36);
+    ctx.quadraticCurveTo(sx + d * home.fin * 1.05, bot - hh * 0.12, sx + d * home.fin, bot + nzH * 0.9);
+    ctx.quadraticCurveTo(sx + d * home.fin * 0.5, bot + nzH * 0.35, sx - d * 3 * u, bot - 1 * u);
+    ctx.closePath();
+    ctx.fillStyle = fg; ctx.fill(); ctx.strokeStyle = '#3E3192'; ctx.lineWidth = 2 * u; ctx.stroke();
+  }
+  // Slim nose cone with a shine and a tip light
+  rocketCone(ctx, home, u);
+  const cg = ctx.createLinearGradient(hx, 0, hx + hw, 0);
+  cg.addColorStop(0, '#A797FF'); cg.addColorStop(0.45, '#7A66F0'); cg.addColorStop(1, '#5644C8');
+  ctx.fillStyle = cg; ctx.fill(); ctx.strokeStyle = '#3E3192'; ctx.lineWidth = 2.2 * u; ctx.stroke();
+  ctx.strokeStyle = 'rgba(255,255,255,0.4)'; ctx.lineWidth = 3 * u;
+  ctx.beginPath(); ctx.moveTo(hx + hw * 0.2, hy - home.coneH * 0.08); ctx.quadraticCurveTo(hx + hw * 0.3, hy - home.coneH * 0.5, hx + hw * 0.44, hy - home.coneH * 0.84); ctx.stroke();
+  ctx.beginPath(); ctx.arc(cx, hy - home.coneH, 3.4 * u, 0, TAU);
+  ctx.fillStyle = '#FFD34D'; ctx.fill(); ctx.strokeStyle = '#C99018'; ctx.lineWidth = 1.2 * u; ctx.stroke();
+  // The tall round hull, shaded at the sides like a cylinder
+  const rr = hw * 0.1;
+  roundRect(ctx, hx, hy, hw, hh, rr);
+  const hg = ctx.createLinearGradient(hx, 0, hx + hw, 0);
+  hg.addColorStop(0, '#C6C0EE'); hg.addColorStop(0.32, '#FFFFFF'); hg.addColorStop(0.68, '#EFEDFF'); hg.addColorStop(1, '#ABA2E2');
+  ctx.fillStyle = hg; ctx.fill(); ctx.strokeStyle = '#4F4A99'; ctx.lineWidth = 2.4 * u; ctx.stroke();
+  // Trim: yellow ring under the cone, a pink band low on the hull, panel seams
+  ctx.save(); roundRect(ctx, hx, hy, hw, hh, rr); ctx.clip();
+  ctx.fillStyle = '#FFD34D'; ctx.fillRect(hx, hy, hw, 4 * u);
+  ctx.fillStyle = '#F27BA5'; ctx.fillRect(hx, bot - hh * 0.09, hw, hh * 0.05);
+  ctx.strokeStyle = 'rgba(79,74,153,0.25)'; ctx.lineWidth = 1.4 * u;
+  ctx.beginPath(); ctx.moveTo(hx, hy + hh * 0.27); ctx.lineTo(hx + hw, hy + hh * 0.27); ctx.stroke();
+  ctx.restore();
+  // A little round porthole up in the nose section
+  const pr = hw * 0.15, py = hy + hw * 0.29;
+  ctx.beginPath(); ctx.arc(cx, py, pr, 0, TAU);
+  const pg = ctx.createLinearGradient(0, py - pr, 0, py + pr);
+  pg.addColorStop(0, '#BFE6FB'); pg.addColorStop(1, '#6F86DA');
+  ctx.fillStyle = pg; ctx.fill(); ctx.strokeStyle = '#FFD34D'; ctx.lineWidth = 3.4 * u; ctx.stroke();
+  ctx.strokeStyle = '#C99018'; ctx.lineWidth = 1 * u;
+  ctx.beginPath(); ctx.arc(cx, py, pr + 1.8 * u, 0, TAU); ctx.stroke();
+  ctx.beginPath(); ctx.arc(cx - pr * 0.32, py - pr * 0.32, pr * 0.28, 0, TAU);
+  ctx.fillStyle = 'rgba(255,255,255,0.85)'; ctx.fill();
+  // The cabin window (back pane) with its three decks
+  const { x, y, w, h } = home, wr = w * 0.36;
+  roundRect(ctx, x, y, w, h, wr);
+  const wg = ctx.createLinearGradient(0, y, 0, y + h);
+  wg.addColorStop(0, '#2E3470'); wg.addColorStop(1, '#525AA2');
+  ctx.fillStyle = wg; ctx.fill();
+  ctx.save(); roundRect(ctx, x, y, w, h, wr); ctx.clip();
+  for (let d = 0; d < home.decks; d++) {
+    const dy = deckY(home, d);
+    ctx.fillStyle = '#E6D6F7'; ctx.fillRect(x, dy - 1 * u, w, d ? 5 * u : h);
+    ctx.strokeStyle = '#B79AE0'; ctx.lineWidth = 1.4 * u;
+    ctx.beginPath(); ctx.moveTo(x, dy - 1 * u); ctx.lineTo(x + w, dy - 1 * u); ctx.stroke();
+  }
+  // twinkling control lights along the top
+  for (let i = 0; i < 3; i++) {
+    ctx.beginPath(); ctx.arc(x + w * (0.3 + i * 0.2), y + h * 0.07, 2.4 * u, 0, TAU);
+    ctx.fillStyle = ['#FFE27A', '#7CE8D0', '#FF8FB8'][i]; ctx.fill();
+  }
+  ctx.restore();
+}
+
+function drawRocketFront(ctx, home, lidAngle, u, glow) {
+  const { x: hx, y: hy, w: hw, h: hh } = home.hull, cx = hx + hw / 2, bot = hy + hh;
+  const { x, y, w, h } = home, wr = w * 0.36;
+  // Glass sheen over the cabin window
+  ctx.save(); roundRect(ctx, x, y, w, h, wr); ctx.clip();
+  ctx.fillStyle = 'rgba(255,255,255,0.2)';
+  ctx.beginPath();
+  ctx.moveTo(x + w * 0.14, y); ctx.lineTo(x + w * 0.3, y);
+  ctx.lineTo(x + w * 0.1, y + h); ctx.lineTo(x - w * 0.06, y + h); ctx.closePath(); ctx.fill();
+  ctx.restore();
+  // Silver bezel with rivets
+  roundRect(ctx, x, y, w, h, wr);
+  ctx.strokeStyle = '#B9B3E6'; ctx.lineWidth = 4.5 * u; ctx.stroke();
+  ctx.strokeStyle = '#4F4A99'; ctx.lineWidth = 1.5 * u; ctx.stroke();
+  ctx.fillStyle = '#FFFFFF';
+  for (let i = 0; i < 4; i++) {
+    ctx.beginPath(); ctx.arc(x - 6.5 * u + (i % 2) * (w + 13 * u), y + h * (0.3 + (i >> 1) * 0.4), 1.8 * u, 0, Math.PI * 2); ctx.fill();
+  }
+  // The middle fin, seen edge-on, in front of the low hull
+  ctx.beginPath();
+  ctx.moveTo(cx - hw * 0.035, bot - hh * 0.12); ctx.lineTo(cx + hw * 0.035, bot - hh * 0.12);
+  ctx.lineTo(cx + hw * 0.06, bot + hw * 0.15); ctx.lineTo(cx - hw * 0.06, bot + hw * 0.15); ctx.closePath();
+  ctx.fillStyle = '#6A57E0'; ctx.fill(); ctx.strokeStyle = '#3E3192'; ctx.lineWidth = 1.8 * u; ctx.stroke();
+  // Hatch lid over the window if an escape artist is aboard
+  if (lidAngle !== null && lidAngle !== undefined) {
+    const lh = 10 * u, lw = w * 0.9;
+    ctx.save();
+    ctx.translate(x + w * 0.05, y - 1 * u);
+    ctx.rotate(-lidAngle * 0.30);
+    roundRect(ctx, 0, -lh, lw, lh, 5 * u);
+    ctx.fillStyle = '#D9D4F5'; ctx.fill(); ctx.strokeStyle = '#4F4A99'; ctx.lineWidth = 2.2 * u; ctx.stroke();
+    roundRect(ctx, lw / 2 - 8 * u, -lh - 4 * u, 16 * u, 5 * u, 2.5 * u);
+    ctx.fillStyle = '#FFD34D'; ctx.fill(); ctx.strokeStyle = '#C99018'; ctx.lineWidth = 1.4; ctx.stroke();
+    ctx.restore();
+  }
+  if (glow > 0) {
+    ctx.strokeStyle = `rgba(255,214,90,${0.4 + glow * 0.5})`;
+    ctx.lineWidth = (3 + glow * 3) * u;
+    ctx.setLineDash([10 * u, 8 * u]); ctx.lineDashOffset = -performance.now() / 40;
+    roundRect(ctx, hx - 8 * u, hy - 8 * u, hw + 16 * u, hh + 16 * u, 14 * u); ctx.stroke();
+    ctx.setLineDash([]);
+  }
+}
+
 // The "Domov" pill under the home (also sets the label font)
 export function homeLabelBox(ctx, home, u) {
   const fs = Math.round(14 * u), h = fs * 1.75;
   ctx.font = `800 ${fs}px ${FONT}`;
   const w = h * 1.2 + ctx.measureText('Domov').width + fs * 0.8;
-  return { x: home.x + home.w / 2 - w / 2, y: home.y + home.h - 3 * u, w, h, fs };
+  // (under the rocket it sits just below the engine bell)
+  const y = home.hull ? home.hull.y + home.hull.h + home.hull.w * 0.16 + 1 * u : home.y + home.h - 3 * u;
+  return { x: home.x + home.w / 2 - w / 2, y, w, h, fs };
 }
 
 // Feet position of the n-th hamster living in the home
 export function homeSlotPos(home, slot) {
+  if (home.decks) {
+    // the rocket: two to a deck from the bottom up, then one more in the middle of each
+    const i = slot % 9, d = i < 6 ? i >> 1 : i - 6;
+    return { x: home.x + home.w * (i < 6 ? (i % 2 ? 0.74 : 0.26) : 0.5), y: deckY(home, d) - (i < 6 ? 0 : 3) };
+  }
   const front = [0.42, 0.74, 0.16, 0.58], back = [0.50, 0.80, 0.30, 0.66];
   const i = slot % 8;
   const fx = i < 4 ? front[i] : back[i - 4];

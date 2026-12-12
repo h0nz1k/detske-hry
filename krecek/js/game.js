@@ -3,7 +3,7 @@ import { getLevel } from './levels.js';
 import { Hamster, VARIANTS, HAM_BASE, warmJobs, frameBudget, takeUrgent } from './hamster.js';
 import { outfitFrom } from './items.js';
 import {
-  drawRug, drawHomeBack, drawHomeFront, homeSlotPos,
+  drawRug, drawHomeBack, drawHomeFront, homeSlotPos, rocketHome, homeBounds,
   drawTube, drawHouse, drawWheel, drawBridge,
   drawCoin, drawBonus, drawTutorialArrow, homeLabelBox, drawHint, drawPowerUpGlow, drawPowerUpBadge, FONT,
 } from './render.js';
@@ -140,13 +140,15 @@ export class Game {
     const maxW = (wallH + baseOff - 20 * u) / (0.72 + 0.30);
     if (hw > maxW) { hw = maxW; hh = hw * 0.72; }
     this.home = { x: W - hw - 20 * u, y: floorY + baseOff - hh, w: hw, h: hh };
+    if (this.level.homeType === 'rocket') this.home = rocketHome(W, H, HUD_H, floorY, u);
+    const hb = homeBounds(this.home);
 
     const r = this.hamR;
     this.area = {
       minX: r + 8 * u, maxX: W - r - 8 * u,
       // (the lowest spot leaves the whole hamster, feet and shadow, clear of the bottom edge)
       minY: floorY + r * 0.1, maxY: H - r - Math.max(8, 8 * u),
-      block: { x0: this.home.x - r - 10 * u, y1: this.home.y + hh + 44 * u },
+      block: { x0: hb.x - r - 10 * u, y1: hb.y + hb.h + 44 * u },
     };
     this.structures = this._layoutStructures();
   }
@@ -188,7 +190,8 @@ export class Game {
     const free = () => grid.flat().filter(c => !c.used);
     const jit = (amp) => (rng() - 0.5) * 2 * amp;
     // Spread things out: always take the spot farthest from what is already placed
-    const taken = [{ x: this.home.x + this.home.w / 2, y: this.home.y + this.home.h }];
+    const hb = homeBounds(this.home);
+    const taken = [{ x: hb.x + hb.w / 2, y: hb.y + hb.h }];
     const mid = (c) => ({ x: c.x + c.w / 2, y: c.y + c.h / 2 });
     const gap = (p) => Math.min(...taken.map(q => Math.hypot(p.x - q.x, p.y - q.y)));
     const pickBest = (list, score) => {
@@ -1851,7 +1854,9 @@ export class Game {
     // where the hamster is hanging right now (above the finger on touch)
     const hx = h.x, hy = h.y;
     const tap = hold && !hold.moved && this.time - hold.t0 < 0.35;
-    const inHome = hx >= hm.x - m && hx <= hm.x + hm.w + m && hy >= hm.y - m - (this.hasLid ? 16 * u : 0) && hy <= hm.y + hm.h + m;
+    // (the rocket takes a hamster anywhere on its hull, not only at the cabin window)
+    const dz = hm.hull ? { x: hm.hull.x, y: Math.min(hm.y, hm.hull.y), w: hm.hull.w, h: hm.hull.y + hm.hull.h - Math.min(hm.y, hm.hull.y) } : hm;
+    const inHome = hx >= dz.x - m && hx <= dz.x + dz.w + m && hy >= dz.y - m - (this.hasLid ? 16 * u : 0) && hy <= dz.y + dz.h + m;
     if (inHome && !tap) {
       const king = this.hamsters.find(o => o.type === 'kral');
       if (king && king !== h && king.state !== 'home') {
@@ -2106,7 +2111,8 @@ export class Game {
       ctx.fillStyle = vg; ctx.fillRect(0, HUD_H, W, H - HUD_H);
     }
 
-    drawCombo(ctx, this.combo, this.comboT / COMBO_TIME, W - 10 * u, up ? HUD_H + 14 * u : this.home.y + this.home.h + 54 * u, u, t - (this.comboPop || -9));
+    const hb = homeBounds(this.home);
+    drawCombo(ctx, this.combo, this.comboT / COMBO_TIME, W - 10 * u, up ? HUD_H + 14 * u : hb.y + hb.h + 54 * u, u, t - (this.comboPop || -9));
     this.bannerBox = this.banner ? drawBanner(ctx, this.banner, u, this.bannerT / 2.6, this._bannerRegion(up)) : null;
 
     ctx.restore();
@@ -2117,9 +2123,9 @@ export class Game {
     const u = this.u, top = HUD_H + 8 * u, bottom = this.floorY - this.hamR * 1.35;
     const x0 = 8 * u;
     let x1 = this.W - 8 * u, maxH = Math.min(Math.max(44 * u, bottom - top), 84 * u);
-    const overHome = this.home.y - 6 * u - top;
+    const hb = homeBounds(this.home), overHome = hb.y - 6 * u - top;
     if (overHome >= 60 * u) maxH = Math.min(maxH, overHome);   // fits above the home
-    else x1 = this.home.x - 10 * u;                             // low wall: beside it
+    else x1 = hb.x - 10 * u;                                    // low wall: beside it
     const cy = up ? this.H - (top + maxH / 2 - HUD_H) : top + maxH / 2;
     return { cx: (x0 + x1) / 2, cy, maxW: x1 - x0, maxH };
   }
