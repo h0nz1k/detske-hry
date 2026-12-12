@@ -1025,13 +1025,15 @@ function wallZima(c, L) {
 
   // snowman the secret riddle names. About 1.9× the first version, and right of
   // centre: the world name sits in a pill at the bottom left of the card.
-  // Outline is ~2.5 CSS px (drawn inside the discs, so the outer size stays).
+  // Rim is drawn inside the discs, so the outer size stays. Desktop keeps ~2.5 CSS px.
   {
     const k = 1.9;
     const sx = W * 0.64, sy = -2;
     const eyes = Math.max(2.8, 1.2 * k), coal = Math.max(2.4, 1.3 * k);
-    const edge = Math.max(2, 5 / (L.d || 1));
-    const ink = '#2B527A';
+    // Small cards (phone, d < 0.5) get a lighter thinner rim. Larger cards keep the r9 rim.
+    const d = L.d || 1;
+    const edge = d < 0.5 ? Math.max(1, 3 / d) : Math.max(2, 5 / d);
+    const ink = d < 0.5 ? '#3A6EA5' : '#2B527A';
     c.fillStyle = 'rgba(45,78,130,0.65)';
     c.beginPath(); c.ellipse(sx, sy - 0.6 * k, 20 * k, 4.5 * k, 0, 0, TAU); c.fill();
     const ball = (x, y, r) => {
