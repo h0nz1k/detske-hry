@@ -1059,7 +1059,7 @@ export function drawHint(ctx, text, u, alpha, region) {
   let fs = Math.max(16, Math.round(17 * u));
   ctx.save();
   ctx.globalAlpha = alpha;
-  ctx.font = `800 ${fs}px ${FONT}`;
+  ctx.font = `900 ${fs}px ${FONT}`;
   let lines = [text];
   if (ctx.measureText(text).width > region.maxW - fs * 3.6) {
     const words = text.split(' '); let best = 1, bd = 1e9;
@@ -1070,16 +1070,18 @@ export function drawHint(ctx, text, u, alpha, region) {
     lines = [words.slice(0, best).join(' '), words.slice(best).join(' ')];
     const widest = Math.max(...lines.map(l => ctx.measureText(l).width));
     fs = Math.floor(Math.min(fs, region.maxH / 3.7, fs * (region.maxW - fs * 3.6) / widest));
-    ctx.font = `800 ${fs}px ${FONT}`;
+    ctx.font = `900 ${fs}px ${FONT}`;
   }
   const tw = Math.max(...lines.map(l => ctx.measureText(l).width));
   const bw = tw + fs * 3.4, bh = fs * (1.3 + lines.length * 1.2);
   const x = region.cx - bw / 2, y = region.cy - bh / 2;
   roundRect(ctx, x, y, bw, bh, Math.min(bh / 2, fs * 1.5));
-  ctx.fillStyle = 'rgba(255,253,248,0.96)'; ctx.fill();
-  ctx.strokeStyle = '#F27BA5'; ctx.lineWidth = 2.5; ctx.stroke();
+  // Opaque white at rest (globalAlpha is 1): pale brown on a see-through pink
+  // pill failed 4.5:1 once the pink wall showed through.
+  ctx.fillStyle = '#FFFFFF'; ctx.fill();
+  ctx.strokeStyle = '#C2255C'; ctx.lineWidth = 3; ctx.stroke();
   drawIcon(ctx, 'hamster', x + fs * 1.5, y + bh / 2, fs * 1.7);
-  ctx.fillStyle = '#6B3A1E'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#3F2214'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
   lines.forEach((l, i) => ctx.fillText(l, x + fs * 2.6, y + bh / 2 + 1 + (i - (lines.length - 1) / 2) * fs * 1.2));
   ctx.restore();
   return { x, y, w: bw, h: bh };
