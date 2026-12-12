@@ -94,14 +94,16 @@ function bottle(ctx, x, y, s, full) {
   ctx.restore();
 }
 
-function bowl(ctx, x, y, s, upgraded) {
+function bowl(ctx, x, y, s, upgraded, day) {
+  const clay = day ? '#C58563' : unlit('#806F92');
+  const rim = day ? '#F7DBB2' : unlit('#A794B0');
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(s, s);
   oval(ctx, 0, 3, 28, 8, '#A8774B34');
-  block(ctx, -27, -16, 54, 18, [4, 4, 9, 9], upgraded ? '#8397C7' : '#C58563');
+  block(ctx, -27, -16, 54, 18, [4, 4, 9, 9], upgraded ? '#8397C7' : clay);
   if (upgraded) block(ctx, -25, -5, 50, 3, 1, '#EAE5F5');
-  oval(ctx, 0, -15, 27, 8, '#F7DBB2');
+  oval(ctx, 0, -15, 27, 8, rim);
   for (let i = 0; i < 3; i++) drawIcon(ctx, 'seed', -12 + i * 12, -15, 12);
   ctx.restore();
 }
@@ -177,7 +179,7 @@ export function paintCare(canvas, hit, state, view, equipment, t) {
   house(ctx, w * 0.19, base, s, equipment.includes('woodHouse'));
   wheel(ctx, w * 0.82, base, s, equipment.includes('mintWheel'), activity === 'running' ? t * 5 : 0);
   bottle(ctx, w * 0.075, base - 127 * s, s, state.needs.thirst / 100);
-  bowl(ctx, w * 0.22, h - 18, s, equipment.includes('paintedBowl'));
+  bowl(ctx, w * 0.22, h - 18, s, equipment.includes('paintedBowl'), phase.day);
   if (activity === 'roaming') playpen(ctx, w, h, base, s);
 
   const r = Math.min(w * 0.167, h * 0.28, 94);
