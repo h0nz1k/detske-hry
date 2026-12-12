@@ -326,7 +326,7 @@ export class Game {
     if (lv.magpie) {
       const r = clamp((this.floorY - HUD_H) * 0.22, 22 * u, 30 * u), px = 18 * u + r * 1.7, py = this.floorY - 8 * u - r * 0.92;
       this.magpie = { x: px, y: py, px, py, r, dir: 1, state: 'perch', t: 0, warn: 0, cd: lv.magpie === 2 ? 2.8 : 4.6,
-        target: null, targetKind: null, coin: false, carried: null, hello: 0, swoops: 0 };
+        target: null, targetKind: null, coin: false, carried: null, hello: 0, swoops: 0, flap: null, hopK: 1, idleT: 0.8 };
     }
     if (lv.snow) {
       const sr = clamp((this.floorY - HUD_H) * 0.16, 17 * u, 22 * u);
@@ -1035,14 +1035,49 @@ export class Game {
     this.sfx('land');
   }
 
+  // Between raids she is never still: hops along her branch, turns around, and now and then
+  // flutters a little loop over the garden and back to the branch
+  _magpieIdle(m, dt) {
+    const r = m.r;
+    if (m.flap) {
+      const f = m.flap, k = Math.min(1, (f.t += dt) / f.T), s = Math.sin(Math.PI * k);
+      m.x = m.px + f.dx * s + Math.sin(Math.PI * 2 * k) * r * 0.6 * Math.sign(f.dx);
+      m.y = m.py - f.h * Math.sin(Math.PI * Math.min(1, k * 1.15)) + Math.sin(f.t * 9) * r * 0.08;
+      m.dir = Math.cos(Math.PI * k) >= 0 ? Math.sign(f.dx) : -Math.sign(f.dx);
+      if (k >= 1) { m.flap = null; m.x = m.px; m.y = m.py; m.idleT = 1.2 + Math.random() * 1.4; }
+      return;
+    }
+    if (m.hopK < 1) {
+      m.hopK = Math.min(1, m.hopK + dt / 0.32);
+      m.x = m.hopFrom + (m.hopTo - m.hopFrom) * m.hopK;
+      m.y = m.py - Math.sin(Math.PI * m.hopK) * r * 0.42;
+      return;
+    }
+    m.idleT = (m.idleT === undefined ? 1 : m.idleT) - dt;
+    if (m.idleT > 0) return;
+    const roll = Math.random();
+    if (roll < 0.25 && m.cd > 2.6) {
+      // a little loop out over the garden (towards the middle of the room)
+      const room = Math.max(r * 2, Math.min(r * 4.2, this.W * 0.5 - m.px));
+      m.flap = { t: 0, T: 2.1, dx: room, h: r * (1.3 + Math.random() * 0.7) };
+    } else if (roll < 0.8) {
+      m.hopFrom = m.x; m.hopTo = m.px + (Math.random() * 2 - 1) * r * 1.05; m.hopK = 0;
+      if (Math.abs(m.hopTo - m.hopFrom) > r * 0.1) m.dir = m.hopTo > m.hopFrom ? 1 : -1;
+      m.idleT = 0.7 + Math.random() * 1.1;
+    } else {
+      m.dir = -m.dir; m.idleT = 0.6 + Math.random() * 0.9;
+    }
+  }
+
   _updateMagpie(dt) {
     const m = this.magpie;
     if (!m) return;
     const u = this.u, fast = this.level.magpie === 2;
     if (m.hello > 0) m.hello -= dt;
     if (m.state === 'perch') {
+      this._magpieIdle(m, dt);
       m.cd -= dt;
-      if (m.cd > 0) return;
+      if (m.cd > 0 || m.flap || m.hopK < 1) return;   // she lands before she picks a target
       const freeH = this.hamsters.filter(h => h.free && h.isGrabbable() && h !== this.grabbedHamster);
       const wantCoin = this.coins.length > 0 && (Math.random() < 0.55 || !freeH.length);
       if (wantCoin) {
@@ -1125,7 +1160,7 @@ export class Game {
       m.y = m.from.y + (m.to.y - m.from.y) * e - Math.sin(Math.PI * k) * 18 * u;
       m.dir = m.to.x >= m.from.x ? 1 : -1;
       if (k < 1) return;
-      m.x = m.px; m.y = m.py; m.dir = 1; m.state = 'perch'; m.coin = false;
+      m.x = m.px; m.y = m.py; m.dir = 1; m.state = 'perch'; m.coin = false; m.flap = null; m.hopK = 1; m.idleT = 1;
       m.cd = fast ? 3.8 : 6.2;
     }
   }
@@ -1599,26 +1634,8 @@ export class Game {
       return false;
     }
 
-    // World 8: tapping the magpie shoos her away (or makes her drop what she took!)
-    const mp = this.magpie;
-    if (mp && (x - mp.x) ** 2 + (y - mp.y) ** 2 < (mp.r * 1.7) ** 2) {
-      if (mp.state === 'warn' || mp.state === 'swoop' || mp.state === 'carry') {
-        if (mp.carried) this._releaseMagpieHamster();
-        mp.warn = 0; mp.target = null; mp.state = 'back'; mp.t = 0;
-        mp.from = { x: mp.x, y: mp.y }; mp.to = { x: mp.px, y: mp.py }; mp.hello = 0.8;
-        this.sfx('magpie'); this.sayAt(mp.x, mp.y - mp.r, 'Krá! Tak jindy!');
-        this._addCoins(1, mp.x, mp.y - mp.r);
-      } else if (mp.state === 'back' && mp.coin) {
-        mp.coin = false; this.sfx('magpie'); this.sayAt(mp.x, mp.y - mp.r, 'Krá! Tady máš!');
-        this._addCoins(2, mp.x, mp.y - mp.r);
-      } else if (mp.hello <= 0) {
-        mp.hello = 1.0; this.sfx('magpie');
-        this.sayAt(mp.x + mp.r, mp.y - mp.r, 'Krá-krá! Něco se leskne?');
-      }
-      return false;
-    }
-
     // World 8: tapping the snowman 3× does a headstand and unlocks Secret Level 1!
+    // (before the magpie: she may flutter right over him, he is the smaller target)
     const sm = this.snowman;
     if (sm && Math.abs(x - sm.x) < sm.r * 1.35 && y > sm.y - sm.r * 2.2 && y < sm.y + sm.r * 0.4) {
       sm.wob = 0.6; sm.taps++; this.sfx('tap');
@@ -1629,6 +1646,25 @@ export class Game {
         this.sfx('secret'); this.fx.sparkle(sm.x, sm.y - sm.r, 16, u, '#FFE27A');
         const opened = this.unlockSecret('s1');
         if (!opened) this.sayAt(sm.x, sm.y - sm.r * 2.0, sm.flipTarget ? 'Stojka na hlavě!' : 'Zpátky na nohy!');
+      }
+      return false;
+    }
+
+    // World 8: tapping the magpie shoos her away (or makes her drop what she took!)
+    const mp = this.magpie;
+    if (mp && (x - mp.x) ** 2 + (y - mp.y) ** 2 < (mp.r * 1.7) ** 2) {
+      if (mp.state === 'warn' || mp.state === 'swoop' || mp.state === 'carry') {
+        if (mp.carried) this._releaseMagpieHamster();
+        mp.warn = 0; mp.target = null; mp.state = 'back'; mp.t = 0;
+        mp.from = { x: mp.x, y: mp.y }; mp.to = { x: mp.px, y: mp.py }; mp.hello = 0.8;
+        this.sfx('magpie'); this.sayAt(mp.x, mp.y - mp.r, 'Krá! Tak jindy!');
+        this._addCoins(1, mp.x + mp.r * 1.6, mp.y + mp.r * 0.2);   // beside her, not over her words
+      } else if (mp.state === 'back' && mp.coin) {
+        mp.coin = false; this.sfx('magpie'); this.sayAt(mp.x, mp.y - mp.r, 'Krá! Tady máš!');
+        this._addCoins(2, mp.x + mp.r * 1.6, mp.y + mp.r * 0.2);   // beside her, not over her words
+      } else if (mp.hello <= 0) {
+        mp.hello = 1.0; this.sfx('magpie');
+        this.sayAt(mp.x + mp.r, mp.y - mp.r, 'Krá-krá! Něco se leskne?');
       }
       return false;
     }
@@ -1987,22 +2023,10 @@ export class Game {
       ctx.translate(sh.x, sh.y);
     }
 
-    // Hint: on the wall after the banner; it makes room for the hamster's card
-    if (lv.hint && !this.intro && !this.card) {
-      const t0 = lv.title || this.banner ? 2.7 : 0;
-      this.hintBox = drawHint(ctx, lv.hint, u, clamp(Math.min((this.levelTime - t0) * 3, t0 + 7.5 - this.levelTime), 0, 1), this._bannerRegion(up));
-    } else this.hintBox = null;
-
-    if (this.card) {
-      const c = this.card;
-      // low wall in the attic/winter garden: the card moves over so it never hides the owl/magpie
-      const bird = owl || this.magpie;
-      let cx = 10 * u;
-      if (bird && bird.py - bird.r * 1.5 < HUD_H + 100 * u && W - (bird.px + bird.r * 2.35) >= 264 * u) cx = bird.px + bird.r * 2.35;
-      drawCard(ctx, c.h, cx, HUD_H + 10 * u, u, Math.min(1, c.t * 3, Math.max(0, (c.dur - c.t) * 3) + (grabbed === c.h ? 1 : 0)), Math.max(W, 2 * cx + 250 * u));
-    }
-
-    // Speech bubbles: two at once never cover each other — the newer one climbs above the older
+    // Speech bubbles: two at once never cover each other — the newer one climbs above the older.
+    // The title banner and the hint card are drawn above them; a bubble that would end up under
+    // either stays hidden meanwhile (its time keeps running, so a late remark never pops up).
+    const walls = [this.bannerBox, this.hintBox].filter(Boolean).map(r => ({ bx: r.x, by: r.y, bw: r.w, bh: r.h }));
     const placed = [];
     for (const b of this.bubbles) {
       const h = b.h;
@@ -2024,6 +2048,7 @@ export class Game {
       // no room left under the HUD: it waits (unseen, its time not running) until the other one is gone
       b.wait = !free || box.by - lift < HUD_H + 4;
       if (b.wait) continue;
+      if (walls.some(r => box.bx < r.bx + r.bw && r.bx < box.bx + box.bw && box.by - lift < r.by + r.bh && r.by < box.by - lift + box.bh)) continue;
       b.lift = b.lift === undefined ? lift : b.lift + (lift - b.lift) * 0.3;
       box.by -= lift;
       placed.push({ b, x, y, ...box });
@@ -2033,6 +2058,21 @@ export class Game {
       const b = p.b;
       drawBubble(ctx, p.x, p.y, b.text, u, Math.min(1, b.age * 6, (b.dur - b.age) * 4), W, HUD_H, b.lift);
     }
+    // Hint: on the wall after the banner; it makes room for the hamster's card
+    if (lv.hint && !this.intro && !this.card) {
+      const t0 = lv.title || this.banner ? 2.7 : 0;
+      this.hintBox = drawHint(ctx, lv.hint, u, clamp(Math.min((this.levelTime - t0) * 3, t0 + 7.5 - this.levelTime), 0, 1), this._bannerRegion(up));
+    } else this.hintBox = null;
+
+    if (this.card) {
+      const c = this.card;
+      // low wall in the attic/winter garden: the card moves over so it never hides the owl/magpie
+      const bird = owl || this.magpie;
+      let cx = 10 * u;
+      if (bird && bird.py - bird.r * 1.5 < HUD_H + 100 * u && W - (bird.px + bird.r * 2.35) >= 264 * u) cx = bird.px + bird.r * 2.35;
+      drawCard(ctx, c.h, cx, HUD_H + 10 * u, u, Math.min(1, c.t * 3, Math.max(0, (c.dur - c.t) * 3) + (grabbed === c.h ? 1 : 0)), Math.max(W, 2 * cx + 250 * u));
+    }
+
     if (up) {
       for (const ft of this.fx.texts) ft._oy = ft.y, ft.y = HUD_H + H - ft.y;
       this.fx.drawTexts(ctx, FONT, W);

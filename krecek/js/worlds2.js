@@ -62,11 +62,11 @@ export function drawMagpiePerch(ctx, m, u) {
 }
 
 export function drawMagpie(ctx, m, u, t) {
-  const r = m.r, flying = m.state !== 'perch' && m.state !== 'warn', warn = m.warn || 0;
+  const r = m.r, flying = m.state !== 'perch' && m.state !== 'warn' || !!m.flap, warn = m.warn || 0;
   const dir = m.dir < 0 ? -1 : 1;
   ctx.save();
   // soft ground shadow when flying low
-  if (flying) {
+  if (flying && !m.flap) {
     ctx.fillStyle = 'rgba(70,95,130,0.18)';
     ctx.beginPath(); ctx.ellipse(m.x, m.y + r * 1.25, r * 0.95, r * 0.24, 0, 0, TAU); ctx.fill();
   }
