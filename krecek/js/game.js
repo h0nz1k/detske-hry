@@ -178,7 +178,8 @@ export class Game {
       const top = cx0 + colW > block.x0 ? Math.max(yTop, block.y1 - 14 * u) : yTop;
       const rows = rowsFor(top), rowH = (yBot - top) / rows;
       const col = [];
-      for (let r = 0; r < rows; r++) {
+      // (no cells under a home that reaches nearly down to the bottom, like the rocket)
+      if (rowH >= 48 * u) for (let r = 0; r < rows; r++) {
         col.push({ c, x: cx0, y: top + r * rowH, w: colW, h: rowH, used: false });
       }
       grid.push(col);
@@ -2125,7 +2126,8 @@ export class Game {
     let x1 = this.W - 8 * u, maxH = Math.min(Math.max(44 * u, bottom - top), 84 * u);
     const hb = homeBounds(this.home), overHome = hb.y - 6 * u - top;
     if (overHome >= 60 * u) maxH = Math.min(maxH, overHome);   // fits above the home
-    else x1 = hb.x - 10 * u;                                    // low wall: beside it
+    else if (hb.x - 10 * u - x0 > this.W * 0.55) x1 = hb.x - 10 * u;   // low wall: beside it
+    // (a tall home on a narrow screen: the banner passes over its top for a moment)
     const cy = up ? this.H - (top + maxH / 2 - HUD_H) : top + maxH / 2;
     return { cx: (x0 + x1) / 2, cy, maxW: x1 - x0, maxH };
   }
