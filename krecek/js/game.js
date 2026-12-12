@@ -2068,7 +2068,13 @@ export class Game {
       // whoever is out in the dark can just about be made out (a fair chance to find him)
       for (const h of this.hamsters) {
         // (one even veil over the whole body, ears to feet: dim, but never half see-through)
-        if (h !== grabbed && h.state !== 'home' && h.isVisible()) holes.push({ x: h.x, y: h.y - h.lift, rx: h.radius * 1.5, ry: h.radius * 1.32, k: 0.44, flat: 0.8 });
+        // Classic's grey-brown back is the darkest coat. Asleep, the hamster is caught
+        // mid-turn in side view, and that back then sits only just above the floor ring
+        // (the gate wants body/halo ≥ 1.55). A little more of the dark comes off that coat only.
+        if (h !== grabbed && h.state !== 'home' && h.isVisible()) {
+          const veil = h.variant && h.variant.id === 'classic' ? 0.86 : 0.44;
+          holes.push({ x: h.x, y: h.y - h.lift, rx: h.radius * 1.5, ry: h.radius * 1.32, k: veil, flat: 0.8 });
+        }
       }
       // the hiding places keep a warm glimmer of their own, like the home
       const hides = this.structures.filter(s => s.type === 'house');
