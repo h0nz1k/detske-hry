@@ -666,7 +666,7 @@ function sideSpec(v, p) {
     blob(g, ...B(-0.491, -0.542), 0.592, 0.379, -0.25, LIGHT, 0.89, 0.38);
     blob(g, ...B(-0.913, -0.305), 0.092, 0.37, 0.2, LIGHT, 0.96, 0.34);
     // A ridge of lighter hair just below the ear, above the white chest.
-    blob(g, ...B(-0.03, -0.39), 0.316, 0.197, -0.15, P.band, 0.86, 0.44);
+    blob(g, ...B(0.019, -0.274), 0.283, 0.287, -0.15, P.band, 0.72, 0.83);
     blob(g, ...B(-0.53, 0.321), 0.242, 0.23, -0.23, LIGHT, 0.94, 0.37);
     blob(g, ...B(0.308, 0.413), 0.245, 0.123, -0.19, SHADE, 0.92, 0.31);
     wash(g, gradient(g, -0.53, -0.69 - lift, 0.47, 0.64 - lift,
