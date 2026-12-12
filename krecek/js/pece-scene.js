@@ -127,6 +127,26 @@ function playpen(ctx, w, h, base, s) {
   }
 }
 
+function drawSeminko(ctx, r, activity, sad, t) {
+  if (activity === 'running' || activity === 'roaming' || activity === 'drinking') {
+    ctx.scale(activity === 'drinking' || (activity === 'roaming' && Math.cos(t * 2.4) < 0) ? -1 : 1, 1);
+    drawHamster(ctx, variant, r * 0.68, { pose: activity === 'drinking' ? 'sniff' : 'run', k: t * 3, t });
+  } else {
+    const look = activity === 'awake' && !sad && t % 17 > 14;
+    const pose = {
+      sleeping: 'sleep', eating: 'nibble', tidying: 'wash', trick: 'stand',
+    }[activity] ?? (look ? 'stand' : 'sit');
+    const cheeks = pose === 'nibble' ? 0.70 + (1 + Math.sin(t * 3)) * 0.12 : 0;
+    const eyes = pose === 'sleep' ? 'closed' : activity === 'petting' ? 'happy'
+      : (sad || activity === 'drowsy') && t % 3 < 1.9 ? 'closed' : undefined;
+    drawHamsterFront(ctx, variant, r, t, { pose, cheeks, eyes, seed: pose === 'nibble', shadow: true });
+  }
+}
+
+// Keep the moonlight local to Semínko, including the fine hairs and
+// whiskers. Shared sprites and the room behind them retain their colours.
+let eveningLayer;
+
 export function paintCare(canvas, hit, state, view, equipment, t) {
   const w = canvas.clientWidth;
   const h = canvas.clientHeight;
@@ -171,20 +191,42 @@ export function paintCare(canvas, hit, state, view, equipment, t) {
   hit.style.width = `${r * 2.12}px`;
   hit.style.height = `${r * 1.88}px`;
 
-  ctx.save();
-  ctx.translate(x, y);
-  if (activity === 'running' || activity === 'roaming' || activity === 'drinking') {
-    ctx.scale(activity === 'drinking' || (activity === 'roaming' && Math.cos(t * 2.4) < 0) ? -1 : 1, 1);
-    drawHamster(ctx, variant, r * 0.68, { pose: activity === 'drinking' ? 'sniff' : 'run', k: t * 3, t });
-  } else {
-    const look = activity === 'awake' && !sad && t % 17 > 14;
-    const pose = {
-      sleeping: 'sleep', eating: 'nibble', tidying: 'wash', trick: 'stand',
-    }[activity] ?? (look ? 'stand' : 'sit');
-    const cheeks = pose === 'nibble' ? 0.70 + (1 + Math.sin(t * 3)) * 0.12 : 0;
-    const eyes = pose === 'sleep' ? 'closed' : activity === 'petting' ? 'happy'
-      : (sad || activity === 'drowsy') && t % 3 < 1.9 ? 'closed' : undefined;
-    drawHamsterFront(ctx, variant, r, t, { pose, cheeks, eyes, seed: pose === 'nibble', shadow: true });
+  if (!phase.day && !eveningLayer) eveningLayer = document.createElement('canvas');
+  const g = phase.day ? null : eveningLayer.getContext('2d');
+  if (!g || g.isContextLost?.()) {
+    ctx.save();
+    ctx.translate(x, y);
+    drawSeminko(ctx, r, activity, sad, t);
+    ctx.restore();
+    return;
   }
+
+  // Align the temporary layer with device pixels to avoid resampling
+  // the fur twice. Leave space above the ears when standing upright.
+  const size = Math.ceil(3.4 * r * dpr) + 2;
+  if (eveningLayer.width !== size || eveningLayer.height !== size) {
+    eveningLayer.width = size;
+    eveningLayer.height = size;
+  }
+  const px = x * pw / w, py = y * ph / h;
+  const left = Math.floor(px - size / 2), top = Math.floor(py - size / 2);
+  g.clearRect(0, 0, size, size);
+  g.save();
+  g.setTransform(pw / w, 0, 0, ph / h, px - left, py - top);
+  drawSeminko(g, r, activity, sad, t);
+  g.restore();
+
+  g.save();
+  g.globalCompositeOperation = 'source-atop';
+  const light = g.createLinearGradient(0.6 * size, 0.2 * size, 0.4 * size, 0.8 * size);
+  light.addColorStop(0, 'rgba(22,20,196,0.17)');
+  light.addColorStop(1, 'rgba(9,8,143,0.24)');
+  g.fillStyle = light;
+  g.fillRect(0, 0, size, size);
+  g.restore();
+
+  ctx.save();
+  ctx.resetTransform();
+  ctx.drawImage(eveningLayer, left, top);
   ctx.restore();
 }
