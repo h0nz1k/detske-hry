@@ -1161,9 +1161,20 @@ function floorVesmir(c, w, h, floorY, u) {
 
 function wallVesmir(c, L) {
   const { W, T, avail } = L;
-  // soft pastel nebula glow
-  disc(c, W * 0.26, T * 0.56, 56, 'rgba(135,105,215,0.18)');
-  disc(c, W * 0.68, T * 0.42, 62, 'rgba(95,165,235,0.14)');
+  // cratered moon and a saucer — drawn objects, where two faint discs used to read as a missing picture
+  const moonX = Math.min(Math.max(120, W * 0.32), W - 70), moonY = T + (-T) * 0.30, moonR = 15;
+  disc(c, moonX, moonY, moonR * 1.35, 'rgba(255,236,180,0.20)');
+  disc(c, moonX, moonY, moonR, '#F6E7C0', '#C9B27A', 1.4);
+  disc(c, moonX - 5, moonY - 2, 3.2, 'rgba(168,140,84,0.62)');
+  disc(c, moonX + 4.5, moonY + 3, 2.4, 'rgba(168,140,84,0.55)');
+  disc(c, moonX + 1, moonY - 6, 1.8, 'rgba(168,140,84,0.48)');
+  disc(c, moonX - 2, moonY + 6, 1.6, 'rgba(168,140,84,0.42)');
+  const ufx = Math.min(Math.max(moonX + 58, W * 0.58), W - 36), ufy = T + (-T) * 0.62;
+  c.save(); c.translate(ufx, ufy);
+  disc(c, 0, -6, 6.5, '#C8F5D4', '#3E8F74', 1.1);
+  c.beginPath(); c.ellipse(0, 0, 17, 5.6, 0, 0, TAU); paint(c, '#E7EEFF', '#6E7FB8', 1.4);
+  for (const dx of [-8, 0, 8]) disc(c, dx, 1.4, 1.6, '#FFE27A', '#C9A24A', 0.7);
+  c.restore();
   // static star field
   for (let i = 0; i < 42; i++) {
     const x = rnd(i * 7 + 1) * W, y = T + 6 + rnd(i * 7 + 2) * (-T - 18);
