@@ -1018,67 +1018,75 @@ function wallZima(c, L) {
   const sny = -4 * k;
   const bodyR = 12 * k, headR = 8.5 * k;
   const bodyY = sny - 8 * k, headY = sny - 26 * k;
-  const gapL = snx - bodyR - 4, gapR = snx + bodyR + 4;
-
-  // Near fir, shifted left so the crown is not a hat. Three flared tiers stacked
-  // like the pines (lower half of each ~30% wider), lighter than the r11 wedge.
-  // A short snow hem sits on each tip; the lowest bough still fills the fence gap.
-  {
-    const fx = snx - headR * 1.5;
-    const yTip = Math.max(T + 8, headY - headR - 16);
-    const cols = ['#2B5442', '#235040', '#1A3C30'];
-    const inks = ['#214838', '#1A3C30', '#12281F'];
-    const spec = [
-      [headY - headR * 0.45, -2, headR * 3.5],
-      [headY - headR * 1.35, headY + headR * 0.2, headR * 2.75],
-      [yTip, headY - headR * 0.4, headR * 1.9],
-    ];
-    spec.forEach(([yt, yb, hwMid], i) => {
-      const yMid = (yt + yb) * 0.5, hwBase = hwMid * 1.3;
-      c.beginPath();
-      c.moveTo(fx, yt);
-      c.lineTo(fx + hwMid, yMid);
-      c.lineTo(fx + hwBase, yb);
-      c.lineTo(fx - hwBase, yb);
-      c.lineTo(fx - hwMid, yMid);
-      c.closePath();
-      paint(c, cols[i], inks[i], 1);
-      const drop = Math.min((yb - yt) * 0.32, headR * 0.55);
-      const sw = hwMid * 0.5;
-      c.beginPath();
-      c.moveTo(fx, yt);
-      c.lineTo(fx + sw, yt + drop);
-      c.quadraticCurveTo(fx, yt + drop * 0.58, fx - sw, yt + drop);
-      c.closePath();
-      c.fillStyle = '#F4F9FF'; c.fill();
-    });
-    const topYt = spec[2][0];
-    const capRx = Math.max(3.2, headR * 0.46), capRy = Math.max(1.5, headR * 0.18);
-    c.beginPath();
-    c.ellipse(fx, topYt + capRy * 0.25, capRx, capRy, 0, 0, TAU);
-    c.fillStyle = '#FFFFFF'; c.fill();
-  }
-
-  // Fence, with a body-width gap so the fir shows behind the snowballs.
+  // The fence runs behind the near fir and snowman.
   c.fillStyle = '#C9B199';
-  c.fillRect(0, -37, Math.max(0, gapL), 5); c.fillRect(gapR, -37, Math.max(0, W - gapR), 5);
-  c.fillRect(0, -16, Math.max(0, gapL), 5); c.fillRect(gapR, -16, Math.max(0, W - gapR), 5);
+  c.fillRect(0, -37, W, 5);
+  c.fillRect(0, -16, W, 5);
   c.beginPath();
   for (let x = 2; x < W; x += 16) {
-    if (x + 13 > gapL && x < gapR) continue;
     c.moveTo(x, 0); c.lineTo(x, -44); c.quadraticCurveTo(x, -49, x + 6.5, -52); c.quadraticCurveTo(x + 13, -49, x + 13, -44); c.lineTo(x + 13, 0);
   }
   paint(c, '#EDE2D5', '#B9A490');
   c.fillStyle = '#FFFFFF'; c.beginPath();
   for (let x = 2; x < W; x += 16) {
-    if (x + 13 > gapL && x < gapR) continue;
     c.moveTo(x + 13, -46); c.ellipse(x + 6.5, -49, 7, 3.6, 0, Math.PI, TAU);
   }
   c.fill();
 
-  // Snow in the opening, soft blue ground shadow, then the figure standing on it.
-  c.fillStyle = '#F7FBFF';
-  c.beginPath(); c.ellipse(snx, 2, bodyR + 5, 9, 0, Math.PI, TAU); c.fill();
+  // Overlapping boughs, with the crown offset from the snowman's head.
+  const fx = snx - headR * 1.65;
+  const tierH = (-7 * k - headY) / 1.3;
+  const tiers = [
+    [1.65, '#3C7560', '#346552'],
+    [2.08, '#346A56', '#2D5C4A'],
+    [2.50, '#2D5E4C', '#265141'],
+  ];
+  const trunkW = 0.42 * headR;
+  c.fillStyle = '#8B6046';
+  c.fillRect(fx - trunkW / 2, -10 * k, trunkW, 10 * k);
+  c.fillStyle = '#6F4935';
+  c.fillRect(fx, -10 * k, trunkW / 2, 10 * k);
+  tiers.forEach(([width, light, shade], i) => {
+    const hw = headR * width;
+    const base = headY + i * tierH * 0.65;
+    const tip = base - tierH;
+
+    c.beginPath();
+    c.moveTo(fx, tip);
+    c.lineTo(fx - hw, base);
+    c.lineTo(fx + hw, base);
+    c.closePath();
+    c.fillStyle = light; c.fill();
+
+    c.beginPath();
+    c.moveTo(fx, tip);
+    c.lineTo(fx, base);
+    c.lineTo(fx + hw, base);
+    c.closePath();
+    c.fillStyle = shade; c.fill();
+
+    // Each bough has a snow cap and a scalloped shelf along the edge.
+    const cap = 0.23;
+    const capY = tip + tierH * cap;
+    c.beginPath();
+    c.moveTo(fx, tip);
+    c.lineTo(fx + hw * cap, capY);
+    c.quadraticCurveTo(fx + hw * 0.06, capY + tierH * 0.07, fx - hw * 0.04, capY);
+    c.quadraticCurveTo(fx - hw * 0.14, capY - tierH * 0.04, fx - hw * cap, capY);
+    c.closePath();
+    c.fillStyle = '#F7FBFF'; c.fill();
+
+    const hem = tierH * 0.12;
+    c.beginPath();
+    c.moveTo(fx - hw, base);
+    c.quadraticCurveTo(fx - hw * 0.74, base - hem * 1.58, fx - hw * 0.42, base - hem);
+    c.quadraticCurveTo(fx - hw * 0.17, base - hem * 0.58, fx + hw * 0.07, base - hem);
+    c.quadraticCurveTo(fx + hw * 0.42, base - hem * 1.55, fx + hw, base);
+    c.closePath();
+    c.fillStyle = '#FFFFFF'; c.fill();
+  });
+
+  // Soft blue ground shadow, then the figure standing on it.
   {
     const rx = bodyR + 5, ry = 4.6 * k;
     c.save();
