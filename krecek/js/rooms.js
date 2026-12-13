@@ -1105,26 +1105,32 @@ function wallZima(c, L) {
   line(c, snx + 11 * k, sny - 12 * k, snx + 22 * k, sny - 19 * k, '#4A2E1A', Math.max(4, 2.2 * k));
   c.lineCap = 'butt';
   {
-    // 1.35 CSS px neutral rim. Shading, not the stroke, separates the balls:
-    // highlight up-left (the sun), colder blue-grey toward the lower right.
-    const edge = 1.35 / d;
-    const ink = 'rgba(74,92,114,0.8)';
     const ball = (x, y, r) => {
-      const g = c.createRadialGradient(x - r * 0.50, y - r * 0.52, r * 0.08, x - r * 0.50, y - r * 0.52, r);
-      g.addColorStop(0, '#FFFFFF');
-      g.addColorStop(0.5, '#EFF6FC');
-      g.addColorStop(1, '#C9DCF0');
-      const lin = c.createLinearGradient(x - r * 0.65, y - r * 0.7, x + r * 0.7, y + r * 0.72);
-      lin.addColorStop(0, 'rgba(185,205,227,0)');
-      lin.addColorStop(0.42, 'rgba(185,205,227,0)');
-      lin.addColorStop(1, '#B9CDE3');
-      c.beginPath(); c.arc(x, y, r, 0, TAU);
-      c.fillStyle = g; c.fill();
-      c.fillStyle = lin; c.fill();
-      c.strokeStyle = ink; c.lineWidth = edge; c.stroke();
+      const light = c.createLinearGradient(x - r * 0.6, y - r * 0.8, x + r * 0.7, y + r * 0.9);
+      light.addColorStop(0, '#FFFFFF');
+      light.addColorStop(0.35, '#FAFDFF');
+      light.addColorStop(1, '#E0EBF6');
+      disc(c, x, y, r, light);
+
+      // A tapered crescent where the snow curves away from the light.
+      c.beginPath();
+      c.arc(x, y, r, 0, Math.PI / 2);
+      c.quadraticCurveTo(x + r * 0.78, y + r * 0.78, x + r, y);
+      c.closePath();
+      c.fillStyle = '#B4C9E1'; c.fill();
     };
     const eyes = Math.max(2.8, 1.2 * k), coal = Math.max(2.4, 1.3 * k);
     ball(snx, bodyY, bodyR);
+
+    // Contact shadow tucked between the balls.
+    c.save();
+    c.translate(snx + headR * 0.12, headY + headR * 1.03);
+    c.scale(headR * 0.82, headR * 0.32);
+    const chin = c.createRadialGradient(0, 0, 0.1, 0, 0, 1);
+    chin.addColorStop(0, 'rgba(125,155,183,0.44)');
+    chin.addColorStop(1, 'rgba(125,155,183,0)');
+    disc(c, 0, 0, 1, chin);
+    c.restore();
     ball(snx, headY, headR);
     disc(c, snx - 3 * k, sny - 28.5 * k, eyes, '#3A2E2A');
     disc(c, snx + 3 * k, sny - 28.5 * k, eyes, '#3A2E2A');
