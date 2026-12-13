@@ -1101,8 +1101,14 @@ function wallZima(c, L) {
     c.restore();
   }
   c.lineCap = 'round';
-  line(c, snx - 11 * k, sny - 12 * k, snx - 22 * k, sny - 20 * k, '#4A2E1A', Math.max(4, 2.2 * k));
-  line(c, snx + 11 * k, sny - 12 * k, snx + 22 * k, sny - 19 * k, '#4A2E1A', Math.max(4, 2.2 * k));
+  c.beginPath();
+  c.moveTo(snx - 10 * k, sny - 12 * k);
+  c.lineTo(snx - 22 * k, sny - 20 * k);
+  c.moveTo(snx + 10 * k, sny - 12 * k);
+  c.lineTo(snx + 22 * k, sny - 19 * k);
+  const armW = Math.max(2.5 / d, 2.4 * k);
+  c.strokeStyle = '#E4C4A0'; c.lineWidth = armW + 2 / d; c.stroke();
+  c.strokeStyle = '#6B4428'; c.lineWidth = armW; c.stroke();
   c.lineCap = 'butt';
   {
     const ball = (x, y, r) => {
@@ -1134,15 +1140,50 @@ function wallZima(c, L) {
     ball(snx, headY, headR);
     disc(c, snx - 3 * k, sny - 28.5 * k, eyes, '#3A2E2A');
     disc(c, snx + 3 * k, sny - 28.5 * k, eyes, '#3A2E2A');
-    c.beginPath();
-    c.moveTo(snx + 1.2 * k, sny - 25.6 * k);
-    c.lineTo(snx + 13 * k, sny - 23.4 * k);
-    c.lineTo(snx + 1.2 * k, sny - 21.4 * k);
-    c.closePath();
-    c.fillStyle = '#F08A2A'; c.fill();
     disc(c, snx, sny - 11 * k, coal, '#3A2E2A');
     disc(c, snx, sny - 6 * k, coal, '#3A2E2A');
-    box(c, snx - 9 * k, sny - 18 * k, 18 * k, Math.max(5.2, 3.6 * k), 1.6 * k, '#E8535B', '#B8323B', 1);
+
+    c.save();
+    c.translate(snx, sny);
+    c.scale(k, k);
+
+    // Carrot with a crisp point and a shaded lower facet.
+    c.beginPath();
+    c.moveTo(1.2, -25.6);
+    c.lineTo(13, -24);
+    c.lineTo(1.2, -21.4);
+    c.closePath();
+    c.fillStyle = '#F08A24'; c.fill();
+    c.beginPath();
+    c.moveTo(1.2, -22.6);
+    c.lineTo(13, -24);
+    c.lineTo(1.2, -21.4);
+    c.closePath();
+    c.fillStyle = '#BB5819'; c.fill();
+
+    // The scarf wraps the neck, with one end tucked into a side knot.
+    c.beginPath();
+    c.moveTo(-8.1, -18.2);
+    c.quadraticCurveTo(-0.2, -16.3, 7.8, -18.3);
+    c.quadraticCurveTo(9.2, -17.9, 8.6, -15.5);
+    c.quadraticCurveTo(2.5, -12.4, -8.3, -15.1);
+    c.quadraticCurveTo(-9.1, -16.2, -8.1, -18.2);
+    c.closePath();
+    paint(c, '#E8535B', '#B8323B', 0.6);
+
+    c.beginPath();
+    c.moveTo(-4.4, -15.5);
+    c.quadraticCurveTo(-4.2, -10.6, -6.5, -7.9);
+    c.lineTo(-8, -9.1);
+    c.lineTo(-9.6, -8.8);
+    c.quadraticCurveTo(-7.8, -12.4, -7.9, -15.8);
+    c.closePath();
+    paint(c, '#D74B56', '#B8323B', 0.6);
+
+    c.beginPath();
+    c.ellipse(-6, -15.6, 2.4, 1.8, 0.27, 0, TAU);
+    paint(c, '#F16E72', '#B8323B', 0.6);
+    c.restore();
   }
 
   // snowy bush with red winter berries on the left
