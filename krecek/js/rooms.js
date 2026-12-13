@@ -1037,16 +1037,17 @@ function wallZima(c, L) {
   const fx = snx - headR * 1.65;
   const tierH = (-7 * k - headY) / 1.3;
   const tiers = [
-    [1.65, '#3C7560', '#346552'],
-    [2.08, '#346A56', '#2D5C4A'],
-    [2.50, '#2D5E4C', '#265141'],
+    [1.65, '#4A9070', '#346552', '#2C5643'],
+    [2.08, '#3A7260', '#2D5C4A', '#23443A'],
+    [2.50, '#2A5E4C', '#265141', '#19382E'],
   ];
   const trunkW = 0.42 * headR;
   c.fillStyle = '#8B6046';
   c.fillRect(fx - trunkW / 2, -10 * k, trunkW, 10 * k);
   c.fillStyle = '#6F4935';
   c.fillRect(fx, -10 * k, trunkW / 2, 10 * k);
-  tiers.forEach(([width, light, shade], i) => {
+  for (let i = tiers.length - 1; i >= 0; i--) {
+    const [width, light, shade, overhang] = tiers[i];
     const hw = headR * width;
     const base = headY + i * tierH * 0.65;
     const tip = base - tierH;
@@ -1065,26 +1066,30 @@ function wallZima(c, L) {
     c.closePath();
     c.fillStyle = shade; c.fill();
 
-    // Each bough has a snow cap and a scalloped shelf along the edge.
-    const cap = 0.23;
+    // Keep the overhang inside the silhouette, across the bough's underside.
+    const hem = 1.2 / d;
+    const inset = hw * (1 - hem / tierH);
+    c.beginPath();
+    c.moveTo(fx - hw, base);
+    c.lineTo(fx - inset, base - hem);
+    c.lineTo(fx + inset, base - hem);
+    c.lineTo(fx + hw, base);
+    c.closePath();
+    c.fillStyle = overhang; c.fill();
+
+    // Snow follows the upper slopes, with the bough above covering the apex.
+    const cap = i === 0 ? 0.30 : 0.54;
     const capY = tip + tierH * cap;
+    const rise = tierH * (i === 0 ? 0.02 : 0.16);
     c.beginPath();
     c.moveTo(fx, tip);
     c.lineTo(fx + hw * cap, capY);
-    c.quadraticCurveTo(fx + hw * 0.06, capY + tierH * 0.07, fx - hw * 0.04, capY);
-    c.quadraticCurveTo(fx - hw * 0.14, capY - tierH * 0.04, fx - hw * cap, capY);
+    c.quadraticCurveTo(fx + hw * cap * 0.65, capY + tierH * 0.07, fx + hw * 0.13, capY - rise);
+    c.quadraticCurveTo(fx, capY - rise - tierH * 0.04, fx - hw * 0.12, capY - rise);
+    c.quadraticCurveTo(fx - hw * cap * 0.65, capY + tierH * 0.09, fx - hw * cap, capY);
     c.closePath();
     c.fillStyle = '#F7FBFF'; c.fill();
-
-    const hem = tierH * 0.12;
-    c.beginPath();
-    c.moveTo(fx - hw, base);
-    c.quadraticCurveTo(fx - hw * 0.74, base - hem * 1.58, fx - hw * 0.42, base - hem);
-    c.quadraticCurveTo(fx - hw * 0.17, base - hem * 0.58, fx + hw * 0.07, base - hem);
-    c.quadraticCurveTo(fx + hw * 0.42, base - hem * 1.55, fx + hw, base);
-    c.closePath();
-    c.fillStyle = '#FFFFFF'; c.fill();
-  });
+  }
 
   // Soft blue ground shadow, then the figure standing on it.
   {
