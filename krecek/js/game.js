@@ -2044,13 +2044,14 @@ export class Game {
       const st = h.state;
       if (h !== grabbed && st !== 'hiding' && st !== 'in_tube' && st !== 'riding' && st !== 'carried' && h.catchable) h.drawGlow(ctx);
     }
+    // coins lie on the floor: a hamster walking over one covers it, never the other way round
+    for (const c of this.coins) drawCoin(ctx, c, u);
     for (const it of items) it.draw();
     if (this.magpie && this.magpie.state === 'warn' && this.magpie.target) {
       const mt = this.magpie.target;
       drawMagpieTarget(ctx, mt.x, mt.y, this.magpie.targetKind === 'hamster' ? mt.radius : 22 * u, this.magpie.warn, u, t);
     }
 
-    for (const c of this.coins) drawCoin(ctx, c, u);
     for (const b of this.bonuses) drawBonus(ctx, b, u);
     if (this.ufo) drawUfo(ctx, this.ufo, u, t);
     if (this.magpie) {

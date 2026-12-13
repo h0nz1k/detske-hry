@@ -198,7 +198,7 @@ export function drawHamster(ctx, v, r, o = {}) {
     else pose = 'idle';
   }
   const eyes = o.eyes || (o.blink ? 'blink' : 'open');
-  const s = getSprite('side', v, pose, k, { cheeks: o.cheeks || 0, mouth: MOUTH[o.mouth] || 0, tongue: o.mouth === 'tongue' }, devScale(ctx) * r);
+  const s = getSprite('side', v, pose, k, { cheeks: o.cheeks || 0, mouth: MOUTH[o.mouth] || 0, tongue: o.mouth === 'tongue', arcs: o.arcs }, devScale(ctx) * r);
   ctx.save();
   wear(ctx, v, r, s, o, eyes, o.t || 0);
   ctx.restore();
@@ -227,7 +227,7 @@ export function drawHamsterFront(ctx, v, r, t = 0, o = {}) {
   ctx.save();
   if (shadow) { oval(ctx, 0, 1.0*r, 0.82*r, 0.10*r); ctx.fillStyle = 'rgba(120,80,50,0.18)'; ctx.fill(); }
   if (!held) { ctx.translate(0, r); ctx.scale(1 - breathe, 1 + breathe); ctx.translate(0, -r); }
-  const s = getSprite('front', v, pose, k, { cheeks: o.cheeks || 0, mouth: MOUTH[mouth] || 0, tongue: mouth === 'tongue' }, devScale(ctx) * r);
+  const s = getSprite('front', v, pose, k, { cheeks: o.cheeks || 0, mouth: MOUTH[mouth] || 0, tongue: mouth === 'tongue', arcs: o.arcs }, devScale(ctx) * r);
   wear(ctx, v, r, s, o, eyes, t);
   ctx.restore();
 }

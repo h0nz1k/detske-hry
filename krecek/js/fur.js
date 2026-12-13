@@ -497,10 +497,11 @@ function profileStripe(g, P, outline, start, end) {
 
 // Each successive layer of pale fur starts a little lower. The same three
 // arches run through the flank band and the white belly without gaps.
-function flankArches(g, P) {
+// arcs: more contrast on the same arches (Semínko, seen up close)
+function flankArches(g, P, arcs = 0) {
   g.save();
-  blob(g, -0.664, 0.01, 0.152, 0.268, -0.13, P.stripe, 0.93, 0.34);
-  blob(g, -0.248, 0.01, 0.157, 0.267, 0.14, P.stripe, 0.93, 0.32);
+  blob(g, -0.664, 0.01, 0.152, 0.268, -0.13, P.stripe, 0.93, 0.34 + 0.2 * arcs);
+  blob(g, -0.248, 0.01, 0.157, 0.267, 0.14, P.stripe, 0.93, 0.32 + 0.2 * arcs);
   const path = new Path2D();
   path.moveTo(-1.06, 0.23);
   path.bezierCurveTo(-0.91, 0.19, -0.91, -0.13, -0.792, -0.13);
@@ -537,6 +538,78 @@ function cheekPouch(g, P, full, x, y, rx, ry, angle, d) {
   blob(g, 0.08, -0.76, 0.92, 0.61, 0.17, P.mantle, 0.83, 0.77);
   blob(g, -0.46, 0.18, 0.86, 0.66, 0.13, P.belly, 0.82, 0.69);
   g.restore();
+}
+
+// A stuffed pouch as a fur layer of its own over the head: a round balloon
+// behind the whisker pad, its own edge and tufts, lit from above, shaded
+// underneath. b: { x, y, r, k (0..1 stuffed), d (side the cheek faces),
+// rot, nose: [x, y] }. The body layer stays as it was.
+function pouchShape(b) {
+  const pts = [];
+  for (let i = 0; i < 48; i++) {
+    const t = i / 48 * TAU, s = Math.sin(t);
+    // a touch fuller at the bottom, where the seeds sink
+    const q = b.r * (1 + 0.07 * s) * (1 - 0.03 * Math.cos(2 * t));
+    const x = Math.cos(t) * q * (b.sx || 1), y = s * q;
+    const cr = Math.cos(b.rot || 0), sr = Math.sin(b.rot || 0);
+    pts.push([b.x + x * cr - y * sr, b.y + x * sr + y * cr]);
+  }
+  return pts;
+}
+// Occlusion on the face around the balloon and its shadow on the chest.
+function pouchShadow(g, b) {
+  const a = sstep(0, 1, b.k);
+  blob(g, b.x, b.y + 0.02, b.r * 1.22 * (b.sx || 1), b.r * 1.2, 0, SHADE, 0.36, 0.42 * a);
+  blob(g, b.x - b.d * b.r * 0.12, b.y + b.r * 0.86, b.r * 0.98, b.r * 0.42, 0, SHADE, 0.85, 0.42 * a);
+  // crease: a tight dark fold where the balloon presses into the cheek
+  if (b.crease) blob(g, b.x, b.y + b.r * 0.03, b.r * 1.13 * b.sx, b.r * 1.12, b.rot, SHADE, 0.2, 0.5 * a);
+}
+function pouchLayer(P, b) {
+  const outline = pouchShape(b), r = b.r, sx = b.sx || 1;
+  const xs = outline.map(p => p[0]), ys = outline.map(p => p[1]);
+  const face = mixc(P.fur, P.band, 0.25);
+  const coat = g => {
+    wash(g, gradient(g, b.x, b.y - r, b.x, b.y + r,
+      [0, rgba(mixc(P.fur, P.mantle, 0.5))], [0.38, rgba(P.fur)], [0.62, rgba(face)], [0.86, rgba(mixc(P.band, P.belly, 0.4))], [1, rgba(P.belly)]));
+    // the bib reaches up the side towards the mouth
+    blob(g, b.x - b.d * r * 0.55, b.y + r * 0.55, r * 0.75, r * 0.55, 0, P.belly, 0.7, 0.65);
+  };
+  const shade = g => {
+    // a lit dome on the upper outer side, a crescent of shade underneath
+    blob(g, b.x + b.d * r * 0.18, b.y - r * 0.38, r * 0.62 * sx, r * 0.42, b.d * 0.4, LIGHT, 0.9, 0.5);
+    wash(g, gradient(g, b.x, b.y - r * 0.1, b.x, b.y + r,
+      [0, rgba(SHADE, 0)], [0.55, rgba(SHADE, 0.06)], [0.85, rgba(SHADE, 0.24)], [1, rgba(SHADE, 0.42)]));
+    blob(g, b.x - b.d * r * 0.95, b.y + r * 0.1, r * 0.4, r * 0.9, 0, SHADE, 0.9, 0.16);
+    if (b.crease) {
+      blob(g, b.x + r * 0.05, b.y - r * 0.5, r * 0.7 * sx, r * 0.36, b.rot - 0.3, LIGHT, 0.85, 0.42);
+      wash(g, gradient(g, b.x, b.y + r * 0.2, b.x, b.y + r * 1.1, [0, rgba(SHADE, 0)], [1, rgba(SHADE, 0.34)]));
+    }
+    // the far pouch turns away from the light
+    if (b.far) wash(g, gradient(g, b.x - b.d * r, b.y, b.x + b.d * r, b.y, [0, rgba(SHADE, 0.34)], [1, rgba(SHADE, 0.12)]));
+  };
+  const [nx, ny] = b.nose;
+  return {
+    outline, coat, shade,
+    flow: (x, y) => Math.atan2(y - ny + 0.25, x - nx),
+    len: () => 0.62,
+    rest: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)],
+    contour: rgba(P.line, 0.34),
+  };
+}
+
+// The near pouch starts behind the whisker pad and rounds out the jaw.
+// The far pouch sits under the coat, with only its rim exposed.
+function pouchBalls(head, cheeks, scale) {
+  const k = clamp(((cheeks || 0) - 0.2) / 0.8, 0, 1);
+  if (!k) return { far: [], near: [] };
+  const a = head.meta.H.a, nose = head.nose;
+  const r = scale * (0.32 + 0.11 * k);
+  const [x, y] = head.point(0.38 + 0.075 * k, 0.12 - 0.035 * k);
+  const [fx, fy] = head.point(0.52 + 0.03 * k, 0.2 + 0.05 * k);
+  return {
+    far: [{ d: 1, k, x: fx, y: fy, r: scale * (0.27 + 0.10 * k) * 0.9, sx: 1.12, rot: a + 0.45, nose, far: true }],
+    near: [{ d: -1, k, x, y, r, sx: 1.38, rot: a + 0.6, nose, crease: true }],
+  };
 }
 
 function profileCoat(g, P, head, full, mouth) {
@@ -595,6 +668,7 @@ function sideSpec(v, p) {
   const throat = hp(0.609 + 0.061 * full, 0.349 + 0.061 * full);
   const chest = B(0.376 + 0.054 * full, 0.471 + 0.071 * full - 0.086 * hu);
   const segments = 7;
+  const balls = pouchBalls(head, p.cheeks, 1);
   const dome = [...head.brow, nape, shoulder, B(-0.415, -0.902), B(-0.662, -0.748),
     B(-0.858, -0.499), B(-0.944, -0.191), B(-0.893, 0.131)];
   const outline = loop([...dome, B(-0.722, 0.398), B(-0.463, 0.534), B(-0.156, 0.606),
@@ -603,7 +677,7 @@ function sideSpec(v, p) {
     wash(g, gradient(g, ...B(-0.28, -0.87), ...B(-0.18, 0.34),
       [0, rgba(P.top)], [0.51, rgba(P.mantle)], [0.79, rgba(mixc(P.mantle, P.stripe, 0.27))], [1, rgba(P.band)]));
     g.save(); g.translate(0, 0.56 - lift); g.scale(sx, sy); g.translate(0, -0.56);
-    flankArches(g, P);
+    flankArches(g, P, p.arcs ? 1 : 0);
     // Haunch tucked into the flank with a soft occlusion on the front edge.
     blob(g, -0.285, 0.264, 0.111, 0.255, 0.275, SHADE, 0.95, 0.21);
     blob(g, -0.499, -0.08, 0.316, 0.44, 0.07, LIGHT, 0.98, 0.19);
@@ -622,6 +696,7 @@ function sideSpec(v, p) {
     blob(g, ...hp(0.534, -0.577), 0.318, 0.266, turn, LIGHT, 0.92, 0.21);
     shadeFloor(g, 0.647 - lift, 0.63);
     profileStripe(g, P, outline, (head.brow.length - 3) * segments, (dome.length - 1) * segments);
+    for (const b of balls.near) pouchShadow(g, b);
   };
   const flow = (x, y) => {
     const w = sstep(-0.075 - full * 0.17, 0.43 - full * 0.17, x);
@@ -680,7 +755,9 @@ function sideSpec(v, p) {
       head.farEar(g, R, rand, P);
       for (const leg of legs) if (leg.far || leg.hind) foot(g, R, rand, leg);
     },
-    layers: [{ outline, coat, flow, len, shade, warp, rest: [-1.05, -0.98, 1.08, 0.62], contour: rgba(P.line, 0.48) }],
+    layers: [...balls.far.map(b => pouchLayer(P, b)),
+      { outline, coat, flow, len, shade, warp, rest: [-1.05, -0.98, 1.08, 0.62], contour: rgba(P.line, 0.48) },
+      ...balls.near.map(b => pouchLayer(P, b))],
     over(g, R, rand) {
       // The wrist emerges from under the cheek. Drawing it on the near
       // side keeps the lifted paw visible when sniffing or stepping.
@@ -733,6 +810,22 @@ function frontSpec(v, p) {
       [d * (0.447 + 0.05 * rise), 0.909], [d * 0.161, 0.975]];
   };
   const outline = loop([...half(cheeks[1]), ...half(cheeks[0]).slice(1).reverse()]);
+  const kb = p.toy ? 0 : clamp(((p.cheeks || 0) - 0.2) / 0.8, 0, 1);
+  // Turned well away (3/4), the near pouch swells out past the cheek and the
+  // far one narrows to a rim on the edge of the face.
+  const turn = sstep(0.3, 0.9, Math.abs(look));
+  const balls = kb ? [-1, 1].map(d => {
+    const w = 1 - 0.104 * d * look;
+    const n = 1 - 0.12 * rise;
+    const b = { d, k: kb, sx: w, rot: 0, nose: [nx, ny], x: hx + d * w * n * (0.62 + 0.2 * kb), y: crown + 0.04 + 0.03 * kb - 0.05 * rise,
+      r: n * (0.3 + 0.12 * kb) + Math.max(0, d * chew) * 0.025 };
+    if (!turn) return b;
+    if (d * look > 0) {
+      const sx = w * (1 - 0.58 * turn);
+      return { ...b, sx, x: b.x + d * b.r * (w - sx), far: true };
+    }
+    return { ...b, r: b.r * (1 + 0.1 * turn), x: b.x + d * 0.08 * turn, y: b.y + 0.03 * turn };
+  }) : [];
   const ears = [-1, 1].map(d => [hx + d * 0.563 - look * 0.097, -0.732 + crown + 0.053 * d * look,
     0.168 * (1 - 0.24 * d * look), 0.189 - 0.028 * Math.abs(look), d * 0.51]);
   const eyes = [-1, 1].map(d => [dx + d * (0.369 - 0.039 * look * look), -0.361 + fy + 0.019 * d * look,
@@ -740,8 +833,10 @@ function frontSpec(v, p) {
   const coat = g => {
     wash(g, gradient(g, hx, crown - 1, hx - 0.09, crown + 0.48,
       [0, rgba(P.top)], [0.50, rgba(P.mantle)], [1, rgba(P.band)]));
-    for (const [grow, col] of [[0.106, P.band], [0, P.belly]]) {
-      blob(g, hx * 0.39, 0.65 + bup, 0.705 + grow, 0.792 + grow - bup, 0, col, 0.34);
+    // arcs: the same edge of the white front, sharper (the 50 % line stays put)
+    const soft = p.arcs ? 0.14 : 0.34, ek = (1 - 0.17) / (1 - soft / 2);
+    for (const [grow, col] of [[p.arcs ? 0.04 : 0.106, P.band], [0, P.belly]]) {
+      blob(g, hx * 0.39, 0.65 + bup, (0.705 + grow) * ek, (0.792 + grow - bup) * ek, 0, col, soft);
       for (const d of [-1, 1]) {
         blob(g, d * 0.63, 0.81 + bup, 0.179 + grow, 0.25 + grow, d * 0.46, col, 0.65);
       }
@@ -791,12 +886,13 @@ function frontSpec(v, p) {
     blob(g, hx + 0.91 + full * 0.26, crown - 0.086, 0.358, 0.76, -0.15, SHADE, 0.93, 0.42);
     blob(g, -0.22, 0.507 + bup, 0.39, 0.475, 0, LIGHT, 0.93, 0.24);
     for (const d of [-1, 1]) {
-      blob(g, d * 0.437, 0.686 + bup * 0.45, 0.085, 0.209, d * -0.63, SHADE, 0.97, 0.26);
+      blob(g, d * 0.437, 0.686 + bup * 0.45, 0.085, 0.209, d * -0.63, SHADE, 0.97, p.arcs ? 0.42 : 0.26);
       blob(g, d * 0.61, 0.566 + bup, 0.162, 0.214, d * 0.31, LIGHT, 0.89, 0.23);
     }
     wash(g, gradient(g, -0.42, up - 0.59, 0.76, 0.638,
       [0, rgba(LIGHT, 0.063)], [0.49, rgba(LIGHT, 0)], [1, rgba(SHADE, 0.21)]));
     shadeFloor(g, 1.011, 0.614);
+    for (const b of balls) pouchShadow(g, b);
   };
   function hands(g, R, rand) {
     const seed = arms === 'seed', washing = arms === 'wash';
@@ -848,7 +944,8 @@ function frontSpec(v, p) {
         }
       }
     },
-    layers: [{ outline, coat, flow, len, shade, warp, rest: [-1.149, -1.074, 1.149, 1.014], felt: p.toy, contour: rgba(P.line, 0.49) }],
+    layers: [{ outline, coat, flow, len, shade, warp, rest: [-1.149, -1.074, 1.149, 1.014], felt: p.toy, contour: rgba(P.line, 0.49) },
+      ...balls.map(b => pouchLayer(P, b))],
     over(g, R, rand) {
       for (const [i, flap] of ears.entries()) ear(g, R, rand, P, ...flap, i === 0 ? 1 : -1);
       if (!p.toy) for (const [i, [x, y, r]] of eyes.entries()) eyeTufts(g, R, P, x, y, r, i === 0 ? 1 : -1);
@@ -961,6 +1058,7 @@ function upSpec(v, p) {
       [-0.882, 0.268], [-0.683, 0.528], [-0.34, 0.639], [0.079, 0.632], [0.413, 0.506],
       [0.55, 0.254], [0.526, -0.012], [0.425, -0.245]];
   const outline = loop([...head.brow, ...body, ...head.chin(mouth)]);
+  const balls = pouchBalls(head, p.cheeks, 0.975);
   const coat = g => {
     wash(g, gradient(g, -0.834, -0.427, 0.283, -0.106, [0, rgba(P.top)], [0.56, rgba(P.mantle)], [1, rgba(P.band)]));
     for (const [grow, col] of [[0.088, P.band], [0, P.belly]]) {
@@ -979,6 +1077,7 @@ function upSpec(v, p) {
   const shade = g => {
     blob(g, -0.411, -0.606, 0.299, 0.592, 0.329, LIGHT, 0.97, 0.231);
     shadeFloor(g, 0.68, 0.687);
+    for (const b of balls.near) pouchShadow(g, b);
   };
   const flow = (x, y) => {
     const w = sstep(nose[1] + 0.534, nose[1] + 0.086, y) * sstep(-0.689, -0.196, x);
@@ -1001,7 +1100,9 @@ function upSpec(v, p) {
       contact(g, foot, 0.663, 0.218);
       paw(g, R, foot + 0.048, low ? 0.573 : 0.614, 0.137, 0.067, low ? -0.48 : 0.033);
     },
-    layers: [{ outline, coat, flow, len, shade, rest: [-0.93, -1.55, 0.87, 0.69], contour: rgba(P.line, 0.47) }],
+    layers: [...balls.far.map(b => pouchLayer(P, b)),
+      { outline, coat, flow, len, shade, rest: [-0.93, -1.55, 0.87, 0.69], contour: rgba(P.line, 0.47) },
+      ...balls.near.map(b => pouchLayer(P, b))],
     over(g, R, rand) {
       head.finish(g, R, rand, P, p, mouth);
       if (p.seed) {
@@ -1178,12 +1279,13 @@ function plan(view, v, pose, k, o, Rdev) {
   const f = def.n === 1 ? 0 : def.loop ? ((Math.floor(k * def.n) % def.n) + def.n) % def.n : clamp(Math.floor(k * def.n), 0, def.n - 1);
   const ch = o.cheeks > 0.6 ? 1 : o.cheeks > 0.1 ? 0.5 : 0;
   const mo = o.mouth || 0, b = bucketIndex(Rdev);
-  const tail = `|${ch}|${mo}|${o.tongue ? 1 : 0}|`, head = `${view}|${v.id}|${pose}|`;
+  const tail = `|${ch}|${mo}|${o.tongue ? 1 : 0}|${o.arcs ? 'a' : ''}`, head = `${view}|${v.id}|${pose}|`;
   const steps = () => {
     const p = def.p(def.n === 1 ? 0 : f / def.n, f);
     p.cheeks = ch;
     if (mo) p.mouth = Math.max(p.mouth || 0, mo);
     if (o.tongue) p.tongue = true;
+    if (o.arcs) p.arcs = true;
     const spec = def.curl ? curlSpec(v) : def.up ? upSpec(v, p) : def.back ? backSpec(v, p) : view === 'side' ? sideSpec(v, p) : frontSpec(v, p);
     return renderSteps(spec, bucketR(b), seedOf(view + (def.curl ? 'curl' : def.up ? 'up' : def.back ? 'back' : '')) + seedOf(v.id));
   };
