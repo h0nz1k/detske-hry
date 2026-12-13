@@ -1119,16 +1119,22 @@ function wallZima(c, L) {
     const ball = (x, y, r) => {
       const light = c.createLinearGradient(x - r * 0.6, y - r * 0.8, x + r * 0.7, y + r * 0.9);
       light.addColorStop(0, '#FFFFFF');
-      light.addColorStop(0.35, '#FAFDFF');
-      light.addColorStop(1, '#E0EBF6');
+      light.addColorStop(0.35, '#EDF5FC');
+      light.addColorStop(1, '#DFEBF7');
       disc(c, x, y, r, light);
 
-      // A tapered crescent where the snow curves away from the light.
+      // The broad rim on the lower right curves away from the light.
+      const start = -0.22;
       c.beginPath();
-      c.arc(x, y, r, 0, Math.PI / 2);
-      c.quadraticCurveTo(x + r * 0.78, y + r * 0.78, x + r, y);
+      c.arc(x, y, r, start, 1.87);
+      c.bezierCurveTo(x + r * 0.18, y + r * 0.70, x + r * 0.68, y + r * 0.54,
+        x + r * Math.cos(start), y + r * Math.sin(start));
       c.closePath();
-      c.fillStyle = '#B4C9E1'; c.fill();
+      c.fillStyle = 'rgba(155,181,208,0.75)'; c.fill();
+
+      c.beginPath();
+      c.ellipse(x - r * 0.3, y - r * 0.3, r * 0.33, r * 0.25, -Math.PI / 4, 0, TAU);
+      c.fillStyle = 'rgba(255,255,255,0.65)'; c.fill();
     };
     const eyes = Math.max(2.8, 1.2 * k), coal = Math.max(2.4, 1.3 * k);
     ball(snx, bodyY, bodyR);
