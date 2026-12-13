@@ -1037,17 +1037,16 @@ function wallZima(c, L) {
   const fx = snx - headR * 1.65;
   const tierH = (-7 * k - headY) / 1.3;
   const tiers = [
-    [1.65, '#4A9070', '#346552', '#2C5643'],
-    [2.08, '#3A7260', '#2D5C4A', '#23443A'],
-    [2.50, '#2A5E4C', '#265141', '#19382E'],
+    [1.65, '#3C7560', '#346552'],
+    [2.08, '#346A56', '#2D5C4A'],
+    [2.50, '#2D5E4C', '#265141'],
   ];
   const trunkW = 0.42 * headR;
   c.fillStyle = '#8B6046';
   c.fillRect(fx - trunkW / 2, -10 * k, trunkW, 10 * k);
   c.fillStyle = '#6F4935';
   c.fillRect(fx, -10 * k, trunkW / 2, 10 * k);
-  for (let i = tiers.length - 1; i >= 0; i--) {
-    const [width, light, shade, overhang] = tiers[i];
+  tiers.forEach(([width, light, shade], i) => {
     const hw = headR * width;
     const base = headY + i * tierH * 0.65;
     const tip = base - tierH;
@@ -1066,30 +1065,26 @@ function wallZima(c, L) {
     c.closePath();
     c.fillStyle = shade; c.fill();
 
-    // Keep the overhang inside the silhouette, across the bough's underside.
-    const hem = 1.2 / d;
-    const inset = hw * (1 - hem / tierH);
-    c.beginPath();
-    c.moveTo(fx - hw, base);
-    c.lineTo(fx - inset, base - hem);
-    c.lineTo(fx + inset, base - hem);
-    c.lineTo(fx + hw, base);
-    c.closePath();
-    c.fillStyle = overhang; c.fill();
-
-    // Snow follows the upper slopes, with the bough above covering the apex.
-    const cap = i === 0 ? 0.30 : 0.54;
+    // Each bough has a snow cap and a scalloped shelf along the edge.
+    const cap = 0.23;
     const capY = tip + tierH * cap;
-    const rise = tierH * (i === 0 ? 0.02 : 0.16);
     c.beginPath();
     c.moveTo(fx, tip);
     c.lineTo(fx + hw * cap, capY);
-    c.quadraticCurveTo(fx + hw * cap * 0.65, capY + tierH * 0.07, fx + hw * 0.13, capY - rise);
-    c.quadraticCurveTo(fx, capY - rise - tierH * 0.04, fx - hw * 0.12, capY - rise);
-    c.quadraticCurveTo(fx - hw * cap * 0.65, capY + tierH * 0.09, fx - hw * cap, capY);
+    c.quadraticCurveTo(fx + hw * 0.06, capY + tierH * 0.07, fx - hw * 0.04, capY);
+    c.quadraticCurveTo(fx - hw * 0.14, capY - tierH * 0.04, fx - hw * cap, capY);
     c.closePath();
     c.fillStyle = '#F7FBFF'; c.fill();
-  }
+
+    const hem = tierH * 0.12;
+    c.beginPath();
+    c.moveTo(fx - hw, base);
+    c.quadraticCurveTo(fx - hw * 0.74, base - hem * 1.58, fx - hw * 0.42, base - hem);
+    c.quadraticCurveTo(fx - hw * 0.17, base - hem * 0.58, fx + hw * 0.07, base - hem);
+    c.quadraticCurveTo(fx + hw * 0.42, base - hem * 1.55, fx + hw, base);
+    c.closePath();
+    c.fillStyle = '#FFFFFF'; c.fill();
+  });
 
   // Soft blue ground shadow, then the figure standing on it.
   {
@@ -1119,33 +1114,27 @@ function wallZima(c, L) {
     const ball = (x, y, r) => {
       const light = c.createLinearGradient(x - r * 0.6, y - r * 0.8, x + r * 0.7, y + r * 0.9);
       light.addColorStop(0, '#FFFFFF');
-      light.addColorStop(0.35, '#EDF5FC');
-      light.addColorStop(1, '#DFEBF7');
+      light.addColorStop(0.35, '#FAFDFF');
+      light.addColorStop(1, '#E0EBF6');
       disc(c, x, y, r, light);
 
-      // The broad rim on the lower right curves away from the light.
-      const start = -0.22;
+      // A tapered crescent where the snow curves away from the light.
       c.beginPath();
-      c.arc(x, y, r, start, 1.87);
-      c.bezierCurveTo(x + r * 0.18, y + r * 0.70, x + r * 0.68, y + r * 0.54,
-        x + r * Math.cos(start), y + r * Math.sin(start));
+      c.arc(x, y, r, 0, Math.PI / 2);
+      c.quadraticCurveTo(x + r * 0.78, y + r * 0.78, x + r, y);
       c.closePath();
-      c.fillStyle = 'rgba(155,181,208,0.75)'; c.fill();
-
-      c.beginPath();
-      c.ellipse(x - r * 0.3, y - r * 0.3, r * 0.33, r * 0.25, -Math.PI / 4, 0, TAU);
-      c.fillStyle = 'rgba(255,255,255,0.65)'; c.fill();
+      c.fillStyle = '#B4C9E1'; c.fill();
     };
     const eyes = Math.max(2.8, 1.2 * k), coal = Math.max(2.4, 1.3 * k);
     ball(snx, bodyY, bodyR);
 
-    // The scarf covers the join, so the chin's shadow shows on the body just below it.
+    // Contact shadow tucked between the balls.
     c.save();
-    c.translate(snx + headR * 0.12, headY + headR * 1.52);
-    c.scale(headR * 0.35, headR * 0.10);
-    const chin = c.createRadialGradient(0, 0, 0.45, 0, 0, 1);
-    chin.addColorStop(0, 'rgba(100,120,150,0.35)');
-    chin.addColorStop(1, 'rgba(100,120,150,0)');
+    c.translate(snx + headR * 0.12, headY + headR * 1.03);
+    c.scale(headR * 0.82, headR * 0.32);
+    const chin = c.createRadialGradient(0, 0, 0.1, 0, 0, 1);
+    chin.addColorStop(0, 'rgba(125,155,183,0.44)');
+    chin.addColorStop(1, 'rgba(125,155,183,0)');
     disc(c, 0, 0, 1, chin);
     c.restore();
     ball(snx, headY, headR);
