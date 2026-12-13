@@ -1139,13 +1139,13 @@ function wallZima(c, L) {
     const eyes = Math.max(2.8, 1.2 * k), coal = Math.max(2.4, 1.3 * k);
     ball(snx, bodyY, bodyR);
 
-    // Contact shadow tucked between the balls.
+    // The scarf covers the join, so the chin's shadow shows on the body just below it.
     c.save();
-    c.translate(snx + headR * 0.12, headY + headR * 1.03);
-    c.scale(headR * 0.82, headR * 0.32);
-    const chin = c.createRadialGradient(0, 0, 0.1, 0, 0, 1);
-    chin.addColorStop(0, 'rgba(125,155,183,0.44)');
-    chin.addColorStop(1, 'rgba(125,155,183,0)');
+    c.translate(snx + headR * 0.12, headY + headR * 1.52);
+    c.scale(headR * 0.35, headR * 0.10);
+    const chin = c.createRadialGradient(0, 0, 0.45, 0, 0, 1);
+    chin.addColorStop(0, 'rgba(100,120,150,0.35)');
+    chin.addColorStop(1, 'rgba(100,120,150,0)');
     disc(c, 0, 0, 1, chin);
     c.restore();
     ball(snx, headY, headR);
