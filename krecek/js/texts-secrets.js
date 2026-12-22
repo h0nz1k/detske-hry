@@ -48,6 +48,17 @@ export const SECRETS3 = [
     tip: 'Po zatřesení se křečkům točí hlava. To je chvíle pro tebe!',
     times: [110, 32, 58],
   },
+  {
+    id: 's7', num: 305, badge: 'T7', roomId: 'puda',
+    name: 'Stínové divadlo',
+    riddle: 'Na Půdě svítí v kulatém okně měsíc. Třikrát na něj ťukni.',
+    ham: ['obyc', 'zvedavec', 'sprinter', 'spac', 'obyc'],
+    speed: 0.95, structs: [], sx: { mode: 'shadow' },
+    event: 'secret7', title: 'Stínové divadlo!',
+    hint: 'Vidíš jen stíny! Který z nich je křeček?',
+    tip: 'Křeččí stín se hýbe. Konvice, pantofel a kaktus stojí na místě.',
+    times: [110, 30, 55],
+  },
 ];
 
 // What the riddle things say when they are tapped: the first tap, the second one (a promise that
@@ -94,6 +105,9 @@ export const LINES_S = {
   firefly:   ['Blik! Svítím ti.', 'Blik, blik! Kdo se bojí tmy?', 'Jsem lampička s křidélky.', 'Blik! Baterky nepotřebuju.'],
   // ── Ve sněžítku ──
   globe:     ['Jééé, zemětřesení!', 'Kdo třese naším světem?', 'Točí se mi sníh i hlava!', 'Ještě jednou! Ne, radši ne.', 'Mám sníh až za ušima.', 'Kloužu a nemám brusle!'],
+  // ── Stínové divadlo ──
+  shadow:    ['Jsem strašidelný stín! Bu!', 'Hádej, kdo jsem.', 'Můj stín má větší uši než já.', 'Dnes hraju hlavní roli.', 'Pst, jsem jen stín konvice.'],
+  shadowOut: ['Opona! Prozrazen!', 'Jé, mám zase barvy!', 'Byl jsem dobrý stín, že jo?'],
 };
 
 export const MOMENTS_S = {

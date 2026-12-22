@@ -1203,6 +1203,187 @@ MODES.globe = class {
 addSfx('sxRattle', (ac, tone, noise) => { for (let i = 0; i < 6; i++) noise({ dur: 0.05, vol: 0.07, freq: 2400 + (i % 2) * 900, at: i * 0.22 }); });
 addSfx('sxShake', (ac, tone, noise) => { for (let i = 0; i < 5; i++) { noise({ dur: 0.1, vol: 0.14, freq: 1100 + i * 300, at: i * 0.14 }); tone({ f0: 240 - i * 20, f1: 150, dur: 0.1, vol: 0.08, type: 'triangle', at: i * 0.14 }); } tone({ f0: 1568, f1: 2093, dur: 0.5, vol: 0.05, type: 'triangle', at: 0.2 }); });
 
+// ═════════════════════════ T7: Stínové divadlo ═════════════════════════
+// A lit sheet hangs in the attic and everybody behind it is only a shadow. Some shadows are no
+// hamsters at all: a teapot, a slipper, a cactus and a ball of wool, each with a joke of its own.
+const SHADE = '#3E2F58';
+
+// Flat shapes in one colour; (x, y) = middle of the base, s = about a hamster's radius, k: 0…1 the joke being played
+const SHADOW_PROPS = {
+  teapot(c, x, y, s, k) {
+    const hop = Math.sin(k * Math.PI) * s * 0.3;
+    oval(c, x, y - s * 0.62, s * 0.86, s * 0.62, SHADE);
+    c.beginPath(); c.moveTo(x + s * 0.6, y - s * 0.5); c.quadraticCurveTo(x + s * 1.15, y - s * 0.6, x + s * 1.3, y - s * 1.25); c.lineTo(x + s * 1.02, y - s * 1.22); c.quadraticCurveTo(x + s * 0.95, y - s * 0.9, x + s * 0.6, y - s * 0.86); c.closePath(); c.fillStyle = SHADE; c.fill();
+    c.beginPath(); c.ellipse(x - s * 0.9, y - s * 0.66, s * 0.34, s * 0.4, 0, 0, TAU); paint(c, null, SHADE, s * 0.16);
+    box(c, x - s * 0.5, y - s * 0.1, s, s * 0.1, s * 0.04, SHADE);
+    oval(c, x, y - s * 1.22 - hop, s * 0.5, s * 0.13, SHADE); disc(c, x, y - s * 1.4 - hop, s * 0.13, SHADE);
+    if (k > 0) for (let i = 0; i < 3; i++) disc(c, x + s * 1.3 + i * s * 0.16, y - s * 1.4 - k * s * (0.5 + i * 0.25), s * (0.1 + i * 0.05) * (1 - k), 'rgba(255,255,255,0.85)');
+  },
+  slipper(c, x, y, s, k) {
+    c.save(); c.translate(x, y); c.rotate(-Math.sin(k * Math.PI) * 0.5); c.translate(0, -Math.sin(k * Math.PI) * s * 0.4);
+    c.fillStyle = SHADE;
+    // a thick sole, an open heel and a round toe cap with a pompom
+    c.beginPath(); c.moveTo(-s * 0.95, -s * 0.14); c.quadraticCurveTo(-s * 1.02, -s * 0.46, -s * 0.72, -s * 0.44); c.lineTo(-s * 0.2, -s * 0.4);
+    c.quadraticCurveTo(-s * 0.12, -s * 1.22, s * 0.52, -s * 1.12); c.quadraticCurveTo(s * 1.24, -s * 0.98, s * 1.14, -s * 0.2); c.quadraticCurveTo(s * 1.1, 0, s * 0.88, 0); c.lineTo(-s * 0.8, 0); c.quadraticCurveTo(-s * 0.94, 0, -s * 0.95, -s * 0.14); c.closePath(); c.fill();
+    disc(c, s * 0.3, -s * 1.3, s * 0.27, SHADE);
+    c.restore();
+  },
+  cactus(c, x, y, s, k) {
+    const w = Math.sin(k * Math.PI * 4) * 0.08 * (1 - k);
+    c.save(); c.translate(x, y); c.rotate(w); c.fillStyle = SHADE;
+    c.beginPath(); c.moveTo(-s * 0.55, -s * 0.5); c.lineTo(s * 0.55, -s * 0.5); c.lineTo(s * 0.42, 0); c.lineTo(-s * 0.42, 0); c.closePath(); c.fill();
+    box(c, -s * 0.64, -s * 0.6, s * 1.28, s * 0.16, s * 0.05, SHADE);
+    box(c, -s * 0.3, -s * 1.75, s * 0.6, s * 1.25, s * 0.3, SHADE);
+    c.lineCap = 'round'; c.strokeStyle = SHADE; c.lineWidth = s * 0.3;
+    c.beginPath(); c.moveTo(-s * 0.3, -s * 0.95); c.lineTo(-s * 0.72, -s * 0.95); c.lineTo(-s * 0.72, -s * 1.3); c.stroke();
+    c.beginPath(); c.moveTo(s * 0.3, -s * 1.1); c.lineTo(s * 0.7, -s * 1.1); c.lineTo(s * 0.7, -s * 1.5); c.stroke();
+    c.lineWidth = s * 0.045;
+    for (let i = 0; i < 7; i++) { const a = -Math.PI * (0.1 + i * 0.133), px = Math.cos(a) * s * 0.3, py = -s * 1.45 + Math.sin(a) * s * 0.3; c.beginPath(); c.moveTo(px, py); c.lineTo(px + Math.cos(a) * s * (0.16 + k * 0.12), py + Math.sin(a) * s * (0.16 + k * 0.12)); c.stroke(); }
+    c.restore();
+  },
+  wool(c, x, y, s, k) {
+    const roll = Math.sin(k * Math.PI) * s * 0.5;
+    c.save(); c.translate(x + roll, y - s * 0.72); c.rotate(roll / (s * 0.7));
+    disc(c, 0, 0, s * 0.72, SHADE);
+    c.lineCap = 'round'; c.strokeStyle = SHADE; c.lineWidth = s * 0.07;
+    c.beginPath(); c.moveTo(-s * 0.95, s * 0.5); c.lineTo(s * 0.5, -s * 1.15); c.moveTo(s * 0.95, s * 0.5); c.lineTo(-s * 0.5, -s * 1.15); c.stroke();
+    disc(c, s * 0.5, -s * 1.15, s * 0.08, SHADE); disc(c, -s * 0.5, -s * 1.15, s * 0.08, SHADE);
+    c.restore();
+    c.strokeStyle = SHADE; c.lineWidth = s * 0.06; c.lineCap = 'round';
+    c.beginPath(); c.moveTo(x + roll - s * 0.5, y - s * 0.12); c.bezierCurveTo(x - s * 1.0, y + s * 0.1, x - s * 1.1, y - s * 0.3, x - s * 1.45, y - s * 0.02); c.stroke();
+  },
+};
+const PROP_SFX = { teapot: 'sxWhistle', slipper: 'boing', cactus: 'sxPrick', wool: 'bonk' };
+
+// A hamster as a shadow: drawn as ever (by its own draw) into a spare canvas, filled there with
+// the colour of a shadow and put on the screen.
+let shadeCv = null;
+function asShadow(ctx, g, h, draw) {
+  const pad = h.radius * 2.3, dpr = g.dpr, px = Math.ceil(pad * 2 * dpr);
+  if (!shadeCv) shadeCv = document.createElement('canvas');
+  if (shadeCv.width < px) { shadeCv.width = shadeCv.height = px; }
+  const oc = shadeCv.getContext('2d'), x0 = h.x - pad, y0 = h.y - h.lift - pad;
+  oc.setTransform(1, 0, 0, 1, 0, 0); oc.globalCompositeOperation = 'source-over'; oc.globalAlpha = 1; oc.clearRect(0, 0, shadeCv.width, shadeCv.height);
+  oc.setTransform(dpr, 0, 0, dpr, -x0 * dpr, -y0 * dpr);
+  draw(oc);
+  oc.setTransform(1, 0, 0, 1, 0, 0); oc.globalCompositeOperation = 'source-in'; oc.fillStyle = SHADE; oc.fillRect(0, 0, px, px);
+  ctx.drawImage(shadeCv, 0, 0, px, px, x0, y0, pad * 2, pad * 2);
+}
+
+MODES.shadow = class {
+  constructor(g) {
+    this.g = g; this.props = []; this.chat = 4;
+    this.stats = { propTaps: 0, revealed: 0, silhouettes: 0 };
+    this._place();
+  }
+  _place() {
+    const g = this.g, u = g.u, s = g.hamR * 0.9;
+    const kinds = ['teapot', 'slipper', 'cactus', 'wool'].slice(0, g.W * (g.H - g.floorY) < 190000 ? 3 : 4);
+    g.structures = g.structures.filter(q => q.type !== 'sxprop');
+    const sp = floorSpots(g, kinds.length, s * 1.6, g.level.num);
+    const old = this.props;
+    this.props = kinds.map((kind, i) => {
+      const x = sp[i].x, y = sp[i].y + s * 0.6, top = kind === 'cactus' ? 1.85 : kind === 'wool' ? 1.5 : 1.5;
+      const p = { type: 'sxprop', kind, x, y, s, k: 0, said: old[i] ? old[i].said : 0, sortY: y, bbox: { x: x - s * 1.3, y: y - s * top, w: s * 2.6, h: s * top },
+        draw: (ctx) => { SHADOW_PROPS[kind](ctx, x, y, s, p.k > 0 ? 1 - p.k : 0); } };
+      g.structures.push(p);
+      return p;
+    });
+  }
+  relayout() { this._place(); }
+
+  start() {
+    const g = this.g, mode = this;
+    if (g.sim) return;
+    for (const h of g.hamsters) {
+      const draw = h.draw.bind(h);
+      // behind the sheet only the outline shows
+      h.draw = (ctx, outfit, scale = 1) => {
+        if (h.state === 'grabbed' || h.state === 'home') return draw(ctx, outfit, scale);
+        asShadow(ctx, g, h, (oc) => draw(oc, outfit, scale));
+        mode.stats.silhouettes++;
+      };
+      h.drawGlow = () => {};   // no golden halo: it would give the shadow away
+    }
+  }
+
+  update(dt) {
+    const g = this.g;
+    for (const p of this.props) if (p.k > 0) p.k = Math.max(0, p.k - dt / 0.7);
+    if (!g.sim && (this.chat -= dt) <= 0) {
+      this.chat = 6 + Math.random() * 5;
+      const free = g.hamsters.filter(h => h.free);
+      if (free.length) g.say(pick(free), 'shadow');
+    }
+  }
+  onGrab(h) { this._out(h); }
+  _out(h) {
+    const g = this.g;
+    this.stats.revealed++;
+    g.fx.sparkle(h.x, h.y, 10, g.u, '#FFE9A8');
+    if (Math.random() < 0.5) g.say(h, 'shadowOut', true);
+  }
+
+  pointerDown(x, y) {
+    const g = this.g;
+    for (const p of this.props) {
+      const q = p.bbox;
+      if (x < q.x - 6 || x > q.x + q.w + 6 || y < q.y - 8 || y > q.y + q.h + 10) continue;
+      p.k = 1; this.stats.propTaps++;
+      g.sfx(PROP_SFX[p.kind]);
+      const lines = SX_TEXT.props[p.kind];
+      g.sayAt(p.x, q.y - 4 * g.u, lines[p.said++ % lines.length]);
+      return true;
+    }
+    return false;
+  }
+
+  // The sheet: over the whole floor, hung on a line along the wall, lit from behind
+  drawFloor(ctx, t) {
+    const g = this.g, u = g.u, W = g.W, H = g.H, top = g.floorY - 16 * u;
+    ctx.save();
+    ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    const n = Math.max(4, Math.round(W / (120 * u))), seg = W / n;
+    // the sheet with its sagging top edge
+    ctx.beginPath(); ctx.moveTo(-4, H + 4); ctx.lineTo(-4, top);
+    for (let i = 0; i < n; i++) ctx.quadraticCurveTo((i + 0.5) * seg, top + 15 * u, (i + 1) * seg + (i === n - 1 ? 4 : 0), top);
+    ctx.lineTo(W + 4, H + 4); ctx.closePath();
+    const cx = W * 0.44, cy = g.floorY + (H - g.floorY) * 0.45, rad = Math.hypot(W, H - g.floorY) * 0.62;
+    const lit = ctx.createRadialGradient(cx, cy, rad * 0.08, cx, cy, rad);
+    lit.addColorStop(0, '#FFFBEA'); lit.addColorStop(0.55, '#FBEFCB'); lit.addColorStop(1, '#E9D3A2');
+    ctx.fillStyle = lit; ctx.fill();
+    ctx.save(); ctx.clip();
+    // soft folds
+    for (let i = 0; i < n * 2; i++) {
+      const x = (i + 0.5) * seg / 2 + Math.sin(i * 2.3) * 8 * u, w = (10 + rnd(i + 20) * 12) * u;
+      const fg = ctx.createLinearGradient(x - w, 0, x + w, 0);
+      fg.addColorStop(0, 'rgba(190,150,90,0)'); fg.addColorStop(0.5, `rgba(190,150,90,${0.10 + rnd(i + 4) * 0.08})`); fg.addColorStop(1, 'rgba(190,150,90,0)');
+      ctx.fillStyle = fg; ctx.fillRect(x - w, top, w * 2, H - top);
+    }
+    // the hem
+    ctx.strokeStyle = 'rgba(190,150,90,0.55)'; ctx.lineWidth = 1.6 * u; ctx.setLineDash([7 * u, 5 * u]);
+    ctx.beginPath(); ctx.moveTo(0, H - 9 * u); ctx.lineTo(W, H - 9 * u); ctx.stroke(); ctx.setLineDash([]);
+    ctx.restore();
+    // the line and the pegs
+    ctx.beginPath(); ctx.moveTo(-4, top - 3 * u);
+    for (let i = 0; i < n; i++) ctx.quadraticCurveTo((i + 0.5) * seg, top + 2 * u, (i + 1) * seg, top - 3 * u);
+    paint(ctx, null, '#C9B48E', 2.4 * u);
+    for (let i = 0; i <= n; i++) {
+      const x = clamp(i * seg, 9 * u, W - 9 * u);
+      box(ctx, x - 4 * u, top - 11 * u, 8 * u, 20 * u, 2.5 * u, i % 2 ? '#E0A77A' : '#D98D86', '#8F5A4A', 1.3 * u);
+      line(ctx, x, top - 4 * u, x, top + 7 * u, 'rgba(143,90,74,0.6)', 1.2 * u);
+    }
+    ctx.restore();
+  }
+
+  keepOut() { return this.props.map(p => ({ ...p.bbox })); }
+  state() {
+    return { props: this.props.map(p => ({ kind: p.kind, s: p.s, k: p.k, ...p.bbox, x: p.x, y: p.y - p.s * 0.7 })), stats: { ...this.stats }, shade: SHADE };
+  }
+};
+addSfx('sxWhistle', (ac, tone) => { tone({ f0: 1700, f1: 2300, dur: 0.45, vol: 0.07 }); tone({ f0: 2300, f1: 2100, dur: 0.2, vol: 0.05, at: 0.45 }); });
+addSfx('sxPrick', (ac, tone) => { tone({ f0: 1900, f1: 900, dur: 0.07, vol: 0.12, type: 'square' }); tone({ f0: 500, f1: 700, dur: 0.12, vol: 0.09, type: 'triangle', at: 0.08 }); });
+
 // ═════════════════════════ Album ═════════════════════════
 ALBUM_LOOK3.m_tajemstvi = { eyes: 'happy', mouth: 'grin', extra(c, w, h, layer) {
   if (layer === 'under') {
