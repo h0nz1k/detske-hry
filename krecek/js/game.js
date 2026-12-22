@@ -2191,10 +2191,10 @@ export class Game {
     // either stays hidden meanwhile (its time keeps running, so a late remark never pops up).
     const walls = [this.bannerBox, this.hintBox].filter(Boolean).map(r => ({ bx: r.x, by: r.y, bw: r.w, bh: r.h }));
     const placed = [];
-    // worlds 11+: every bubble keeps clear of all the hamsters, the home and the world's own things (see bubbleRect)
+    // worlds 11+: every bubble keeps clear of all the hamsters, the home and the world's own things (see placeBubble)
     const w3 = this.w3 && !up ? this.w3 : null;
     const homeRects = w3 && this._homeRects(ctx);
-    const keepOut = w3 && [this.bannerBox, this.hintBox, this.cardBox, ...w3.keepOut()].filter(Boolean);
+    const boards = w3 && [this.bannerBox, this.hintBox, this.cardBox].filter(Boolean);
     for (const b of this.bubbles) {
       const h = b.h;
       let x = b.x, y = b.y;
@@ -2208,12 +2208,9 @@ export class Game {
       if (up) y = Math.max(HUD_H + 54 * u, HUD_H + H - y - 16 * u);
       const box = bubbleBox(ctx, x, y, b.text, u, W, HUD_H), gap = 6 * u;
       if (w3) {
-        const spot = bubbleRect(box.bx, box.by, box.bw, box.bh, this.hamsters, homeRects, {
-          u, W, minY: HUD_H, maxY: H, speaker: h, ax: x, ay: y, prev: b.off,
-          avoid: [...keepOut, ...placed.flatMap(p => [{ x: p.bx, y: p.by, w: p.bw, h: p.bh }, p.at.tail].filter(Boolean))],
-        });
+        const spot = w3.placeBubble(b, box, x, y, homeRects,
+          [...boards, ...placed.flatMap(p => [{ x: p.bx, y: p.by, w: p.bw, h: p.bh }, p.at.tail].filter(Boolean))], HUD_H, H);
         // no clean spot: it stays hidden (its time keeps running, so a stale remark never pops up later)
-        b.off = spot && { dx: spot.x - box.bx, dy: spot.y - box.by };
         if (!spot) continue;
         b.lift = 0;
         placed.push({ b, x: spot.ax, y: spot.ay, ...box, bx: spot.x, by: spot.y, at: spot });

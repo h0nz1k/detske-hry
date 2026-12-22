@@ -8,6 +8,7 @@ import { PERSONALITIES, drawHamsterFront } from './hamster.js';
 import { addSfx } from './audio.js';
 import { LINES } from './texts.js';
 import { W3_TEXT } from './texts3.js';
+import { bubbleRect, hamsterRect } from './scene.js';
 
 const TAU = Math.PI * 2;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -1006,7 +1007,7 @@ class World3 {
       const old = jk[i];
       if (!old) return;
       j.state = old.state; j.t = old.t; j.cd = old.cd; j.prevOut = old.prevOut; j.bub = old.bub;
-      if (j.bub) { j.bub.x = j.px; j.bub.y = this._jackTop(j) - 4 * u; j.bub.off = null; }
+      if (j.bub) { j.bub.x = j.px; j.bub.y = this._jackTop(j) - 4 * u; j.bub.pick = 0; }
     });
     if (this.lanterns.length) {
       const sp = this._spots(this.lanterns.length, 30 * u);
@@ -1074,13 +1075,11 @@ class World3 {
 
   // What the speech bubbles keep clear of besides the hamsters and the home: the crab (the player
   // must always see it), Kýchal, the lanterns, the beat meter, the set list and the wave arrow.
-  keepOut() {
+  // skip: the thing that is talking (a Kýchal box or 'crab'), its own bubble may point at it
+  keepOut(skip = null) {
     const g = this.g, u = g.u, out = [], cr = this.crab;
-    if (cr) {
-      out.push(cr.hide > 0 ? { x: cr.x - cr.r * 1.3, y: cr.y - cr.r * 0.5, w: cr.r * 2.6, h: cr.r * 1.1 }
-        : { x: cr.x - cr.r * 1.8, y: cr.y - cr.r * 1.9, w: cr.r * 3.6, h: cr.r * 2.75 });
-    }
-    for (const j of this.jacks) { const top = this._jackTop(j); out.push({ x: j.px - j.s * 0.72, y: top, w: j.s * 1.44, h: j.py - top + 4 * u }); }
+    if (cr && skip !== 'crab') out.push(this._crabRect());
+    for (const j of this.jacks) if (j !== skip) out.push(this._jackRect(j));
     for (const l of this.lanterns) out.push({ x: l.x - 16 * u, y: l.y - 62 * u, w: 32 * u, h: 64 * u });
     if (this.beat) { const m = this._meter(); out.push({ x: m.x, y: m.top, w: m.w, h: m.h }); }
     const sl = this._setlistRect();
@@ -1088,12 +1087,65 @@ class World3 {
     if (this.wave && this.wave.phase === 'warn') out.push({ x: 17 * u, y: g.floorY - 53 * u, w: 34 * u, h: 34 * u });
     return out;
   }
+  _crabRect() {
+    const cr = this.crab;
+    return cr.hide > 0 ? { x: cr.x - cr.r * 1.3, y: cr.y - cr.r * 0.5, w: cr.r * 2.6, h: cr.r * 1.1 }
+      : { x: cr.x - cr.r * 1.8, y: cr.y - cr.r * 1.9, w: cr.r * 3.6, h: cr.r * 2.75 };
+  }
+  _jackRect(j) {
+    const top = this._jackTop(j);
+    return { x: j.px - j.s * 0.72, y: top, w: j.s * 1.44, h: j.py - top + 4 * this.g.u };
+  }
+
+  // Where a speech bubble stands: 32 px clear of every other hamster, 20 px clear of the home and its
+  // "Domov" label, clear of the world's things (keepOut) and of `avoid` (banner, hint, other bubbles).
+  // Over the speaker first, then right of, left of, higher above and below it; no clean spot → not drawn.
+  // b.src (Kýchal's box or 'crab') is the speaker of a bubble without a hamster.
+  placeBubble(b, box, ax, ay, homeRects, avoid, minY, maxY) {
+    const g = this.g, u = g.u, W = g.W, h = b.h, w = box.bw, bh = box.bh;
+    const M = Math.max(32, 32 * u), P = Math.max(20, 20 * u), gap = 6 * u;
+    const grow = (r, d) => ({ x: r.x - d, y: r.y - d, w: r.w + 2 * d, h: r.h + 2 * d });
+    const hit = (a, r) => a.x < r.x + r.w && r.x < a.x + a.w && a.y < r.y + r.h && r.y < a.y + a.h;
+    const own = h ? hamsterRect(h, u) : b.src === 'crab' ? this.crab && this._crabRect() : b.src ? this._jackRect(b.src) : null;
+    const things = [...avoid, ...this.keepOut(b.src)];
+    const keep = [...homeRects.map(r => grow(r, P)), ...things.map(r => grow(r, gap))];
+    for (const q of g.hamsters) {
+      const r = q !== h && hamsterRect(q, u);
+      if (r) keep.push(grow(r, M));
+    }
+    if (own) keep.push(grow(own, gap));
+    const s = own || { x: ax, y: ay, w: 0, h: 0 };
+    const head = s.y + Math.min(s.h * 0.35, 18 * u), side = box.tail + gap;
+    const cands = [
+      [box.bx, box.by, ax, ay],
+      [s.x + s.w + side, head - bh / 2, s.x + s.w - 2 * u, head],
+      [s.x - side - w, head - bh / 2, s.x + 2 * u, head],
+      [box.bx, box.by - bh - gap, ax, ay],
+      [clamp(s.x + s.w / 2 - w / 2, 6, W - w - 6), s.y + s.h + side, s.x + s.w / 2, s.y + s.h + 2 * u],
+    ];
+    // the side it took last stays while it is clean (no hopping back and forth)
+    const order = b.pick > 0 ? [b.pick, 0, 1, 2, 3, 4].filter((k, i, a) => a.indexOf(k) === i) : [0, 1, 2, 3, 4];
+    for (const k of order) {
+      const [x, y, tx, ty] = cands[k], r = { x, y, w, h: bh };
+      if (x < 6 || x + w > W - 6 || y < minY + 4 || y + bh > maxY - 4) continue;
+      if (keep.some(q => hit(r, q))) continue;
+      const spot = bubbleRect(x, y, w, bh, g.hamsters, homeRects, { u, W, minY, maxY, speaker: h, ax: tx, ay: ty, avoid: things, fixed: true });
+      if (!spot) continue;
+      b.pick = k;
+      return spot;
+    }
+    return null;
+  }
 
   // Kýchal talks in one bubble: a new line replaces the old one in place ("Hep… hep…" becomes "Hepčí!")
   _jackSay(j, text) {
     const g = this.g, y = this._jackTop(j) - 4 * g.u, b = j.bub;
-    if (b && g.bubbles.includes(b)) { b.text = text; b.x = j.px; b.y = y; b.age = 0; b.dur = 1.6 + text.length * 0.05; b.off = null; }
-    else j.bub = g.sayAt(j.px, y, text);
+    if (b && g.bubbles.includes(b)) { b.text = text; b.x = j.px; b.y = y; b.age = 0; b.dur = 1.6 + text.length * 0.05; b.pick = 0; }
+    else if ((j.bub = g.sayAt(j.px, y, text))) j.bub.src = j;
+  }
+  _crabSay(lift, lines) {
+    const cr = this.crab, b = this.g.sayAt(cr.x, cr.y - cr.r * lift, pick(lines));
+    if (b) b.src = 'crab';
   }
 
   get jacks() { return this.g.structures.filter(s => s.type === 'jack'); }
@@ -1218,7 +1270,7 @@ class World3 {
         h.y = clamp(h.y, a.minY, a.maxY);
         h.launch(h.x + dx / d * 110 * u, h.y + dy / d * 80 * u, { T: 0.6, H: 52, next: 'dizzy', nextT: 0.8 });
         g.say(h, 'crab', true);
-        g.sayAt(cr.x, cr.y - cr.r * 2, pick(LINES.crabSays));
+        this._crabSay(2, LINES.crabSays);
         g.sfx('crabPinch');
       }
     } else if (cr.warn > 0) cr.warn = Math.max(0, cr.warn - dt * 2.2);
@@ -1402,8 +1454,8 @@ class World3 {
     // the crab burrows into the sand for a while
     const cr = this.crab;
     if (cr && Math.hypot(x - cr.x, y - cr.y) < cr.r * 1.8) {
-      if (cr.hide <= 0) { cr.hide = 4; cr.warn = 0; g.sfx('dig'); g.fx.dust(cr.x, cr.y, 8, u, 'rgba(210,180,130,0.7)'); g.sayAt(cr.x, cr.y - cr.r * 2, pick(LINES.crabCalm)); }
-      else { g.sfx('tap'); g.sayAt(cr.x, cr.y - cr.r * 1.6, pick(LINES.crabSays)); }
+      if (cr.hide <= 0) { cr.hide = 4; cr.warn = 0; g.sfx('dig'); g.fx.dust(cr.x, cr.y, 8, u, 'rgba(210,180,130,0.7)'); this._crabSay(2, LINES.crabCalm); }
+      else { g.sfx('tap'); this._crabSay(1.6, LINES.crabSays); }
       return true;
     }
     // the audience cheers
