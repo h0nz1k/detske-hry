@@ -3,6 +3,7 @@ import { SHOP_ITEMS, SLOTS, SLOT_LABELS, COSTUME_SETS, outfitFrom } from './item
 import { drawHamster, drawHamsterFront, VARIANTS, frameBudget, pumpSprites } from './hamster.js';
 import { saveProgress, resetProgress } from './storage.js';
 import { icon } from './icons.js';
+import { C2 } from './costumes2.js';
 
 export class Shop {
   constructor(el, previewCanvas, progress, onClose) {
@@ -13,6 +14,8 @@ export class Shop {
     this._animRaf = null;
     this._list = null;
     this._sel = null;        // id of an item being tried on (not bought yet)
+    this._tabs = [];         // quick jumps at the top of the list: { btn, target }
+    this._tabPick = null;    // the jump that was tapped (stays lit until the list is moved by hand)
     this._onResize = () => this._updateCue();
   }
 
@@ -63,7 +66,10 @@ export class Shop {
     wrap.className = 'shop-list-wrap';
     const list = this._list = document.createElement('div');
     list.className = 'shop-list';
-    list.addEventListener('scroll', () => this._updateCue(), { passive: true });
+    list.addEventListener('scroll', () => { this._updateCue(); this._updateTabs(); }, { passive: true });
+    // moving the list by hand: the lit jump follows the list again
+    const byHand = (e) => { if (!e.target.closest('.shop-jump')) this._tabPick = null; };
+    for (const ev of ['wheel', 'touchstart', 'pointerdown']) list.addEventListener(ev, byHand, { passive: true });
     wrap.appendChild(list);
     const cue = this._cue = document.createElement('button');
     cue.className = 'shop-scroll-cue';
@@ -87,13 +93,20 @@ export class Shop {
     const jump = document.createElement('div');
     jump.className = 'shop-jump';
     list.appendChild(jump);
+    this._jump = jump;
+    this._tabs = [];
     const addJump = (text, target) => {
       const b = document.createElement('button');
       b.className = 'shop-jump-btn';
       b.textContent = text;
-      b.addEventListener('click', () => list.scrollTo({ top: target.offsetTop - jump.offsetHeight - 4, behavior: 'smooth' }));
+      b.addEventListener('click', () => {
+        this._tabPick = text; this._updateTabs();
+        list.scrollTo({ top: target.offsetTop - jump.offsetHeight - 4, behavior: 'smooth' });
+      });
       jump.appendChild(b);
+      this._tabs.push({ text, btn: b, target });
     };
+    const thumbs = [];
 
     for (const slot of SLOTS) {
       const all = SHOP_ITEMS.filter(i => i.slot === slot);
@@ -138,7 +151,9 @@ export class Shop {
             status = '<span class="badge badge-own">Vlastněno</span>';
             actions = '<button class="item-action" data-do="toggle">Nasadit</button>';
           } else {
-            status = `<span class="item-price">${icon('coin', 20)}${item.price}</span>`;
+            // the price stands on the button; only when the seeds are not enough yet
+            // (the button then says how many are missing) a small price tag stays in the corner
+            status = poor ? `<span class="item-price" title="Cena">${icon('coin', 16)}${item.price}</span>` : '';
             actions = `<button class="item-action try${picked ? ' picked' : ''}" data-do="try">${picked ? 'Zkouším' : 'Zkusit'}</button>` +
               (poor ? `<button class="item-action none" disabled>Chybí ${icon('coin', 16)}${item.price - p.coins}</button>`
                     : `<button class="item-action buy" data-do="buy">Koupit za ${icon('coin', 16)}${item.price}</button>`);
@@ -151,7 +166,7 @@ export class Shop {
             this._onItemClick(item);
           });
           sec.appendChild(btn);
-          this._drawThumb(btn.querySelector('canvas'), item);
+          thumbs.push([btn.querySelector('canvas'), item]);
         }
         list.appendChild(sec);
       }
@@ -172,6 +187,11 @@ export class Shop {
     footer.appendChild(resetBtn);
     list.appendChild(footer);
 
+    // the pictures are as wide as the cards let them be (measured once)
+    const card = list.querySelector('.shop-item');
+    const tw = card ? Math.max(120, Math.min(170, card.clientWidth - 8)) : 132;
+    for (const [c, item] of thumbs) this._drawThumb(c, item, tw);
+
     // what the costume does
     const sel = SHOP_ITEMS.find(i => i.id === this._sel);
     const worn = SHOP_ITEMS.find(i => i.id === p.equipped.costume);
@@ -182,7 +202,29 @@ export class Shop {
     list.scrollTop = scroll;
     const coins = this.el.querySelector('#shop-coins');
     if (coins) coins.textContent = p.coins;
+    this._updateTabs();
     requestAnimationFrame(() => this._updateCue());
+  }
+
+  // Light up the jump of the part of the list that is on the screen
+  _updateTabs() {
+    const l = this._list, tabs = this._tabs;
+    if (!l || !tabs.length) return;
+    const line = l.scrollTop + this._jump.offsetHeight + 12;
+    let on = tabs[0];
+    for (const tb of tabs) if (tb.target.offsetTop <= line) on = tb;
+    on = tabs.find(tb => tb.text === this._tabPick) || on;
+    for (const tb of tabs) {
+      const act = tb === on;
+      if (tb.btn.classList.contains('active') === act) continue;
+      tb.btn.classList.toggle('active', act);
+      if (act) {
+        tb.btn.setAttribute('aria-current', 'true');
+        // keep the lit one in sight in the row of jumps
+        const j = this._jump, x = tb.btn.offsetLeft - (j.clientWidth - tb.btn.offsetWidth) / 2;
+        j.scrollTo({ left: Math.max(0, x), behavior: 'smooth' });
+      } else tb.btn.removeAttribute('aria-current');
+    }
   }
 
   // Show the "more below" cue until the list is scrolled to its end
@@ -249,15 +291,17 @@ export class Shop {
   }
 
   // Small picture of a hamster wearing just this item
-  _drawThumb(c, item) {
-    const w = 104, h = 84, dpr = window.devicePixelRatio || 1;
+  _drawThumb(c, item, w = 132) {
+    const h = 130, dpr = window.devicePixelRatio || 1;
     c.style.width = w + 'px'; c.style.height = h + 'px';
-    c.width = w * dpr; c.height = h * dpr;
+    c.width = Math.round(w * dpr); c.height = Math.round(h * dpr);
     const ctx = c.getContext('2d');
     ctx.scale(dpr, dpr);
     const tall = item.slot === 'hat' || item.slot === 'costume';
-    const r = tall ? 25 : 30;
-    ctx.translate(w / 2 + (item.slot === 'costume' ? 5 : -1), tall ? h * 0.76 : h * 0.57);
+    // (hats, and the costumes with a tower or juggled cubes on top, need the headroom)
+    const high = item.slot === 'hat' || C2[item.id] === 2;
+    const r = Math.min(high ? 38 : 46, w / (tall ? 3.5 : 3.2));
+    ctx.translate(w / 2 + (item.slot === 'costume' ? r * 0.16 : -1), tall ? h - 7 - r * 0.7 : h * 0.57);
     drawHamster(ctx, VARIANTS[0], r, { outfit: { [item.slot]: item } });
   }
 
