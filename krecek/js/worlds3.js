@@ -1225,6 +1225,8 @@ class World3 {
       }
     }
     const p = wv.phase === 'surge' ? 1 - wv.t / SURGE : 0;
+    // (how long the water has been coming in: it fades in over the first 0.35 s)
+    wv.fade = wv.phase === 'surge' ? clamp(p * SURGE / 0.35, 0, 1) : 0;
     wv.k = p <= 0 ? 0 : p < 0.3 ? ease(p / 0.3) : p < 0.6 ? 1 : 1 - ease((p - 0.6) / 0.4);
     wv.reach = wv.reachMax * wv.k;
     // the water carries whoever stands in it along the shore
@@ -1598,6 +1600,8 @@ class World3 {
     ctx.stroke(); ctx.setLineDash([]);
     if (wv.phase === 'warn') {
       const k = 1 - wv.t / 1.5, hgt = (6 + k * 20) * u;
+      // the crest fades in over 0.3 s, it does not jump out of the sea
+      ctx.globalAlpha = clamp(k * 1.5 / 0.3, 0, 1);
       ctx.beginPath(); ctx.moveTo(0, fy);
       for (let x = 0; x <= W + 8 * u; x += 8 * u) ctx.lineTo(x, fy - hgt * (0.75 + 0.25 * Math.sin(x * 0.04 + t * 4)));
       ctx.lineTo(W, fy); ctx.closePath();
@@ -1609,15 +1613,18 @@ class World3 {
       ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 3.4 * u; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
       const d = wv.dir;
       ctx.beginPath(); ctx.moveTo(bx - d * r * 0.5, by); ctx.lineTo(bx + d * r * 0.5, by); ctx.moveTo(bx + d * r * 0.1, by - r * 0.4); ctx.lineTo(bx + d * r * 0.5, by); ctx.lineTo(bx + d * r * 0.1, by + r * 0.4); ctx.stroke();
+      ctx.globalAlpha = 1;
     }
     if (wv.reach > 1) {
+      ctx.globalAlpha = wv.fade;
       const edge = (x) => fy + wv.reach + Math.sin(x * 0.035 + t * 3) * 5 * u * wv.k;
       ctx.beginPath(); ctx.moveTo(0, fy - 4 * u);
       for (let x = 0; x <= W + 8 * u; x += 8 * u) ctx.lineTo(x, edge(x));
       ctx.lineTo(W, fy - 4 * u); ctx.closePath();
       const gr = ctx.createLinearGradient(0, fy, 0, fy + wv.reach);
-      // sea blue over the warm sand (a paler, thinner blue would mix with the sand into grey-green)
-      gr.addColorStop(0, 'rgba(30,151,211,0.78)'); gr.addColorStop(1, 'rgba(43,166,224,0.70)');
+      // sea blue rgb(30,120,200) over the warm sand: thick enough (a thin 0.3 film of it would mix
+      // with the sand into grey-green), a little lighter and thinner towards the edge
+      gr.addColorStop(0, 'rgba(30,120,200,0.80)'); gr.addColorStop(1, 'rgba(40,140,215,0.70)');
       ctx.fillStyle = gr; ctx.fill();
       ctx.beginPath();
       for (let x = 0; x <= W + 8 * u; x += 8 * u) ctx.lineTo(x, edge(x));
