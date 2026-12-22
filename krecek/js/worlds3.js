@@ -955,7 +955,10 @@ class World3 {
   }
 
   _placeCrab() {
-    const g = this.g, u = g.u, a = g.area, p = this._spots(1, 46 * u)[0];
+    const g = this.g, u = g.u, a = g.area, zone = Math.max(80, 80 * u);
+    const clear = p => g.hamsters.every(h => h.state === 'home' || !h.isVisible() ||
+      Math.hypot(p.x - h.x, p.y - h.y + h.lift) >= zone);
+    const p = this._spots(1, 46 * u, false, clear)[0];
     const old = this.crab;
     this.crab = { x: p.x, y: p.y, cx: p.x, amp: Math.min(110 * u, (a.maxX - a.minX) / 3), ph: old ? old.ph : 0, r: 24 * u, reach: 62 * u,
       warn: 0, hide: old ? old.hide : 0, cd: 0, pinchT: 0, state: 'walk' };
@@ -999,7 +1002,12 @@ class World3 {
     const g = this.g, u = g.u, jk = this._jk || [];
     this._skinCubes();
     this._fitArea();
-    this.jacks.forEach((j, i) => { const o = jk[i]; if (o) { j.state = o.state; j.t = o.t; j.cd = o.cd; j.prevOut = o.prevOut; } });
+    this.jacks.forEach((j, i) => {
+      const old = jk[i];
+      if (!old) return;
+      j.state = old.state; j.t = old.t; j.cd = old.cd; j.prevOut = old.prevOut; j.bub = old.bub;
+      if (j.bub) { j.bub.x = j.px; j.bub.y = this._jackTop(j) - 4 * u; j.bub.off = null; }
+    });
     if (this.lanterns.length) {
       const sp = this._spots(this.lanterns.length, 30 * u);
       this.lanterns.forEach((l, i) => { l.x = sp[i].x; l.y = sp[i].y; l.k = l.on ? 1 : 0; });
@@ -1014,15 +1022,19 @@ class World3 {
   }
 
   // n free spots on the floor, spread out, clear of the structures and of the home corner
-  _spots(n, pad, back = false) {
+  _spots(n, pad, back = false, prefer = null) {
     const g = this.g, u = g.u, a = g.area, b = a.block;
     const blocked = (x, y) => (x > b.x0 - pad && y < b.y1 + pad) ||
       g.structures.some(s => { const q = s.bbox; return x > q.x - pad && x < q.x + q.w + pad && y > q.y - pad * 0.5 && y < q.y + q.h + pad * 1.6; });
-    const cands = [];
+    let cands = [];
     for (let i = 0; i < 9; i++) for (let j = 0; j < 7; j++) {
       const x = a.minX + 16 * u + (i + 0.5) * (a.maxX - a.minX - 32 * u) / 9;
       const y = a.minY + 60 * u + (j + 0.5) * (a.maxY - a.minY - 64 * u) / 7;
       if (!blocked(x, y)) cands.push({ x, y });
+    }
+    if (prefer) {
+      const clear = cands.filter(prefer);
+      if (clear.length >= n) cands = clear;
     }
     const out = [];
     const seed = (p) => back ? -(p.y - a.minY) * 2 - Math.abs(p.x - (a.minX + a.maxX) * 0.4) * 0.3 : Math.hypot(p.x - (a.minX + a.maxX) / 2, p.y - a.maxY) + Math.random() * 40 * u;
@@ -1066,7 +1078,7 @@ class World3 {
     const g = this.g, u = g.u, out = [], cr = this.crab;
     if (cr) {
       out.push(cr.hide > 0 ? { x: cr.x - cr.r * 1.3, y: cr.y - cr.r * 0.5, w: cr.r * 2.6, h: cr.r * 1.1 }
-        : { x: cr.x - cr.r * 1.8, y: cr.y - cr.r * 1.6, w: cr.r * 3.6, h: cr.r * 2.4 });
+        : { x: cr.x - cr.r * 1.8, y: cr.y - cr.r * 1.9, w: cr.r * 3.6, h: cr.r * 2.75 });
     }
     for (const j of this.jacks) { const top = this._jackTop(j); out.push({ x: j.px - j.s * 0.72, y: top, w: j.s * 1.44, h: j.py - top + 4 * u }); }
     for (const l of this.lanterns) out.push({ x: l.x - 16 * u, y: l.y - 62 * u, w: 32 * u, h: 64 * u });
@@ -1141,7 +1153,7 @@ class World3 {
         wv.phase = 'warn'; wv.t = 1.5; wv.n++; wv.dir = -wv.dir; this.stats.waves++;
         if (this.stats.firstWave === null) this.stats.firstWave = g.levelTime;
         g.sfx('waveWarn');
-        if (this.stats.waves <= 2) g.fx.text(g.W * 0.3, g.floorY - 26 * u, W3_TEXT.waveSoon, { col: '#1C7C9A', size: 20 * u, life: 1.3 });
+        if (this.stats.waves <= 2) g.fx.text(g.W * 0.3, g.floorY - 26 * u, W3_TEXT.waveSoon, { placement: 'world', col: '#1C7C9A', size: 20 * u, life: 1.3 });
       } else if (wv.phase === 'warn' && wv.t <= 0) {
         wv.phase = 'surge'; wv.t = SURGE; g.sfx('waveSurge');
         if (this.stats.firstSurge === null) this.stats.firstSurge = g.levelTime;
@@ -1176,51 +1188,26 @@ class World3 {
       const x = clamp(cr.cx + Math.sin(ph) * cr.amp, a.minX + cr.r * 1.4, a.maxX - cr.r * 1.4);
       return cr.y < a.block.y1 + cr.r ? Math.min(x, a.block.x0 - cr.r * 1.5) : x;
     };
-    // A clear zone of at least 80 px around the crab, so no hamster ever hides it: it turns back
-    // (or waits) rather than walk into a hamster, and hamsters walking about step out of the zone.
-    // The one being carried is not kept away: that is the crab's game.
-    const Z = Math.max(80, 80 * u), h0 = g.grabbedHamster;
-    const inZone = (q) => q !== h0 && q.state !== 'home' && q.state !== 'hiding' && q.isVisible() && Math.hypot(q.x - cr.x, (q.y - cr.y) * 1.2) < Z;
+    const zone = Math.max(80, 80 * u);
     if (!frozen && cr.warn <= 0) {
       const dir = cr.dir || 1, step = dt * 0.55;
-      const closer = (nx) => g.hamsters.some(q => inZone(q) && Math.abs(q.x - nx) < Math.abs(q.x - cr.x));
-      if (!closer(xAt(cr.ph + step * dir))) cr.ph += step * dir;
-      else if (!closer(xAt(cr.ph - step * dir))) { cr.dir = -dir; cr.ph -= step * dir; }
+      const blocked = nx => g.hamsters.some(h => {
+        if (h === g.grabbedHamster || h.state === 'home' || !h.isVisible()) return false;
+        const y = h.y - h.lift - cr.y;
+        const next = Math.hypot(h.x - nx, y);
+        return next < zone && next < Math.hypot(h.x - cr.x, y);
+      });
+      if (!blocked(xAt(cr.ph + step * dir))) cr.ph += step * dir;
+      else if (!blocked(xAt(cr.ph - step * dir))) { cr.dir = -dir; cr.ph -= step * dir; }
     }
     cr.x = xAt(cr.ph);
-    if (!frozen) {
-      // pushed out a little past the zone: they still take their own step after this one
-      const Zp = Z * 1.15;
-      for (const q of g.hamsters) {
-        if (q === h0 || OFF_FLOOR.has(q.state) || !q.isVisible() || q.lift > 2) continue;
-        const dx = q.x - cr.x, dy = (q.y - cr.y) * 1.2, d = Math.hypot(dx, dy) || 1;
-        if (d >= Zp) continue;
-        const push = Math.min(Zp - d, 480 * u * dt), sx = dx < 0 ? -1 : 1;
-        let p = q._fit(q.x + dx / d * push, q.y + dy / d * push / 1.2);
-        // against the edge of the floor: step aside instead, and do not try to pass behind the crab
-        const moved = (m) => Math.hypot(m.x - q.x, m.y - q.y);
-        if (moved(p) < push * 0.5) {
-          const side = q._fit(q.x + sx * push, q.y), up = q._fit(q.x, q.y + (dy < 0 ? -push : push));
-          p = moved(side) >= moved(up) ? side : up;
-          if ((q.targetX - cr.x) * sx < 0) { const t = q._fit(cr.x + sx * Z * 1.4, q.targetY); q.targetX = t.x; q.targetY = t.y; }
-        }
-        q.x = p.x; q.y = p.y;
-        // a rolling ball bounces off the zone like off a wall
-        const b = q.state === 'in_ball' && q.ball, nx = dx / d, ny = dy / d, vn = b ? b.vx * nx + b.vy * ny : 0;
-        if (vn < 0) { b.vx -= 2 * vn * nx; b.vy -= 2 * vn * ny; }
-        if (Math.hypot(q.targetX - cr.x, (q.targetY - cr.y) * 1.2) < Zp) {
-          const t = q._fit(cr.x + dx / d * Z * 1.25, cr.y + dy / d * Z * 1.25 / 1.2);
-          q.targetX = t.x; q.targetY = t.y;
-        }
-      }
-    }
     cr.state = cr.pinchT > 0 ? 'pinch' : cr.warn > 0 ? 'warn' : 'walk';
     const h = g.grabbedHamster;
     const near = h && cr.cd <= 0 && Math.hypot(h.x - cr.x, (h.y - cr.y) * 1.2) < cr.reach * 1.6;
     if (near && !frozen) {
       if (cr.warn <= 0) {
         g.sfx('crab');
-        g.fx.text(h.x, h.y - h.radius * 1.6, W3_TEXT.crabWarn, { col: '#E0442B', size: 19 * u, life: 1.1 });
+        g.fx.text(h.x, h.y - h.radius * 1.6, W3_TEXT.crabWarn, { placement: 'world', col: '#E0442B', size: 19 * u, life: 1.1 });
         if (this.stats.crabWarned === null) this.stats.crabWarned = g.levelTime;
       }
       cr.warn += dt / 1.15;
@@ -1235,6 +1222,44 @@ class World3 {
         g.sfx('crabPinch');
       }
     } else if (cr.warn > 0) cr.warn = Math.max(0, cr.warn - dt * 2.2);
+  }
+
+  clearCrabZone(dt) {
+    const g = this.g, cr = this.crab;
+    if (!cr || cr.hide > 0) return;
+    const zone = Math.max(80, 80 * g.u), buffer = zone * 1.15;
+    const distance = (x, y) => Math.hypot(x - cr.x, y - cr.y);
+    for (const h of g.hamsters) {
+      // Only floor movement yields to the crab. The player can still carry a hamster past it.
+      if (h === g.grabbedHamster || OFF_FLOOR.has(h.state) || !h.isVisible() || h.lift > 2) continue;
+      const d = distance(h.x, h.y);
+      if (d >= buffer) continue;
+      const dx = d ? (h.x - cr.x) / d : 1, dy = d ? (h.y - cr.y) / d : 0;
+      const push = Math.max(zone - d, Math.min(buffer - d, 480 * g.u * dt));
+      const roomFor = p => g.hamsters.every(other => {
+        if (other === h || other === g.grabbedHamster || other.state === 'home' || !other.isVisible()) return true;
+        const gap = Math.hypot(h.x - other.x, h.y - other.y);
+        const next = Math.hypot(p.x - other.x, p.y - other.y);
+        return next + 0.01 >= Math.min(g.hamR * 1.5, gap);
+      });
+      let p = h._fit(h.x + dx * push, h.y + dy * push);
+      if (distance(p.x, p.y) < zone || !roomFor(p)) {
+        // At the wall, the shortest available exit may run along the edge.
+        const side = Math.sqrt(Math.max(0, zone ** 2 - (h.y - cr.y) ** 2));
+        const forward = Math.sqrt(Math.max(0, zone ** 2 - (h.x - cr.x) ** 2));
+        const exits = [h._fit(cr.x - side, h.y), h._fit(cr.x + side, h.y),
+          h._fit(h.x, cr.y - forward), h._fit(h.x, cr.y + forward)]
+          .filter(q => distance(q.x, q.y) >= zone - 0.01 && roomFor(q))
+          .sort((a, b) => Math.hypot(a.x - h.x, a.y - h.y) - Math.hypot(b.x - h.x, b.y - h.y));
+        if (exits.length) p = exits[0];
+      }
+      if (roomFor(p)) { h.x = p.x; h.y = p.y; }
+      if (distance(h.targetX, h.targetY) < buffer) {
+        const k = buffer / (distance(h.x, h.y) || 1);
+        const t = h._fit(cr.x + (h.x - cr.x) * k, cr.y + (h.y - cr.y) * k);
+        h.targetX = t.x; h.targetY = t.y;
+      }
+    }
   }
 
   _onBeat(big) {
@@ -1291,7 +1316,7 @@ class World3 {
     h.launch(r.x + dir * 46 * u, r.y + 34 * u, { T: 0.55, H: 56, next: 'wander' });
     this.stats.released.push(n);
     g.sfx('whee'); g.fx.sparkle(r.x, r.y - 30 * u, 12, u, '#FFD34D');
-    g.fx.text(g.W * 0.36, g.floorY - 16 * u, W3_TEXT.starTurn(n), { col: '#FFD34D', size: 19 * u, life: 1.8, icon: 'star' });
+    g.fx.text(g.W * 0.36, g.floorY - 16 * u, W3_TEXT.starTurn(n), { placement: 'world', col: '#FFD34D', size: 19 * u, life: 1.8, icon: 'star' });
     g.say(h, 'star', true);
   }
 
@@ -1347,7 +1372,7 @@ class World3 {
         g.sfx('lantern'); g.fx.sparkle(l.x, l.y - 44 * u, 10, u, '#FFE27A');
         const near = g.hamsters.find(h => h.free && Math.hypot(h.x - l.x, h.y - l.y) < 160 * u);
         if (near) g.say(near, 'lantern', true);
-        if (this.lanterns.every(q => q.on)) { g.fx.text(g.W / 2, g.floorY + 60 * u, W3_TEXT.allLit, { col: '#B5741A', size: 22 * u, life: 1.8, icon: 'sun' }); g.sfx('fanfare'); }
+        if (this.lanterns.every(q => q.on)) { g.fx.text(g.W / 2, g.floorY + 60 * u, W3_TEXT.allLit, { placement: 'world', col: '#B5741A', size: 22 * u, life: 1.8, icon: 'sun' }); g.sfx('fanfare'); }
         return true;
       }
     }
@@ -1501,7 +1526,7 @@ class World3 {
       ctx.lineTo(W, fy - 4 * u); ctx.closePath();
       const gr = ctx.createLinearGradient(0, fy, 0, fy + wv.reach);
       // sea blue over the warm sand (a paler, thinner blue would mix with the sand into grey-green)
-      gr.addColorStop(0, 'rgba(40,150,222,0.72)'); gr.addColorStop(1, 'rgba(64,172,230,0.52)');
+      gr.addColorStop(0, 'rgba(30,151,211,0.78)'); gr.addColorStop(1, 'rgba(43,166,224,0.70)');
       ctx.fillStyle = gr; ctx.fill();
       ctx.beginPath();
       for (let x = 0; x <= W + 8 * u; x += 8 * u) ctx.lineTo(x, edge(x));
@@ -1557,7 +1582,8 @@ class World3 {
     const g = this.g, u = g.u, c = this.concert, n = c.stars.length;
     const w = n * 50 * u + 10 * u, h = 40 * u;
     // the opening hint must not hide the order: step aside (to its right if there is room, else below it)
-    let x0 = 12 * u, y0 = g.floorY - 30 * u - h - 8 * u;
+    // Leave room between the set list and the meter for the big-beat announcement.
+    let x0 = 12 * u, y0 = this._meter().top - h - 38 * u;
     const hb = g.hintBox;
     if (hb && x0 < hb.x + hb.w && hb.x < x0 + w && y0 < hb.y + hb.h && hb.y < y0 + h) {
       if (hb.x + hb.w + 10 * u + w < g.home.x - 8 * u) x0 = hb.x + hb.w + 10 * u; else y0 = hb.y + hb.h + 6 * u;

@@ -319,57 +319,71 @@ export function hamsterRect(h, u) {
   return { x: h.x - r * big, y: top, w: r * big * 2, h: h.y - h.lift + r * 0.78 - top };
 }
 
-// Where a speech bubble of w × h (natural top-left x, y) can sit without covering another
-// hamster, the home (rect: glass, frame, lid and label) or anything in o.avoid; o.bubbles: the ones already standing.
-// o.ax, o.ay: the point the tail shows to; o.speaker keeps its own body clear only from the side.
-// Returns the top-left { x, y } to draw it at, the point { ax, ay } its tail shows to and the strip the tail covers,
-// or null when there is no clean spot (stay quiet then).
+function bubbleTail(bx, by, w, h, ax, ay, u) {
+  const edge = 7 * u;
+  if (ay >= by + h || ay <= by) {
+    const x = Math.max(bx + 14 * u, Math.min(bx + w - 14 * u, ax));
+    const y = ay >= by + h ? by + h - 1 : by + 1;
+    return [[x - edge, y], [ax, ay], [x + edge, y]];
+  }
+  if (ax >= bx && ax <= bx + w) return null;
+  const x = ax < bx ? bx + 1 : bx + w - 1;
+  const y = Math.max(by + 10 * u, Math.min(by + h - 10 * u, ay));
+  return [[x, y - edge], [ax, ay], [x, y + edge]];
+}
+
+// Choose a clear top-left position and tail for a speech bubble or pop-up.
 export function bubbleRect(x, y, w, h, hamsters, home, o = {}) {
-  const u = o.u || 1, W = o.W || 1e4, minY = o.minY || 0, maxY = o.maxY || 1e4, gap = 5 * u;
-  const ax = o.ax ?? x + w / 2, ay = o.ay ?? y + h, sp = o.speaker || null;
-  const rects = [...(o.avoid || [])], bodies = [];
-  if (home) rects.push(...(Array.isArray(home) ? home : [home]));
+  const { u = 1, W = 1e4, minY = 0, maxY = 1e4, speaker, prev, avoid = [], withTail = true, fixed = false } = o;
+  const ax = o.ax ?? x + w / 2, ay = o.ay ?? y + h;
+  const margin = 6, gap = 5 * u;
+  const tailObstacles = [...avoid, ...(Array.isArray(home) ? home : home ? [home] : [])];
+  let speakerRect;
   for (const q of hamsters) {
     const r = hamsterRect(q, u);
     if (!r) continue;
-    // the speaker's own head is where the tail points: only its body below the tail is in the way
-    if (q === sp) { const top = Math.max(r.y, ay + 2 * u); if (r.y + r.h - top > 4 * u) rects.push({ ...r, y: top, h: r.y + r.h - top }); continue; }
-    rects.push(r); bodies.push(r);
+    if (q === speaker) speakerRect = r;
+    else tailObstacles.push(r);
   }
-  const sr = sp ? sp.radius : 20 * u;
-  // under the speaker the tail shows to its feet, not up through it to the head
-  const anchor = (by) => (sp && by >= sp.y ? sp.y - sp.lift + sr * 0.75 : ay);
-  const over = (list, x0, y0, x1, y1, pad) => list.some(r => x0 < r.x + r.w + pad && r.x < x1 + pad && y0 < r.y + r.h + pad && r.y < y1 + pad);
-  // the strip the tail covers between the box and the point it shows to
-  const tailBox = (bx, by) => {
-    const ty = anchor(by), tx = Math.max(bx + 14 * u, Math.min(bx + w - 14 * u, ax));
-    const y0 = ty > by + h ? by + h : ty < by ? ty : ty - 7 * u, y1 = ty > by + h ? ty : ty < by ? by : ty + 7 * u;
-    const x0 = ty >= by && ty <= by + h ? Math.min(ax, bx + w) : Math.min(tx, ax), x1 = ty >= by && ty <= by + h ? Math.max(ax, bx) : Math.max(tx, ax);
-    return { x: x0 - 3 * u, y: y0, w: x1 - x0 + 6 * u, h: y1 - y0 };
+  const obstacles = speakerRect ? [...tailObstacles, speakerRect] : tailObstacles;
+  const overlaps = (rects, x0, y0, x1, y1, pad) => rects.some(r =>
+    x0 < r.x + r.w + pad && r.x < x1 + pad && y0 < r.y + r.h + pad && r.y < y1 + pad);
+  const spot = (bx, by) => {
+    if (bx < margin || bx + w > W - margin || by < minY + 4 || by + h > maxY - 4 ||
+      overlaps(obstacles, bx, by, bx + w, by + h, gap)) return null;
+    const ty = speakerRect && by >= speakerRect.y + speakerRect.h ? speakerRect.y + speakerRect.h + 2 * u : ay;
+    const points = withTail ? bubbleTail(bx, by, w, h, ax, ty, u) : null;
+    let tail = null;
+    if (points) {
+      // Include the stroke around the same triangle that drawBubble paints.
+      const [xs, ys] = [points.map(p => p[0]), points.map(p => p[1])];
+      const l = Math.min(...xs) - 2, r = Math.max(...xs) + 2;
+      const t = Math.min(...ys) - 2, b = Math.max(...ys) + 2;
+      if (overlaps(tailObstacles, l, t, r, b, 0) || t < minY || b > maxY) return null;
+      tail = { x: l, y: t, w: r - l, h: b - t };
+    }
+    return { x: bx, y: by, ax, ay: ty, points, tail };
   };
-  // the middle of each body: a tail may graze a hamster's edge at most
-  const cores = bodies.map(r => ({ x: r.x + r.w * 0.28, y: r.y + r.h * 0.2, w: r.w * 0.44, h: r.h * 0.8 }));
-  const clean = (bx, by, tailToo) => {
-    if (bx < 6 || bx + w > W - 6 || by < minY + 4 || by + h > maxY - 4 || over(rects, bx, by, bx + w, by + h, gap)) return false;
-    // a tail never runs through another bubble (o.bubbles); the first choice keeps it off other hamsters too
-    const t = tailBox(bx, by);
-    if (over(o.bubbles || [], t.x, t.y, t.x + t.w, t.y + t.h, 2 * u)) return false;
-    return !over(tailToo ? bodies : cores, t.x, t.y, t.x + t.w, t.y + t.h, 0);
-  };
-  const spot = (bx, by) => ({ x: bx, y: by, ax, ay: anchor(by), tail: tailBox(bx, by) });
-  // where it stood last frame stays as long as it is clean (a bubble must not hop about)
-  if (o.prev && clean(x + o.prev.dx, y + o.prev.dy, false)) return spot(x + o.prev.dx, y + o.prev.dy);
-  const cands = [];
-  const clampX = (bx) => Math.max(6, Math.min(W - w - 6, bx));
+
+  if (fixed) return spot(x, y);
+  const last = prev && spot(x + prev.dx, y + prev.dy);
+  if (last) return last;
+  const clampX = bx => Math.max(margin, Math.min(W - w - margin, bx));
   const left = clampX(ax + 18 * u - w), right = clampX(ax - 18 * u), step = h * 0.55;
-  const lifted = (k) => [x, left, right].map(bx => [bx, y - k * step]);
-  // beside the speaker's head (the tail runs sideways) and, last, below its feet
-  const side = sr * 1.15 + 12 * u;
-  const beside = (d) => [[ax - side - w, ay - h / 2 + d * step], [ax + side, ay - h / 2 + d * step]];
-  cands.push(...lifted(0), ...lifted(1), ...beside(0), ...beside(-1), ...lifted(2), ...beside(1), ...lifted(3), ...lifted(4));
-  if (sp) { const by = sp.y + sr * 0.8 + 12 * u; cands.push([x, by], [left, by], [right, by]); }
-  for (const tailToo of [true, false]) {
-    for (const [bx, by] of cands) if (clean(bx, by, tailToo)) return spot(bx, by);
+  const shifted = k => [clampX(x), left, right].map(bx => [bx, y + k * step]);
+  const side = (speaker?.radius ?? 20 * u) * 1.15 + 12 * u;
+  const beside = k => [[ax - side - w, ay - h / 2 + k * step], [ax + side, ay - h / 2 + k * step]];
+  const candidates = [...shifted(0), ...shifted(-1), ...beside(0), ...beside(-1),
+    ...shifted(-2), ...beside(1), ...shifted(-3), ...shifted(-4)];
+  if (speakerRect) {
+    const below = speakerRect.y + speakerRect.h + 12 * u;
+    candidates.push([clampX(x), below], [left, below], [right, below]);
+  } else if (!withTail) {
+    candidates.push(...shifted(1), ...shifted(2));
+  }
+  for (const [bx, by] of candidates) {
+    const free = spot(bx, by);
+    if (free) return free;
   }
   return null;
 }
@@ -381,22 +395,20 @@ export function drawBubble(ctx, x, y, text, u, k, W, minY, lift = 0, at = null) 
   const bx = at ? at.x : bx0, by = at ? at.y : by0 - lift, tail = tail0 + lift;
   ctx.save();
   ctx.font = `800 ${fs}px ${FONT}`;
-  const s = k < 1 ? 0.6 + 0.4 * (1 - (1 - k) ** 3) : 1;
   ctx.globalAlpha = Math.min(1, k * 1.5);
-  const oy = at ? y : by + bh + tail;
-  ctx.translate(x, oy); ctx.scale(s, s); ctx.translate(-x, -oy);
+  if (!at) {
+    const s = k < 1 ? 0.6 + 0.4 * (1 - (1 - k) ** 3) : 1;
+    const oy = by + bh + tail;
+    ctx.translate(x, oy); ctx.scale(s, s); ctx.translate(-x, -oy);
+  }
   ctx.lineJoin = 'round';
   const tx = Math.max(bx + 14 * u, Math.min(bx + bw - 14 * u, x));
+  const points = at ? at.points : [[tx - 7 * u, by + bh - 1], [tx, by + bh + tail], [tx + 7 * u, by + bh - 1]];
   const path = () => {
     roundRect(ctx, bx, by, bw, bh, Math.min(16 * u, bh / 2));
-    if (!at) { ctx.moveTo(tx - 7 * u, by + bh - 1); ctx.lineTo(tx, by + bh + tail); ctx.lineTo(tx + 7 * u, by + bh - 1); }
-    else if (y >= by + bh) { ctx.moveTo(tx - 7 * u, by + bh - 1); ctx.lineTo(x, y); ctx.lineTo(tx + 7 * u, by + bh - 1); }
-    else if (y <= by) { ctx.moveTo(tx + 7 * u, by + 1); ctx.lineTo(x, y); ctx.lineTo(tx - 7 * u, by + 1); }
-    else {
-      const ty = Math.max(by + 10 * u, Math.min(by + bh - 10 * u, y)), ex = x < bx ? bx + 1 : bx + bw - 1;
-      ctx.moveTo(ex, ty - 7 * u); ctx.lineTo(x, y); ctx.lineTo(ex, ty + 7 * u);
+    if (points) {
+      ctx.moveTo(...points[0]); ctx.lineTo(...points[1]); ctx.lineTo(...points[2]); ctx.closePath();
     }
-    ctx.closePath();
   };
   path(); ctx.strokeStyle = '#8A5A48'; ctx.lineWidth = 3.5; ctx.stroke();
   path(); ctx.fillStyle = '#FFFFFF'; ctx.fill();

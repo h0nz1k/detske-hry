@@ -618,8 +618,12 @@ export class Game {
 
   // The home on screen, for whatever must keep clear of it: glass, frame, the lid with its handle, the label
   _homeRects(ctx) {
-    const u = this.u, hb = homeBounds(this.home), lb = homeLabelBox(ctx, this.home, u);
-    return [{ x: hb.x - 7 * u, y: hb.y - 24 * u, w: hb.w + 14 * u, h: hb.h + 26 * u }, { x: lb.x, y: lb.y, w: lb.w, h: lb.h }];
+    const u = this.u, hb = homeBounds(this.home);
+    ctx.save();
+    const lb = homeLabelBox(ctx, this.home, u);
+    ctx.restore();
+    const lid = this.hasLid ? Math.max(24 * u, 18 * u + (hb.w + 12 * u) * Math.sin((this.lidAngle + 0.12) * 0.30)) : 24 * u;
+    return [{ x: hb.x - 8 * u, y: hb.y - lid, w: hb.w + 16 * u, h: hb.h + lid + 3 * u }, lb];
   }
 
   // Worlds 11+: "Nová kartička do alba!" goes into the slot under the HUD (or just below the card,
@@ -627,11 +631,12 @@ export class Game {
   _placeToast(ctx) {
     const T = this._toast, u = this.u, W = this.W, str = 'Nová kartička do alba!', size = 19 * u;
     if (this.time - T.t0 > 12) { this._toast = null; return; }
+    if (this.fx.texts.some(t => t.placement === 'toast')) return;
     ctx.save(); ctx.font = `900 ${Math.round(size)}px ${FONT}`;
-    const w = (ctx.measureText(str).width + size * 1.15) * 1.25 + 8 * u, h = size * 1.5;
+    const w = (ctx.measureText(str).width + size * 1.15) * 1.25 + 12 * u, h = size * 1.8;
     ctx.restore();
     const keep = [...this._homeRects(ctx), this.hintBox, this.bannerBox, this.cardBox].filter(Boolean);
-    for (const q of this.hamsters) { const r = q !== this.grabbedHamster && hamsterRect(q, u); if (r) keep.push(r); }
+    for (const q of this.hamsters) { const r = hamsterRect(q, u); if (r) keep.push(r); }
     const hb = homeBounds(this.home), below = Math.max(HUD_H, ...[this.hintBox, this.bannerBox, this.cardBox].filter(Boolean).map(r => r.y + r.h));
     for (const cy of [HUD_H + 6 * u + h / 2, below + 6 * u + h / 2]) {
       if (cy + h / 2 > this.floorY) continue;
@@ -639,7 +644,7 @@ export class Game {
         const r = { x: cx - w / 2, y: cy - h / 2, w, h };
         if (r.x < 6 || r.x + r.w > W - 6) continue;
         if (keep.some(q => r.x < q.x + q.w && q.x < r.x + r.w && r.y < q.y + q.h && q.y < r.y + r.h)) continue;
-        this.fx.text(cx, cy, str, { col: '#7A4FC0', size, life: 2.2, icon: 'star', rise: 0 });
+        this.fx.text(cx, cy, str, { col: '#7A4FC0', size, life: 2.2, icon: 'star', rise: 0, placement: 'toast' });
         sfx('fanfare');
         this._toast = null;
         return;
@@ -862,6 +867,7 @@ export class Game {
     for (const h of this.hamsters) h.update(dt);
     if (!frozen) this._updateBelts(dt);
     this._spread(dt);
+    if (this.w3 && !frozen) this.w3.clearCrabZone(dt);
 
     // ---- Idle chatter: now and then somebody says something silly ----
     this.chatTimer -= dt;
@@ -2188,7 +2194,7 @@ export class Game {
     // worlds 11+: every bubble keeps clear of all the hamsters, the home and the world's own things (see bubbleRect)
     const w3 = this.w3 && !up ? this.w3 : null;
     const homeRects = w3 && this._homeRects(ctx);
-    const keepOut = w3 && [...walls.map(r => ({ x: r.bx, y: r.by, w: r.bw, h: r.bh })), ...w3.keepOut()];
+    const keepOut = w3 && [this.bannerBox, this.hintBox, this.cardBox, ...w3.keepOut()].filter(Boolean);
     for (const b of this.bubbles) {
       const h = b.h;
       let x = b.x, y = b.y;
@@ -2204,8 +2210,7 @@ export class Game {
       if (w3) {
         const spot = bubbleRect(box.bx, box.by, box.bw, box.bh, this.hamsters, homeRects, {
           u, W, minY: HUD_H, maxY: H, speaker: h, ax: x, ay: y, prev: b.off,
-          avoid: [...keepOut, ...placed.map(p => ({ x: p.bx, y: p.by, w: p.bw, h: p.bh })), ...placed.map(p => p.at.tail)],
-          bubbles: placed.map(p => ({ x: p.bx, y: p.by, w: p.bw, h: p.bh })),
+          avoid: [...keepOut, ...placed.flatMap(p => [{ x: p.bx, y: p.by, w: p.bw, h: p.bh }, p.at.tail].filter(Boolean))],
         });
         // no clean spot: it stays hidden (its time keeps running, so a stale remark never pops up later)
         b.off = spot && { dx: spot.x - box.bx, dy: spot.y - box.by };
@@ -2256,7 +2261,18 @@ export class Game {
       this.fx.drawTexts(ctx, FONT, W);
       for (const ft of this.fx.texts) ft.y = ft._oy;
     } else {
-      this.fx.drawTexts(ctx, FONT, W);
+      const placeText = w3 && this.fx.texts.some(t => t.placement) && ((text, box) => {
+        const toast = text.placement === 'toast';
+        const avoid = [this.bannerBox, this.hintBox, this.cardBox, ...w3.keepOut(),
+          ...this.bubbleBoxes.flatMap(b => [b, b.tail])].filter(Boolean);
+        const spot = bubbleRect(box.x, box.y, box.w, box.h, this.hamsters, homeRects, {
+          u, W, minY: HUD_H, maxY: toast ? this.floorY : H,
+          avoid, withTail: false, fixed: toast, prev: text.offset,
+        });
+        text.offset = spot && { dx: spot.x - box.x, dy: spot.y - box.y };
+        return spot;
+      });
+      this.fx.drawTexts(ctx, FONT, W, placeText);
     }
     ctx.translate(-sh.x, -sh.y);
 
