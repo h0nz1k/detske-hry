@@ -771,7 +771,7 @@ function sideSpec(v, p) {
         paw(g, R, x - 0.029 + j, y + 0.114 - j, 0.136, 0.069, -1.19);
       }
     },
-    meta: { view: 'side', ...head.meta, outline, lift, sx, full },
+    meta: { view: 'side', ...head.meta, outline, lift, sx, full, feet: legs.map(l => [l.x, l.y, l.angle, l.hind, l.far]) },
   };
 }
 
@@ -960,7 +960,9 @@ function frontSpec(v, p) {
         }
       } else hands(g, R, rand);
     },
-    meta: { view: 'front', up: fy, dx, bup, nar: 1 - 0.10 * rise, outline, ears, eyes, full },
+    // (where the hind paws are: boots and socks of the costumes go there)
+    meta: { view: 'front', up: fy, dx, bup, nar: 1 - 0.10 * rise, outline, ears, eyes, full,
+      feet: [-1, 1].map(d => held ? [d * (0.424 + 0.058 * d * Math.sin(p.legK * TAU)), 1.15 + 0.067 * d * Math.sin(p.legK * TAU), 1] : [d * (0.511 + rise * 0.072), 0.929, 0]) },
   };
 }
 

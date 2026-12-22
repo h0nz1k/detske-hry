@@ -135,6 +135,13 @@ const SFX = {
   nibble: ac => tone(ac, { f0: 900 + Math.random() * 300, f1: 500, dur: 0.04, vol: 0.05, type: 'square' }),
   sneeze: ac => { tone(ac, { f0: 500, f1: 900, dur: 0.18, vol: 0.12 }); noise(ac, { dur: 0.22, vol: 0.22, freq: 2600, at: 0.18 }); },
   boing:  ac => tone(ac, { f0: 180, f1: 520, dur: 0.22, vol: 0.16, type: 'triangle' }),
+  // block and stage costumes
+  chime:  ac => [1318.5, 1760, 2093].forEach((f, i) => tone(ac, { f0: f, dur: 0.3, vol: 0.07, at: i * 0.05 })),
+  quack:  ac => { tone(ac, { f0: 520, f1: 330, dur: 0.11, vol: 0.12, type: 'sawtooth' }); tone(ac, { f0: 480, f1: 300, dur: 0.13, vol: 0.11, type: 'sawtooth', at: 0.14 }); },
+  note:   ac => { tone(ac, { f0: 659.25, f1: 783.99, dur: 0.3, vol: 0.12, type: 'triangle' }); tone(ac, { f0: 987.77, dur: 0.4, vol: 0.1, type: 'triangle', at: 0.26 }); },
+  drum:   ac => { tone(ac, { f0: 190, f1: 90, dur: 0.1, vol: 0.16, type: 'triangle' }); noise(ac, { dur: 0.05, vol: 0.08, freq: 1500 }); },
+  bubble: ac => [0, 0.1, 0.19].forEach((at, i) => tone(ac, { f0: 500 + i * 160, f1: 1000 + i * 240, dur: 0.08, vol: 0.09, at })),
+  beat:   ac => [0, 0.22, 0.44, 0.66].forEach((at, i) => { tone(ac, { f0: 130, f1: 60, dur: 0.12, vol: 0.15, type: 'triangle', at }); if (i % 2) noise(ac, { dur: 0.05, vol: 0.07, freq: 4000, at }); }),
   whee:   ac => { tone(ac, { f0: 500, f1: 1500, dur: 0.35, vol: 0.14 }); tone(ac, { f0: 1500, f1: 700, dur: 0.3, vol: 0.12, at: 0.35 }); },
   land:   ac => tone(ac, { f0: 220, f1: 90, dur: 0.12, vol: 0.14, type: 'triangle' }),
   bonk:   ac => tone(ac, { f0: 320, f1: 200, dur: 0.07, vol: 0.08, type: 'triangle' }),

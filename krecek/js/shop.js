@@ -1,5 +1,5 @@
 // Shop screen — HTML-based, with a big preview hamster drawn on a canvas
-import { SHOP_ITEMS, SLOTS, SLOT_LABELS, outfitFrom } from './items.js';
+import { SHOP_ITEMS, SLOTS, SLOT_LABELS, COSTUME_SETS, outfitFrom } from './items.js';
 import { drawHamster, drawHamsterFront, VARIANTS, frameBudget, pumpSprites } from './hamster.js';
 import { saveProgress, resetProgress } from './storage.js';
 import { icon } from './icons.js';
@@ -83,52 +83,78 @@ export class Shop {
     list.innerHTML = '';
     const p = this.progress;
 
+    // quick jumps: with twenty costumes the hats would be a long way down
+    const jump = document.createElement('div');
+    jump.className = 'shop-jump';
+    list.appendChild(jump);
+    const addJump = (text, target) => {
+      const b = document.createElement('button');
+      b.className = 'shop-jump-btn';
+      b.textContent = text;
+      b.addEventListener('click', () => list.scrollTo({ top: target.offsetTop - jump.offsetHeight - 4, behavior: 'smooth' }));
+      jump.appendChild(b);
+    };
+
     for (const slot of SLOTS) {
-      const items = SHOP_ITEMS.filter(i => i.slot === slot);
-      if (!items.length) continue;
+      const all = SHOP_ITEMS.filter(i => i.slot === slot);
+      if (!all.length) continue;
       const label = document.createElement('h3');
       label.className = 'shop-slot-label';
       label.textContent = SLOT_LABELS[slot];
       list.appendChild(label);
+      // the costumes come in sets, each under its own small heading
+      const groups = slot === 'costume'
+        ? COSTUME_SETS.map(([id, name]) => ({ name, items: all.filter(i => (i.set || 'klasika') === id) })).filter(g => g.items.length)
+        : [{ name: null, items: all }];
+      if (slot !== 'costume') addJump(SLOT_LABELS[slot], label);
 
-      const sec = document.createElement('div');
-      sec.className = 'shop-section';
-      for (const item of items) {
-        const owned = p.owned.includes(item.id);
-        const equipped = p.equipped[slot] === item.id;
-        const poor = !owned && p.coins < item.price;
-        const picked = this._sel === item.id;
-
-        // a card, not one big button: every card has a Zkusit (try on) button that always works,
-        // and next to it what buying takes: Koupit za N, or Chybí N while the seeds are not enough
-        const btn = document.createElement('div');
-        btn.className = 'shop-item' + (owned ? ' owned' : '') + (equipped ? ' equipped' : '') + (poor ? ' too-expensive' : '') + (picked ? ' selected' : '');
-        btn.dataset.id = item.id;
-
-        let status, actions;
-        if (equipped) {
-          status = `<span class="badge badge-on">${icon('check', 16)}Nasazeno</span>`;
-          actions = '<button class="item-action ghost" data-do="toggle">Sundat</button>';
-        } else if (owned) {
-          status = '<span class="badge badge-own">Vlastněno</span>';
-          actions = '<button class="item-action" data-do="toggle">Nasadit</button>';
-        } else {
-          status = `<span class="item-price">${icon('coin', 20)}${item.price}</span>`;
-          actions = `<button class="item-action try${picked ? ' picked' : ''}" data-do="try">${picked ? 'Zkouším' : 'Zkusit'}</button>` +
-            (poor ? `<button class="item-action none" disabled>Chybí ${icon('coin', 16)}${item.price - p.coins}</button>`
-                  : `<button class="item-action buy" data-do="buy">Koupit za ${icon('coin', 16)}${item.price}</button>`);
+      for (const { name, items } of groups) {
+        if (name) {
+          const sub = document.createElement('h4');
+          sub.className = 'shop-set-label';
+          sub.innerHTML = `<span>${name}</span><small>${items.length} kostýmů</small>`;
+          list.appendChild(sub);
+          addJump(name, sub);
         }
-        btn.innerHTML = `<canvas class="item-thumb"></canvas><span class="item-name">${item.name}</span>${status}<span class="item-actions">${actions}</span>`;
-        btn.addEventListener('click', (e) => {
-          const b = e.target.closest('button');
-          if (b && b.disabled) return;
-          if (b && b.dataset.do === 'buy') { this._buy(item); return; }
-          this._onItemClick(item);
-        });
-        sec.appendChild(btn);
-        this._drawThumb(btn.querySelector('canvas'), item);
+        const sec = document.createElement('div');
+        sec.className = 'shop-section';
+        for (const item of items) {
+          const owned = p.owned.includes(item.id);
+          const equipped = p.equipped[slot] === item.id;
+          const poor = !owned && p.coins < item.price;
+          const picked = this._sel === item.id;
+
+          // a card, not one big button: every card has a Zkusit (try on) button that always works,
+          // and next to it what buying takes: Koupit za N, or Chybí N while the seeds are not enough
+          const btn = document.createElement('div');
+          btn.className = 'shop-item' + (owned ? ' owned' : '') + (equipped ? ' equipped' : '') + (poor ? ' too-expensive' : '') + (picked ? ' selected' : '');
+          btn.dataset.id = item.id;
+
+          let status, actions;
+          if (equipped) {
+            status = `<span class="badge badge-on">${icon('check', 16)}Nasazeno</span>`;
+            actions = '<button class="item-action ghost" data-do="toggle">Sundat</button>';
+          } else if (owned) {
+            status = '<span class="badge badge-own">Vlastněno</span>';
+            actions = '<button class="item-action" data-do="toggle">Nasadit</button>';
+          } else {
+            status = `<span class="item-price">${icon('coin', 20)}${item.price}</span>`;
+            actions = `<button class="item-action try${picked ? ' picked' : ''}" data-do="try">${picked ? 'Zkouším' : 'Zkusit'}</button>` +
+              (poor ? `<button class="item-action none" disabled>Chybí ${icon('coin', 16)}${item.price - p.coins}</button>`
+                    : `<button class="item-action buy" data-do="buy">Koupit za ${icon('coin', 16)}${item.price}</button>`);
+          }
+          btn.innerHTML = `<canvas class="item-thumb"></canvas><span class="item-name">${item.name}</span>${status}<span class="item-actions">${actions}</span>`;
+          btn.addEventListener('click', (e) => {
+            const b = e.target.closest('button');
+            if (b && b.disabled) return;
+            if (b && b.dataset.do === 'buy') { this._buy(item); return; }
+            this._onItemClick(item);
+          });
+          sec.appendChild(btn);
+          this._drawThumb(btn.querySelector('canvas'), item);
+        }
+        list.appendChild(sec);
       }
-      list.appendChild(sec);
     }
 
     // Reset

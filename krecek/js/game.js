@@ -2,6 +2,7 @@
 import { getLevel } from './levels.js';
 import { Hamster, VARIANTS, HAM_BASE, warmJobs, frameBudget, takeUrgent } from './hamster.js';
 import { outfitFrom } from './items.js';
+import { C2, perkTick, drawPerkFloor, drawPerkAir } from './costumes2.js';
 import {
   drawRug, drawHomeBack, drawHomeFront, homeSlotPos, rocketHome, homeBounds,
   drawTube, drawHouse, drawWheel, drawBridge,
@@ -50,6 +51,7 @@ export class Game {
     this.extraTime = 0; this.usedExtra = false;
     this.outfit   = outfitFrom(progress.equipped);
     this.costume  = this.outfit && this.outfit.costume ? this.outfit.costume.id : null;
+    this.costume2 = !!C2[this.costume]; this.perkFx = [];   // block and stage costumes: perks in costumes2.js
     this.fx = new Fx(); this.fx.quiet = !!this.sim;
     this.frameMs = []; this.warmQueue = [];   // CPU time of the last frames (ms); sprites still to pre-render
 
@@ -809,6 +811,7 @@ export class Game {
       this.hold.vx *= 1 - Math.min(1, dt * 6); this.hold.vy *= 1 - Math.min(1, dt * 6);
     }
     for (const h of this.hamsters) h.update(dt);
+    if (this.costume2) perkTick(this, dt);
     if (!frozen) this._updateBelts(dt);
     this._spread(dt);
 
@@ -819,7 +822,7 @@ export class Game {
       const free = this.hamsters.filter(h => h.free);
       if (free.length) {
         const h = pick(free);
-        const ckey = { super: 'superhop', dino: 'dino', banan: 'banan', astronaut: 'astronaut', santa_k: 'santa', cmelak: 'bee', kuchar: 'chef', vily: 'fairy' }[this.costume];
+        const ckey = { super: 'superhop', dino: 'dino', banan: 'banan', astronaut: 'astronaut', santa_k: 'santa', cmelak: 'bee', kuchar: 'chef', vily: 'fairy' }[this.costume] || (this.costume2 && 'c2_' + this.costume);
         this.say(h, ckey && Math.random() < 0.6 ? ckey : 'idle');
         if (this.costume === 'dino') { this.fx.dust(h.x, h.y + h.radius * 0.6, 6, u); h.sqv = -6; }
       }
@@ -1973,6 +1976,7 @@ export class Game {
       drawRug(ctx, clamp(rugHouse.px, rw / 2 + 12 * u, W - rw / 2 - 12 * u), rugHouse.py + 2 * u, rw, 34 * u, u);
     }
     if (this.footprints.length) drawFootprints(ctx, this.footprints, u);
+    if (this.costume2) drawPerkFloor(ctx, this, t);
     if (this.pepper) drawPepper(ctx, this.pepper, u, t);
     for (const f of this.foods) drawFood(ctx, f, u);
     const owl = this.owl;
@@ -2059,6 +2063,7 @@ export class Game {
       if (this.magpie.carried) this.magpie.carried.draw(ctx, outfit);
       drawMagpie(ctx, this.magpie, u, t);
     }
+    if (this.costume2) drawPerkAir(ctx, this);
     this.fx.draw(ctx, FONT);
 
     // The attic at night: everything is dark but the flashlight, the moonlight and a glow at home

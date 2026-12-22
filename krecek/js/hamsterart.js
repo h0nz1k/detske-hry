@@ -3,6 +3,7 @@
 // sniffing…), front view (sitting, standing up, nibbling, held, plush toy).
 import { drawIcon } from './icons.js';
 import { getSprite, spriteSteps, frameBudget, dropUrgent, blit, devScale, trace, SIDE_POSES, FRONT_POSES } from './fur.js';
+import { C2, HOODS2, c2Behind, c2Body, c2Face, c2Front, c2Curl } from './costumes2.js';
 export { warmJobs, spriteCount, frameBudget, takeUrgent, pumpSprites } from './fur.js';
 
 // Dzungarian coats: grey-brown back, thin dark dorsal stripe, lighter flank
@@ -145,6 +146,7 @@ function wear(ctx, v, r, s, o, eyes, t) {
   const m = s.meta, outfit = o.outfit || null;
   const costume = outfit && outfit.costume ? outfit.costume.id : null;
   const dressed = m.view !== 'curl';
+  CX = o.cx || null; CT = t;
   ctx.lineJoin = 'round'; ctx.lineCap = 'round';
   if (costume && dressed) costumeBehind(ctx, costume, r, m, t);
   blit(ctx, s, r);
@@ -162,6 +164,7 @@ function wear(ctx, v, r, s, o, eyes, t) {
   if (costume && dressed) costumeFace(ctx, costume, r, m);
   if (!o.toy) drawEyes(ctx, m, r, eyes, v);
   if (!dressed) {
+    if (C2[costume]) c2Curl(ctx, costume, r, m, t, !!((outfit && outfit.hat) || o.crown || typeHat(o)), FRAME);
     if (o.crown) drawHat(ctx, { id: 'korunka', color: '#FFC83D' }, r, m, 1.1);
     else if (typeHat(o)) drawHat(ctx, typeHat(o), r, m, 1.1);
     else if (outfit && outfit.hat) drawHat(ctx, outfit.hat, r, m);
@@ -488,7 +491,11 @@ const SUITS = {
   dino:      { col: '#7CCB6B', dark: '#4E9A46' },
   astronaut: { col: '#F4F6FA', dark: '#A9B4C4' },
   santa_k:   { col: '#D9434E', dark: '#A62A36' },
+  ...HOODS2,   // the hoods of the block and stage costumes (costumes2.js)
 };
+// what the costumes in costumes2.js need from here; CX: the perk state of the hamster being drawn
+const FRAME = { inHead, inBody, anchors };
+let CX = null, CT = 0;
 
 function wings(ctx, r, side, big, fill, line) {
   ctx.fillStyle = fill; ctx.strokeStyle = line; ctx.lineWidth = Math.max(1, 0.035*r);
@@ -507,6 +514,7 @@ function wings(ctx, r, side, big, fill, line) {
 }
 
 function costumeBehind(ctx, id, r, m, t) {
+  if (C2[id]) return c2Behind(ctx, id, r, m, t, FRAME, CX);
   const side = m.view === 'side';
   ctx.save();
   inBody(ctx, m, r);
@@ -592,6 +600,7 @@ function suitFill(ctx, suit, r, m) {
 
 // Inside the body clip
 function costumeBody(ctx, id, r, m) {
+  if (C2[id]) return c2Body(ctx, id, r, m, CT, FRAME, CX);
   const side = m.view === 'side';
   const suit = SUITS[id];
   if (suit) suitFill(ctx, suit, r, m);
@@ -653,6 +662,7 @@ function costumeBody(ctx, id, r, m) {
 
 // Between the fur and the eyes
 function costumeFace(ctx, id, r, m) {
+  if (C2[id]) return c2Face(ctx, id, r, m, CT, FRAME, CX);
   if (id !== 'super') return;
   ctx.save(); inHead(ctx, m, r);
   ctx.fillStyle = '#2F4FA8';
@@ -673,6 +683,7 @@ function costumeFace(ctx, id, r, m) {
 
 // On top of everything
 function costumeFront(ctx, id, r, m, t, hasHat) {
+  if (C2[id]) return c2Front(ctx, id, r, m, t, hasHat, FRAME, CX);
   const side = m.view === 'side';
   const [hx, hy, hrot] = anchors(m).hat;
   ctx.save();

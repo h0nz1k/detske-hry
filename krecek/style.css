@@ -526,6 +526,28 @@ button { font-family: inherit; color: inherit; }
 .shop-list-wrap.has-more .shop-scroll-cue { display: flex; }
 
 .shop-slot-label { font-weight: 900; color: var(--pink); font-size: 18px; margin: 14px 2px 8px; }
+/* costume sets: a small heading with a line, and quick jumps at the top of the list */
+.shop-set-label {
+  display: flex; align-items: center; gap: 8px;
+  font-weight: 900; color: #8A5A6B; font-size: 15px; margin: 14px 2px 8px;
+}
+.shop-set-label::after { content: ''; flex: 1; height: 3px; border-radius: 2px; background: #F6CFDB; }
+.shop-set-label small { order: 2; font-size: 14px; font-weight: 800; color: #B98A9A; }
+.shop-slot-label + .shop-set-label { margin-top: 2px; }
+.shop-jump {
+  position: sticky; top: -6px; z-index: 2;
+  display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none;
+  margin: 0 -14px; padding: 8px 14px 6px;
+  background: linear-gradient(to bottom, #FFE9F1 82%, rgba(255,233,241,0));
+}
+.shop-jump::-webkit-scrollbar { display: none; }
+.shop-jump-btn {
+  flex: none; min-height: 48px; padding: 0 14px;
+  border-radius: 24px; border: 3px solid #F3CDB6; background: var(--cream);
+  font: inherit; font-weight: 900; font-size: 15px; color: #8A5A6B; cursor: pointer;
+  box-shadow: 0 3px 0 #EBC2A8;
+}
+.shop-jump-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 #EBC2A8; }
 .shop-section {
   display: grid; gap: 10px;
   grid-template-columns: repeat(auto-fill, minmax(136px, 1fr));

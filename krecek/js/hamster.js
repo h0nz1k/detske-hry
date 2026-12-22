@@ -3,6 +3,7 @@ import { drawHamster, drawHamsterFront, VARIANTS } from './hamsterart.js';
 export { VARIANTS, drawHamster, drawHamsterFront, mountMascot, mountTitleScene, warmJobs, spriteCount, frameBudget, takeUrgent, pumpSprites } from './hamsterart.js';
 export { HAMSTER_NAMES } from './texts.js';
 
+import { perkUpdate } from './costumes2.js';
 export const HAM_BASE = 37; // hamster radius at scale 1 (speeds and ranges are tuned to it)
 const BASE_SPEED = 68; // px/s at scale 1
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -256,6 +257,7 @@ export class Hamster {
     this.sayCd -= dt; this.fxCd -= dt; this.dodgeCd -= dt; this.sneezeCd -= dt; this.curiousCd -= dt; this.rideCd -= dt;
     // squash & stretch spring
     this.sqv += (-220 * this.sq - 14 * this.sqv) * dt; this.sq += this.sqv * dt;
+    if (g.costume2) perkUpdate(this, dt);   // block and stage costumes (costumes2.js)
 
     if (this.state === 'home') {
       this.bouncePhase += dt * 3;
@@ -1058,7 +1060,7 @@ export class Hamster {
   // ------------------------------------------------------------------ drawing
 
   _opts(outfit) {
-    return { outfit, cheeks: this.cheeks, crown: this.type === 'kral', wizard: this.type === 'kouzelnik', miner: this.type === 'kopac', disguise: this.masked, foam: this.foamT > 0, t: this.t };
+    return { outfit, cheeks: this.cheeks, crown: this.type === 'kral', wizard: this.type === 'kouzelnik', miner: this.type === 'kopac', disguise: this.masked, foam: this.foamT > 0, t: this.t, cx: this.cx };
   }
 
   // Free-standing hamster (on the floor, grabbed, at home, in the wheel)
@@ -1178,6 +1180,7 @@ export class Hamster {
       else if (act === 'nibble') { fo.pose = 'nibble'; fo.k = actK * this.actT * 1.6; }
       else if (act === 'wash') { fo.pose = 'wash'; fo.k = actK * this.actT * 1.7; }
       ctx.translate(0, r * 0.68 - hop);
+      if (this.cx && this.cx.sway) ctx.rotate(this.cx.sway);
       ctx.scale(sx * turn, sy);
       ctx.translate(0, -fr);
       drawHamsterFront(ctx, this.variant, fr, this.t, fo);
@@ -1220,6 +1223,7 @@ export class Hamster {
     else if (act === 'scratch') { o.pose = 'scratch'; o.k = this.t * 3.2; o.eyes = 'closed'; }
     else if (act === 'yawn') { o.pose = 'yawn'; o.k = actK; if (actK > 0.2 && actK < 0.8) o.eyes = 'closed'; }
     if (this.flyT > 0) { tilt -= 0.25; o.eyes = 'happy'; }
+    if (this.cx) tilt += this.cx.tilt;
     ctx.translate(0, hop);
     if (!this.facingRight) ctx.scale(-1, 1);
     ctx.rotate(tilt + (this.facingRight ? this.rot : -this.rot));
