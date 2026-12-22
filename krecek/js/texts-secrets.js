@@ -1,8 +1,9 @@
 // Secret levels T3–T12: their definitions, riddles and every word they say.
 // Plain data (no drawing, no imports): levels.js reads SECRETS3, secrets3.js the rest
 // (it also adds the lines and the album moment to the shared tables of texts.js).
-// `num` is only the layout seed (never a level number); sx: the one changed rule (see secrets3.js);
-// find: what unlocks the level (room + thing to tap, or something to do several times in one level)
+// `num` is only the layout seed (never a level number); sx: the one changed rule (see secrets3.js).
+// times: [limit, 3 stars, 2 stars] in seconds, from the simulation (kids-games-test/secrets/sim-secrets.js:
+// the bots of sim.js with a slow, an average and a quick child's hands, taught every rule).
 export const SECRETS3 = [
   {
     id: 's3', num: 301, badge: 'T3', roomId: 'kuchyn',
@@ -13,7 +14,7 @@ export const SECRETS3 = [
     event: 'secret3', title: 'Malinkatí křečci!',
     hint: 'Křečci se scvrkli! Hledej je lupou.',
     tip: 'Jeď lupou po podlaze. Malinké křečky chytíš stejně snadno jako velké.',
-    times: [100, 30, 55],
+    times: [90, 16, 30],
   },
   {
     id: 's4', num: 302, badge: 'T4', roomId: 'koupelna',
@@ -24,7 +25,7 @@ export const SECRETS3 = [
     event: 'secret4', title: 'Kachní plavba!',
     hint: 'Křečci plují na kachničkách. Zvedni je z nich!',
     tip: 'Kachničky plují pomalu. Počkej si na ně blízko domečku.',
-    times: [100, 30, 55],
+    times: [90, 16, 28],
   },
   {
     id: 's5', num: 303, badge: 'T5', roomId: 'zahrada',
@@ -35,7 +36,7 @@ export const SECRETS3 = [
     event: 'secret5', title: 'Noc světlušek!',
     hint: 'Je tma! Ťukni na světlušku a rozsvítí se.',
     tip: 'Nejdřív rozsviť světlušky. Křečka ve světle chytíš snadno.',
-    times: [110, 32, 58],
+    times: [100, 22, 42],
   },
   {
     id: 's6', num: 304, badge: 'T6', roomId: 'vanoce',
@@ -46,7 +47,7 @@ export const SECRETS3 = [
     event: 'secret6', title: 'Ve sněžítku!',
     hint: 'Jsme ve sněžítku! Po zatřesení všichni sklouznou.',
     tip: 'Po zatřesení se křečkům točí hlava. To je chvíle pro tebe!',
-    times: [110, 32, 58],
+    times: [100, 21, 34],
   },
   {
     id: 's7', num: 305, badge: 'T7', roomId: 'puda',
@@ -57,7 +58,7 @@ export const SECRETS3 = [
     event: 'secret7', title: 'Stínové divadlo!',
     hint: 'Vidíš jen stíny! Který z nich je křeček?',
     tip: 'Křeččí stín se hýbe. Konvice, pantofel a kaktus stojí na místě.',
-    times: [110, 30, 55],
+    times: [90, 17, 33],
   },
   {
     id: 's8', num: 306, badge: 'T8', roomId: 'dilna',
@@ -68,7 +69,7 @@ export const SECRETS3 = [
     event: 'secret8', title: 'Stroj na čas!',
     hint: 'Křečci jsou jako blesk! Zatáhni za páku a zpomalí.',
     tip: 'Ťukni na páku a chytej, dokud je čas pomalý. Pak počkej na nabití.',
-    times: [120, 38, 68],
+    times: [110, 21, 42],
   },
   {
     id: 's9', num: 307, badge: 'T9', roomId: 'obyvak',
@@ -79,7 +80,7 @@ export const SECRETS3 = [
     event: 'secret9', title: 'Bobíkův sen!',
     hint: 'Polož křečka Bobíkovi na záda. Odnese ho domů!',
     tip: 'Domeček je vysoko v oblacích. Křečka tam donese jen Bobík.',
-    times: [120, 40, 70],
+    times: [100, 15, 27],
   },
   {
     id: 's10', num: 308, badge: 'T10', roomId: 'vesmir', home: 'terrarium',
@@ -90,7 +91,7 @@ export const SECRETS3 = [
     event: 'secret10', title: 'Malá planeta!',
     hint: 'Křečci běhají dokola! Domeček je nahoře.',
     tip: 'Planeta je kulatá. Křečka vezmi odkudkoli a táhni ho rovnou nahoru.',
-    times: [110, 30, 55],
+    times: [90, 14, 26],
   },
   {
     id: 's11', num: 309, badge: 'T11', roomId: 'kostky',
@@ -101,7 +102,7 @@ export const SECRETS3 = [
     event: 'secret11', title: 'Dominová dráha!',
     hint: 'Ťukni na první kostku a domino shodí úkryty!',
     tip: 'Ťukni na kostku s hvězdou. Když se křečci zase schovají, postav domino znovu.',
-    times: [120, 34, 62],
+    times: [100, 16, 29],
   },
   {
     id: 's12', num: 310, badge: 'T12', roomId: 'podium',
@@ -112,7 +113,7 @@ export const SECRETS3 = [
     event: 'secret12', title: 'Velká tajná oslava!',
     hint: 'Tajný průvod! Vybírej křečky rovnou z řady.',
     tip: 'Průvod chodí dokola a na velký úder se zastaví. Tehdy se chytá nejlíp.',
-    times: [120, 46, 78],
+    times: [110, 24, 43],
   },
 ];
 

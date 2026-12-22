@@ -1261,7 +1261,7 @@ let shadeCv = null;
 function asShadow(ctx, g, h, draw) {
   const pad = h.radius * 2.3, dpr = g.dpr, px = Math.ceil(pad * 2 * dpr);
   if (!shadeCv) shadeCv = document.createElement('canvas');
-  if (shadeCv.width < px) { shadeCv.width = shadeCv.height = px; }
+  if (shadeCv.width < px || shadeCv.height < px) { shadeCv.width = shadeCv.height = px; }   // (a new canvas is 300 × 150: both sides count)
   const oc = shadeCv.getContext('2d'), x0 = h.x - pad, y0 = h.y - h.lift - pad;
   oc.setTransform(1, 0, 0, 1, 0, 0); oc.globalCompositeOperation = 'source-over'; oc.globalAlpha = 1; oc.clearRect(0, 0, shadeCv.width, shadeCv.height);
   oc.setTransform(dpr, 0, 0, dpr, -x0 * dpr, -y0 * dpr);
@@ -1464,7 +1464,8 @@ MODES.lever = class {
     for (const h of g.hamsters) {
       const fit = h._fit.bind(h);
       h._fit = (x, y) => {
-        const p = fit(x, y), q = this.m.bbox, zx = q.x - h.radius * 0.8, zy = q.y - h.radius * 0.3;
+        // (a whole hamster and the finger's reach away: its body never lies under a tap on the machine)
+        const p = fit(x, y), q = this.m.bbox, far = h.radius + 20 * g.u, zx = q.x - far, zy = q.y - far;
         if (p.x > zx && p.y > zy) { if (p.x - zx < p.y - zy) p.x = zx; else p.y = zy; }
         return p;
       };
