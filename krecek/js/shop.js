@@ -6,7 +6,7 @@ import { icon } from './icons.js';
 
 // The pictures on the cards: the figure fills about nine tenths of the height. What a figure
 // with its costume takes up is measured once (drawn aside at a trial size) and remembered.
-const THUMB_H = 130, TRIAL = 45, fits = new Map();
+const THUMB_H = 130, TRIAL = 45, fits = new Map(), spans = new Map();
 // the box of a drawing around its origin, in units of the hamster radius
 function extent(draw) {
   const dpr = window.devicePixelRatio || 1, S = TRIAL * 8, c = document.createElement('canvas');
@@ -37,6 +37,19 @@ function thumbFit(item, w, h) {
   fits.set(key, fit);
   return fit;
 }
+// How far the big preview figure reaches around its centre (from the side and from the front),
+// so that it can be kept clear of the caption whatever it wears
+function previewSpan(outfit) {
+  const key = SLOTS.map(sl => (outfit && outfit[sl] ? outfit[sl].id : '')).join('|');
+  if (spans.has(key)) return spans.get(key);
+  const a = extent((g, r) => drawHamster(g, VARIANTS[0], r, { outfit, t: 0, pose: 'idle' }));
+  const b = extent((g, r) => drawHamsterFront(g, VARIANTS[0], r, 0, { outfit, seed: false, shadow: false, pose: 'sit' }));
+  const span = !a || !b ? { up: 2.15, L: -1.3, R: 1.3 }
+    : { up: Math.max(-a.T, 0.2 - 0.88 * b.T) + 0.1, L: Math.min(a.L, b.L * 0.88), R: Math.max(a.R, b.R * 0.88) };
+  spans.set(key, span);
+  return span;
+}
+
 export class Shop {
   constructor(el, previewCanvas, progress, onClose) {
     this.el = el;
@@ -367,8 +380,16 @@ export class Shop {
     const outfit = outfitFrom(sel ? { ...this.progress.equipped, [sel.slot]: sel.id } : this.progress.equipped);
     // (the block and stage costumes have tails, trails and flags: a little more room around)
     const roomy = outfit && outfit.costume && outfit.costume.set;
-    const r = Math.min(W / (roomy ? 3.4 : 2.7), Hs / (roomy ? 3.1 : 2.75), 160);
-    const cx = W / 2 + (roomy ? r * 0.2 : 0), cy = Hs * 0.5 + r * (roomy ? 0.6 : 0.42);
+    let r = Math.min(W / (roomy ? 3.4 : 2.7), Hs / (roomy ? 3.1 : 2.75), 160);
+    let cx = W / 2 + (roomy ? r * 0.2 : 0), cy = Hs * 0.5 + r * (roomy ? 0.6 : 0.42);
+    // the caption lies over the top of the canvas: where it reaches above the figure,
+    // the figure gets smaller and stands lower, so that a gap stays between them
+    const cap = this._cap, span = previewSpan(outfit);
+    if (cap && cap.offsetWidth && cap.offsetLeft < cx + span.R * r && cap.offsetLeft + cap.offsetWidth > cx + span.L * r) {
+      const top = cap.offsetTop + cap.offsetHeight + 10;
+      r = Math.min(r, (Hs - top) / (span.up + 0.95));
+      cx = W / 2 + (roomy ? r * 0.2 : 0); cy = Math.max(Hs * 0.5 + r * (roomy ? 0.6 : 0.42), top + span.up * r);
+    }
 
     // Spotlight + little podium
     const g = ctx.createRadialGradient(cx, cy - r * 0.2, r * 0.2, cx, cy - r * 0.2, r * 1.7);
