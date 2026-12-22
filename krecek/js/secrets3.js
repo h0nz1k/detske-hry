@@ -1778,6 +1778,209 @@ MODES.dream = class {
   }
 };
 
+// ═════════════════════════ T10: Malá planeta ═════════════════════════
+// The hamsters run round a small round planet (feet to its middle), the home stands on top.
+// Picked up anywhere, a hamster is dragged straight to the home; put down, it falls back to the ground.
+MODES.planet = class {
+  constructor(g) {
+    this.g = g; this.chat = 3;
+    this.stats = { travel: 0, turns: 0, grabs: 0, falls: 0, sides: {} };
+    this._fit();
+  }
+
+  _fit() {
+    const g = this.g, u = g.u, W = g.W, H = g.H, R = g.hamR, wide = W > H * 1.15, n = g.level.ham.length;
+    const avail = H - HUD_H;
+    let hw = Math.min(W * 0.4, (wide ? 118 : 150) * u), hh = hw * 0.72;
+    const topGap = wide ? 12 * u : 76 * u;   // (upright: the hint card fits above the home)
+    let ks = 0.86, Rp = 0;
+    for (let i = 0; i < 3; i++) {
+      const r = R * ks;
+      Rp = Math.min((avail - topGap - hh - r * 2.1 - 10 * u) / 2, (wide ? W * 0.5 : W) / 2 - r * 2 - 6 * u, 150 * u);
+      const th0 = Math.asin(Math.min(0.96, (hw / 2 + r * 0.95) / (Rp + r * 0.62)));
+      const arc = (TAU - 2 * th0) * (Rp + r * 0.62);
+      ks = clamp(arc / (n * R * 2.9), 0.6, 0.88);
+    }
+    const r = R * ks;
+    this.ks = ks; this.Rp = Rp; this.r = r;
+    this.cx = wide ? W - Rp - r * 2 - 14 * u : W / 2;
+    const block = hh + Rp * 2 + r * 2.1, y0 = HUD_H + topGap + Math.max(0, (avail - topGap - block - 10 * u) * 0.4);
+    this.cy = y0 + hh - 5 * u + Rp;
+    this.th0 = Math.asin(Math.min(0.96, (hw / 2 + r * 0.95) / (Rp + r * 0.62)));
+    g.home = { x: this.cx - hw / 2, y: y0, w: hw, h: hh };
+    // no floor, no walls: a hamster may be carried anywhere on the screen
+    g.area = { minX: R * 0.7, maxX: W - R * 0.7, minY: HUD_H + R, maxY: H - R * 0.8, block: { x0: 1e9, y1: -1e9 } };
+  }
+  _pos(th, out = 0) { const q = this.Rp + this.r * 0.62 + out; return { x: this.cx + Math.sin(th) * q, y: this.cy - Math.cos(th) * q }; }
+  _side(th) { return th < Math.PI * 0.75 ? 'right' : th < Math.PI * 1.25 ? 'bottom' : 'left'; }
+
+  start() {
+    const g = this.g, hs = g.hamsters, n = hs.length, span = TAU - 2 * this.th0;
+    hs.forEach((h, i) => {
+      const p = take(h);
+      p.th = this.th0 + (i + 0.5) * span / n; p.dir = i % 2 ? 1 : -1; p.mode = 'walk'; p.t = 1.5 + rnd(i + 5) * 2.5; p.fall = null; p.nap = 4 + rnd(i) * 4;
+      this._put(h);
+    });
+  }
+  relayout() {
+    this._fit();
+    for (const h of this.g.hamsters) if (h.state !== 'home' && h.sx && h.sx.th !== undefined) { take(h); h.sx.th = clamp(h.sx.th, this.th0, TAU - this.th0); h.sx.fall = null; this._put(h); }
+  }
+  _put(h) { const p = h.sx, q = this._pos(p.th); h.x = q.x; h.y = q.y; h.radius = this.g.hamR; h.facingRight = p.dir > 0; }
+
+  // lands on the ground nearest to where it was let go
+  _land(h) {
+    const g = this.g, p = take(h);
+    let th = Math.atan2(h.x - this.cx, -(h.y - this.cy)); if (th < 0) th += TAU;
+    th = clamp(th, this.th0, TAU - this.th0);
+    // not on top of somebody: step aside to the nearest gap
+    const min = this.r * 2.15 / (this.Rp + this.r * 0.62), others = g.hamsters.filter(o => o !== h && o.state === 'carried' && o.sx && o.sx.th !== undefined);
+    for (let k = 0; k < 40 && others.some(o => Math.abs(o.sx.th - th) < min); k++) {
+      const cand = clamp(th + (k % 2 ? 1 : -1) * Math.ceil((k + 1) / 2) * min * 0.5, this.th0, TAU - this.th0);
+      if (!others.some(o => Math.abs(o.sx.th - cand) < min)) { th = cand; break; }
+    }
+    p.fall = { x: h.x, y: h.y, k: 0 }; p.th = th; p.mode = 'pause'; p.t = 0.9; p.dir = p.dir || 1;
+    this.stats.falls++;
+    this._put(h);
+  }
+
+  update(dt, frozen) {
+    const g = this.g, u = g.u, pu = g.activePowerUp, slow = frozen ? 0 : pu && pu.type === 'slowmo' ? 0.3 : 1;
+    const ring = this.Rp + this.r * 0.62, min = this.r * 2.15 / ring;
+    const on = [];
+    for (const h of g.hamsters) {
+      const st = h.state;
+      if (st === 'home' || st === 'grabbed' || st === 'fly') continue;
+      if (st !== 'carried') this._land(h);
+      on.push(h);
+    }
+    for (const h of on) {
+      const p = h.sx;
+      if (p.fall) { p.fall.k += dt / 0.38; if (p.fall.k >= 1) { p.fall = null; if (!g.sim) { g.fx.dust(h.x, h.y + this.r * 0.5, 5, u, 'rgba(200,240,225,0.7)'); g.sfx('land'); } } continue; }
+      p.t -= dt * slow;
+      if (p.mode === 'walk') {
+        const fast = h.type === 'sprinter' ? 1.7 : 1, w = h.speed * 0.8 * fast / ring * slow;
+        let th = p.th + p.dir * w * dt, turn = false;
+        if (th < this.th0) { th = this.th0; turn = true; }
+        if (th > TAU - this.th0) { th = TAU - this.th0; turn = true; }
+        // nobody walks through anybody: both turn round
+        for (const o of on) {
+          if (o === h || o.sx.fall) continue;
+          const d = o.sx.th - th;
+          if (Math.abs(d) < min && Math.sign(d) === p.dir) { th = o.sx.th - p.dir * min; turn = true; if (o.sx.mode === 'walk' && o.sx.dir === -p.dir) o.sx.dir = p.dir; if (!g.sim && Math.random() < 0.15) g.say(h, 'planetBump'); }
+        }
+        this.stats.travel += Math.abs(th - p.th);
+        p.th = th;
+        if (turn) { p.dir = -p.dir; this.stats.turns++; }
+        if (p.t <= 0) { p.mode = 'pause'; p.t = 0.7 + Math.random() * 1.4; }
+      } else if (p.t <= 0) {
+        if (h.type === 'spac' && p.mode !== 'nap' && Math.random() < 0.5) { p.mode = 'nap'; p.t = 3; }
+        else { p.mode = 'walk'; p.t = 1.6 + Math.random() * 3; if (Math.random() < 0.35) p.dir = -p.dir; }
+      }
+      if (p.mode === 'nap' && !g.sim && Math.random() < dt * 1.3) g.fx.zzz(h.x, h.y - this.r, u);
+      this.stats.sides[this._side(p.th)] = true;
+      this._put(h);
+    }
+    if (!g.sim && (this.chat -= dt) <= 0) {
+      this.chat = 5 + Math.random() * 4;
+      const walk = on.filter(h => !h.sx.fall);
+      if (walk.length) g.say(pick(walk), 'planet');
+    }
+  }
+
+  pointerDown(x, y, kind) {
+    const g = this.g, pad = (kind === 'touch' ? 18 : 12) * g.u;
+    let best = null, bd = 1e9;
+    for (const h of g.hamsters) {
+      if (h.state !== 'carried' || !h.sx || h.sx.th === undefined) continue;
+      const d = Math.hypot(x - h.x, y - h.y);
+      if (d < this.r + pad && d < bd) { bd = d; best = h; }
+    }
+    if (!best) return false;
+    this.stats.grabs++;
+    return pickUp(g, best, x, y, kind, g.sim ? null : playSqueek);
+  }
+
+  // Space all the way down, and the planet
+  drawFloor(ctx, t) {
+    const g = this.g, u = g.u, W = g.W, H = g.H, fy = g.floorY, cx = this.cx, cy = this.cy, Rp = this.Rp;
+    ctx.save();
+    ctx.fillStyle = vgrad(ctx, fy - 30 * u, H, '#393275', '#23265C'); ctx.fillRect(0, fy - 30 * u, W, H - fy + 30 * u);
+    const fade = ctx.createLinearGradient(0, fy - 70 * u, 0, fy - 30 * u);
+    fade.addColorStop(0, 'rgba(57,50,117,0)'); fade.addColorStop(1, '#393275');
+    ctx.fillStyle = fade; ctx.fillRect(0, fy - 70 * u, W, 40 * u);
+    for (let i = 0; i < 46; i++) {
+      const x = rnd(i * 7 + 3) * W, y = fy - 40 * u + rnd(i * 7 + 4) * (H - fy + 36 * u), tw = 0.5 + 0.5 * Math.sin(t * 2.4 + i * 1.3);
+      if (Math.hypot(x - cx, y - cy) < Rp + this.r * 2.2) continue;
+      ctx.globalAlpha = i % 5 ? 0.75 : 0.35 + 0.65 * tw;
+      if (i % 5) disc(ctx, x, y, (0.8 + rnd(i + 5) * 1.4) * u, i % 3 ? '#FFFFFF' : '#CFE2FF'); else { starPath(ctx, x, y, (2.4 + tw * 1.6) * u, 0.42); paint(ctx, '#FFF5C2'); }
+    }
+    ctx.globalAlpha = 1;
+    // a comet crossing the empty sky now and then, two little moons hanging in it
+    const far = (x, y) => Math.hypot(x - cx, y - cy) > Rp + this.r * 2.6;
+    for (const [mxk, myk, mr, col, edge] of [[0.16, 0.82, 13, '#F6E7C0', '#C9B27A'], [0.86, 0.9, 9, '#E9B5D8', '#B87EA8'], [0.3, 0.55, 7, '#A9CBEA', '#5B8CB6']]) {
+      const mx = (cx > W * 0.6 ? mxk * 0.6 : mxk) * W, my = fy + (H - fy) * myk + Math.sin(t * 0.6 + mr) * 4 * u;
+      if (!far(mx, my)) continue;
+      disc(ctx, mx, my, mr * u, col, edge, 1.3 * u); disc(ctx, mx - mr * 0.3 * u, my - mr * 0.2 * u, mr * 0.22 * u, 'rgba(120,100,60,0.3)'); disc(ctx, mx + mr * 0.35 * u, my + mr * 0.3 * u, mr * 0.16 * u, 'rgba(120,100,60,0.3)');
+    }
+    const ck = (t * 0.07) % 1, kx = lerp(-0.1, 1.1, ck) * W, ky = fy + (H - fy) * (0.25 + 0.2 * ck);
+    if (far(kx, ky)) {
+      const tail = ctx.createLinearGradient(kx, ky, kx - 70 * u, ky - 24 * u);
+      tail.addColorStop(0, 'rgba(255,248,204,0.85)'); tail.addColorStop(1, 'rgba(255,248,204,0)');
+      ctx.strokeStyle = tail; ctx.lineWidth = 5 * u; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(kx, ky); ctx.lineTo(kx - 70 * u, ky - 24 * u); ctx.stroke();
+      starPath(ctx, kx, ky, 6 * u, 0.45); paint(ctx, '#FFF5C2');
+    }
+    // the planet: a soft halo, the ball, craters, a few tufts of grass on its rim
+    glow(ctx, cx, cy, Rp * 1.5, '170,235,215', 0.3);
+    const body = ctx.createRadialGradient(cx - Rp * 0.35, cy - Rp * 0.4, Rp * 0.1, cx, cy, Rp);
+    body.addColorStop(0, '#C9F2DF'); body.addColorStop(0.6, '#9BDCC2'); body.addColorStop(1, '#6FBDA6');
+    disc(ctx, cx, cy, Rp, body, '#4F9C86', 2.2 * u);
+    ctx.save(); ctx.beginPath(); ctx.arc(cx, cy, Rp - 1, 0, TAU); ctx.clip();
+    for (const [ax, ay, ar] of [[-0.42, -0.1, 0.2], [0.3, 0.32, 0.26], [0.42, -0.42, 0.13], [-0.2, 0.55, 0.12], [-0.62, 0.42, 0.09], [0.05, -0.05, 0.08]]) {
+      oval(ctx, cx + ax * Rp, cy + ay * Rp, ar * Rp, ar * Rp * 0.8, '#7FCBB0', '#5DAE96', 1.4 * u, -0.3);
+      ctx.strokeStyle = 'rgba(230,255,244,0.6)'; ctx.lineWidth = 1.6 * u;
+      ctx.beginPath(); ctx.ellipse(cx + ax * Rp, cy + ay * Rp + ar * Rp * 0.1, ar * Rp * 0.8, ar * Rp * 0.6, -0.3, 0.2, Math.PI - 0.2); ctx.stroke();
+    }
+    const sh = ctx.createRadialGradient(cx - Rp * 0.4, cy - Rp * 0.45, Rp * 0.5, cx, cy, Rp * 1.05);
+    sh.addColorStop(0, 'rgba(40,70,90,0)'); sh.addColorStop(1, 'rgba(40,70,90,0.3)');
+    ctx.fillStyle = sh; ctx.fillRect(cx - Rp, cy - Rp, Rp * 2, Rp * 2);
+    ctx.restore();
+    ctx.strokeStyle = 'rgba(255,255,255,0.55)'; ctx.lineWidth = 4 * u; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.arc(cx, cy, Rp * 0.86, Math.PI * 1.1, Math.PI * 1.36); ctx.stroke();
+    ctx.strokeStyle = '#4F9C86'; ctx.lineWidth = 2 * u;
+    for (let i = 0; i < 9; i++) {
+      const a = this.th0 + 0.2 + i * (TAU - 2 * this.th0 - 0.4) / 8 + rnd(i + 2) * 0.2, bx = cx + Math.sin(a) * Rp, by = cy - Math.cos(a) * Rp;
+      for (const d of [-0.35, 0, 0.35]) { ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(bx + Math.sin(a + d) * 7 * u, by - Math.cos(a + d) * 7 * u); ctx.stroke(); }
+    }
+    ctx.restore();
+  }
+
+  items(items, ctx, t, grabbed, outfit) {
+    const g = this.g;
+    for (const h of g.hamsters) {
+      const p = h.sx;
+      if (h.state !== 'carried' || !p || p.th === undefined) continue;
+      items.push({ y: h.y, draw: () => {
+        let x = h.x, y = h.y, rot = p.th;
+        if (p.fall) { const k = ease(clamp(p.fall.k, 0, 1)); x = lerp(p.fall.x, h.x, k); y = lerp(p.fall.y, h.y, k); rot = p.th * k; }
+        ctx.save();
+        if (!p.fall && !g.won && !g.failed) { ctx.save(); ctx.translate(x, y); drawCatchGlow(ctx, this.r, h.t + h.id * 1.9, 0.55); ctx.restore(); }
+        ctx.translate(x, y); ctx.rotate(rot > Math.PI ? rot - TAU : rot); ctx.scale(this.ks, this.ks); ctx.translate(-h.x, -h.y);
+        h.act = 'sniff';
+        drawAs(h, ctx, outfit, p.fall ? 'fly' : p.mode === 'walk' ? (h.type === 'sprinter' ? 'run' : 'wander') : p.mode === 'nap' ? 'sleep' : 'sniff', 0.999);
+        ctx.restore();
+      } });
+    }
+  }
+
+  state() {
+    return { cx: this.cx, cy: this.cy, Rp: this.Rp, r: this.r, ks: this.ks, th0: this.th0,
+      hams: this.g.hamsters.filter(h => h.state === 'carried' && h.sx).map(h => ({ id: h.id, th: h.sx.th, x: h.x, y: h.y, mode: h.sx.mode, falling: !!h.sx.fall })),
+      stats: { ...this.stats, sides: Object.keys(this.stats.sides) } };
+  }
+};
+
 // ═════════════════════════ Album ═════════════════════════
 ALBUM_LOOK3.m_tajemstvi = { eyes: 'happy', mouth: 'grin', extra(c, w, h, layer) {
   if (layer === 'under') {

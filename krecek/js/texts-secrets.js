@@ -81,6 +81,17 @@ export const SECRETS3 = [
     tip: 'Domeček je vysoko v oblacích. Křečka tam donese jen Bobík.',
     times: [120, 40, 70],
   },
+  {
+    id: 's10', num: 308, badge: 'T10', roomId: 'vesmir', home: 'terrarium',
+    name: 'Malá planeta',
+    riddle: 'Ve Vesmíru letí planeta s prstencem. Ťukni na ni třikrát!',
+    ham: ['obyc', 'zvedavec', 'sprinter', 'spac', 'obyc'],
+    speed: 1.0, structs: [], sx: { mode: 'planet' },
+    event: 'secret10', title: 'Malá planeta!',
+    hint: 'Křečci běhají dokola! Domeček je nahoře.',
+    tip: 'Planeta je kulatá. Křečka vezmi odkudkoli a táhni ho rovnou nahoru.',
+    times: [110, 30, 55],
+  },
 ];
 
 // What the riddle things say when they are tapped: the first tap, the second one (a promise that
@@ -136,6 +147,9 @@ export const LINES_S = {
   // ── Bobíkův sen ──
   dream:     ['Tenhle mráček chutná jako vata.', 'Zdá se mi to, nebo létám?', 'Pst, Bobík spí. A já v jeho snu.', 'Ve snu mám křídla. Skoro.', 'Kdo mi načechral podlahu?'],
   dreamRide: ['Hyjé, Bobíku!', 'Nejměkčí taxi na světě.', 'Bobíku, u mráčku doleva!', 'Vezu se jako král.', 'Držím se za ucho!'],
+  // ── Malá planeta ──
+  planet:    ['Běžím a běžím a jsem zase tady!', 'Hlavou dolů! Nebo nahoru?', 'Tahle planeta je moje kolečko.', 'Kdo ukradl rohy?', 'Obíhám, tedy jsem.', 'Dole mi nepadá čepice!'],
+  planetBump: ['Pardon, jednosměrka!', 'Ťuk! Otáčím to.', 'Tady se předbíhat nedá.'],
 };
 
 export const MOMENTS_S = {
