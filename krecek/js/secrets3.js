@@ -434,6 +434,215 @@ class Secret3 {
   state() { return { ...(this.inner ? this.inner.state() : {}), sx: { mode: this.cfg.mode, ...(this.mode.state ? this.mode.state() : {}) } }; }
 }
 
+// ═════════════════════════ T3: Malinkatí křečci ═════════════════════════
+// Everybody is tiny among giant kitchen things; a magnifying glass follows the finger.
+// The hamsters keep their real size for the game (so a grab is as easy as ever) and are only
+// drawn small, standing on the same feet.
+const TINY = 0.44;
+
+function bigBiscuit(c, x, y, r, u) {
+  const ry = r * 0.6, th = 9 * u;
+  oval(c, x + 3 * u, y + th + 4 * u, r * 1.04, ry * 1.04, 'rgba(90,60,30,0.18)');
+  const edge = (cy) => {
+    c.beginPath();
+    for (let i = 0; i <= 48; i++) { const a = i * TAU / 48, q = 1 + 0.035 * Math.cos(a * 12); c.lineTo(x + Math.cos(a) * r * q, cy + Math.sin(a) * ry * q); }
+    c.closePath();
+  };
+  c.lineJoin = 'round';
+  edge(y + th); paint(c, '#C9944F', '#9A6A2E', 1.6 * u);
+  edge(y); paint(c, vgrad(c, y - ry, y + ry, '#F2CB8A', '#E3B26A'), '#9A6A2E', 1.6 * u);
+  c.beginPath(); c.ellipse(x, y, r * 0.8, ry * 0.8, 0, 0, TAU); paint(c, null, 'rgba(154,106,46,0.35)', 1.2 * u);
+  for (let i = 0; i < 7; i++) { const a = i * TAU / 6, q = i === 6 ? 0 : 0.5; oval(c, x + Math.cos(a) * r * q, y + Math.sin(a) * ry * q, 3.2 * u, 2.2 * u, '#B98343'); }
+  c.strokeStyle = 'rgba(255,246,220,0.75)'; c.lineWidth = 2.4 * u; c.lineCap = 'round';
+  c.beginPath(); c.ellipse(x, y, r * 0.9, ry * 0.9, 0, Math.PI * 1.1, Math.PI * 1.45); c.stroke();
+  // a few crumbs that fell off
+  for (let i = 0; i < 5; i++) oval(c, x - r * 1.05 + rnd(i + 40) * r * 0.5, y + ry * 0.7 + rnd(i + 44) * 14 * u, (2 + rnd(i) * 2.4) * u, (1.4 + rnd(i + 3) * 1.4) * u, i % 2 ? '#E3B26A' : '#C9944F');
+}
+function bigSpoon(c, x0, y0, x1, y1, u) {
+  const len = Math.hypot(x1 - x0, y1 - y0), a = Math.atan2(y1 - y0, x1 - x0), bw = Math.min(46 * u, len * 0.2);
+  c.save(); c.translate(x0, y0); c.rotate(a);
+  c.lineJoin = 'round'; c.lineCap = 'round';
+  // shadow, handle, bowl
+  c.save(); c.translate(3 * u, 6 * u);
+  c.fillStyle = 'rgba(90,60,30,0.16)'; rr(c, bw * 1.2, -6 * u, len - bw * 1.2, 12 * u, 6 * u); c.fill(); oval(c, bw * 0.75, 0, bw * 0.95, bw * 0.62, 'rgba(90,60,30,0.16)');
+  c.restore();
+  c.beginPath(); c.moveTo(bw * 1.3, -5 * u); c.lineTo(len - 12 * u, -9 * u); c.quadraticCurveTo(len, -9 * u, len, 0); c.quadraticCurveTo(len, 9 * u, len - 12 * u, 9 * u); c.lineTo(bw * 1.3, 5 * u); c.closePath();
+  paint(c, vgrad(c, -9 * u, 9 * u, '#EEF2F6', '#BFC9D4'), '#8A96A8', 1.6 * u);
+  disc(c, len - 13 * u, 0, 3 * u, '#DDE4EC', '#8A96A8', 1.2 * u);
+  oval(c, bw * 0.75, 0, bw * 0.9, bw * 0.6, vgrad(c, -bw * 0.6, bw * 0.6, '#F4F7FA', '#C3CDD8'), '#8A96A8', 1.6 * u);
+  oval(c, bw * 0.78, bw * 0.04, bw * 0.66, bw * 0.4, vgrad(c, -bw * 0.4, bw * 0.4, '#B4BFCB', '#E4EAF0'));
+  c.strokeStyle = 'rgba(255,255,255,0.9)'; c.lineWidth = 2.2 * u;
+  c.beginPath(); c.ellipse(bw * 0.75, 0, bw * 0.74, bw * 0.46, 0, Math.PI * 1.05, Math.PI * 1.5); c.stroke();
+  line(c, bw * 1.7, -2.5 * u, len - 30 * u, -4.5 * u, 'rgba(255,255,255,0.85)', 1.8 * u);
+  c.restore();
+}
+function bigCup(c, x, y, w, h, u, t) {
+  const ink = '#6FA08C', mint = '#BFE5D0';
+  c.lineJoin = 'round'; c.lineCap = 'round';
+  // saucer
+  oval(c, x, y + 2 * u, w * 0.74, w * 0.15, 'rgba(90,60,30,0.16)');
+  oval(c, x, y - 3 * u, w * 0.7, w * 0.13, '#FFF8EC', ink, 1.6 * u);
+  oval(c, x, y - 5 * u, w * 0.5, w * 0.08, '#EFE6D6');
+  // handle
+  c.beginPath(); c.ellipse(x + w * 0.5, y - h * 0.52, w * 0.2, h * 0.24, 0, -Math.PI * 0.55, Math.PI * 0.55);
+  paint(c, null, ink, 13 * u); paint(c, null, mint, 9.5 * u);
+  // body
+  c.beginPath(); c.moveTo(x - w * 0.5, y - h); c.lineTo(x + w * 0.5, y - h);
+  c.bezierCurveTo(x + w * 0.5, y - h * 0.3, x + w * 0.36, y - 6 * u, x + w * 0.24, y - 6 * u);
+  c.lineTo(x - w * 0.24, y - 6 * u); c.bezierCurveTo(x - w * 0.36, y - 6 * u, x - w * 0.5, y - h * 0.3, x - w * 0.5, y - h); c.closePath();
+  paint(c, vgrad(c, y - h, y, '#CFEEDD', '#A9D8C0'), ink, 1.8 * u);
+  c.save(); c.clip();
+  for (let i = 0; i < 9; i++) disc(c, x - w * 0.42 + (i % 3) * w * 0.33 + (i > 5 ? 0 : (i > 2 ? w * 0.16 : 0)), y - h * 0.78 + Math.floor(i / 3) * h * 0.27, 4.2 * u, 'rgba(255,255,255,0.8)');
+  c.fillStyle = 'rgba(255,255,255,0.35)'; c.fillRect(x - w * 0.42, y - h, w * 0.1, h);
+  c.restore();
+  // rim and the tea inside
+  oval(c, x, y - h, w * 0.5, w * 0.1, '#FFF8EC', ink, 1.8 * u);
+  oval(c, x, y - h + 1.5 * u, w * 0.42, w * 0.07, '#D9A066');
+  // steam
+  c.strokeStyle = 'rgba(255,255,255,0.75)'; c.lineWidth = 3 * u;
+  for (let i = 0; i < 2; i++) {
+    const sx = x + (i ? 1 : -1) * w * 0.14, ph = t * 1.4 + i * 2;
+    c.beginPath(); c.moveTo(sx, y - h - 6 * u);
+    c.bezierCurveTo(sx + Math.sin(ph) * 8 * u, y - h - 16 * u, sx - Math.sin(ph) * 8 * u, y - h - 26 * u, sx + Math.sin(ph + 1) * 5 * u, y - h - 36 * u);
+    c.stroke();
+  }
+}
+
+MODES.tiny = class {
+  constructor(g) {
+    this.g = g;
+    this.lens = { x: g.W * 0.4, y: (g.floorY + g.H) / 2, used: false };
+    this.stats = { lensMoved: 0, seen: 0 };
+    this._place();
+  }
+
+  // the cup stands (hamsters walk round it), the spoon and the biscuit lie flat on the floor
+  _place() {
+    const g = this.g, u = g.u, a = g.area, W = g.W, H = g.H, fh = H - g.floorY, wide = W > H;
+    const cw = Math.min(104 * u, W * 0.27), ch = cw * 0.92;
+    const cx = clamp(wide ? W * 0.16 : W * 0.24, cw * 0.74 + 8 * u, Math.max(cw * 0.74 + 8 * u, a.block.x0 - cw)), cy = g.floorY + Math.max(ch + 24 * u, fh * (wide ? 0.62 : 0.36));
+    this.cup = { type: 'sxprop', x: cx, y: cy, w: cw, h: ch, sortY: cy, bbox: { x: cx - cw * 0.52, y: cy - ch, w: cw * 1.3, h: ch },
+      draw: (ctx, game, t) => bigCup(ctx, cx, cy, cw, ch, u, t) };
+    g.structures.push(this.cup);
+    const br = Math.min(64 * u, W * 0.17, fh * 0.2);
+    this.biscuit = wide ? { x: W * 0.52, y: H - br * 0.75 - 14 * u, r: br } : { x: W * 0.7, y: g.floorY + fh * 0.66, r: br };
+    this.spoon = wide
+      ? { x0: W * 0.3, y0: g.floorY + fh * 0.3, x1: W * 0.62, y1: g.floorY + fh * 0.2 }
+      : { x0: W * 0.14, y0: H - 54 * u, x1: W * 0.62, y1: H - 120 * u };
+    this.R = Math.min(88 * u, (H - HUD_H) * 0.3);
+  }
+
+  start() {
+    const g = this.g, mode = this;
+    for (const h of g.hamsters) {
+      const draw = h.draw.bind(h), top = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(h), 'topY').get;
+      const feet = () => ({ x: h.x, y: h.state === 'home' ? h.y + h.radius * 0.46 * 0.68 : h.y - h.lift + h.radius * 0.68 });
+      h.draw = (ctx, outfit, scale = 1) => {
+        if (h.state === 'grabbed' || mode.big) return draw(ctx, outfit, scale);
+        const f = feet(), k = h.state === 'home' ? 0.62 : TINY;
+        ctx.save(); ctx.translate(f.x, f.y); ctx.scale(k, k); ctx.translate(-f.x, -f.y);
+        draw(ctx, outfit, scale);
+        ctx.restore();
+      };
+      const glowFn = h.drawGlow.bind(h);
+      h.drawGlow = (ctx) => {
+        const f = feet();
+        ctx.save(); ctx.translate(f.x, f.y); ctx.scale(TINY * 1.15, TINY * 1.15); ctx.translate(-f.x, -f.y);
+        glowFn(ctx);
+        ctx.restore();
+      };
+      // the speech bubble starts at the little head, not where the big one would be
+      Object.defineProperty(h, 'topY', { get() { const y = top.call(h); if (h.state === 'grabbed') return y; const f = feet(); return f.y - (f.y - y) * TINY; } });
+    }
+    const h0 = g.hamsters[0];
+    if (h0) { this.lens.x = h0.x; this.lens.y = h0.y; }
+  }
+  relayout() { this._place(); }
+
+  update(dt) {
+    const g = this.g, L = this.lens, p = g.pointer, gr = g.grabbedHamster;
+    let tx = L.x, ty = L.y;
+    if (gr) { tx = gr.x; ty = gr.y - gr.radius * 0.1; }
+    else if (p.x > -900) {
+      L.used = true;
+      // on a touch screen the glass sits above the finger, so the finger never covers it
+      tx = p.x; ty = p.y - (p.kind === 'touch' ? this.R * 0.95 : 0);
+    } else if (!L.used) {
+      // nobody has touched the screen yet: the glass shows the rule by following the first hamster
+      const h = g.hamsters.find(q => q.state !== 'home') || null;
+      if (h) { tx = h.x; ty = h.y + h.radius * 0.3; }
+    }
+    tx = clamp(tx, this.R * 0.5, g.W - this.R * 0.5); ty = clamp(ty, HUD_H + this.R * 0.6, g.H - this.R * (gr ? 0.4 : 0.8));
+    const k = gr ? 1 : Math.min(1, dt * 12), d = Math.hypot(tx - L.x, ty - L.y);
+    if (L.used && d > 1) this.stats.lensMoved += d * k;
+    L.x += (tx - L.x) * k; L.y += (ty - L.y) * k;
+    // now and then a tiny remark
+    if (!g.sim && (this._chat = (this._chat ?? 4) - dt) <= 0) {
+      this._chat = 6 + Math.random() * 5;
+      const free = g.hamsters.filter(h => h.free);
+      if (free.length) g.say(pick(free), 'tiny');
+    }
+  }
+  onGrab(h) { if (Math.random() < 0.6) this.g.say(h, 'tinyGrab', true); }
+
+  drawFloor(ctx) {
+    const u = this.g.u, s = this.spoon, b = this.biscuit;
+    bigSpoon(ctx, s.x0, s.y0, s.x1, s.y1, u);
+    bigBiscuit(ctx, b.x, b.y, b.r, u);
+  }
+
+  // The magnifying glass: what is under it is shown as big as a hamster usually is
+  drawOver(ctx, t) {
+    const g = this.g, u = g.u, L = this.lens, R = this.R, M = 1 / TINY, dpr = g.dpr;
+    ctx.save();
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    // handle (behind the rim)
+    const ha = Math.PI * 0.28, hx = Math.cos(ha), hy = Math.sin(ha);
+    line(ctx, L.x + hx * R * 0.98, L.y + hy * R * 0.98, L.x + hx * R * 1.62, L.y + hy * R * 1.62, '#7A4A2A', 15 * u);
+    line(ctx, L.x + hx * R * 0.98, L.y + hy * R * 0.98, L.x + hx * R * 1.62, L.y + hy * R * 1.62, '#C98A4E', 11 * u);
+    line(ctx, L.x + hx * R * 1.08 - hy * 3 * u, L.y + hy * R * 1.08 + hx * 3 * u, L.x + hx * R * 1.5 - hy * 3 * u, L.y + hy * R * 1.5 + hx * 3 * u, 'rgba(255,236,200,0.55)', 2.4 * u);
+    ctx.save();
+    ctx.beginPath(); ctx.arc(L.x, L.y, R, 0, TAU); ctx.clip();
+    // the picture under the glass, enlarged (the canvas copied onto itself)
+    const sr = R / M;
+    ctx.drawImage(ctx.canvas, (L.x - sr) * dpr, (L.y - sr) * dpr, sr * 2 * dpr, sr * 2 * dpr, L.x - R, L.y - R, R * 2, R * 2);
+    // …and the hamsters in it once more, crisp, at their real size
+    this.big = true; this.stats.seen = 0;
+    for (const h of g.hamsters) {
+      const st = h.state;
+      if (h === g.grabbedHamster || st === 'home' || st === 'in_ball' || !h.isVisible()) continue;
+      const fx = h.x, fy = h.y - h.lift + h.radius * 0.68;
+      if (Math.hypot(fx - L.x, fy - h.radius * TINY * 0.6 - L.y) > sr + h.radius * TINY) continue;
+      this.stats.seen++;
+      ctx.save(); ctx.translate(L.x + (fx - L.x) * M - fx, L.y + (fy - L.y) * M - fy);
+      h.draw(ctx, g.outfit);
+      ctx.restore();
+    }
+    this.big = false;
+    // glass: a cool tint and two streaks of light
+    const gl = ctx.createRadialGradient(L.x - R * 0.3, L.y - R * 0.35, R * 0.1, L.x, L.y, R);
+    gl.addColorStop(0, 'rgba(255,255,255,0.16)'); gl.addColorStop(0.7, 'rgba(190,230,250,0.05)'); gl.addColorStop(1, 'rgba(120,180,220,0.22)');
+    ctx.fillStyle = gl; ctx.fillRect(L.x - R, L.y - R, R * 2, R * 2);
+    ctx.restore();
+    ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineWidth = 4 * u;
+    ctx.beginPath(); ctx.arc(L.x, L.y, R * 0.82, Math.PI * 1.08, Math.PI * 1.42); ctx.stroke();
+    ctx.lineWidth = 2.4 * u; ctx.beginPath(); ctx.arc(L.x, L.y, R * 0.82, Math.PI * 1.47, Math.PI * 1.54); ctx.stroke();
+    // rim
+    ctx.beginPath(); ctx.arc(L.x, L.y, R, 0, TAU); paint(ctx, null, '#7A4A2A', 10 * u); paint(ctx, null, '#F2B63D', 6.5 * u);
+    ctx.beginPath(); ctx.arc(L.x, L.y, R + 1.2 * u, Math.PI * 1.1, Math.PI * 1.6); paint(ctx, null, 'rgba(255,246,210,0.8)', 1.8 * u);
+    ctx.restore();
+  }
+
+  keepOut() {
+    const L = this.lens, R = this.R, c = this.cup.bbox;
+    return [{ x: L.x - R, y: L.y - R, w: R * 2, h: R * 2 }, { x: c.x, y: c.y - 30 * this.g.u, w: c.w, h: c.h + 30 * this.g.u }];
+  }
+  state() {
+    const L = this.lens;
+    return { lens: { x: L.x, y: L.y, R: this.R }, tiny: TINY, stats: { ...this.stats }, cup: { ...this.cup.bbox }, biscuit: { ...this.biscuit }, spoon: { ...this.spoon } };
+  }
+};
+
 // ═════════════════════════ Album ═════════════════════════
 ALBUM_LOOK3.m_tajemstvi = { eyes: 'happy', mouth: 'grin', extra(c, w, h, layer) {
   if (layer === 'under') {

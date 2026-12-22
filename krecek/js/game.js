@@ -2156,7 +2156,6 @@ export class Game {
     }
     if (owl) { drawOwlPerch(ctx, owl, u); drawOwl(ctx, owl, u, t); }
     if (this.w3) this.w3.drawOver(ctx, t);
-    if (this.sf) this.sf.draw(ctx, t);
 
     // Power-up tint + badge
     if (this.activePowerUp) {
@@ -2258,6 +2257,7 @@ export class Game {
       this.cardBox = { x: cx, y: HUD_H + 10 * u, w: Math.min(Math.max(W, 2 * cx + 250 * u) - 2 * cx, 250 * u), h: 96 * u };
     } else this.cardBox = null;
     if (this._toast) this._placeToast(ctx);
+    if (this.sf) this.sf.draw(ctx, t);   // (a tapped riddle thing jumps out over the hint card too)
 
     if (up) {
       for (const ft of this.fx.texts) ft._oy = ft.y, ft.y = HUD_H + H - ft.y;

@@ -4,6 +4,17 @@
 // `num` is only the layout seed (never a level number); sx: the one changed rule (see secrets3.js);
 // find: what unlocks the level (room + thing to tap, or something to do several times in one level)
 export const SECRETS3 = [
+  {
+    id: 's3', num: 301, badge: 'T3', roomId: 'kuchyn',
+    name: 'Malinkatí křečci',
+    riddle: 'V Kuchyni visí hodiny. Co se stane, když na ně třikrát ťukneš?',
+    ham: ['obyc', 'jedlik', 'zvedavec', 'spac', 'sprinter'],
+    speed: 0.8, structs: [], crumbs: 3, sx: { mode: 'tiny' },
+    event: 'secret3', title: 'Malinkatí křečci!',
+    hint: 'Křečci se scvrkli! Hledej je lupou.',
+    tip: 'Jeď lupou po podlaze. Malinké křečky chytíš stejně snadno jako velké.',
+    times: [100, 30, 55],
+  },
 ];
 
 // What the riddle things say when they are tapped: the first tap, the second one (a promise that
@@ -36,6 +47,9 @@ export const SECRET_UI = {
 };
 
 export const LINES_S = {
+  // ── Malinkatí křečci ──
+  tiny:      ['Ta lžíce je jako skluzavka!', 'Kdo zvětšil sušenku?', 'Jsem malý, ale šikovný!', 'Drobek větší než já. Sen!', 'Haló, tady dole!', 'Hrnek? To je koupaliště!'],
+  tinyGrab:  ['Vidíš mě tou lupou?', 'Jé, obří prst!', 'Opatrně, jsem kapesní!', 'Zvětši mě ještě!'],
 };
 
 export const MOMENTS_S = {
