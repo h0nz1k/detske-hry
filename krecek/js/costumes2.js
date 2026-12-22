@@ -321,9 +321,15 @@ function kacenkaTop(ctx, r, m, F) {
   ctx.fillStyle = 'rgba(255,255,255,0.4)';
   if (side) rr(ctx, 0.0, -0.96, 0.56, 0.08, 0.04); else rr(ctx, -0.56, -1.01, 1.12, 0.08, 0.04);
   ctx.fill();
-  const tufts = side ? [[[-0.16, -0.52], [-0.1, -0.78], [-0.4, -0.72]], [[-0.06, -0.74], [0.14, -1.0], [-0.36, -1.04]]]
-    : [-1, 1].flatMap(d => [[[d * 0.26, -1.07], [d * 0.5, -1.07], [d * 0.46, -1.2]], [[d * 0.5, -1.06], [d * 0.86, -0.98], [d * 0.92, -1.22]]]);
-  for (const pts of tufts) { poly(ctx, pts); paint(ctx, '#FFE27A', dark, 0.045); }
+  if (side) {
+    for (const [x, y, k] of [[-0.15, -0.5, 0.8], [0.12, -0.99, 1.2]]) {
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.quadraticCurveTo(x - 0.24 * k, y - 0.2 * k, x - 0.5 * k, y - 0.05 * k);
+      ctx.quadraticCurveTo(x - 0.3 * k, y + 0.02 * k, x - 0.2 * k, y + 0.2 * k); ctx.closePath();
+      paint(ctx, '#FFE27A', dark, 0.045);
+    }
+  } else for (const d of [-1, 1]) for (const pts of [[[d * 0.26, -1.07], [d * 0.5, -1.07], [d * 0.46, -1.2]], [[d * 0.5, -1.06], [d * 0.86, -0.98], [d * 0.92, -1.22]]]) {
+    poly(ctx, pts); paint(ctx, '#FFE27A', dark, 0.045);
+  }
   ctx.restore();
 }
 // two little block feathers on the crown
