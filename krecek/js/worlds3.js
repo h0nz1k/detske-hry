@@ -285,6 +285,7 @@ registerSkin('tube', 'cubewall', (ctx, s, u, inside, outfit) => {
 // out and sneezes confetti; hamsters standing in the ring tumble away. Tap him while he
 // wobbles and the sneeze goes away; tap him any other time and he says hello; drag his box.
 const JACK_WARN = 1.4;
+const JACK_GAP = 0.25;   // "Hep… hep…" fades out, then "Hepčí!" pops up
 const BIG_LIFE = 1.2;   // how long "Velký úder!" stays up
 // the top of the wall under the HUD (where the banner may start)
 const HUD_TOP = (g) => { const r = g._bannerRegion(); return r.cy - r.maxH / 2; };
@@ -1035,7 +1036,7 @@ class World3 {
     this.jacks.forEach((j, i) => {
       const old = jk[i];
       if (!old) return;
-      j.state = old.state; j.t = old.t; j.cd = old.cd; j.prevOut = old.prevOut; j.bub = old.bub;
+      j.state = old.state; j.t = old.t; j.cd = old.cd; j.prevOut = old.prevOut; j.bub = old.bub; j.next = old.next;
       if (j.bub) { j.bub.x = j.px; j.bub.y = this._jackTop(j) - 4 * u; j.bub.pick = 0; }
     });
     if (this.lanterns.length) {
@@ -1132,7 +1133,8 @@ class World3 {
 
   // Where a speech bubble stands: 32 px clear of every other hamster (its tail 20 px), 20 px clear of the home and its
   // "Domov" label, clear of the world's things (keepOut) and of `avoid` (banner, hint, other bubbles).
-  // Over the speaker first, then right of, left of, higher above and below it; no clean spot → not drawn.
+  // Over the speaker first, then right of, left of, higher above and below it, then over and under it
+  // leaning to one side; no clean spot → not drawn.
   // b.src (Kýchal's box or 'crab') is the speaker of a bubble without a hamster.
   placeBubble(b, box, ax, ay, homeRects, avoid, minY, maxY) {
     const g = this.g, u = g.u, W = g.W, h = b.h, w = box.bw, bh = box.bh;
@@ -1158,8 +1160,12 @@ class World3 {
       [box.bx, box.by - bh - gap, ax, ay],
       [clamp(s.x + s.w / 2 - w / 2, 6, W - w - 6), s.y + s.h + side, s.x + s.w / 2, s.y + s.h + 2 * u],
     ];
+    // a crowd around the speaker: over it or under it, but leaning to one side
+    const lean = Math.max(w * 0.45, s.w / 2 + 10 * u);
+    for (const d of [-1, 1]) cands.push([box.bx + d * lean, box.by, ax, ay], [box.bx + d * lean, box.by - bh - gap, ax, ay]);
+    for (const d of [-1, 1]) cands.push([s.x + s.w / 2 - w / 2 + d * lean, s.y + s.h + side, s.x + s.w / 2, s.y + s.h + 2 * u]);
     // the side it took last stays while it is clean (no hopping back and forth)
-    const order = b.pick > 0 ? [b.pick, 0, 1, 2, 3, 4].filter((k, i, a) => a.indexOf(k) === i) : [0, 1, 2, 3, 4];
+    const all = cands.map((c, k) => k), order = b.pick > 0 ? [b.pick, ...all.filter(k => k !== b.pick)] : all;
     for (const k of order) {
       const [x, y, tx, ty] = cands[k], r = { x, y, w, h: bh };
       if (x < 6 || x + w > W - 6 || y < minY + 4 || y + bh > maxY - 4) continue;
@@ -1172,11 +1178,14 @@ class World3 {
     return null;
   }
 
-  // Kýchal talks in one bubble: a new line replaces the old one in place ("Hep… hep…" becomes "Hepčí!")
-  _jackSay(j, text) {
+  // Kýchal talks in one bubble: a new line replaces the old one in place. after: the old line goes
+  // away first (a short fade) and the new one pops up only then ("Hep… hep…", then "Hepčí!")
+  _jackSay(j, text, after = false) {
     const g = this.g, y = this._jackTop(j) - 4 * g.u, b = j.bub;
-    if (b && g.bubbles.includes(b)) { b.text = text; b.x = j.px; b.y = y; b.age = 0; b.dur = 1.6 + text.length * 0.05; b.pick = 0; }
-    else if ((j.bub = g.sayAt(j.px, y, text))) j.bub.src = j;
+    if (b && g.bubbles.includes(b)) {
+      if (after) { b.dur = Math.min(b.dur, b.age + JACK_GAP * 0.6); j.next = { text, t: JACK_GAP }; return; }
+      b.text = text; b.x = j.px; b.y = y; b.age = 0; b.dur = 1.6 + text.length * 0.05; b.pick = 0;
+    } else if ((j.bub = g.sayAt(j.px, y, text))) j.bub.src = j;
   }
   _crabSay(lift, lines) {
     const cr = this.crab, b = this.g.sayAt(cr.x, cr.y - cr.r * lift, pick(lines));
@@ -1448,6 +1457,12 @@ class World3 {
   _updateJack(j, dt) {
     const g = this.g;
     j.t += dt;
+    if (j.next && (j.next.t -= dt) <= 0) {
+      const text = j.next.text;
+      j.next = null;
+      g.bubbles = g.bubbles.filter(b => b !== j.bub);
+      this._jackSay(j, text);
+    }
     if (j.wob > 0) j.wob -= dt;
     if (j.state === 'idle') {
       j.cd -= dt;
@@ -1471,7 +1486,7 @@ class World3 {
     this.stats.sneezes++;
     if (this.stats.firstSneeze === null) this.stats.firstSneeze = g.levelTime;
     g.sfx('jackSneeze'); g.fx.confetti(j.px, j.py - j.s * 1.7, 34, u); g.fx.shake(3 * u, 0.2);
-    this._jackSay(j, pick(LINES.kychalSneeze));
+    this._jackSay(j, pick(LINES.kychalSneeze), true);
     const cx = j.px, cy = j.py - j.s * 0.2, R = j.R;
     let said = false;
     for (const h of g.hamsters) {
