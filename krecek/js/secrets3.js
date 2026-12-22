@@ -1981,6 +1981,263 @@ MODES.planet = class {
   }
 };
 
+// ═════════════════════════ T11: Dominová dráha ═════════════════════════
+// A track of dominoes winds across the mat, with a toy cube here and there and a hamster hiding
+// behind each. A tap on the first domino (the one with the star) starts the chain: it knocks the
+// cubes aside and uncovers everybody. A second tap sets the track up again (and whoever still
+// runs about hides once more).
+const DOMINO = [
+  { face: '#E98A63', side: '#C96A45', ink: '#8E4A2E' }, { face: '#E9B94E', side: '#C4952E', ink: '#83601E' },
+  { face: '#86BB84', side: '#659A63', ink: '#406A40' }, { face: '#7DAFD8', side: '#5B8CB6', ink: '#3C6287' },
+  { face: '#D889AE', side: '#B6688E', ink: '#854468' },
+];
+// One domino standing at (x, y) (middle of its base) and falling along (dx, dy); k: 0 upright … 1 down
+function dominoTile(c, x, y, s, pal, dx, dy, k, u, star, t) {
+  const w = s * 0.34, h = s, e = ease(clamp(k, 0, 1));
+  c.save(); c.translate(x, y); c.lineJoin = 'round';
+  if (Math.abs(dx) >= Math.abs(dy)) {
+    // along the row: it tips over sideways and leans on the next one
+    const dir = dx >= 0 ? 1 : -1;
+    oval(c, dir * e * h * 0.4, 1.5 * u, w * 0.9 + e * h * 0.4, 4 * u, 'rgba(90,60,40,0.2)');
+    c.translate(dir * w * 0.5, 0); c.rotate(dir * e * 1.2); c.translate(-dir * w * 0.5, 0);
+    c.beginPath(); c.moveTo(w * 0.5, -h + 2 * u); c.lineTo(w * 0.5 + 5 * u, -h - 3 * u); c.lineTo(w * 0.5 + 5 * u, -5 * u); c.lineTo(w * 0.5, -1 * u); c.closePath(); paint(c, pal.side, pal.ink, 1.3 * u);
+    c.beginPath(); c.moveTo(-w * 0.5 + 1.5 * u, -h); c.lineTo(-w * 0.5 + 6 * u, -h - 4.5 * u); c.lineTo(w * 0.5 + 5 * u, -h - 4.5 * u); c.lineTo(w * 0.5, -h); c.closePath(); paint(c, '#FFF3E0', pal.ink, 1.3 * u);
+    box(c, -w * 0.5, -h, w, h, 3 * u, pal.face, pal.ink, 1.5 * u);
+    line(c, -w * 0.3, -h * 0.5, w * 0.3, -h * 0.5, 'rgba(255,255,255,0.7)', 1.6 * u);
+    disc(c, 0, -h * 0.74, 2.6 * u, '#FFF8EC'); disc(c, 0, -h * 0.26, 2.6 * u, '#FFF8EC');
+    if (star) { starPath(c, 0, -h * 0.74, 6.5 * u); paint(c, '#FFD34D', '#B07A12', 1 * u); }
+  } else {
+    // towards us (or away): the face shows, it drops flat on the mat
+    const dir = dy >= 0 ? 1 : -1, fw = s * 0.62, fh = h * 0.74 * (1 - 0.66 * e), oy = dir * e * h * 0.36;
+    oval(c, 0, 2 * u + oy, fw * 0.6, 4 * u + e * 6 * u, 'rgba(90,60,40,0.2)');
+    c.translate(0, oy);
+    box(c, -fw * 0.5, -fh - 4 * u, fw, fh + 4 * u, 3.5 * u, pal.side, pal.ink, 1.4 * u);
+    box(c, -fw * 0.5, -fh, fw, fh, 3.5 * u, pal.face, pal.ink, 1.5 * u);
+    line(c, -fw * 0.32, -fh * 0.5, fw * 0.32, -fh * 0.5, 'rgba(255,255,255,0.7)', 1.6 * u);
+    disc(c, 0, -fh * 0.74, 2.6 * u, '#FFF8EC'); disc(c, -fw * 0.2, -fh * 0.26, 2.4 * u, '#FFF8EC'); disc(c, fw * 0.2, -fh * 0.26, 2.4 * u, '#FFF8EC');
+  }
+  c.restore();
+}
+
+MODES.domino = class {
+  constructor(g, cfg, inner) {
+    this.g = g; this.inner = inner;
+    this.phase = 'ready'; this.t = 0; this.at = 0; this.chain = []; this.said = 0;
+    this.stats = { runs: 0, rebuilt: 0, fell: 0, knocked: 0, uncovered: 0, cubeTaps: 0, firstRun: null };
+    this._build();
+  }
+
+  // The track: rows across the floor joined by short turns; dominoes along it, a cube every few steps
+  _build() {
+    const g = this.g, u = g.u, a = g.area, b = a.block, n = g.level.ham.length;
+    const step = 40 * u, cubeGap = 60 * u, side = 60 * u;
+    const need = 3 * step + n * (cubeGap * 2 + 2 * step) + step;
+    const x0 = a.minX + 6 * u, xr = a.maxX - 6 * u;
+    // (upright screens: all the rows below the home, at full width; low ones: the first row beside it)
+    const yBot = a.maxY + g.hamR * 0.3, yFree = b.y1 + side * 1.3 + 10 * u, yTop = Math.max(g.floorY + 92 * u, Math.min(yFree, yBot - 110 * u));
+    const rowLen = (y) => (y - side * 1.3 < b.y1 ? Math.max(120 * u, b.x0 - 24 * u - x0) : xr - x0);
+    // as many rows as the track needs, with short turns between them
+    let rows = 1, gap = 0, ys = [];
+    for (; rows <= 5; rows++) {
+      gap = rows > 1 ? (yBot - yTop) / (rows - 1) : 0;
+      ys = Array.from({ length: rows }, (_, i) => (rows > 1 ? yTop + i * gap : (yTop + yBot) / 2));
+      const len = ys.reduce((s, y) => s + rowLen(y), 0) + gap * (rows - 1);
+      if ((len >= need * 1.04 && (rows === 1 || gap <= 200 * u)) || (rows > 1 && gap < 112 * u)) break;
+    }
+    const pts = [];
+    ys.forEach((y, i) => {
+      const xe = x0 + rowLen(y), l2r = i % 2 === 0;
+      // (the turn down to the next row happens where both rows have room)
+      const xn = i + 1 < ys.length ? x0 + rowLen(ys[i + 1]) : xe, xp = i > 0 ? x0 + rowLen(ys[i - 1]) : xe;
+      const from = l2r ? x0 : Math.min(xe, xp), to = l2r ? Math.min(xe, xn) : x0;
+      pts.push({ x: from, y }, { x: to, y });
+    });
+    // walk along the polyline and drop the pieces
+    const total = pts.reduce((s, p, i) => (i ? s + Math.hypot(p.x - pts[i - 1].x, p.y - pts[i - 1].y) : 0), 0);
+    const at = (d) => {
+      for (let i = 1; i < pts.length; i++) {
+        const l = Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
+        if (d <= l || i === pts.length - 1) { const k = clamp(d / (l || 1), 0, 1); return { x: lerp(pts[i - 1].x, pts[i].x, k), y: lerp(pts[i - 1].y, pts[i].y, k), dx: (pts[i].x - pts[i - 1].x) / (l || 1), dy: (pts[i].y - pts[i - 1].y) / (l || 1), turn: Math.abs(pts[i].y - pts[i - 1].y) > 1 }; }
+        d -= l;
+      }
+      return { ...pts[0], dx: 1, dy: 0 };
+    };
+    const k = Math.min(1.45, Math.max(0.8, total / need));   // spread a short track out, squeeze a long one a little
+    const old = this.chain, chain = [];
+    g.structures = g.structures.filter(s => !s.sxCube);
+    let d = step * 0.5 * k, cubes = 0, sinceCube = 0;
+    const tile = () => { const p = at(d); chain.push({ kind: 'tile', ...p, k: 0, pal: chain.length % 5 }); d += step * k; sinceCube++; };
+    tile(); tile(); tile();
+    while (cubes < n && d < total - cubeGap * k) {
+      const p0 = at(d + (cubeGap - step * 0.5) * k);
+      if (p0.turn) { tile(); continue; }   // no cube in a turn
+      d += (cubeGap - step * 0.5) * k;
+      const p = at(d), w = 78 * u, h = 70 * u;
+      const s = { type: 'house', sxCube: true, px: p.x, py: p.y, w, h, sortY: p.y, skin: 'cube', wob: 0, doorX: p.x, doorW: w * 0.4, doorH: h * 0.45, doorY: p.y - h * 0.22,
+        bbox: { x: p.x - w / 2, y: p.y - h, w, h } };
+      g.structures.push(s);
+      chain.push({ kind: 'cube', ...p, s, k: 0 });
+      cubes++; sinceCube = 0;
+      d += (cubeGap + step * 0.5) * k;
+      for (let i = 0; i < 2 && d < total - step * 0.4; i++) tile();
+    }
+    while (d < total - step * 0.4 && sinceCube < 3) tile();
+    chain.forEach((c, i) => { if (old[i] && old[i].kind === c.kind) c.k = old[i].k; });
+    this.chain = chain;
+    if (this.inner) this.inner._skinCubes();
+    // (every cube rolls on the way the track runs: that is how it knocks the next domino over)
+    for (const c of chain) if (c.kind === 'cube') c.s.rollDir = c.dx >= 0 ? 1 : -1;
+  }
+  get cubes() { return this.chain.filter(c => c.kind === 'cube'); }
+
+  start() {
+    // everybody starts behind a cube and waits there for the dominoes
+    const g = this.g, cubes = this.cubes;
+    g.hamsters.forEach((h, i) => { if (cubes.length) this._hide(h, cubes[i % cubes.length].s, 600); });
+  }
+  _hide(h, s, time) {
+    h.state = 'hiding'; h.inHouse = s; h.x = s.doorX; h.y = s.doorY; h.lift = 0; h.vx = h.vy = 0; h.fly = null; h.food = null;
+    h.peekTimer = 0; h.stateTimer = time; h.facingRight = true;
+  }
+  relayout() {
+    this._build();
+    if (this.phase === 'run' || this.phase === 'rise') { this.phase = this.chain[0].k > 0.5 ? 'down' : 'ready'; for (const c of this.chain) c.k = this.phase === 'down' ? 1 : 0; }
+    if (this.phase === 'down') for (const c of this.cubes) { c.s.away = true; c.s.rollK = 1; c.s.backT = 1e9; }
+  }
+
+  _first() { return this.chain[0]; }
+
+  update(dt, frozen) {
+    const g = this.g, u = g.u, ch = this.chain;
+    if (this.phase === 'run') {
+      this.t += dt * (frozen ? 0 : 1);
+      while (this.at < ch.length && this.t >= this.at * 0.11) {
+        const c = ch[this.at];
+        c.fall = true; this.stats.fell++;
+        if (c.kind === 'cube') this._knock(c);
+        else g.sfx('sxClack', this.at);
+        this.at++;
+      }
+      for (const c of ch) if (c.fall) c.k = Math.min(1, c.k + dt / 0.2);
+      if (this.at >= ch.length && ch[ch.length - 1].k >= 1) {
+        this.phase = 'down'; this.stats.runs++;
+        const l = ch[ch.length - 1];
+        g.sfx('fanfare'); g.fx.confetti(l.x, l.y - 30 * u, 26, u);
+        g.sayAt(l.x, l.y - 30 * u, SX_TEXT.dominoDone);
+      }
+    } else if (this.phase === 'rise') {
+      this.t += dt;
+      ch.forEach((c, i) => { if (this.t >= (ch.length - 1 - i) * 0.035) { c.fall = false; c.k = Math.max(0, c.k - dt / 0.16); } });
+      if (ch.every(c => c.k <= 0)) {
+        this.phase = 'ready'; this.stats.rebuilt++;
+        const f = this._first();
+        g.sfx('lantern');
+        g.sayAt(f.x, f.y - 100 * u, SX_TEXT.dominoUp);
+      }
+    }
+    // whoever jumps back towards a cube during the rebuild slips behind it on landing
+    for (const h of g.hamsters) {
+      const p = h.sx;
+      if (!p || !p.hide) continue;
+      if (h.state === 'fly') continue;
+      if (h.state === 'wander' && !p.hide.away) this._hide(h, p.hide, 600);
+      h.sx = null;
+    }
+  }
+
+  // the chain has reached a cube: it rolls aside and whoever hid behind it stands there surprised
+  _knock(c) {
+    const g = this.g, s = c.s;
+    this.stats.knocked++;
+    const hid = g.hamsters.filter(h => h.state === 'hiding' && h.inHouse === s);
+    if (this.inner) this.inner._knock(s); else { s.away = true; s.backT = 5.5; for (const h of hid) { h.inHouse = null; h._idle(1.6, 'stand'); } }
+    s.backT = 1e9;   // (it stays aside until the track is set up again)
+    this.stats.uncovered += hid.length;
+    if (hid.length && Math.random() < 0.7) g.say(hid[0], 'dominoOut', true);
+    g.fx.shake(2.5 * g.u, 0.15);
+  }
+
+  pointerDown(x, y) {
+    const g = this.g, u = g.u, f = this._first();
+    if (Math.hypot(x - f.x, y - (f.y - 28 * u)) < 40 * u) {
+      if (this.phase === 'ready') {
+        this.phase = 'run'; this.t = 0; this.at = 0;
+        if (this.stats.firstRun === null) this.stats.firstRun = g.levelTime;
+        g.sfx('tap'); g.fx.ring(f.x, f.y - 28 * u, u, '#FFD34D');
+      } else if (this.phase === 'down') {
+        this.phase = 'rise'; this.t = 0;
+        g.sfx('sxRise');
+        // the cubes roll back and everybody still loose runs to hide again
+        const cubes = this.cubes.map(c => c.s);
+        for (const s of cubes) { s.away = false; s.backT = 0; }
+        let said = false;
+        for (const h of g.hamsters) {
+          if (h === g.grabbedHamster || !(h.free || h.state === 'sleep' || h.state === 'eat' || h.state === 'pant' || h.state === 'dizzy')) continue;
+          const free = cubes.filter(s => !g.hamsters.some(o => o !== h && ((o.state === 'hiding' && o.inHouse === s) || (o.sx && o.sx.hide === s))));
+          if (!free.length) continue;
+          const s = free.sort((p, q) => Math.hypot(p.px - h.x, p.py - h.y) - Math.hypot(q.px - h.x, q.py - h.y))[0];
+          h.food = null; h.state = 'wander'; h.sx = { hide: s };
+          h.launch(s.doorX, s.py - 4 * u, { T: 0.5, H: 46, next: 'wander' });
+          if (!said) { g.say(h, 'dominoHide', true); said = true; }
+        }
+      }
+      return true;
+    }
+    // a cube cannot be pushed over by hand here
+    for (const c of this.cubes) {
+      const q = c.s.bbox;
+      if (c.s.away || x < q.x - 6 * u || x > q.x + q.w + 6 * u || y < q.y - 10 * u || y > q.y + q.h + 6 * u) continue;
+      c.s.wob = 0.4; this.stats.cubeTaps++;
+      g.sfx('bonk');
+      g.sayAt(c.s.px, q.y - 26 * u, SX_TEXT.dominoCube[this.said++ % SX_TEXT.dominoCube.length]);
+      return true;
+    }
+    return false;
+  }
+
+  items(items, ctx, t) {
+    const g = this.g, u = g.u, s = 52 * u;
+    this.chain.forEach((c, i) => {
+      if (c.kind !== 'tile') return;
+      items.push({ y: c.y + (c.k > 0.5 ? -g.hamR : 0), draw: () => dominoTile(ctx, c.x, c.y, s, DOMINO[c.pal], c.dx, c.dy, c.k, u, i === 0, t) });
+    });
+  }
+  drawFloor(ctx, t) {
+    // the first domino calls for a tap: a ring on the mat under it
+    const g = this.g, u = g.u, f = this._first();
+    if (this.phase !== 'ready' && this.phase !== 'down') return;
+    const k = 0.5 + 0.5 * Math.sin(t * 5);
+    ctx.save();
+    ctx.strokeStyle = `rgba(255,211,77,${0.55 + 0.45 * k})`; ctx.lineWidth = 4 * u;
+    ctx.beginPath(); ctx.ellipse(f.x, f.y, (26 + 5 * k) * u, (10 + 2 * k) * u, 0, 0, TAU); ctx.stroke();
+    ctx.restore();
+  }
+  drawOver(ctx, t) {
+    const g = this.g, u = g.u, f = this._first();
+    if ((this.phase !== 'ready' && this.phase !== 'down') || g.won || g.failed) return;
+    if (this.phase === 'ready' && this.stats.runs > 0 && this.stats.rebuilt === 0) return;
+    const label = this.phase === 'ready' ? SX_TEXT.dominoGo : SX_TEXT.dominoAgain;
+    const fs = Math.round(15 * u), y = f.y - (this.phase === 'ready' ? 84 : 44) * u - Math.abs(Math.sin(t * 4)) * 5 * u;
+    ctx.save();
+    ctx.font = `900 ${fs}px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    const tw = ctx.measureText(label).width + fs * 1.2, x = clamp(f.x, tw / 2 + 6, g.W - tw / 2 - 6);
+    box(ctx, x - tw / 2, y - fs * 0.85, tw, fs * 1.7, fs * 0.85, '#FFFFFF', '#C2255C', 2.4 * u);
+    ctx.beginPath(); ctx.moveTo(f.x - 7 * u, y + fs * 0.8); ctx.lineTo(f.x, y + fs * 0.8 + 9 * u); ctx.lineTo(f.x + 7 * u, y + fs * 0.8); ctx.closePath(); paint(ctx, '#C2255C');
+    ctx.fillStyle = '#3F2214'; ctx.fillText(label, x, y + 1);
+    ctx.restore();
+  }
+
+  keepOut() { const u = this.g.u, f = this._first(); return [{ x: f.x - 60 * u, y: f.y - 104 * u, w: 120 * u, h: 110 * u }]; }
+  state() {
+    const f = this._first();
+    return { phase: this.phase, first: { x: f.x, y: f.y - 28 * this.g.u }, n: this.chain.length, down: this.chain.filter(c => c.k >= 1).length,
+      cubes: this.cubes.map(c => ({ x: c.s.px, y: c.s.py - c.s.h * 0.5, away: !!c.s.away })), tiles: this.chain.filter(c => c.kind === 'tile').map(c => ({ x: c.x, y: c.y, k: c.k })),
+      stats: { ...this.stats } };
+  }
+};
+addSfx('sxClack', (ac, tone, noise) => { tone({ f0: 900 + Math.random() * 300, f1: 500, dur: 0.05, vol: 0.11, type: 'triangle' }); noise({ dur: 0.03, vol: 0.1, freq: 2600 }); });
+addSfx('sxRise', (ac, tone) => { for (let i = 0; i < 6; i++) tone({ f0: 500 + i * 110, dur: 0.05, vol: 0.07, type: 'triangle', at: i * 0.05 }); });
+
 // ═════════════════════════ Album ═════════════════════════
 ALBUM_LOOK3.m_tajemstvi = { eyes: 'happy', mouth: 'grin', extra(c, w, h, layer) {
   if (layer === 'under') {

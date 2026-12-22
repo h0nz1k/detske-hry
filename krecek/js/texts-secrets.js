@@ -92,6 +92,17 @@ export const SECRETS3 = [
     tip: 'Planeta je kulatá. Křečka vezmi odkudkoli a táhni ho rovnou nahoru.',
     times: [110, 30, 55],
   },
+  {
+    id: 's11', num: 309, badge: 'T11', roomId: 'kostky',
+    name: 'Dominová dráha',
+    riddle: 'Kýchal v Kostičkovém světě chce kýchnout. Zastav ho třikrát v jedné úrovni.',
+    ham: ['obyc', 'kotrmelec', 'zvedavec', 'sprinter'],
+    speed: 1.0, structs: [], sx: { mode: 'domino' },
+    event: 'secret11', title: 'Dominová dráha!',
+    hint: 'Ťukni na první kostku a domino shodí úkryty!',
+    tip: 'Ťukni na kostku s hvězdou. Když se křečci zase schovají, postav domino znovu.',
+    times: [120, 34, 62],
+  },
 ];
 
 // What the riddle things say when they are tapped: the first tap, the second one (a promise that
@@ -150,6 +161,9 @@ export const LINES_S = {
   // ── Malá planeta ──
   planet:    ['Běžím a běžím a jsem zase tady!', 'Hlavou dolů! Nebo nahoru?', 'Tahle planeta je moje kolečko.', 'Kdo ukradl rohy?', 'Obíhám, tedy jsem.', 'Dole mi nepadá čepice!'],
   planetBump: ['Pardon, jednosměrka!', 'Ťuk! Otáčím to.', 'Tady se předbíhat nedá.'],
+  // ── Dominová dráha ──
+  dominoOut: ['Jé, spadla mi zeď!', 'Kdo shodil moji schovávačku?', 'Cvak, cvak, cvak… a jsem venku.', 'Domino mě prozradilo!', 'To byl ale rachot!'],
+  dominoHide: ['Honem se schovat!', 'Staví se znovu? Schovám se líp!', 'Tentokrát mě nenajdeš!'],
 };
 
 export const MOMENTS_S = {
