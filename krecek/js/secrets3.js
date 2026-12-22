@@ -191,7 +191,7 @@ class Finder {
   constructor(g, spec, def) {
     this.g = g; this.spec = spec; this.def = def;
     this.taps = 0; this.seqAt = 0; this.n = 0; this.again = 0;
-    this.pops = []; this.popped = 0; this.bub = null; this.wrongT = 0;
+    this.pops = []; this.popped = 0; this.bub = null;
     this.wall = WALL_THINGS[g.level.room.id] || null;
     if (spec.watch === 'bobik') {
       // a stroke = a plain tap on Bobík (a drag is a walk); the game's own reaction stays as it is
@@ -253,7 +253,7 @@ class Finder {
         // out of order: nothing is lost, it simply starts again from the hammer
         this.seqAt = p.key === spec.seq[0] ? 1 : 0;
         text = this.seqAt ? T.ok : pick(FIND_TEXT.wrong);
-        if (!this.seqAt) { g.sfx('no'); this.wrongT = 0.5; }
+        if (!this.seqAt) g.sfx('no');
       }
     } else if (this.known) {
       this.taps++;
@@ -302,7 +302,6 @@ class Finder {
     for (const p of this.pops) p.t += dt;
     this.pops = this.pops.filter(p => p.t < p.T);
     if (this.bub && (this.bub.age += dt) > this.bub.dur) this.bub = null;
-    if (this.wrongT > 0) this.wrongT -= dt;
     if (this._soon > 0 && (this._soon -= dt) <= 0 && !this.known) {
       const u = g.u, soon = FIND_TEXT[this.spec.watch + 'Soon'];
       g.fx.text(g.W / 2, HUD_H + 30 * u, soon, { col: '#7A4FC0', size: 17 * u, life: 2.2, rise: 0 });
@@ -1266,7 +1265,8 @@ const PROP_SFX = { teapot: 'sxWhistle', slipper: 'boing', cactus: 'sxPrick', woo
 // the colour of a shadow and put on the screen.
 let shadeCv = null;
 function asShadow(ctx, g, h, draw) {
-  const pad = h.radius * 2.3, dpr = g.dpr, px = Math.ceil(pad * 2 * dpr);
+  // (the spare canvas is just big enough for the fur and the whiskers: filling it is what a shadow costs)
+  const pad = h.radius * 1.6, dpr = g.dpr, px = Math.ceil(pad * 2 * dpr);
   if (!shadeCv) shadeCv = document.createElement('canvas');
   if (shadeCv.width < px || shadeCv.height < px) { shadeCv.width = shadeCv.height = px; }   // (a new canvas is 300 × 150: both sides count)
   const oc = shadeCv.getContext('2d'), x0 = h.x - pad, y0 = h.y - h.lift - pad;
@@ -1511,8 +1511,8 @@ MODES.lever = class {
       const p = h.sx;
       if (p && dt > 0) {
         const v = Math.hypot(h.x - p.x, h.y - p.y) / dt / u, a = (this.mode === 'slow' ? this.vs.slow : this.vs.fast)[h.state];
-        // (only while it is really on the move: standing about does not count)
-        if (v > 20 && p.st === h.state) { a.push(v); if (a.length > 1000) a.shift(); }
+        // (only while it is really on the move: standing about does not count; in slow motion "on the move" is slower too)
+        if (v > (this.mode === 'slow' ? 6 : 20) && p.st === h.state) { a.push(v); if (a.length > 1000) a.shift(); }
         // a streak of dust behind whoever races at full speed
         if (!g.sim && this.mode !== 'slow' && v > 150 && Math.random() < dt * 9) g.fx.dust(h.x - (h.facingRight ? 1 : -1) * h.radius * 0.7, h.y + h.radius * 0.6, 1, u, 'rgba(226,190,128,0.55)');
       }
