@@ -164,6 +164,11 @@ const SFX = {
   secret: ac => [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, i) => tone(ac, { f0: f, dur: 0.28, vol: 0.14, type: 'triangle', at: i * 0.08 })),
 };
 
+// Effects of the newer worlds (worlds3.js): fn(ac, tone, noise) with the two voices above
+export function addSfx(name, fn) {
+  SFX[name] = ac => fn(ac, (o) => tone(ac, o), (o) => noise(ac, o));
+}
+
 // Named effect; k shifts the pitch (combo: each one a note higher)
 export function sfx(name, k = 0) {
   if (name === 'combo') {

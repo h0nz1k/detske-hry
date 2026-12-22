@@ -426,9 +426,14 @@ function floorShadow(ctx, cx, cy, rx, ry) {
   ctx.beginPath(); ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2); ctx.fill();
 }
 
+// Hiding places and tubes of the newer worlds are drawn in their own module (worlds3.js)
+const SKINS = { house: {}, tube: {} };
+export function registerSkin(kind, name, draw) { SKINS[kind][name] = draw; }
+
 // Tube: opaque plastic pipe with two open mouths. `inside` are the hamsters
 // travelling through — only the part poking out of a mouth is visible.
 export function drawTube(ctx, s, u, inside, outfit) {
+  if (s.skin && SKINS.tube[s.skin]) { SKINS.tube[s.skin](ctx, s, u, inside, outfit); return; }
   const r = s.r, len = s.length, mrx = r * 0.42;
   ctx.save();
   ctx.translate(s.px1, s.py1);
@@ -502,6 +507,7 @@ export function drawTube(ctx, s, u, inside, outfit) {
 export function drawHouse(ctx, s, u, occupants, t, outfit) {
   const { px, py, w, h } = s;
   const skin = s.skin || 'house';
+  if (SKINS.house[skin]) { SKINS.house[skin](ctx, s, u, occupants, t, outfit); return; }
   ctx.lineJoin = 'round'; ctx.lineCap = 'round';
   floorShadow(ctx, px, py + 2 * u, w * 0.58, 9 * u);
   const peeking = occupants.filter(o => o.peekTimer > 0)[0];

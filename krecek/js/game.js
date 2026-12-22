@@ -11,6 +11,7 @@ import { drawCat, drawVacuum, drawBall, drawToy, drawPepper, drawFood, drawBubbl
 import { drawRoomBackground } from './rooms.js';
 import { drawDarkness, drawFlashlight, drawWarmGlow, drawMoonPatch, drawMoonBeam, drawOwl, drawOwlPerch, drawCar, drawBelt } from './worlds.js';
 import { drawFootprints, drawPartyDecor, drawMagpiePerch, drawMagpie, drawMagpieTarget, drawSnowman, drawCeiling, drawUfoBeam, drawDogBed, drawDog, drawToyBall, drawMoonCat, drawUfo } from './worlds2.js';
+import { createWorld3, W3_PROPS } from './worlds3.js';
 import { Fx } from './fx.js';
 import { LINES, HAMSTER_NAMES, GREY_NAME, GREY_VARIANT, pick } from './texts.js';
 import { playSqueek, playCoin, playHome, playRelease, playWin, unlockAudio, sfx } from './audio.js';
@@ -64,7 +65,9 @@ export class Game {
     this.footprints = []; this.magpie = null; this.snowman = null;   // world 8: winter garden
     this.dog = null; this.toyBall = null; this.ballHold = null; this.dogHold = null;   // world 9: Bobík
     this.moonCat = null; this.ufo = null;      // world 10: space
+    this.w3 = null;                            // worlds 11+: see worlds3.js
     this._layout();
+    this.w3 = createWorld3(this);
     // the attic at night: the flashlight shines where the finger (the mouse) is
     this.light = this.level.dark ? { x: this.W * 0.42, y: (this.floorY + this.H) / 2, R: 150 * this.u * this.level.dark } : null;
     this.darkK = 0;
@@ -240,7 +243,7 @@ export class Game {
         const py1 = a.y + a.h / 2 + jit(14 * u), py2 = b.y + b.h / 2 + jit(14 * u);
         const dx = px2 - px1, dy = py2 - py1;
         out.push({
-          type, px1, py1, px2, py2, r: tr,
+          type, px1, py1, px2, py2, r: tr, ...(lv.room.tube ? { skin: lv.room.tube } : {}),
           length: Math.hypot(dx, dy), angle: Math.atan2(dy, dx),
           sortY: Math.max(py1, py2) + tr * 0.9,
           bbox: { x: px1 - tr * 0.5, y: Math.min(py1, py2) - tr, w: dx + tr, h: Math.abs(dy) + tr * 2 },
@@ -299,6 +302,9 @@ export class Game {
           type, px, py, pw, arch, sortY: py - 3 * u,
           bbox: { x: px, y: py - arch - 28 * u, w: pw, h: arch + 44 * u },
         });
+      } else if (W3_PROPS[type]) {
+        const o = W3_PROPS[type](this, cell, { cx, cy, jit, rng });
+        if (o) out.push(o);
       }
     }
     // Flat things: spilled pepper in a free cell (or wherever there is room)
@@ -470,6 +476,7 @@ export class Game {
     const wantFood = lv.crumbs || (lv.ham.includes('jedlik') ? 2 : 0);
     this.foodMax = wantFood;
     for (let i = 0; i < wantFood; i++) this._spawnFood();
+    if (this.w3) this.w3.start();
   }
 
   // Called after the window size changes
@@ -493,6 +500,7 @@ export class Game {
     if (this.light) this.light.R = 150 * this.u * this.level.dark;
     if (this.vacuum) { const v = this.vacuum; v.x = clamp(v.x, this.area.minX, this.area.maxX); v.y = clamp(v.y, this.area.minY, this.area.maxY); v.retarget = 0; }
     this.ballHold = null; this.dogHold = null;
+    if (this.w3) this.w3.relayout();
   }
 
   get hamstersHome() {
@@ -558,6 +566,7 @@ export class Game {
     this._addCoins(gain, hx, this.home.y + this.home.h * 0.2);
     this.discover('t_' + h.type); this.discover('c_' + h.variant.id);
     if (foamy) this.discover('m_pena');
+    if (this.w3) this.w3.onArrive(h);
   }
 
   _addCoins(n, x, y) {
@@ -776,6 +785,7 @@ export class Game {
     this._updateHomeLife(dt);
     this._updateLid(dt);
     if (!frozen) { this._updateCat(dt); this._updateVacuum(dt); this._updateOwl(dt); this._updateMagpie(dt); this._updateDog(dt); this._updateSpace(dt); }
+    if (this.w3) this.w3.update(dt, frozen);
     if (this.snowman) {
       const s = this.snowman;
       if (s.wob > 0) s.wob = Math.max(0, s.wob - dt);
@@ -1658,8 +1668,12 @@ export class Game {
       this.fx.dust(hx, hy + best.radius * 0.6, 4, u);
       const c = this.cat;
       if (c && c.mode === 'watch' && c.state === 'awake') this._catAlarm();
+      if (this.w3) this.w3.onGrab(best);
       return true;
     }
+
+    // Worlds 11+: their creatures and props (a drag keeps the pointer)
+    if (this.w3) { const r = this.w3.pointerDown(x, y, kind); if (r) return r === 'drag'; }
 
     // World 9: grab the toy ball to throw it (drag + release)
     const tb = this.toyBall;
@@ -1832,6 +1846,7 @@ export class Game {
         if (Math.abs(x - p.x) > 1) dg.dir = x > p.x ? 1 : -1;
       }
     }
+    if (this.w3) this.w3.pointerMove(x, y);
     p.x = x; p.y = y;
     if (kind === 'mouse') p.hover = 2;
     if (this.activePowerUp) {
@@ -1907,6 +1922,7 @@ export class Game {
     this._dropVacuum();
     this._dropBall();
     this._dropDog();
+    if (this.w3) this.w3.pointerUp(x, y);
     const h = this.grabbedHamster, hold = this.hold;
     if (!h) return;
     this.grabbedHamster = null; this.hold = null;
@@ -1975,6 +1991,7 @@ export class Game {
     if (this.footprints.length) drawFootprints(ctx, this.footprints, u);
     if (this.pepper) drawPepper(ctx, this.pepper, u, t);
     for (const f of this.foods) drawFood(ctx, f, u);
+    if (this.w3) this.w3.drawFloor(ctx, t);
     const owl = this.owl;
     for (const m of this.moons) drawMoonPatch(ctx, m, u, t, owl ? owl.warn : 0, grabbed ? 1 : 0);
     for (const s of this.structures) if (s.type === 'belt') drawBelt(ctx, s, u, t);
@@ -2006,8 +2023,11 @@ export class Game {
         items.push({ y: s.sortY, draw: () => drawWheel(ctx, s, u, runner, outfit) });
       } else if (s.type === 'bridge') {
         items.push({ y: s.sortY, draw: () => drawBridge(ctx, s, u) });
+      } else if (s.draw) {
+        items.push({ y: s.sortY, draw: () => s.draw(ctx, this, t) });
       }
     }
+    if (this.w3) this.w3.items(items, ctx, t, grabbed, outfit);
     if (this.toys) for (const it of this.toys.items) items.push({ y: it.y + this.toys.r * 0.68, draw: () => drawToy(ctx, it, this.toys.r, u, t) });
     if (this.cat) items.push({ y: this.cat.y + this.cat.r * 0.5, draw: () => drawCat(ctx, this.cat, u, t, grabbed ? 1 : 0.35) });
     if (this.dog) items.push({ y: this.dog.y + (this.dog.state === 'held' ? 500 : 0), draw: () => drawDog(ctx, this.dog, u, t) });
@@ -2080,12 +2100,14 @@ export class Game {
       // the hiding places keep a warm glimmer of their own, like the home
       const hides = this.structures.filter(s => s.type === 'house');
       for (const s of hides) holes.push({ x: s.px, y: s.py - s.h * 0.36, rx: s.w * 0.74, ry: s.h * 0.62, k: 0.6, flat: 0.62 });
-      drawDarkness(ctx, W, H, HUD_H - 8, 0.87 * this.darkK, holes);
+      if (this.w3) this.w3.lightHoles(holes);
+      drawDarkness(ctx, W, H, HUD_H - 8, 0.87 * this.darkK * (this.w3 ? this.w3.darkMul : 1), holes);
       for (const s of hides) drawWarmGlow(ctx, s.px, s.py - s.h * 0.36, s.w * 0.8, s.h * 0.66, this.darkK);
       drawFlashlight(ctx, L.x, L.y, L.R);
       for (const m of this.moons) drawMoonBeam(ctx, m, u, t, this.floorY - 60 * u);
     }
     if (owl) { drawOwlPerch(ctx, owl, u); drawOwl(ctx, owl, u, t); }
+    if (this.w3) this.w3.drawOver(ctx, t);
 
     // Power-up tint + badge
     if (this.activePowerUp) {
@@ -2227,6 +2249,7 @@ export class Game {
       hint: this.hintBox || null,
       won: this.won, failed: this.failed,
       structures: [...this.structures.map(s => ({ type: s.type, ...s.bbox })), ...extra],
+      ...(this.w3 ? { w3: this.w3.state() } : {}),
     };
   }
 }

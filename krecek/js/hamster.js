@@ -39,6 +39,8 @@ const ACT_BIAS = {
   dvojce:   [3, 2, 3, 2, 2, 1, 1],
   zlaty:    [2, 2, 3, 2, 2, 1, 0],
 };
+// Personalities of the newer worlds (worlds3.js): fn(hamster, dt) → true when it took over this frame
+export const PERSONALITIES = {};
 const SAWDUST = 'rgba(226,190,128,0.6)';
 const RISE_T = 0.3;
 const ACT_SAY = { stand: 'actStand', nibble: 'actNibble', wash: 'actWash', yawn: 'actYawn' };
@@ -360,12 +362,13 @@ export class Hamster {
       return;
     }
 
-    // The watching cat: everybody plays statue
+    // The watching cat: everybody plays statue (on the stage: everybody strikes a dance pose on the big beat)
     const cat = g.cat;
-    this.frozen = !!(cat && cat.mode === 'watch' && cat.state === 'awake');
+    this.dance = g.statue > 0;
+    this.frozen = !!(cat && cat.mode === 'watch' && cat.state === 'awake') || this.dance;
     if (this.frozen) {
       this._steer(dt, 0, 0);
-      if (this.sayCd <= 0 && Math.random() < dt * 0.25) g.say(this, 'freeze');
+      if (this.sayCd <= 0 && Math.random() < dt * 0.25) g.say(this, this.dance ? 'dance' : 'freeze');
       return;
     }
     this.freeTime += dt;
@@ -644,6 +647,7 @@ export class Hamster {
         const rr = s.w * 0.42;
         // (newer worlds: one at a time, two heads in one door read as one blob)
         if ((g.level.num || g.levelNum) > 30 && g.hamsters.some(o => o.inHouse === s && o.state === 'hiding')) continue;
+        if (s.away) continue;   // a toy cube knocked aside hides nobody
         if (dx * dx + dy * dy < rr * rr && Math.random() < dt * (this.type === 'utekar' ? 0.8 : 0.4)) {
           // Leave snow footprints leading right up to the birdhouse doorway!
           if (g.level.snow && g.footprints) {
@@ -693,6 +697,7 @@ export class Hamster {
   _personality(dt) {
     const g = this.g, u = g.u, r = this.radius, ptr = g.pointer;
     const near = (x, y, d) => (this.x - x) ** 2 + (this.y - y) ** 2 < d * d;
+    if (PERSONALITIES[this.type] && PERSONALITIES[this.type](this, dt)) return;
 
     if (this.type === 'spac') {
       this.sleepCd -= dt;
@@ -966,7 +971,7 @@ export class Hamster {
     else if (this.asleep) g.say(this, 'grabSpac');
     else if (this.cheeks > 0.6) g.say(this, 'grabJedlik');
     else {
-      const key = { sprinter: 'grabSprinter', zvedavec: 'grabZvedavec', utekar: 'grabUtekar', kral: 'grabKral', prevlek: 'grabPrevlek', kouzelnik: 'grabKouzelnik', kopac: 'grabKopac', maminka: 'grabMaminka', dvojce: 'grabDvojce', zlaty: 'grabZlaty' }[this.type];
+      const key = { sprinter: 'grabSprinter', zvedavec: 'grabZvedavec', utekar: 'grabUtekar', kral: 'grabKral', prevlek: 'grabPrevlek', kouzelnik: 'grabKouzelnik', kopac: 'grabKopac', maminka: 'grabMaminka', dvojce: 'grabDvojce', zlaty: 'grabZlaty', kotrmelec: 'grabKotrmelec', tanecnik: 'grabTanecnik', surfar: 'grabSurfar' }[this.type];
       g.say(this, key && Math.random() < 0.6 ? key : 'grab');
     }
   }
@@ -1143,7 +1148,8 @@ export class Hamster {
     }
     const act = st === 'sniff' ? this.act : null;
     const actK = act ? clamp(1 - this.stateTimer / this.actT, 0, 0.999) : 0;
-    const wantFront = st === 'home' || (st === 'sleep' && !(this.yawnT > 0)) || st === 'eat' || st === 'dizzy' || st === 'disguise' || st === 'riding' || st === 'fly' || st === 'conjure' || st === 'dig' || !!(act && ACTS[act][1] === 'front' && !this.frozen);
+    const dancing = this.dance && g.statue > 0 && this.free;
+    const wantFront = dancing || st === 'home' || (st === 'sleep' && !(this.yawnT > 0)) || st === 'eat' || st === 'dizzy' || st === 'disguise' || st === 'riding' || st === 'fly' || st === 'conjure' || st === 'dig' || !!(act && ACTS[act][1] === 'front' && !this.frozen);
     // turning between profile and facing us: a quick squeeze, the view swaps half-way
     if (this._front !== wantFront) {
       this._turnAt = this._front === undefined || st === 'home' || st === 'fly' || st === 'riding' || st === 'in_wheel' || st === 'tumble' ? -9 : this.t;
@@ -1174,6 +1180,7 @@ export class Hamster {
       else if (st === 'disguise') { hop = Math.max(0, Math.sin(this.t * 1.6 + this.id)) ** 20 * r * 0.10; }   // a tiny tell-tale wiggle
       else if (st === 'conjure') { fo.pose = 'stand'; fo.k = 0.5; fo.eyes = 'happy'; hop = Math.abs(Math.sin(this.t * 14)) * r * 0.06; }
       else if (st === 'dig') { fo.pose = 'wash'; fo.k = this.t * 7; fo.eyes = 'squint'; }
+      else if (dancing) { fo.pose = 'stand'; fo.k = 0.5; fo.eyes = 'happy'; fo.mouth = 'grin'; ctx.rotate((this.id % 2 ? 1 : -1) * (0.1 + (this.id % 3) * 0.05)); }
       else if (act === 'stand') { fo.pose = 'stand'; fo.k = actK; }
       else if (act === 'nibble') { fo.pose = 'nibble'; fo.k = actK * this.actT * 1.6; }
       else if (act === 'wash') { fo.pose = 'wash'; fo.k = actK * this.actT * 1.7; }

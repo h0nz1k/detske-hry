@@ -4,6 +4,7 @@ import { getLevel, MAX_LEVELS, ROOMS, LEVELS_PER_ROOM, SECRET_LEVELS, PLANNED_RO
 import { createCourseBuilder } from './draha.js';
 import { createCareMode } from './pece.js';
 import { Game } from './game.js';
+import { ALBUM_LOOK3 } from './worlds3.js';
 import { Shop } from './shop.js';
 import { toggleMute, isMuted, unlockAudio, playSqueek, sfx } from './audio.js';
 import { icon, hydrateIcons, drainStar } from './icons.js';
@@ -342,7 +343,7 @@ function albumCards() {
   const cards = [];
   Object.keys(TYPES).forEach((id, i) => cards.push({
     id: 't_' + id, group: 'Povahy', name: TYPES[id].name, fact: TYPES[id].fact, hint: ALBUM_HINTS.type,
-    variant: id === 'zlaty' ? VARIANTS[3] : VARIANTS[i % 4], look: TYPE_LOOK[id] || {}, tall: id === 'kouzelnik',
+    variant: id === 'zlaty' ? VARIANTS[3] : VARIANTS[i % 4], look: TYPE_LOOK[id] || ALBUM_LOOK3['t_' + id] || {}, tall: id === 'kouzelnik',
   }));
   VARIANTS.forEach(v => cards.push({
     id: 'c_' + v.id, group: 'Barvy kožíšku', name: v.name, fact: COAT_FACTS[v.id], hint: ALBUM_HINTS.coat, variant: v, look: { side: true },
@@ -353,7 +354,7 @@ function albumCards() {
   }));
   Object.keys(MOMENTS).forEach((id, i) => cards.push({
     id, group: 'Legrační chvilky', name: MOMENTS[id].name, fact: MOMENTS[id].fact, hint: MOMENTS[id].hint,
-    variant: VARIANTS[(i + 1) % 4], look: MOMENT_LOOK[id] || {},
+    variant: VARIANTS[(i + 1) % 4], look: MOMENT_LOOK[id] || ALBUM_LOOK3[id] || {},
   }));
   return cards;
 }
@@ -362,8 +363,9 @@ function drawCardArt(c, card, found) {
   const w = 104, h = 92;
   c.style.width = w + 'px'; c.style.height = h + 'px';
   const ctx = sizeCanvas(c, w, h);
-  const { side, mum, twins, gold, ...o } = card.look;
+  const { side, mum, twins, gold, extra, ...o } = card.look;
   ctx.save();
+  if (extra) { ctx.save(); extra(ctx, w, h, 'under'); ctx.restore(); }
   if (gold) {
     const gr = ctx.createRadialGradient(w / 2, h * 0.56, 6, w / 2, h * 0.56, 40);
     gr.addColorStop(0, 'rgba(255,220,90,0.55)'); gr.addColorStop(1, 'rgba(255,220,90,0)');
@@ -392,6 +394,7 @@ function drawCardArt(c, card, found) {
     drawHamsterFront(ctx, card.variant, r, 1, { seed: false, shadow: false, t: 1, ...o });
   }
   ctx.restore();
+  if (extra) { ctx.save(); extra(ctx, w, h, 'over'); ctx.restore(); }
   if (!found) {
     // not discovered yet: only a silhouette with a question mark
     ctx.globalCompositeOperation = 'source-in';

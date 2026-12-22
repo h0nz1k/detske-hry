@@ -1428,6 +1428,13 @@ const FLOORS = { pokoj: floorPokoj, kuchyn: floorKuchyn, zahrada: floorZahrada, 
 const ANIMS = { kuchyn: animKuchyn, zahrada: animZahrada, koupelna: animKoupelna, vanoce: animVanoce, puda: animPuda, zima: animZima, obyvak: animObyvak, vesmir: animVesmir };
 const LAYOUT = { W: 0, T: 0, avail: 0, d: 1 };
 
+// Worlds painted in their own module (worlds3.js) bring their wall, floor and moving details here
+export function registerRoom(id, { wall, floor, anim, fill, palette }) {
+  WALLS[id] = wall; FLOORS[id] = floor; WALL_FILL[id] = fill;
+  if (anim) ANIMS[id] = anim;
+  if (palette) PALETTES[id] = palette;
+}
+
 // Design-unit scale: the wall strip is at least 120 units tall, the left half at least 135 wide
 function setLayout(w, hudH, floorY, u) {
   const wallH = Math.max(24, floorY - hudH);

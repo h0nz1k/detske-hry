@@ -18,13 +18,14 @@ export const ROOMS = [
   { id: 'zima',     name: 'Zimní zahrada',   stars: 40, home: 'terrarium', hide: 'birdhouse', hideName: 'budku' },
   { id: 'obyvak',   name: 'Pes Bobík',       stars: 40, home: 'terrarium', hide: 'cushion', hideName: 'polštář' },
   { id: 'vesmir',   name: 'Vesmír',          stars: 40, home: 'rocket',    hide: 'crater', hideName: 'kráter' },
+  // worlds 11+ (drawn in worlds3.js); tube: their own look of the tube
+  { id: 'kostky',   name: 'Kostičkový svět', stars: 40, home: 'terrarium', hide: 'cube', hideName: 'kostku', tube: 'cubewall' },
 ];
 export const LEVELS_PER_ROOM = 6;
 
 // Worlds still being built: never shown and never playable. A finished world moves
 // from here into ROOMS (with its six levels); the last one ends with the grand finale.
 export const PLANNED_ROOMS = [
-  { id: 'kostky',  name: 'Kostičkový svět' },
   { id: 'podium',  name: 'Pódium' },
   { id: 'plaz',    name: 'Pláž' },
   { id: 'dzungle', name: 'Džungle' },
@@ -129,6 +130,20 @@ const L = [
     event: 'spaceParty', title: 'Vesmírná párty!', hint: 'Létající talíř nadnáší křečky! Chytej je ve vzduchu!' },
   { ham: ['kral', 'zlaty', 'maminka', 'dvojce', 'dvojce', 'utekar', 'sprinter', 'spac'], speed: 1.12, structs: ['hide', 'tube', 'wheel'], space: true, moonCat: 1, balls: 1,
     event: 'spaceFinale', title: 'Velké vesmírné finále!', hint: 'Velké finále! Král Křeček nastupuje do rakety první!' },
+  // ── Kostičkový svět ── hide = a toy cube (a tap knocks it aside), tube = the gap in the cube wall,
+  // jack = Kýchal in his box; w3.lanterns: lights out, lanterns to light; tip: shown after a failed try
+  { ham: ['obyc', 'kotrmelec', 'spac', 'zvedavec'], speed: 1.0, structs: ['hide', 'hide'],
+    hint: 'Ťukni na kostku a odkutálí se. Kdo se za ní schoval?', tip: 'Ťukni na kostku, ať se odkutálí. Za ní čeká křeček!' },
+  { ham: ['kotrmelec', 'obyc', 'jedlik', 'sprinter'], speed: 1.05, structs: ['hide', 'tube'], crumbs: 2,
+    hint: 'Průlez v kostkové zdi je zkratka pro křečky!', tip: 'Počkej u průlezu ve zdi. Křeček vyleze na druhé straně.' },
+  { ham: ['obyc', 'zvedavec', 'kotrmelec', 'jedlik'], speed: 1.05, structs: ['hide', 'jack'],
+    hint: 'Kýchal kýchá konfety! Když se třese, ťukni na něj.', tip: 'Když se Kýchal třese, ťukni na něj a kýchnutí zmizí.' },
+  { ham: ['kotrmelec', 'kotrmelec', 'sprinter', 'obyc', 'zvedavec'], speed: 1.1, structs: ['hide', 'hide', 'jack'], crumbs: 2,
+    tip: 'Po kotrmelci se Kotrmelci točí hlava. Teď ho chyť!' },
+  { ham: ['obyc', 'kotrmelec', 'sprinter', 'spac', 'jedlik', 'zvedavec'], speed: 1.05, structs: ['hide', 'hide'], dark: 0.7, w3: { lanterns: 4 },
+    event: 'lightsOut', title: 'Zhasnuto!', hint: 'Někdo zhasnul! Ťukni na lampičky a rozsviť je.', tip: 'Nejdřív rozsviť lampičky. Za světla se křečci hledají líp!' },
+  { ham: ['kotrmelec', 'utekar', 'sprinter', 'jedlik', 'zvedavec', 'spac'], speed: 1.12, structs: ['hide', 'tube', 'jack', 'wheel'], balls: 1,
+    tip: 'Útěkář otvírá víko. Ťukni na domov a zavři ho!' },
 ];
 
 // Time limit and star thresholds in seconds [limit, 3 stars, 2 stars] —
@@ -147,6 +162,7 @@ const TIMES = [
   [60, 15, 28], [65, 14, 27], [65, 14, 26], [75, 18, 34], [85, 21, 38], [90, 20, 40],
   [60, 15, 25], [65, 14, 26], [70, 14, 27], [75, 18, 33], [85, 20, 38], [100, 23, 47],
   [65, 15, 28], [70, 15, 27], [70, 14, 25], [80, 18, 33], [90, 21, 39], [110, 26, 52],
+  [65, 15, 28], [70, 15, 27], [70, 15, 28], [80, 18, 33], [95, 27, 48], [110, 23, 44],
 ];
 
 export const MAX_LEVELS = L.length;
@@ -192,12 +208,14 @@ export function isSecretUnlocked(id, progress) {
 const _cache = {};
 export function getLevel(n) {
   if (typeof n === 'string') {
-    if (_cache[n]) return _cache[n];
+    // (own cache key: the string '61' must never hit the cached level 61)
+    const key = 'id:' + n;
+    if (_cache[key]) return _cache[key];
     const d = SECRET_LEVELS.find(s => s.id === n);
     if (!d) return getLevel(1);
     const room = ROOMS.find(r => r.id === d.roomId) || ROOMS[0];
     const [limit, s3, s2] = d.times;
-    return _cache[n] = {
+    return _cache[key] = {
       n: d.id, num: d.num, badge: d.badge, secret: true, room,
       ham: d.ham, hamsterCount: d.ham.length, hamsterSpeed: d.speed,
       timeLimit: limit || null, s3, s2,
