@@ -198,7 +198,7 @@ export function c2Behind(ctx, id, r, m, t, F, cx) {
   } else if (id === 'kacenka') {
     // the corners of the cube hood stick out past the round head
     enter(ctx, F, m, r, 'head');
-    if (side) rr(ctx, -0.14, -1.0, 1.16, 1.2, 0.17); else rr(ctx, -1.0, -1.07, 2.0, 1.42, 0.22);
+    kacenkaBox(ctx, side);
     paint(ctx, HOODS2.kacenka.col, HOODS2.kacenka.dark, 0.05);
     ctx.fillStyle = 'rgba(255,255,255,0.4)';
     if (side) ctx.fillRect(-0.02, -0.94, 0.92, 0.09); else ctx.fillRect(-0.84, -1.01, 1.68, 0.09);
@@ -253,7 +253,7 @@ export function c2Behind(ctx, id, r, m, t, F, cx) {
     if (side) {
       // drumsticks tucked behind the back
       enter(ctx, F, m, r, 'body');
-      for (const [x0, y0, x1, y1] of [[-0.2, -0.5, -0.86, -1.18], [-0.5, -0.5, 0.0, -1.24]]) stick(ctx, x0, y0, x1, y1);
+      for (const [x0, y0, x1, y1] of [[-0.74, -0.5, -0.12, -1.22], [-0.14, -0.5, -0.76, -1.22]]) stick(ctx, x0, y0, x1, y1);
       ctx.restore();
     }
   } else if (id === 'zahradnik') {
@@ -261,6 +261,17 @@ export function c2Behind(ctx, id, r, m, t, F, cx) {
   }
 }
 
+// little open helm: copper dome, a band of tiles, a crest cube
+function helm(ctx) {
+  cube(ctx, 0, -0.4, 0.2, TILE);
+  ctx.beginPath(); ctx.ellipse(0, -0.04, 0.33, 0.33, 0, Math.PI, 0); ctx.closePath(); paint(ctx, COPPER, '#7C4318', 0.04);
+  ctx.beginPath(); ctx.ellipse(0, -0.04, 0.24, 0.22, 0, Math.PI * 1.1, Math.PI * 1.45); ctx.strokeStyle = 'rgba(255,255,255,0.5)'; L(ctx, 0.045); ctx.stroke();
+  rr(ctx, -0.38, -0.12, 0.76, 0.16, 0.04); paint(ctx, COPPER, '#7C4318', 0.04);
+  ctx.fillStyle = TILE; for (const x of [-0.29, -0.05, 0.19]) ctx.fillRect(x, -0.085, 0.1, 0.09);
+}
+function kacenkaBox(ctx, side) {
+  if (side) rr(ctx, -0.14, -1.0, 1.16, 1.2, 0.17); else rr(ctx, -1.0, -1.07, 2.0, 1.42, 0.22);
+}
 function stick(ctx, x0, y0, x1, y1) {
   ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1);
   ctx.strokeStyle = '#8A5A2B'; L(ctx, 0.105); ctx.stroke();
@@ -368,7 +379,15 @@ export function c2Body(ctx, id, r, m, t, F, cx) {
     }
     ctx.restore();
   } else if (id === 'kacenka') {
-    hood(ctx, F, m, r, HOODS2.kacenka.col, HOODS2.kacenka.dark, null);
+    // the hood is the cube itself: one yellow block with a hole for the face
+    const [fx, fy, frx, fry, rot] = F.anchors(m).face;
+    enter(ctx, F, m, r, 'head');
+    kacenkaBox(ctx, side); ctx.ellipse(fx, fy, frx, fry, rot, 0, TAU);
+    ctx.fillStyle = HOODS2.kacenka.col; ctx.fill('evenodd');
+    ctx.strokeStyle = HOODS2.kacenka.dark; L(ctx, 0.05);
+    kacenkaBox(ctx, side); ctx.stroke();
+    oval(ctx, fx, fy, frx, fry, rot); ctx.stroke();
+    ctx.restore();
   } else if (id === 'kometa') {
     const col = '#FF8A3C', dark = '#C45A16';
     body();
@@ -497,20 +516,19 @@ export function c2Face(ctx, id, r, m, t, F, cx) {
 }
 
 // ───────────────────────────────────────────────────────────── on top of everything
-function hairCap(ctx, side, col, dark, light, sway, smooth) {
+// short hair on the crown: the ears and the eyes stay free
+function hairCap(ctx, side, col, dark, light) {
   ctx.beginPath();
   if (side) {
     ctx.moveTo(0.84, -0.46);
     ctx.bezierCurveTo(0.80, -0.86, 0.56, -1.06, 0.34, -1.02);
     ctx.bezierCurveTo(0.2, -1.0, 0.14, -0.9, 0.2, -0.72);
-    if (smooth) ctx.bezierCurveTo(0.4, -0.66, 0.6, -0.6, 0.84, -0.46);
-    else { ctx.quadraticCurveTo(0.22, -0.58, 0.34, -0.53); ctx.lineTo(0.4, -0.68); ctx.quadraticCurveTo(0.44, -0.54, 0.57, -0.5); ctx.lineTo(0.63, -0.66); ctx.quadraticCurveTo(0.7, -0.5, 0.84, -0.46); }
+    ctx.quadraticCurveTo(0.34, -0.6, 0.5, -0.6); ctx.lineTo(0.54, -0.72); ctx.quadraticCurveTo(0.64, -0.52, 0.84, -0.46);
   } else {
     ctx.moveTo(-0.47, -0.66);
     ctx.bezierCurveTo(-0.5, -0.98, -0.3, -1.12, 0, -1.12);
     ctx.bezierCurveTo(0.3, -1.12, 0.5, -0.98, 0.47, -0.66);
-    if (smooth) ctx.bezierCurveTo(0.2, -0.72, -0.1, -0.6, -0.47, -0.66);
-    else { ctx.quadraticCurveTo(0.4, -0.6, 0.24, -0.6); ctx.lineTo(0.16, -0.76); ctx.quadraticCurveTo(0.1, -0.58, -0.1, -0.6); ctx.lineTo(-0.2, -0.78); ctx.quadraticCurveTo(-0.3, -0.6, -0.47, -0.66); }
+    ctx.quadraticCurveTo(0.36, -0.56, 0.12, -0.62); ctx.lineTo(0.06, -0.78); ctx.quadraticCurveTo(-0.1, -0.56, -0.47, -0.66);
   }
   ctx.closePath(); paint(ctx, col, dark, 0.04);
   // a few strands of light
@@ -565,9 +583,7 @@ export function c2Front(ctx, id, r, m, t, hasHat, F, cx) {
     if (!hasHat) {
       // tile circlet with a crest cube
       enterHat(ctx, F, m, r);
-      cube(ctx, 0, -0.2, 0.2, TILE);
-      rr(ctx, -0.34, -0.1, 0.68, 0.16, 0.04); paint(ctx, COPPER, '#7C4318', 0.04);
-      ctx.fillStyle = TILE; for (const x of [-0.25, -0.05, 0.15]) ctx.fillRect(x, -0.065, 0.1, 0.09);
+      helm(ctx);
       ctx.restore();
     }
   } else if (id === 'veznik') {
@@ -641,18 +657,11 @@ export function c2Front(ctx, id, r, m, t, hasHat, F, cx) {
   } else if (id === 'kometa') {
     const hair = '#CDD2E4', hd = '#7F88A6';
     head();
-    if (side) {
-      // short spikes at the back swing as it runs
-      for (const [x, y, a] of [[0.26, -0.98, -2.5], [0.2, -0.84, -2.85], [0.2, -0.72, 3.0]]) {
-        ctx.save(); ctx.translate(x, y); ctx.rotate(a + run * 0.25);
-        poly(ctx, [[0, -0.09], [0.34, 0], [0, 0.09]]); paint(ctx, hair, hd, 0.035); ctx.restore();
-      }
-    }
     // a cowlick on top
-    ctx.save(); ctx.translate(side ? 0.46 : 0.06, side ? -1.0 : -1.08); ctx.rotate((side ? 0.3 : 0.1) + run * 0.15);
+    ctx.save(); if (hasHat) ctx.globalAlpha = 0; ctx.translate(side ? 0.46 : 0.06, side ? -1.0 : -1.08); ctx.rotate((side ? 0.3 : 0.1) + run * 0.15);
     ctx.beginPath(); ctx.moveTo(-0.12, 0.04); ctx.quadraticCurveTo(-0.06, -0.24, 0.16, -0.26); ctx.quadraticCurveTo(0.06, -0.12, 0.12, 0.04); ctx.closePath();
     paint(ctx, hair, hd, 0.035); ctx.restore();
-    hairCap(ctx, side, hair, hd, '#FFFFFF', run, false);
+    hairCap(ctx, side, hair, hd, '#FFFFFF');
     star(ctx, side ? 0.6 : -0.4, side ? -0.84 : -0.9, 0.13, 0.2); paint(ctx, GOLD, '#C98A0C', 0.03);
     // headset microphone
     ctx.strokeStyle = '#3A3F4B'; L(ctx, 0.035);
@@ -694,11 +703,12 @@ export function c2Front(ctx, id, r, m, t, hasHat, F, cx) {
     ctx.save();
     if (side) {
       ctx.translate(0.25, -0.95); ctx.rotate(run * 0.2); ctx.translate(-0.25, 0.95);
-      ctx.beginPath(); ctx.moveTo(0.32, -1.02); ctx.bezierCurveTo(0.0, -1.24, -0.46, -1.02, -0.42, -0.4);
-      ctx.bezierCurveTo(-0.3, -0.7, -0.1, -0.82, 0.22, -0.8); ctx.closePath();
+      ctx.beginPath(); ctx.moveTo(0.3, -1.0); ctx.bezierCurveTo(0.05, -1.2, -0.3, -1.05, -0.38, -0.6);
+      ctx.bezierCurveTo(-0.42, -0.36, -0.36, -0.2, -0.52, -0.06); ctx.bezierCurveTo(-0.26, -0.12, -0.2, -0.36, -0.22, -0.6);
+      ctx.bezierCurveTo(-0.2, -0.82, -0.02, -0.9, 0.24, -0.86); ctx.closePath();
       paint(ctx, hair, hd, 0.04);
-      ctx.beginPath(); ctx.moveTo(0.02, -1.02); ctx.quadraticCurveTo(-0.3, -0.96, -0.36, -0.62); ctx.strokeStyle = '#A9D6FF'; L(ctx, 0.035); ctx.stroke();
-      oval(ctx, 0.2, -0.93, 0.09, 0.09); paint(ctx, '#E8394A', '#9E1F28', 0.03);
+      ctx.beginPath(); ctx.moveTo(0.04, -1.0); ctx.quadraticCurveTo(-0.26, -0.92, -0.3, -0.5); ctx.strokeStyle = '#A9D6FF'; L(ctx, 0.035); ctx.stroke();
+      oval(ctx, 0.22, -0.94, 0.09, 0.09); paint(ctx, '#E8394A', '#9E1F28', 0.03);
     } else {
       ctx.translate(-0.42, -0.94); ctx.rotate(Math.sin(t * 2.2) * 0.04 + run * 0.1); ctx.translate(0.42, 0.94);
       ctx.beginPath(); ctx.moveTo(-0.36, -1.02); ctx.bezierCurveTo(-0.7, -1.3, -1.16, -1.02, -1.04, -0.38);
@@ -708,7 +718,7 @@ export function c2Front(ctx, id, r, m, t, hasHat, F, cx) {
       oval(ctx, -0.45, -0.95, 0.09, 0.09); paint(ctx, '#E8394A', '#9E1F28', 0.03);
     }
     ctx.restore();
-    hairCap(ctx, side, hair, hd, '#A9D6FF', run, true);
+    hairCap(ctx, side, hair, hd, '#A9D6FF');
     ctx.restore();
     if (side ? still : true) {
       // microphone at the mouth
@@ -817,7 +827,7 @@ function curlTop(ctx, id, t) {
   } else if (id === 'dracek') {
     for (const d of [-1, 1]) { cube(ctx, d * 0.3, -0.26, 0.13, CREAM, d * 0.2); cube(ctx, d * 0.24, -0.1, 0.2, CREAM, d * 0.1); }
   } else if (id === 'rytir') {
-    cube(ctx, 0, -0.2, 0.2, TILE); rr(ctx, -0.34, -0.1, 0.68, 0.16, 0.04); paint(ctx, COPPER, '#7C4318', 0.04);
+    helm(ctx);
   } else if (id === 'veznik') {
     rr(ctx, -0.26, -0.6, 0.52, 0.62, 0.03); paint(ctx, STONE, STONE_D);
     ctx.fillStyle = RED; ctx.fillRect(-0.25, -0.12, 0.5, 0.1);
@@ -859,6 +869,8 @@ function fired(h) { h.cx.fired++; h.g.perkFired = (h.g.perkFired || 0) + 1; }
 function drop(g, o) { const a = g.perkFx || (g.perkFx = []); if (a.length < 60) a.push(o); }
 // the perks that stop a hamster take turns, so the room never freezes at once
 function turn(g, gap = 2.2) { if (g.time < (g.perkNext || 0)) return false; g.perkNext = g.time + gap; return true; }
+// stop for a little show (standing up, except on a wet floor where nobody stands up)
+function show(h, T) { h._idle(T, h.g.level.slippery ? 'sniff' : 'stand'); }
 // the nearest toy of the room: [x, y, structure]
 function nearestProp(h) {
   const g = h.g; let best = null, bd = 330 * g.u;
@@ -906,7 +918,7 @@ export function perkUpdate(h, dt) {
     }
     if (hit) {
       cx.rip = 1; cx.bump = 2.5;
-      g.sfx('chime'); g.fx.sparkle(h.x, h.y - r * 0.2, 4, u * 0.6, '#F3E3C3');
+      if (g.time >= (g.perkChime || 0)) { g.perkChime = g.time + 0.7; g.sfx('chime'); } g.fx.sparkle(h.x, h.y - r * 0.2, 4, u * 0.6, '#F3E3C3');
       fired(h); say(0.3);
     }
   } else if (id === 'veznik') {
@@ -927,7 +939,7 @@ export function perkUpdate(h, dt) {
   } else if (id === 'kkouzelnik') {
     if (cx.cd <= 0 && st === 'wander' && turn(g)) {
       cx.cd = 7 + Math.random() * 4; cx.act = 1.7;
-      h._idle(1.7, 'stand'); g.sfx('toy'); fired(h); say(0.5);
+      show(h, 1.7); g.sfx('toy'); fired(h); say(0.5);
     }
   } else if (id === 'kacenka') {
     cx.tilt = Math.sin(h.footPhase * 0.5) * 0.12 * cx.mv;   // waddle
@@ -942,7 +954,7 @@ export function perkUpdate(h, dt) {
       let n = 0;
       for (const o of g.hamsters) {   // whoever is near stops and looks up
         if (o === h || o.state !== 'wander' || n >= 3 || Math.hypot(o.x - h.x, o.y - h.y) > 190 * u) continue;
-        o._idle(0.9, 'stand'); n++;
+        show(o, 0.9); n++;
       }
       g.sfx('note'); fired(h); say(0.5);
     }
@@ -950,7 +962,7 @@ export function perkUpdate(h, dt) {
     if (cx.act > 0) cx.sway = Math.sin(h.t * 11) * 0.13;
     if (cx.cd <= 0 && st === 'wander' && turn(g)) {
       cx.cd = 7 + Math.random() * 4; cx.act = 1.5;
-      h._idle(1.5, 'stand'); h.sqv = 4;
+      show(h, 1.5); h.sqv = 4;
       g.fx.sparkle(h.x, h.y - r, 6, u * 0.7, '#8FDCC2'); g.sfx('toy'); fired(h); say(0.5);
     }
   } else if (id === 'bublina') {
@@ -984,7 +996,7 @@ export function perkUpdate(h, dt) {
     const drum = (prop) => {
       cx.goal = null; cx.cd = 8 + Math.random() * 4; cx.act = 1.4; cx.emit = 0; cx.drum = prop;
       if (prop) h.facingRight = prop[0] >= h.x;
-      h._idle(1.4, 'stand'); fired(h); say(0.6);
+      show(h, 1.4); fired(h); say(0.6);
     };
     if (cx.goal) {
       // on his way to the toy he wants to drum on
@@ -1010,6 +1022,15 @@ export function perkTick(g, dt) {
   g.perkFx = a.filter(p => p.age < p.life);
 }
 
+// a spot of coloured light on the floor: it brightens what is under it
+function lightSpot(ctx, x, y, s, col, a) {
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  ctx.globalAlpha = a; ctx.fillStyle = col;
+  ctx.beginPath(); ctx.ellipse(x, y, s, s * 0.5, 0, 0, TAU); ctx.fill();
+  ctx.globalAlpha = a * 0.8; ctx.fillStyle = '#FFFFFF';
+  ctx.beginPath(); ctx.ellipse(x, y, s * 0.5, s * 0.25, 0, 0, TAU); ctx.fill();
+  ctx.restore();
+}
 // on the floor, under the hamsters: cube flowers and the light spots of the disco fox
 export function drawPerkFloor(ctx, g, t) {
   if (g.costume === 'liska') {
@@ -1018,19 +1039,15 @@ export function drawPerkFloor(ctx, g, t) {
       const r = h.radius, hot = h.cx && h.cx.act > 0 ? 1 : 0;
       for (let i = 0; i < 3; i++) {
         const a = t * (1.1 + i * 0.23) + h.id * 2.1 + i * TAU / 3, d = r * (1.35 + 0.35 * Math.sin(t * 0.9 + i) + hot * 0.4);
-        ctx.fillStyle = SPOT_COLS[(i + h.id) % 4]; ctx.globalAlpha = 0.26 + hot * 0.16;
-        ctx.beginPath(); ctx.ellipse(h.x + Math.cos(a) * d, h.y + r * 0.62 + Math.sin(a) * d * 0.42, r * 0.34, r * 0.17, 0, 0, TAU); ctx.fill();
+        lightSpot(ctx, h.x + Math.cos(a) * d, h.y + r * 0.62 + Math.sin(a) * d * 0.42, r * 0.36, SPOT_COLS[(i + h.id) % 4], 0.3 + hot * 0.16);
       }
     }
-    ctx.globalAlpha = 1;
   }
   for (const p of g.perkFx || []) {
     if (p.age < 0) continue;
     const k = p.age / p.life;
     if (p.k === 'spot') {
-      ctx.globalAlpha = 0.5 * (1 - k * k); ctx.fillStyle = p.col;
-      ctx.beginPath(); ctx.ellipse(p.x, p.y, p.s * (1 + k * 0.5), p.s * 0.5 * (1 + k * 0.5), 0, 0, TAU); ctx.fill();
-      ctx.globalAlpha = 1;
+      lightSpot(ctx, p.x, p.y, p.s * (1 + k * 0.5), p.col, 0.5 * (1 - k * k));
     } else if (p.k === 'flower') {
       const pop = p.age < 0.25 ? p.age / 0.25 * 1.15 : p.age < 0.35 ? 1.15 - (p.age - 0.25) * 1.5 : 1;
       ctx.save(); ctx.globalAlpha = Math.min(1, (p.life - p.age) / 0.8);
