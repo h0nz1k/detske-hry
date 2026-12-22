@@ -1064,6 +1064,12 @@ class World3 {
     }
     for (const l of this.lanterns) l.k = clamp(l.k + (l.on ? dt * 3 : -dt * 3), 0, 1);
     if (this.lanterns.length) {
+      if (!this._saidDark && g.levelTime > 1.4) {
+        // the lights have just gone out: somebody wonders who did it
+        this._saidDark = true;
+        const h = g.hamsters.find(h => h.free);
+        if (h) g.say(h, 'dark', true);
+      }
       const all = this.lanterns.every(l => l.on);
       this.darkMul += ((all ? 0.45 : 1) - this.darkMul) * Math.min(1, dt * 2.5);
     }
