@@ -799,24 +799,24 @@ export function c2Front(ctx, id, r, m, t, hasHat, F, cx) {
     }
     ctx.restore();
     if (side) {
-      // The short vertical edge sits on the shoulder and pivots as the duck quacks.
       const { col, dark } = HOODS2.kacenka;
       body();
-      ctx.translate(-0.17, -0.14);
-      if (P.act > 0) ctx.rotate(Math.sin(t * 30) * 0.26);
-      ctx.beginPath(); ctx.moveTo(0, -0.115);
-      ctx.bezierCurveTo(-0.2, -0.178, -0.45, -0.16, -0.601, -0.106);
-      ctx.bezierCurveTo(-0.691, -0.067, -0.658, 0.018, -0.554, 0.014);
-      ctx.bezierCurveTo(-0.624, 0.082, -0.546, 0.137, -0.451, 0.103);
-      ctx.bezierCurveTo(-0.466, 0.184, -0.319, 0.2, -0.224, 0.137);
-      ctx.quadraticCurveTo(-0.081, 0.13, 0, 0.09);
+      ctx.translate(-0.31, 0.18);
+      if (P.act > 0) ctx.rotate(0.13 + Math.sin(t * 30) * 0.37);
+      ctx.beginPath(); ctx.moveTo(0.015, -0.07);
+      ctx.bezierCurveTo(-0.15, -0.20, -0.53, -0.22, -0.70, -0.12);
+      ctx.bezierCurveTo(-0.81, -0.055, -0.75, 0.034, -0.62, 0.022);
+      ctx.bezierCurveTo(-0.71, 0.106, -0.61, 0.171, -0.50, 0.123);
+      ctx.bezierCurveTo(-0.55, 0.205, -0.39, 0.229, -0.27, 0.158);
+      ctx.bezierCurveTo(-0.16, 0.139, -0.04, 0.096, 0.027, 0.034);
+      ctx.quadraticCurveTo(0.069, -0.016, 0.015, -0.07);
       ctx.closePath();
       paint(ctx, col, dark, 0.043);
       ctx.strokeStyle = dark; L(ctx, 0.027);
-      ctx.beginPath(); ctx.moveTo(-0.554, 0.014); ctx.quadraticCurveTo(-0.457, 0.015, -0.372, -0.022);
-      ctx.moveTo(-0.451, 0.103); ctx.quadraticCurveTo(-0.369, 0.089, -0.295, 0.041); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(-0.62, 0.022); ctx.quadraticCurveTo(-0.51, 0.028, -0.42, -0.015);
+      ctx.moveTo(-0.50, 0.123); ctx.quadraticCurveTo(-0.41, 0.114, -0.33, 0.059); ctx.stroke();
       ctx.strokeStyle = 'rgba(255,255,255,0.5)'; L(ctx, 0.035);
-      ctx.beginPath(); ctx.moveTo(-0.065, -0.082); ctx.quadraticCurveTo(-0.27, -0.131, -0.49, -0.082); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(-0.074, -0.08); ctx.quadraticCurveTo(-0.29, -0.177, -0.56, -0.119); ctx.stroke();
       ctx.restore();
     }
     ctx.save(); ctx.scale(r, r); shoes(ctx, m, 'boot'); ctx.restore();
