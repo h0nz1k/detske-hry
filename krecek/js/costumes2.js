@@ -773,6 +773,21 @@ export function c2Front(ctx, id, r, m, t, hasHat, F, cx) {
       ctx.fillStyle = bd; oval(ctx, -0.08, -0.1, 0.028, 0.022, -0.3); ctx.fill(); oval(ctx, 0.08, -0.1, 0.028, 0.022, 0.3); ctx.fill();
     }
     ctx.restore();
+    if (side) {
+      // a little wing on the flank, pointing back; it flaps with the quack
+      const { col, dark } = HOODS2.kacenka;
+      body();
+      ctx.translate(-0.3, -0.06); ctx.rotate(-0.1 + (P.act > 0 ? Math.sin(t * 30) * 0.3 : Math.sin(t * 2.4) * 0.04));
+      ctx.beginPath(); ctx.moveTo(0.08, -0.2); ctx.quadraticCurveTo(-0.3, -0.3, -0.62, -0.12);
+      ctx.lineTo(-0.46, -0.03); ctx.lineTo(-0.56, 0.08); ctx.lineTo(-0.38, 0.1); ctx.lineTo(-0.42, 0.22);
+      ctx.quadraticCurveTo(-0.05, 0.28, 0.12, 0.06); ctx.quadraticCurveTo(0.18, -0.08, 0.08, -0.2); ctx.closePath();
+      paint(ctx, col, dark, 0.05);
+      ctx.strokeStyle = dark; L(ctx, 0.03);
+      ctx.beginPath(); ctx.moveTo(-0.08, -0.06); ctx.quadraticCurveTo(-0.26, -0.1, -0.44, -0.04); ctx.moveTo(-0.06, 0.07); ctx.quadraticCurveTo(-0.2, 0.08, -0.34, 0.1); ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,255,255,0.5)'; L(ctx, 0.035);
+      ctx.beginPath(); ctx.moveTo(0.0, -0.15); ctx.quadraticCurveTo(-0.24, -0.22, -0.44, -0.14); ctx.stroke();
+      ctx.restore();
+    }
     if (!hasHat) { enterHat(ctx, F, m, r); kacenkaTuft(ctx); ctx.restore(); }
     ctx.save(); ctx.scale(r, r); shoes(ctx, m, 'boot'); ctx.restore();
   } else if (id === 'kometa') {
