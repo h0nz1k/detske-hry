@@ -111,7 +111,7 @@ export const LINES = {
   c2_rytir:      ['Cink! To jsem já.', 'Za čest a za semínko!', 'Brnění mě šimrá.'],
   c2_kkouzelnik: ['Tři kostky a žádná nespadla! Zatím.', 'Čáry máry, kostka letí!', 'Žongluju. Rušit jen semínkem.'],
   c2_panda:      ['Bum bum, ťuk!', 'Tohle hezky duní!', 'Hraju na všechno. I na misku.'],
-  c2_bublina:    ['Jo, jo, semínko, kutálej se, kolínko!', 'Bubli bubli, rým se hrne, bublina mi z pusy frnkne.', 'Rapuju a bublám. Zvládnu obojí.'],
+  c2_bublina:    ['Jo, jo, semínko, kutálej se, kolínko!', 'Bubli bubli, rým se hrne, bublina mi frnkne.', 'Rapuju a bublám. Zvládnu obojí.'],
   c2_karamelka:  ['A teď póza!', 'Raz, dva, tři, dup!', 'Tancuju, i když nikdo nehraje.'],
   c2_dj:         ['Raz, dva… zkouška kolečka.', 'Tuc tuc tuc!', 'Hlasitěji to nejde, mám malé tlapky.'],
   c2_kometa:     ['Lááá!', 'Zpívám o semínkách. Refrén: mňam.', 'Ten tón doletěl až ke stropu!'],
