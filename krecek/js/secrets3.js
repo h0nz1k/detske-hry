@@ -2238,6 +2238,227 @@ MODES.domino = class {
 addSfx('sxClack', (ac, tone, noise) => { tone({ f0: 900 + Math.random() * 300, f1: 500, dur: 0.05, vol: 0.11, type: 'triangle' }); noise({ dur: 0.03, vol: 0.1, freq: 2600 }); });
 addSfx('sxRise', (ac, tone) => { for (let i = 0; i < 6; i++) tone({ f0: 500 + i * 110, dur: 0.05, vol: 0.07, type: 'triangle', at: i * 0.05 }); });
 
+// ═════════════════════════ T12: Velká tajná oslava ═════════════════════════
+// The grand party on the stage: the hamster personalities march round in a parade (and stop for
+// a pose on every big beat), confetti falls, and every few seconds a surprise from one of the
+// other secret levels drops in. Hamsters are picked straight out of the parade.
+const CAMEOS = ['s4', 's2', 's7', 's10', 's6', 's1', 's8', 's5', 's11', 's3', 's9'];
+const CONF = ['#F2679B', '#FFC83D', '#6FC3EE', '#7CCB6B', '#B79AE0', '#FFFFFF'];
+
+MODES.party = class {
+  constructor(g, cfg, inner) {
+    this.g = g; this.inner = inner;
+    this.conf = []; this.cameo = null; this.next = 10.4; this.ci = 0; this.chat = 4; this.beatN = -1;   // (the first surprise comes when the hint card is gone)
+    this.stats = { cameos: [], laps: 0, grabs: 0, rejoined: 0, poses: 0, marched: 0 };
+  }
+  // the loop the parade walks: an ellipse on the free part of the stage
+  _path() {
+    const g = this.g, a = g.area, b = a.block, R = g.hamR, wide = g.W > g.H;
+    const x0 = a.minX + R * 0.9, x1 = wide ? b.x0 - R * 0.9 : a.maxX - R * 0.9;
+    const y0 = wide ? a.minY + R * 0.9 : Math.max(a.minY + R, b.y1 + R * 0.7), y1 = a.maxY - R * 0.15;
+    return { cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, ax: Math.max(40, (x1 - x0) / 2), ay: Math.max(24, (y1 - y0) / 2) };
+  }
+  _at(phi) { const p = this.p; return { x: p.cx + Math.cos(phi) * p.ax, y: p.cy + Math.sin(phi) * p.ay }; }
+  get marchers() { return this.g.hamsters.filter(h => h.state === 'carried' && h.sx && h.sx.phi !== undefined); }
+
+  start() {
+    const g = this.g, hs = g.hamsters;
+    this.p = this._path();
+    g.foodMax = 0; g.foods = [];
+    hs.forEach((h, i) => { const s = take(h); s.phi = i * TAU / hs.length; s.join = null; if (h.type === 'jedlik') h.cheeks = 1; this._put(h); });
+    if (!g.sim) this.conf = Array.from({ length: 46 }, (_, i) => ({ x: rnd(i + 1) * g.W, y: HUD_H + rnd(i + 90) * (g.H - HUD_H), r: rnd(i + 30) * 6, vr: (rnd(i + 60) - 0.5) * 5, c: i % CONF.length, s: 0.6 + rnd(i + 7) * 0.7 }));
+  }
+  relayout() { this.p = this._path(); for (const h of this.g.hamsters) if (h.state !== 'home' && h.sx && h.sx.phi !== undefined) { take(h); h.sx.join = null; this._put(h); } }
+  _put(h) {
+    const q = this._at(h.sx.phi);
+    h.x = q.x; h.y = q.y; h.facingRight = -Math.sin(h.sx.phi) * this.p.ax > 0;
+  }
+  // back into the parade at the nearest spot of the loop
+  _join(h) {
+    const p = this.p, s = take(h);
+    s.join = { x: h.x, y: h.y, k: 0 };
+    s.phi = Math.atan2((h.y - p.cy) / p.ay, (h.x - p.cx) / p.ax);
+    this.stats.rejoined++;
+    this._put(h);
+  }
+
+  update(dt, frozen) {
+    const g = this.g, u = g.u, p = this.p, pu = g.activePowerUp;
+    for (const h of g.hamsters) { const st = h.state; if (st !== 'home' && st !== 'grabbed' && st !== 'fly' && st !== 'carried') this._join(h); }
+    const ms = this.marchers, n = ms.length, b = this.inner && this.inner.beat;
+    const pose = g.statue > 0;
+    if (pose && !this._posed) this.stats.poses++;
+    this._posed = pose;
+    const hop = b && b.n !== this.beatN;
+    if (b) this.beatN = b.n;
+    const slow = frozen || pose ? 0 : pu && pu.type === 'slowmo' ? 0.3 : 1;
+    // everybody keeps the same pace; the gaps even out when somebody leaves the line
+    const v = 58 * u * slow;
+    for (const h of ms) {
+      const s = h.sx, sp = Math.hypot(Math.sin(s.phi) * p.ax, Math.cos(s.phi) * p.ay) || 1;
+      const d = v / sp * dt;
+      s.phi += d; this.stats.marched += d;
+      if (s.phi > Math.PI) { s.phi -= TAU; this.stats.laps++; }
+      h.dance = pose;
+      if (hop && !pose) h.sqv = -3.5;
+      if (s.join && (s.join.k += dt / 0.4) >= 1) s.join = null;
+    }
+    // spacing: each one drifts away from the neighbour that is too close (nobody moves during the pose)
+    if (!pose) for (const h of ms) for (const o of ms) {
+      if (o === h) continue;
+      let d = o.sx.phi - h.sx.phi; while (d > Math.PI) d -= TAU; while (d < -Math.PI) d += TAU;
+      const min = TAU / Math.max(n, 8) * 0.92;
+      if (Math.abs(d) < min) h.sx.phi -= Math.sign(d || 1) * (min - Math.abs(d)) * Math.min(1, dt * 3);
+    }
+    for (const h of ms) this._put(h);
+    // confetti drifting down all the time
+    for (const c of this.conf) {
+      c.y += (26 + c.s * 30) * u * dt; c.x += Math.sin(g.time * 1.3 + c.r) * 14 * u * dt; c.r += c.vr * dt;
+      if (c.y > g.H + 8) { c.y = HUD_H - 8; c.x = Math.random() * g.W; }
+    }
+    // the surprises, one after another
+    if (this.cameo) {
+      const c = this.cameo;
+      c.t += dt;
+      if (c.id === 's8' && c.t < c.T) g.activePowerUp = { type: 'slowmo', timeLeft: Math.max(0.05, c.T - c.t), cursorX: 0, cursorY: 0, nearestId: null };
+      if (c.t >= c.T) { if (c.id === 's8') g.activePowerUp = null; this.cameo = null; this.next = 1.2; }
+    } else if (!frozen && (this.next -= dt) <= 0) {
+      const id = CAMEOS[this.ci++ % CAMEOS.length], def = SECRET_LEVELS.find(q => q.id === id);
+      this.cameo = { id, t: 0, T: 3.6 };
+      if (!this.stats.cameos.includes(id)) this.stats.cameos.push(id);
+      g.sfx(id === 's4' ? 'sxQuack' : id === 's9' ? 'happyBark' : id === 's6' ? 'sxShake' : id === 's11' ? 'sxRise' : 'magic');
+      if (id === 's6') g.fx.shake(5 * u, 0.6);
+      // (at the top of the curtain, where the hint card was: clear of the home, the beat meter and the stage)
+      if (def) g.fx.text(g.W / 2, HUD_H + 32 * u, SX_TEXT.surprise(def.name), { col: '#C2255C', size: 19 * u, life: 2.4, icon: 'star', rise: 0 });
+    }
+    if (!g.sim && (this.chat -= dt) <= 0) {
+      this.chat = 4.5 + Math.random() * 3.5;
+      if (ms.length) g.say(pick(ms), 'parade');
+    }
+  }
+  onArrive(h) {
+    const g = this.g;
+    if (this.inner) this.inner.cheer = 1.4;
+    g.sfx('cheer'); g.fx.confetti(g.home.x + g.home.w / 2, g.home.y, 18, g.u);
+  }
+
+  pointerDown(x, y, kind) {
+    const g = this.g, pad = (kind === 'touch' ? 18 : 12) * g.u;
+    let best = null, bd = 1e9;
+    for (const h of this.marchers) {
+      if (!h.containsPoint(x, y, pad)) continue;
+      const d = Math.hypot(x - h.x, y - h.y);
+      if (d < bd) { bd = d; best = h; }
+    }
+    if (!best) return false;
+    this.stats.grabs++;
+    best.dance = false;
+    return pickUp(g, best, x, y, kind, g.sim ? null : playSqueek);
+  }
+
+  // The party on the wall and on the floor: pennants, balloons and whatever the surprise brings
+  drawFloor(ctx, t) {
+    const g = this.g, u = g.u, W = g.W, p = this.p, c = this.cameo, top = HUD_H + 6 * u;
+    ctx.save(); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    // pennants across the top of the curtain
+    const n = Math.max(3, Math.round(W / (150 * u))), seg = W / n;
+    ctx.beginPath(); ctx.moveTo(0, top);
+    for (let i = 0; i < n; i++) ctx.quadraticCurveTo((i + 0.5) * seg, top + 26 * u, (i + 1) * seg, top);
+    paint(ctx, null, 'rgba(255,255,255,0.6)', 1.6 * u);
+    for (let i = 0; i < n * 5; i++) {
+      const q = ((i % 5) + 0.5) / 5, x = (Math.floor(i / 5) + q) * seg, y = top + 26 * u * 2 * q * (1 - q) + 1 * u, sw = Math.sin(t * 2 + i) * 1.5 * u;
+      ctx.beginPath(); ctx.moveTo(x - 8 * u, y); ctx.lineTo(x + 8 * u, y); ctx.lineTo(x + sw, y + 17 * u); ctx.closePath(); paint(ctx, CONF[i % 5], 'rgba(40,20,60,0.35)', 1 * u);
+    }
+    // the ring the parade walks on
+    ctx.strokeStyle = 'rgba(255,255,255,0.16)'; ctx.lineWidth = 16 * u; ctx.setLineDash([3 * u, 20 * u]);
+    ctx.beginPath(); ctx.ellipse(p.cx, p.cy + g.hamR * 0.68, p.ax, p.ay, 0, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
+    if (c) {
+      const k = clamp(Math.min(c.t / 0.5, (c.T - c.t) / 0.5), 0, 1);
+      if (c.id === 's10') {
+        // the little planet in the middle of the ring
+        const r = Math.min(p.ax, p.ay) * 0.52 * ease(k), cy = p.cy + g.hamR * 0.3;
+        glow(ctx, p.cx, cy, r * 1.5, '170,235,215', 0.3 * k);
+        disc(ctx, p.cx, cy, r, '#9BDCC2', '#4F9C86', 2 * u);
+        for (const [ax, ay, ar] of [[-0.4, -0.1, 0.22], [0.3, 0.3, 0.26], [0.35, -0.45, 0.14]]) oval(ctx, p.cx + ax * r, cy + ay * r, ar * r, ar * r * 0.8, '#7FCBB0', '#5DAE96', 1.2 * u);
+      } else if (c.id === 's11') {
+        // dominoes along the back of the stage fall one after another
+        const m = Math.max(6, Math.floor((p.ax * 2) / (34 * u)));
+        for (let i = 0; i < m; i++) dominoTile(ctx, p.cx - p.ax + (i + 0.5) * (p.ax * 2 / m), g.floorY + 30 * u, 40 * u, DOMINO[i % 5], 1, 0, clamp((c.t - 0.7 - i * 0.1) / 0.2, 0, 1) * k + (1 - k), u, false, t);
+      } else if (c.id === 's9') {
+        // Bobík in his nightcap trots across the back of the stage
+        const d = { x: lerp(-70 * u, W + 70 * u, c.t / c.T), y: g.floorY + 44 * u, r: 40 * u, dir: 1, state: 'run', pet: 0, ball: false, hat: false };
+        drawDog(ctx, d, u, t);
+        nightcap(ctx, d.x + d.r * 0.78, d.y - d.r * 0.86 - Math.abs(Math.sin(t * 14)) * d.r * 0.16, d.r * 0.48, 1, t, u);
+      }
+    }
+    ctx.restore();
+  }
+
+  items(items, ctx, t, grabbed, outfit) {
+    const g = this.g, R = g.hamR, p = this.p, c = this.cameo;
+    const k = c ? clamp(Math.min(c.t / 0.4, (c.T - c.t) / 0.4), 0, 1) : 0, id = c ? c.id : null;
+    this.marchers.forEach((h, i) => {
+      const s = h.sx;
+      let x = h.x, y = h.y;
+      if (s.join) { const e = ease(clamp(s.join.k, 0, 1)); x = lerp(s.join.x, h.x, e); y = lerp(s.join.y, h.y, e); }
+      items.push({ y: y + R * 0.68, draw: () => {
+        ctx.save();
+        if (!g.won && !g.failed) { ctx.save(); ctx.translate(x, y); drawCatchGlow(ctx, R, h.t + h.id * 1.9); ctx.restore(); }
+        ctx.translate(x - h.x, y - h.y);
+        const fy = h.y + R * 0.68;
+        // the surprise of the moment changes how the marchers look (never where they can be grabbed)
+        let scale = 1;
+        if (id === 's2' && i === 0) scale = 1 + 0.75 * ease(k);
+        if (id === 's3') scale = 1 - 0.5 * ease(k);
+        if (scale !== 1) { ctx.translate(h.x, fy); ctx.scale(scale, scale); ctx.translate(-h.x, -fy); }
+        if (id === 's1') { ctx.translate(h.x, h.y); ctx.rotate(Math.PI * ease(k)); ctx.translate(-h.x, -h.y); }
+        if (id === 's10') { const a = Math.atan2(h.y - p.cy, h.x - p.cx) + Math.PI / 2; ctx.translate(h.x, h.y); ctx.rotate(a * ease(k)); ctx.translate(-h.x, -h.y); }
+        if (id === 's4' && k > 0.5) {
+          rubberDuck(ctx, h.x, fy + 6 * g.u, R * 1.05, h.facingRight ? 1 : -1, t + i, 'back');
+          ctx.save(); ctx.translate(-(h.facingRight ? 1 : -1) * R * 0.15, -R * 0.62); drawAs(h, ctx, outfit, 'riding'); ctx.restore();
+          rubberDuck(ctx, h.x, fy + 6 * g.u, R * 1.05, h.facingRight ? 1 : -1, t + i, 'front');
+        } else if (id === 's7' && k > 0.5) asShadow(ctx, g, h, (oc) => drawAs(h, oc, outfit, 'wander', 0.999));
+        else drawAs(h, ctx, outfit, 'wander', 0.999);
+        ctx.restore();
+      } });
+    });
+  }
+
+  drawOver(ctx, t) {
+    const g = this.g, u = g.u, c = this.cameo;
+    ctx.save();
+    for (const f of this.conf) {
+      ctx.save(); ctx.translate(f.x, f.y); ctx.rotate(f.r); ctx.globalAlpha = 0.85;
+      ctx.fillStyle = CONF[f.c]; ctx.fillRect(-4 * u * f.s, -2 * u * f.s, 8 * u * f.s, 4 * u * f.s); ctx.restore();
+    }
+    if (c) {
+      const k = clamp(Math.min(c.t / 0.5, (c.T - c.t) / 0.5), 0, 1);
+      if (c.id === 's5' && !g.sim) {
+        // the lights go down and fireflies circle the parade
+        const p = this.p, flies = Array.from({ length: 6 }, (_, i) => { const a = t * 0.9 + i * TAU / 6; return { x: p.cx + Math.cos(a) * p.ax * 0.7, y: p.cy + Math.sin(a) * p.ay * 0.7 - 30 * u, k: 1, ph: i * 2 }; });
+        const hm = g.home, holes = [{ x: hm.x + hm.w / 2, y: hm.y + hm.h * 0.5, rx: hm.w * 0.86, ry: hm.h, k: 0.8 }];
+        for (const f of flies) holes.push({ x: f.x, y: f.y + 26 * u, rx: 120 * u, ry: 100 * u, k: 0.95 });
+        for (const h of this.marchers) holes.push({ x: h.x, y: h.y, rx: h.radius * 1.5, ry: h.radius * 1.3, k: 0.6, flat: 0.8 });
+        drawDarkness(ctx, g.W, g.H, HUD_H - 8, 0.62 * k, holes);
+        ctx.globalAlpha = k; for (const f of flies) drawFirefly(ctx, f, u, t); ctx.globalAlpha = 1;
+      } else if (c.id === 's6') {
+        ctx.fillStyle = `rgba(255,255,255,${0.9 * k})`; ctx.beginPath();
+        for (let i = 0; i < 70; i++) {
+          const x = (rnd(i + 3) * g.W + Math.sin(t * 2 + i) * 30 * u + c.t * 60 * u * (i % 2 ? 1 : -1) + g.W * 4) % g.W, y = HUD_H + ((rnd(i + 9) + c.t * (0.16 + rnd(i) * 0.12)) % 1) * (g.H - HUD_H);
+          ctx.moveTo(x + 3 * u, y); ctx.arc(x, y, (1.4 + rnd(i + 5) * 2.2) * u, 0, TAU);
+        }
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+  }
+
+  state() {
+    return { path: { ...this.p }, marchers: this.marchers.map(h => ({ id: h.id, phi: h.sx.phi, x: h.x, y: h.y, type: h.type })), cameo: this.cameo ? { id: this.cameo.id, t: this.cameo.t } : null,
+      posing: this.g.statue > 0, confetti: this.conf.length, stats: { ...this.stats, cameos: [...this.stats.cameos] } };
+  }
+};
+
 // ═════════════════════════ Album ═════════════════════════
 ALBUM_LOOK3.m_tajemstvi = { eyes: 'happy', mouth: 'grin', extra(c, w, h, layer) {
   if (layer === 'under') {

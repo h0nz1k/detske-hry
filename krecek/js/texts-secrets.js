@@ -103,6 +103,17 @@ export const SECRETS3 = [
     tip: 'Ťukni na kostku s hvězdou. Když se křečci zase schovají, postav domino znovu.',
     times: [120, 34, 62],
   },
+  {
+    id: 's12', num: 310, badge: 'T12', roomId: 'podium',
+    name: 'Velká tajná oslava',
+    riddle: 'Dohraj všech jedenáct ostatních tajných úrovní.',
+    ham: ['tanecnik', 'kouzelnik', 'kopac', 'jedlik', 'surfar', 'kotrmelec', 'zlaty', 'maminka'],
+    speed: 1.0, structs: [], w3: { beat: 1 }, sx: { mode: 'party' },
+    event: 'secret12', title: 'Velká tajná oslava!',
+    hint: 'Tajný průvod! Vybírej křečky rovnou z řady.',
+    tip: 'Průvod chodí dokola a na velký úder se zastaví. Tehdy se chytá nejlíp.',
+    times: [120, 46, 78],
+  },
 ];
 
 // What the riddle things say when they are tapped: the first tap, the second one (a promise that
@@ -164,6 +175,8 @@ export const LINES_S = {
   // ── Dominová dráha ──
   dominoOut: ['Jé, spadla mi zeď!', 'Kdo shodil moji schovávačku?', 'Cvak, cvak, cvak… a jsem venku.', 'Domino mě prozradilo!', 'To byl ale rachot!'],
   dominoHide: ['Honem se schovat!', 'Staví se znovu? Schovám se líp!', 'Tentokrát mě nenajdeš!'],
+  // ── Velká tajná oslava ──
+  parade:    ['Levá, pravá, semínko!', 'Mávejte, jsem slavný!', 'Tajná oslava, tajný dort!', 'Kdo nese konfety?', 'Průvod nezastavíš!', 'Pochodem v chod, tlapky hop!', 'Tohle je nejlepší tajemství!'],
 };
 
 export const MOMENTS_S = {
