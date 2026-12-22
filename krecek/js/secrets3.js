@@ -1554,6 +1554,230 @@ MODES.lever = class {
 addSfx('sxLever', (ac, tone, noise) => { noise({ dur: 0.06, vol: 0.2, freq: 900 }); tone({ f0: 900, f1: 180, dur: 0.6, vol: 0.12, type: 'sawtooth', at: 0.05 }); });
 addSfx('sxWind', (ac, tone) => { tone({ f0: 200, f1: 700, dur: 0.5, vol: 0.09, type: 'sawtooth' }); });
 
+// ═════════════════════════ T9: Bobíkův sen ═════════════════════════
+// Bobík is dreaming: everybody walks on clouds and the home floats high up. Bobík (in a nightcap)
+// trots to the hamster in the hand; put on his back, it is carried home.
+
+function fluff(c, x, y, s, fill, shade) {
+  const b = [[-1.5, 0.1, 0.6], [-0.8, -0.3, 0.8], [0, -0.5, 0.95], [0.9, -0.25, 0.8], [1.6, 0.1, 0.55]];
+  if (shade) { c.fillStyle = shade; c.beginPath(); for (const [bx, by, br] of b) { c.moveTo(x + bx * s + br * s, y + by * s + s * 0.16); c.arc(x + bx * s, y + by * s + s * 0.16, br * s, 0, TAU); } c.rect(x - s * 1.6, y, s * 3.3, s * 0.72); c.fill(); }
+  c.fillStyle = fill; c.beginPath();
+  for (const [bx, by, br] of b) { c.moveTo(x + bx * s + br * s, y + by * s); c.arc(x + bx * s, y + by * s, br * s, 0, TAU); }
+  c.rect(x - s * 1.55, y, s * 3.2, s * 0.55); c.fill();
+}
+// Bobík's nightcap; (x, y): middle of his head, hr: its radius, dir: where he looks
+function nightcap(c, x, y, hr, dir, t, u) {
+  c.save(); c.translate(x, y); c.scale(dir, 1); c.lineJoin = 'round'; c.lineCap = 'round';
+  const sway = Math.sin(t * 2.4) * hr * 0.12;
+  c.beginPath(); c.moveTo(-hr * 0.78, -hr * 0.52); c.quadraticCurveTo(-hr * 0.5, -hr * 1.9, -hr * 1.5 + sway, -hr * 1.55);
+  c.quadraticCurveTo(-hr * 1.95 + sway, -hr * 1.35, -hr * 2.05 + sway, -hr * 0.7); c.quadraticCurveTo(-hr * 1.3, -hr * 1.3, -hr * 0.2, -hr * 1.3);
+  c.quadraticCurveTo(hr * 0.5, -hr * 1.2, hr * 0.72, -hr * 0.62); c.closePath();
+  paint(c, '#7F9AD0', '#4E5F95', 1.8 * u);
+  c.save(); c.clip();
+  for (const [sx, sy, sr] of [[-0.1, -0.95, 0.13], [-0.75, -1.25, 0.11], [0.35, -0.82, 0.09], [-1.45, -1.25, 0.1]]) { starPath(c, sx * hr + (sx < -1 ? sway : 0), sy * hr, sr * hr * 1.6); paint(c, '#FFE9A8'); }
+  c.restore();
+  // the brim and the pompom
+  c.beginPath(); c.moveTo(-hr * 0.86, -hr * 0.5); c.quadraticCurveTo(0, -hr * 1.02, hr * 0.8, -hr * 0.58); paint(c, null, '#4E5F95', hr * 0.36); paint(c, null, '#FFF6E6', hr * 0.26);
+  disc(c, -hr * 2.05 + sway, -hr * 0.6, hr * 0.26, '#FFF6E6', '#C9B8A8', 1.4 * u);
+  c.restore();
+}
+
+MODES.dream = class {
+  constructor(g) {
+    this.g = g; this.chat = 4; this.zz = 1;
+    this.stats = { rides: 0, delivered: 0, refused: 0, busy: 0, petted: 0, came: 0 };
+    const u = g.u, a = g.area;
+    this.dog = { x: a.minX + 90 * u, y: (a.minY + a.maxY) / 2 + 40 * u, r: 66 * u, dir: 1, state: 'happy', pet: 0, ball: false, hat: false, rider: null, job: 'idle', sayCd: 0 };
+  }
+  start() {
+    const g = this.g;
+    g.foodMax = 0; g.foods = [];
+    // a fainter golden halo: on the lavender cloud every coat stands out better without it
+    for (const h of g.hamsters) h.drawGlow = (ctx) => { ctx.save(); ctx.translate(h.x, h.y - h.lift); drawCatchGlow(ctx, h.radius, h.t + h.id * 1.9, 0.45); ctx.restore(); };
+  }
+  relayout() { const g = this.g, d = this.dog, a = g.area; d.r = 66 * g.u; d.x = clamp(d.x, a.minX, a.maxX); d.y = clamp(d.y, a.minY + d.r, a.maxY); if (d.rider && d.rider.state !== 'home') take(d.rider); }
+
+  _back() { const d = this.dog; return { x: d.x - d.dir * d.r * 0.12, y: d.y - d.r * 0.96 }; }
+  _bounce(t) { const d = this.dog; return d.state === 'run' ? Math.abs(Math.sin(t * 14)) * d.r * 0.16 : d.state === 'happy' || d.pet > 0 ? Math.abs(Math.sin(t * 10)) * d.r * 0.08 : 0; }
+  // where Bobík hands his passenger over: on the floor right under the home
+  _stop() { const g = this.g, hb = homeBounds(g.home), a = g.area; return { x: clamp(hb.x + hb.w * 0.3, a.minX, a.maxX), y: clamp(hb.y + hb.h + this.dog.r * 1.15, a.minY + this.dog.r, a.maxY) }; }
+  _inHome(h) {
+    const g = this.g, hm = g.home, m = 14 * g.u;
+    return h.x >= hm.x - m && h.x <= hm.x + hm.w + m && h.y >= hm.y - m && h.y <= hm.y + hm.h + m;
+  }
+  _go(tx, ty, dt, sp) {
+    const g = this.g, d = this.dog, a = g.area;
+    const dx = tx - d.x, dy = ty - d.y, dist = Math.hypot(dx, dy);
+    if (dist < 5 * g.u) { d.state = 'happy'; return true; }
+    const step = Math.min(dist, sp * g.u * dt);
+    d.x = clamp(d.x + dx / dist * step, a.minX, a.maxX); d.y = clamp(d.y + dy / dist * step, a.minY + d.r * 0.5, a.maxY);
+    // (never under the floating home: he waits just below it)
+    if (d.x > a.block.x0 - d.r * 0.5 && d.y < a.block.y1 + d.r * 0.5) d.y = Math.min(a.maxY, a.block.y1 + d.r * 0.5);
+    if (Math.abs(dx) > 4 * g.u) d.dir = dx > 0 ? 1 : -1;
+    d.state = 'run';
+    return false;
+  }
+
+  update(dt, frozen) {
+    const g = this.g, u = g.u, d = this.dog, a = g.area, R = g.hamR, gr = g.grabbedHamster;
+    if (d.pet > 0) d.pet -= dt; if (d.sayCd > 0) d.sayCd -= dt;
+    const rd = d.rider;
+    if (rd && rd.state !== 'carried') { d.rider = null; d.job = 'idle'; }   // taken off his back again
+    if (frozen) return;
+    if (d.rider) {
+      const p = this._stop();
+      if (this._go(p.x, p.y, dt, 200)) {
+        // there: up goes the passenger, into the home
+        const h = d.rider; d.rider = null; d.job = 'idle'; d.pet = 1.2; d.state = 'happy';
+        this.stats.delivered++;
+        g.sfx('happyBark'); g.fx.icons('heart', d.x, d.y - d.r * 1.3, 3, u, 60);
+        g._arrive(h);
+      }
+    } else if (gr) {
+      // somebody is in the hand: Bobík trots under it and waits
+      const tx = clamp(gr.x, a.minX + d.r * 0.5, a.maxX - d.r * 0.5);
+      let ty = clamp(gr.y + R * 2.1, a.minY + d.r, a.maxY);
+      if (tx > a.block.x0 - d.r * 0.5) ty = Math.max(ty, Math.min(a.maxY, a.block.y1 + d.r * 0.5));
+      if (d.job !== 'come') { d.job = 'come'; this.stats.came++; }
+      this._go(tx, ty, dt, 235);
+    } else {
+      d.job = 'idle';
+      d.state = 'happy';
+      // (asleep on his feet: a slow wag and a few z)
+      if (!g.sim && (this.zz -= dt) <= 0) { this.zz = 1.6; g.fx.zzz(d.x + d.dir * d.r * 0.2, d.y - d.r * 1.9, u); }
+    }
+    if (d.rider) { const b = this._back(), h = d.rider; h.x = b.x; h.y = b.y - h.radius * 0.5 - this._bounce(g.time); h.facingRight = d.dir > 0; }
+    if (!g.sim && (this.chat -= dt) <= 0) {
+      this.chat = 6 + Math.random() * 5;
+      const free = g.hamsters.filter(h => h.free);
+      if (free.length) g.say(pick(free), 'dream');
+    }
+  }
+
+  pointerDown(x, y, kind) {
+    const g = this.g, u = g.u, d = this.dog;
+    // the passenger can be lifted off again
+    const h = d.rider;
+    if (h && h.containsPoint(x, y, (kind === 'touch' ? 14 : 8) * u)) { d.rider = null; d.job = 'idle'; return pickUp(g, h, x, y, kind, g.sim ? null : playSqueek); }
+    if (Math.hypot(x - d.x, y - (d.y - d.r * 0.5)) < d.r * 1.3) {
+      d.pet = 1.6; d.state = 'happy'; this.stats.petted++;
+      g.sfx('happyBark'); g.fx.icons('heart', d.x, d.y - d.r * 1.3, 4, u, 60);
+      if (d.sayCd <= 0) { d.sayCd = 2; g.sayAt(d.x, d.y - d.r * 2.2, pick(SX_TEXT.dogPet)); }
+      return true;
+    }
+    return false;
+  }
+
+  // Before the game decides where the hamster in the hand goes
+  pointerUp() {
+    const g = this.g, u = g.u, d = this.dog, h = g.grabbedHamster, hold = g.hold;
+    if (!h || h.state !== 'grabbed' || !hold) return;
+    const tap = !hold.moved && g.time - hold.t0 < 0.35;
+    if (tap) return;
+    const b = this._back(), near = Math.hypot(h.x - b.x, (h.y - (b.y - h.radius * 0.4)) * 0.9) < d.r * 1.25 + h.radius * 0.5;
+    if (near && !d.rider) {
+      g.grabbedHamster = null; g.hold = null;
+      take(h); d.rider = h; d.job = 'carry'; this.stats.rides++;
+      h.x = b.x; h.y = b.y - h.radius * 0.5; h.sqv = -6;
+      g.sfx('happyBark'); g.fx.sparkle(b.x, b.y, 10, u, '#FFE9A8');
+      g.say(h, 'dreamRide', true);
+      if (d.sayCd <= 0 && Math.random() < 0.5) { d.sayCd = 3; g.sayAt(d.x + d.dir * d.r, d.y - d.r * 2.1, pick(SX_TEXT.dogSays)); }
+      return;
+    }
+    if (near && d.rider) {
+      this.stats.busy++;
+      this._tell(d.x + d.dir * d.r * 0.8, d.y - d.r * 1.7, SX_TEXT.dogBusy);
+      return;
+    }
+    if (this._inHome(h)) {
+      // the home floats too high for a hand: the hamster drifts back down
+      g.grabbedHamster = null; g.hold = null; this.stats.refused++;
+      const a = g.area, hb = homeBounds(g.home);
+      h.state = 'wander';
+      h.launch(clamp(hb.x - 30 * u - Math.random() * 60 * u, a.minX, a.maxX), a.block.y1 + 26 * u + Math.random() * 40 * u, { T: 0.7, H: 30, next: 'wander' });
+      g.sfx('no');
+      this._tell(hb.x + hb.w * 0.3, hb.y + hb.h + 22 * u, SX_TEXT.dogOnly);
+    }
+  }
+  // one remark at a time, as a bubble (the game puts it where it covers nobody)
+  _tell(x, y, text) {
+    const g = this.g;
+    if (this.note) g.bubbles = g.bubbles.filter(b => b !== this.note);
+    this.note = g.sayAt(x, y, text);
+  }
+
+  // The dream: an evening sky over everything and a floor of clouds
+  drawFloor(ctx, t) {
+    const g = this.g, u = g.u, W = g.W, H = g.H, fy = g.floorY, top = HUD_H;
+    ctx.save();
+    ctx.fillStyle = vgrad(ctx, top, fy, '#B9A6EC', '#F6C6DC'); ctx.fillRect(0, top, W, fy - top + 2);
+    // stars and a sleepy moon
+    for (let i = 0; i < 22; i++) {
+      const x = rnd(i + 11) * W, y = top + 8 * u + rnd(i + 23) * (fy - top - 40 * u), tw = 0.5 + 0.5 * Math.sin(t * 2 + i * 1.7);
+      ctx.globalAlpha = 0.4 + 0.6 * tw; starPath(ctx, x, y, (2 + rnd(i) * 2.6) * u, 0.42); paint(ctx, '#FFFBE0');
+    }
+    ctx.globalAlpha = 1;
+    const mx = W * 0.14 + 20 * u, my = top + Math.min(64 * u, (fy - top) * 0.42), mr = Math.min(24 * u, (fy - top) * 0.2);
+    glow(ctx, mx, my, mr * 2.4, '255,244,190', 0.5);
+    disc(ctx, mx, my, mr, '#FFF2B8', '#E5CF86', 1.4 * u);
+    ctx.save(); ctx.beginPath(); ctx.arc(mx, my, mr, 0, TAU); ctx.clip(); disc(ctx, mx + mr * 0.55, my - mr * 0.3, mr * 0.95, '#C9B5F0'); ctx.restore();
+    // clouds drifting behind the cloud floor
+    for (let i = 0; i < 4; i++) {
+      const s = (16 + rnd(i + 3) * 12) * u, x = ((rnd(i + 5) * (W + 240 * u) + t * (5 + i * 2) * u) % (W + 240 * u)) - 120 * u;
+      fluff(ctx, x, top + (0.3 + rnd(i + 8) * 0.45) * (fy - top), s, 'rgba(255,255,255,0.6)');
+    }
+    // the cloud everybody walks on
+    // (a clear lavender: the white and the sandy coats stand out from it)
+    ctx.fillStyle = vgrad(ctx, fy, H, '#CFC0F2', '#B7A5E4'); ctx.fillRect(0, fy, W, H - fy);
+    for (let x = -10 * u, i = 0; x < W + 40 * u; x += 58 * u, i++) fluff(ctx, x + rnd(i) * 14 * u, fy + 4 * u, (21 + rnd(i + 4) * 8) * u, '#D6C9F5', null);
+    for (let i = 0; i < 16; i++) {
+      const x = rnd(i + 50) * W, y = fy + (0.14 + rnd(i + 60) * 0.84) * (H - fy), s = (15 + rnd(i + 70) * 13) * u;
+      fluff(ctx, x, y, s, 'rgba(222,210,248,0.8)', 'rgba(140,120,200,0.25)');
+    }
+    // the little cloud the home floats on
+    const hb = homeBounds(g.home);
+    fluff(ctx, hb.x + hb.w * 0.5, hb.y + hb.h + 2 * u, hb.w * 0.3, '#FFFFFF', 'rgba(150,130,200,0.35)');
+    ctx.restore();
+  }
+
+  items(items, ctx, t, grabbed, outfit) {
+    const g = this.g, u = g.u, d = this.dog;
+    items.push({ y: d.y + 1, draw: () => {
+      const free = !d.rider && grabbed && !g.won;
+      if (free) {
+        // "Sem!": the spot on his back lights up while somebody is in the hand
+        const b = this._back(), k = 0.5 + 0.5 * Math.sin(t * 7);
+        ctx.strokeStyle = `rgba(255,205,70,${0.6 + 0.4 * k})`; ctx.lineWidth = 4 * u;
+        ctx.beginPath(); ctx.ellipse(b.x, b.y, d.r * (0.62 + 0.08 * k), d.r * (0.3 + 0.04 * k), 0, 0, TAU); ctx.stroke();
+      }
+      // (lightly asleep: whenever he stands, his eyes are happy little arcs)
+      drawDog(ctx, d, u, t);
+      const bounce = this._bounce(t);
+      nightcap(ctx, d.x + d.dir * d.r * 0.78, d.y - d.r * 0.86 - bounce, d.r * 0.48, d.dir, t, u);
+      const h = d.rider;
+      if (h && h.state === 'carried') drawAs(h, ctx, outfit, 'riding');
+    } });
+  }
+
+  drawOver(ctx, t) {
+    const g = this.g, u = g.u, d = this.dog;
+    if (d.rider || !g.grabbedHamster || g.won) return;
+    // the label rides above his back, clear of the hamster in the hand
+    const b = this._back(), fs = Math.round(15 * u), x = b.x - d.dir * d.r * 0.9, y = b.y - 4 * u;
+    ctx.save(); ctx.font = `900 ${fs}px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    const tw = ctx.measureText(SX_TEXT.dogHere).width + fs * 1.2;
+    box(ctx, x - tw / 2, y - fs * 0.85, tw, fs * 1.7, fs * 0.85, '#FFFFFF', '#E0A21A', 2.4 * u);
+    ctx.fillStyle = '#3F2214'; ctx.fillText(SX_TEXT.dogHere, x, y + 1);
+    ctx.restore();
+  }
+
+  keepOut() { const d = this.dog; return [{ x: d.x - d.r * 1.3, y: d.y - d.r * 2.3, w: d.r * 2.6, h: d.r * 2.5 }]; }
+  state() {
+    const d = this.dog, b = this._back();
+    return { dog: { x: d.x, y: d.y, r: d.r, job: d.job, state: d.state, rider: d.rider ? d.rider.id : null, back: b }, stop: this._stop(), stats: { ...this.stats } };
+  }
+};
+
 // ═════════════════════════ Album ═════════════════════════
 ALBUM_LOOK3.m_tajemstvi = { eyes: 'happy', mouth: 'grin', extra(c, w, h, layer) {
   if (layer === 'under') {

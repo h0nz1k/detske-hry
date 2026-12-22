@@ -70,6 +70,17 @@ export const SECRETS3 = [
     tip: 'Ťukni na páku a chytej, dokud je čas pomalý. Pak počkej na nabití.',
     times: [120, 38, 68],
   },
+  {
+    id: 's9', num: 307, badge: 'T9', roomId: 'obyvak',
+    name: 'Bobíkův sen',
+    riddle: 'Pes Bobík miluje hlazení. Pohlaď ho pětkrát v jedné úrovni.',
+    ham: ['obyc', 'spac', 'zvedavec', 'sprinter', 'obyc'],
+    speed: 0.9, structs: [], sx: { mode: 'dream' },
+    event: 'secret9', title: 'Bobíkův sen!',
+    hint: 'Polož křečka Bobíkovi na záda. Odnese ho domů!',
+    tip: 'Domeček je vysoko v oblacích. Křečka tam donese jen Bobík.',
+    times: [120, 40, 70],
+  },
 ];
 
 // What the riddle things say when they are tapped: the first tap, the second one (a promise that
@@ -122,6 +133,9 @@ export const LINES_S = {
   // ── Stroj na čas ──
   fastSay:   ['Víííím!', 'Jsem rychlejší než můj stín!', 'Kdo mi nalil kakao do misky?', 'Brzdy? Neznám!', 'Fíííí!'],
   slowSay:   ['Pooomaaaluuu…', 'Běžííím… jaaakooo… v meeeduuu…', 'Kdo zastavil čas?', 'Moje nohy usnuly!', 'Tooo… neee…'],
+  // ── Bobíkův sen ──
+  dream:     ['Tenhle mráček chutná jako vata.', 'Zdá se mi to, nebo létám?', 'Pst, Bobík spí. A já v jeho snu.', 'Ve snu mám křídla. Skoro.', 'Kdo mi načechral podlahu?'],
+  dreamRide: ['Hyjé, Bobíku!', 'Nejměkčí taxi na světě.', 'Bobíku, u mráčku doleva!', 'Vezu se jako král.', 'Držím se za ucho!'],
 };
 
 export const MOMENTS_S = {
