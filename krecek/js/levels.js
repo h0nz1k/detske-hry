@@ -20,13 +20,13 @@ export const ROOMS = [
   { id: 'vesmir',   name: 'Vesmír',          stars: 40, home: 'rocket',    hide: 'crater', hideName: 'kráter' },
   // worlds 11+ (drawn in worlds3.js); tube: their own look of the tube
   { id: 'kostky',   name: 'Kostičkový svět', stars: 40, home: 'terrarium', hide: 'cube', hideName: 'kostku', tube: 'cubewall' },
+  { id: 'podium',   name: 'Pódium',          stars: 40, home: 'aquarium',  hide: 'speaker', hideName: 'reproduktor' },
 ];
 export const LEVELS_PER_ROOM = 6;
 
 // Worlds still being built: never shown and never playable. A finished world moves
 // from here into ROOMS (with its six levels); the last one ends with the grand finale.
 export const PLANNED_ROOMS = [
-  { id: 'podium',  name: 'Pódium' },
   { id: 'plaz',    name: 'Pláž' },
   { id: 'dzungle', name: 'Džungle' },
   { id: 'hrad',    name: 'Strašidelný hrad' },
@@ -144,6 +144,20 @@ const L = [
     event: 'lightsOut', title: 'Zhasnuto!', hint: 'Někdo zhasnul! Ťukni na lampičky a rozsviť je.', tip: 'Nejdřív rozsviť lampičky. Za světla se křečci hledají líp!' },
   { ham: ['kotrmelec', 'utekar', 'sprinter', 'jedlik', 'zvedavec', 'spac'], speed: 1.12, structs: ['hide', 'tube', 'jack', 'wheel'], balls: 1,
     tip: 'Útěkář otvírá víko. Ťukni na domov a zavři ho!' },
+  // ── Pódium ── w3.beat: the tempo of the beat (every 8th beat everybody strikes a dance pose);
+  // w3.concert: the first hamsters are the stars, they go home in their order
+  { ham: ['obyc', 'tanecnik', 'spac', 'zvedavec'], speed: 1.0, structs: ['hide', 'wheel'], w3: { beat: 1 },
+    hint: 'Sleduj světýlka! Na velký úder všichni zatuhnou.', tip: 'Počkej na hvězdičku na zdi: na velký úder křečci zatuhnou.' },
+  { ham: ['tanecnik', 'obyc', 'jedlik', 'sprinter'], speed: 1.05, structs: ['hide', 'bridge'], crumbs: 2, w3: { beat: 1 },
+    hint: 'Tanečník si na každý čtvrtý úder zatančí.', tip: 'Když Tanečník tančí, stojí na místě. Teď ho chyť!' },
+  { ham: ['tanecnik', 'sprinter', 'zvedavec', 'obyc'], speed: 1.1, structs: ['hide', 'hide'], w3: { beat: 1.15 },
+    hint: 'Rychlejší rytmus! Velký úder přijde častěji.', tip: 'Z reproduktoru křečka vyklepe velký úder. Pak je snadný úlovek.' },
+  { ham: ['tanecnik', 'tanecnik', 'utekar', 'jedlik', 'zvedavec'], speed: 1.1, structs: ['hide', 'wheel'], balls: 1, w3: { beat: 1 },
+    tip: 'Útěkář otvírá víko. Ťukni na domov a zavři ho!' },
+  { ham: ['obyc', 'jedlik', 'zvedavec', 'tanecnik', 'sprinter', 'spac'], speed: 1.05, structs: ['hide', 'bridge'], w3: { beat: 1, concert: 3 },
+    event: 'concert', title: 'Velký koncert!', hint: 'Hvězdy jdou domů popořadě: jedna, dvě, tři!', tip: 'Nejdřív dones hvězdu s číslem 1. Pak seskočí další.' },
+  { ham: ['kral', 'tanecnik', 'utekar', 'sprinter', 'jedlik', 'zvedavec', 'spac'], speed: 1.12, structs: ['hide', 'hide', 'wheel'], w3: { beat: 1.1 },
+    tip: 'Král musí domů první. Chyť ho na velký úder!' },
 ];
 
 // Time limit and star thresholds in seconds [limit, 3 stars, 2 stars] —
@@ -163,6 +177,7 @@ const TIMES = [
   [60, 15, 25], [65, 14, 26], [70, 14, 27], [75, 18, 33], [85, 20, 38], [100, 23, 47],
   [65, 15, 28], [70, 15, 27], [70, 14, 25], [80, 18, 33], [90, 21, 39], [110, 26, 52],
   [65, 15, 28], [70, 15, 27], [70, 15, 28], [80, 18, 33], [95, 27, 48], [110, 23, 44],
+  [65, 15, 28], [70, 15, 27], [70, 15, 27], [80, 18, 33], [95, 24, 45], [110, 26, 50],
 ];
 
 export const MAX_LEVELS = L.length;
