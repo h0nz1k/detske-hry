@@ -485,12 +485,24 @@ export function c2Body(ctx, id, r, m, t, F, cx) {
     ctx.strokeStyle = CREAM; L(ctx, 0.09); ctx.stroke();
     ctx.restore();
   } else if (id === 'panda') {
-    body();
     const red = '#D8343F', rd = '#96202B';
     if (side) {
-      ctx.beginPath(); ctx.moveTo(0.16, -0.5); ctx.quadraticCurveTo(0.3, -0.1, 0.3, 0.3); ctx.lineTo(-0.86, 0.3); ctx.quadraticCurveTo(-1.0, -0.1, -0.8, -0.5); ctx.closePath();
+      // black shoulder and sleeve down the front leg, like the markings of a panda (never across the face)
+      const [fx, fy, frx, fry, rot] = F.anchors(m).face;
+      ctx.save();
+      ctx.beginPath(); ctx.rect(-3 * r, -3 * r, 6 * r, 6 * r);
+      ctx.save(); F.inHead(ctx, m, r); ctx.ellipse(fx * r, fy * r, (frx + 0.03) * r, (fry + 0.03) * r, rot, 0, TAU); ctx.restore();
+      ctx.clip('evenodd');
+      F.inBody(ctx, m, r); ctx.scale(r, r);
+      ctx.beginPath(); ctx.moveTo(-0.12, -1.3); ctx.lineTo(0.5, -1.3); ctx.quadraticCurveTo(0.52, 0.2, 0.66, 1.3); ctx.lineTo(0.02, 1.3); ctx.quadraticCurveTo(0.08, 0.2, -0.12, -1.3); ctx.closePath();
+      ctx.fillStyle = '#3A3536'; ctx.fill();
+      ctx.restore();
+    }
+    body();
+    if (side) {
+      ctx.beginPath(); ctx.moveTo(0.02, -0.52); ctx.quadraticCurveTo(0.12, -0.1, 0.1, 0.3); ctx.lineTo(-0.86, 0.3); ctx.quadraticCurveTo(-1.0, -0.1, -0.8, -0.52); ctx.closePath();
       paint(ctx, red, rd, 0.05);
-      for (const y of [-0.3, -0.05, 0.18]) cube(ctx, 0.14, y, 0.12, GOLD);
+      for (const y of [-0.32, -0.07, 0.16]) cube(ctx, -0.03, y, 0.12, GOLD);
     } else {
       for (const d of [-1, 1]) {
         ctx.beginPath(); ctx.moveTo(d * 1.4, 0.2); ctx.lineTo(d * 0.3, 0.2); ctx.quadraticCurveTo(d * 0.14, 0.5, d * 0.3, 0.8); ctx.lineTo(d * 1.4, 0.8); ctx.closePath();
@@ -499,7 +511,7 @@ export function c2Body(ctx, id, r, m, t, F, cx) {
       for (const y of [0.36, 0.62]) cube(ctx, -0.36, y, 0.12, GOLD);
     }
     ctx.restore();
-    hood(ctx, F, m, r, '#FAFAF6', '#B9B6B0', null);
+    hood(ctx, F, m, r, '#FAFAF6', '#B9B6B0', null, side ? -0.07 : 0);
   }
 }
 
@@ -511,7 +523,8 @@ export function c2Face(ctx, id, r, m, t, F, cx) {
   ctx.fillStyle = 'rgba(52,47,48,0.9)';
   for (const [x, y, R] of m.eyes) {
     const d = m.view === 'side' ? 1 : x < 0 ? -1 : 1;
-    oval(ctx, x - d * 0.012, y + 0.03, R * 2.2, R * 2.9, d * 0.5 + (m.H ? m.H.a : 0)); ctx.fill();
+    const k = m.view === 'side' ? 1.12 : 1;   // in profile there is only one patch to tell the panda by
+    oval(ctx, x - d * 0.012, y + 0.03, R * 2.2 * k, R * 2.9 * k, d * 0.5 + (m.H ? m.H.a : 0)); ctx.fill();
   }
   ctx.restore();
 }
@@ -760,6 +773,15 @@ export function c2Front(ctx, id, r, m, t, hasHat, F, cx) {
     else { ear(-0.56, -0.8, -0.38, 1, false); ear(0.56, -0.8, 0.38, 1, false); }
     ctx.restore();
   } else if (id === 'panda') {
+    if (side && m.ears) {
+      // round black ears on top of the white hood (the far one first)
+      ctx.save(); ctx.scale(r, r);
+      m.ears.forEach(([x, y, rx, ry, rot], i) => {
+        oval(ctx, x, y - 0.01, rx * 1.06, ry * 0.98, rot); paint(ctx, i ? '#3A3536' : '#2A2627', '#1F1B1C', 0.04);
+        if (i) { oval(ctx, x + 0.02, y + 0.02, rx * 0.5, ry * 0.5, rot); ctx.fillStyle = '#5A5355'; ctx.fill(); }
+      });
+      ctx.restore();
+    }
     if (!side) {
       // a drumstick in each paw; they take turns when he drums
       body();
@@ -854,7 +876,7 @@ function curlTop(ctx, id, t) {
   } else if (id === 'liska') {
     for (const d of [-1, 1]) { poly(ctx, [[d * 0.32 - 0.17, 0.06], [d * 0.36, -0.4], [d * 0.32 + 0.17, 0.06]]); paint(ctx, '#F27A2A', '#B94F12', 0.045); poly(ctx, [[d * 0.36 - 0.06, -0.24], [d * 0.36, -0.4], [d * 0.36 + 0.06, -0.24]]); paint(ctx, '#5A3620', null); }
   } else if (id === 'panda') {
-    for (const d of [-1, 1]) { oval(ctx, d * 0.34, -0.06, 0.17, 0.17); paint(ctx, '#3A3536', '#1F1B1C', 0.03); }
+    for (const d of [-1, 1]) { oval(ctx, d * 0.37, 0.0, 0.25, 0.25); paint(ctx, '#3A3536', '#1F1B1C', 0.04); oval(ctx, d * 0.37, 0.03, 0.11, 0.11); ctx.fillStyle = '#5A5355'; ctx.fill(); }
   }
 }
 
