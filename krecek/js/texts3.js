@@ -6,6 +6,7 @@ import { TYPES, LINES, MOMENTS } from './texts.js';
 const TYPES3 = {
   kotrmelec: { name: 'Kotrmelec', tip: 'Dělá kotrmelce! Pak se mu točí hlava – chyť ho.', fact: 'Na kostkách se naučil kotrmelec dopředu. Dozadu zatím jen omylem.' },
   tanecnik:  { name: 'Tanečník',  tip: 'Na každý čtvrtý úder se zastaví a zatančí si.', fact: 'Tančí i ve spánku. Pozná se to podle toho, jak mu cuká ocásek.' },
+  surfar:    { name: 'Surfař',    tip: 'Běží vlnám naproti a sveze se na prkýnku.',     fact: 'Jeho prkýnko je ze slupky od semínka. Má na něm namalovaný blesk.' },
 };
 
 const LINES3 = {
@@ -41,6 +42,7 @@ const LINES3 = {
 const MOMENTS3 = {
   m_kychal: { name: 'Konfetové kýchnutí', hint: 'V Kostičkovém světě bydlí Kýchal…', fact: 'Kýchal kýchl tak vesele, že měl křeček konfety v kožíšku ještě druhý den.' },
   m_socha:  { name: 'Taneční socha',      hint: 'Na Pódiu chyť křečka v taneční póze.', fact: 'Zatuhl v póze, jako by mu tleskalo celé pódium. Pak se zasmál a spadl.' },
+  m_vlna:   { name: 'Na vlně',            hint: 'Na Pláži nech křečka svézt se na vlně.', fact: 'Vlna ho donesla až k hradu z písku. Prý to byla nejlepší jízda léta.' },
 };
 
 Object.assign(TYPES, TYPES3);

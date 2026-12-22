@@ -21,13 +21,13 @@ export const ROOMS = [
   // worlds 11+ (drawn in worlds3.js); tube: their own look of the tube
   { id: 'kostky',   name: 'Kostičkový svět', stars: 40, home: 'terrarium', hide: 'cube', hideName: 'kostku', tube: 'cubewall' },
   { id: 'podium',   name: 'Pódium',          stars: 40, home: 'aquarium',  hide: 'speaker', hideName: 'reproduktor' },
+  { id: 'plaz',     name: 'Pláž',            stars: 40, home: 'terrarium', hide: 'castle', hideName: 'hrad z písku', tube: 'log' },
 ];
 export const LEVELS_PER_ROOM = 6;
 
 // Worlds still being built: never shown and never playable. A finished world moves
 // from here into ROOMS (with its six levels); the last one ends with the grand finale.
 export const PLANNED_ROOMS = [
-  { id: 'plaz',    name: 'Pláž' },
   { id: 'dzungle', name: 'Džungle' },
   { id: 'hrad',    name: 'Strašidelný hrad' },
   { id: 'cukrarna', name: 'Cukrárna' },
@@ -158,6 +158,20 @@ const L = [
     event: 'concert', title: 'Velký koncert!', hint: 'Hvězdy jdou domů popořadě: jedna, dvě, tři!', tip: 'Nejdřív dones hvězdu s číslem 1. Pak seskočí další.' },
   { ham: ['kral', 'tanecnik', 'utekar', 'sprinter', 'jedlik', 'zvedavec', 'spac'], speed: 1.12, structs: ['hide', 'hide', 'wheel'], w3: { beat: 1.1 },
     tip: 'Král musí domů první. Chyť ho na velký úder!' },
+  // ── Pláž ── w3.wave: seconds between waves (they carry hamsters along the shore);
+  // w3.crab: the crab pinches a carried hamster free; w3.tide: high tide, the waves reach twice as far
+  { ham: ['obyc', 'surfar', 'spac', 'zvedavec'], speed: 1.0, structs: ['hide', 'hide'], w3: { wave: 7 },
+    hint: 'Pozor na vlny! Odnesou křečky po pláži.', tip: 'Vlna se ohlásí na moři. Chytej křečky mimo mokrý písek.' },
+  { ham: ['surfar', 'obyc', 'jedlik', 'sprinter'], speed: 1.05, structs: ['hide', 'tube'], crumbs: 2, w3: { wave: 7 },
+    hint: 'Surfař běží vlnám naproti!', tip: 'Surfař se sveze na vlně. Počkej, až ho vlna vyveze ven.' },
+  { ham: ['obyc', 'zvedavec', 'surfar', 'jedlik'], speed: 1.05, structs: ['hide', 'bridge'], w3: { wave: 7.5, crab: 1 },
+    hint: 'Krab štípe! S křečkem v ruce ho obejdi.', tip: 'Obejdi kraba obloukem, nebo na něj ťukni a zahrabe se.' },
+  { ham: ['surfar', 'surfar', 'sprinter', 'obyc', 'zvedavec'], speed: 1.1, structs: ['hide', 'hide', 'tube'], crumbs: 2, w3: { wave: 7, crab: 1 },
+    tip: 'Ťukni na kraba a on se na chvíli zahrabe do písku.' },
+  { ham: ['obyc', 'surfar', 'sprinter', 'spac', 'jedlik', 'zvedavec'], speed: 1.05, structs: ['hide', 'hide'], w3: { wave: 5, tide: true },
+    event: 'tide', title: 'Velký příliv!', hint: 'Příliv! Vlny dojdou daleko a chodí často.', tip: 'Při přílivu chytej křečky dole, u kraje pláže.' },
+  { ham: ['surfar', 'kral', 'dvojce', 'dvojce', 'utekar', 'jedlik', 'sprinter'], speed: 1.12, structs: ['hide', 'tube', 'wheel'], balls: 1, w3: { wave: 6.5, crab: 1 },
+    tip: 'Král musí domů první. Krab hlídá, obejdi ho!' },
 ];
 
 // Time limit and star thresholds in seconds [limit, 3 stars, 2 stars] —
@@ -178,6 +192,7 @@ const TIMES = [
   [65, 15, 28], [70, 15, 27], [70, 14, 25], [80, 18, 33], [90, 21, 39], [110, 26, 52],
   [65, 15, 28], [70, 15, 27], [70, 15, 28], [80, 18, 33], [95, 27, 48], [110, 23, 44],
   [65, 15, 28], [70, 15, 27], [70, 15, 27], [80, 18, 33], [95, 24, 45], [110, 26, 50],
+  [65, 15, 28], [70, 15, 27], [70, 15, 28], [80, 18, 33], [95, 24, 45], [110, 28, 52],
 ];
 
 export const MAX_LEVELS = L.length;

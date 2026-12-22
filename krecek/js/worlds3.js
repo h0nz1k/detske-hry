@@ -615,6 +615,289 @@ PERSONALITIES.tanecnik = (h, dt) => {
   return false;
 };
 
+// ═════════════════════════ World 13: Pláž ═════════════════════════
+
+// Warm sand with ripple marks, a few shells and pebbles, a striped towel
+function floorPlaz(c, w, h, floorY, u) {
+  const fh = h - floorY;
+  c.fillStyle = vgrad(c, floorY, h, '#D3B184', '#C7A273'); c.fillRect(0, floorY, w, fh);
+  // ripple marks
+  c.strokeStyle = 'rgba(255,240,210,0.30)'; c.lineWidth = 1.6 * u; c.lineCap = 'round'; c.beginPath();
+  for (let i = 0; i < Math.min(90, Math.floor(w * fh / 5200)); i++) {
+    const x = rnd(i * 3 + 1) * w, y = floorY + 20 * u + rnd(i * 3 + 2) * (fh - 24 * u), s = (9 + rnd(i) * 9) * u;
+    c.moveTo(x - s, y); c.quadraticCurveTo(x, y - s * 0.35, x + s, y);
+  }
+  c.stroke();
+  // sand grains
+  c.fillStyle = 'rgba(140,100,60,0.22)'; c.beginPath();
+  for (let i = 0; i < Math.min(260, Math.floor(w * fh / 1600)); i++) {
+    const x = rnd(i * 7 + 400) * w, y = floorY + rnd(i * 7 + 401) * fh, r = (0.7 + rnd(i + 3) * 0.9) * u;
+    c.moveTo(x + r, y); c.arc(x, y, r, 0, TAU);
+  }
+  c.fill();
+  // a beach towel lying flat
+  if (fh > 260 * u) {
+    const tx = w * 0.08, ty = floorY + fh * 0.84, tw = Math.min(150 * u, w * 0.32), th = 34 * u;
+    c.save(); c.beginPath(); c.moveTo(tx + 8 * u, ty); c.lineTo(tx + tw + 8 * u, ty); c.lineTo(tx + tw, ty + th); c.lineTo(tx, ty + th); c.closePath(); c.clip();
+    for (let i = 0; i < 8; i++) { c.fillStyle = i % 2 ? '#FFF4E2' : '#5FC4C8'; c.fillRect(tx + i * tw / 8, ty, tw / 8 + 1, th); }
+    c.restore();
+  }
+  // shells and a starfish
+  for (let i = 0; i < 7; i++) {
+    const x = (0.1 + 0.8 * rnd(i + 900)) * w, y = floorY + (0.25 + 0.7 * rnd(i + 950)) * fh, s = (4 + rnd(i + 990) * 3) * u;
+    if (i % 3 === 0) {
+      c.beginPath();
+      for (let q = 0; q < 10; q++) { const a = -Math.PI / 2 + q * Math.PI / 5, r = q % 2 ? s * 0.45 : s * 1.2; c.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r * 0.7); }
+      c.closePath(); paint(c, '#F29A6E', 'rgba(170,80,40,0.5)', 1 * u);
+    } else {
+      c.beginPath(); c.moveTo(x - s, y + s * 0.4); c.quadraticCurveTo(x, y - s * 1.1, x + s, y + s * 0.4); c.closePath();
+      paint(c, i % 2 ? '#FBE6EA' : '#F5E9D2', 'rgba(150,110,90,0.6)', 1 * u);
+      c.strokeStyle = 'rgba(150,110,90,0.5)'; c.beginPath(); c.moveTo(x, y + s * 0.4); c.lineTo(x, y - s * 0.55); c.moveTo(x - s * 0.5, y + s * 0.35); c.lineTo(x - s * 0.25, y - s * 0.35); c.moveTo(x + s * 0.5, y + s * 0.35); c.lineTo(x + s * 0.25, y - s * 0.35); c.stroke();
+    }
+  }
+}
+
+function parasol(c, x, s, a, b) {
+  c.strokeStyle = '#8C6A4A'; c.lineWidth = 1.4; c.beginPath(); c.moveTo(x, 0); c.lineTo(x + s * 0.12, -s * 1.15); c.stroke();
+  const cx = x + s * 0.12, cy = -s * 1.15;
+  for (let i = 0; i < 6; i++) {
+    const a0 = Math.PI + i * Math.PI / 6, a1 = a0 + Math.PI / 6;
+    c.beginPath(); c.moveTo(cx, cy); c.lineTo(cx + Math.cos(a0) * s, cy + Math.sin(a0) * s * 0.5); c.lineTo(cx + Math.cos(a1) * s, cy + Math.sin(a1) * s * 0.5); c.closePath();
+    c.fillStyle = i % 2 ? a : b; c.fill();
+  }
+  c.beginPath(); c.ellipse(cx, cy, s, s * 0.5, 0, Math.PI, TAU); paint(c, null, 'rgba(90,60,40,0.4)', 0.8);
+  disc(c, cx, cy - s * 0.5, 1.6, '#8C6A4A');
+}
+
+// The wall: sky, a bright sun, the sea up to the horizon, parasols along the shore
+function wallPlaz(c, L) {
+  const { W, T, avail } = L;
+  const sea = T * 0.42;
+  // sun with soft rays
+  const sx = 34, sy = T + 26, sr = Math.min(15, -T * 0.12);
+  c.fillStyle = 'rgba(255,214,90,0.5)';
+  for (let i = 0; i < 10; i++) {
+    const a = i * TAU / 10;
+    c.beginPath(); c.moveTo(sx + Math.cos(a - 0.12) * sr * 1.25, sy + Math.sin(a - 0.12) * sr * 1.25); c.lineTo(sx + Math.cos(a) * sr * 1.9, sy + Math.sin(a) * sr * 1.9); c.lineTo(sx + Math.cos(a + 0.12) * sr * 1.25, sy + Math.sin(a + 0.12) * sr * 1.25); c.closePath(); c.fill();
+  }
+  disc(c, sx, sy, sr, '#FFD34D', '#F2B233', 1.2);
+  // fluffy clouds
+  for (const [fx, fy, s] of [[0.32, 0.2, 9], [0.62, 0.12, 7], [0.86, 0.26, 8]]) {
+    const x = 40 + Math.max(150, avail) * fx, y = T + (-T) * fy + 6;
+    c.fillStyle = 'rgba(255,255,255,0.95)'; c.beginPath();
+    c.arc(x - s, y, s * 0.7, 0, TAU); c.arc(x, y - s * 0.4, s, 0, TAU); c.arc(x + s, y, s * 0.75, 0, TAU); c.fill();
+  }
+  // the sea
+  c.fillStyle = vgrad(c, sea, 0, '#3EA9C7', '#7FD6D6'); c.fillRect(0, sea, W, -sea);
+  c.fillStyle = 'rgba(255,255,255,0.6)'; c.fillRect(0, sea, W, 1.2);
+  c.strokeStyle = 'rgba(255,255,255,0.45)'; c.lineWidth = 1; c.beginPath();
+  for (let i = 0; i < 26; i++) { const x = rnd(i + 70) * W, y = sea + 4 + rnd(i + 80) * (-sea - 14), s = 3 + rnd(i) * 4; c.moveTo(x - s, y); c.quadraticCurveTo(x, y - 2, x + s, y); }
+  c.stroke();
+  // a little sailing boat far away
+  const bx = Math.min(avail * 0.55, 200), by = sea + 6;
+  c.beginPath(); c.moveTo(bx - 9, by); c.lineTo(bx + 9, by); c.lineTo(bx + 6, by + 4); c.lineTo(bx - 6, by + 4); c.closePath(); paint(c, '#E98A63');
+  c.beginPath(); c.moveTo(bx, by - 1); c.lineTo(bx, by - 17); c.lineTo(bx + 9, by - 2); c.closePath(); paint(c, '#FFFFFF', 'rgba(80,110,140,0.4)', 0.6);
+  // the dry beach strip in front of the sea, parasols on it
+  c.fillStyle = '#D9BA8C'; c.fillRect(0, -9, W, 9);
+  c.fillStyle = 'rgba(255,255,255,0.75)'; c.beginPath(); c.moveTo(0, -9);
+  for (let x = 0; x <= W; x += 8) c.lineTo(x, -9 - Math.sin(x * 0.15) * 1.6);
+  c.lineTo(W, -7.5); c.lineTo(0, -7.5); c.closePath(); c.fill();
+  parasol(c, 74, 20, '#F2786C', '#FFF4E2');
+  if (avail > 200) parasol(c, avail * 0.62 + 60, 17, '#4FB9C2', '#FFF4E2');
+  if (avail > 380) parasol(c, avail * 0.92, 19, '#FFC857', '#FFF4E2');
+}
+
+// Shimmer on the sea (animated layer)
+function animPlaz(c, L, t) {
+  const { W, T } = L, sea = T * 0.42;
+  c.strokeStyle = 'rgba(255,255,255,0.55)'; c.lineWidth = 1.2; c.lineCap = 'round'; c.beginPath();
+  for (let i = 0; i < 12; i++) {
+    const x = ((rnd(i + 300) * W + t * (8 + rnd(i) * 10)) % (W + 30)) - 15, y = sea + 8 + rnd(i + 310) * (-sea - 22);
+    c.moveTo(x - 5, y); c.lineTo(x + 5, y);
+  }
+  c.stroke();
+}
+
+registerRoom('plaz', {
+  wall: wallPlaz, floor: floorPlaz, anim: animPlaz,
+  fill: ['#A8DDF6', '#DDF3FD'],
+  palette: { wall: '#BDE6F8', floor: '#CFAD80', floorDark: '#AE8A5E', accent: '#3EA9C7', ink: '#6E4F2E' },
+});
+
+// The hiding place: a sand castle; the hamster peeks out of the middle tower
+registerSkin('house', 'castle', (ctx, s, u, occ, t, outfit) => {
+  const { px, py, w, h } = s, lw = 1.7 * u;
+  const sand = '#EDD3A2', dark = '#C99D62', ink = '#A57A45';
+  const peeking = occ.filter(o => o.peekTimer > 0)[0];
+  const rise = peeking ? Math.min(1, (2.2 - peeking.peekTimer) * 5, peeking.peekTimer * 5) : 0;
+  const wob = s.wob > 0 ? Math.sin(s.wob * 30) * 0.04 * Math.min(1, s.wob * 4) : 0;
+  shadow(ctx, px, py + 2 * u, w * 0.6, 8 * u, 0.25);
+  ctx.save(); ctx.translate(px, py); ctx.rotate(wob); ctx.translate(-px, -py);
+  ctx.lineJoin = 'round';
+  const crenel = (x, y, ww) => {
+    const n = 3, cw = ww / (n * 2 - 1);
+    ctx.beginPath(); ctx.moveTo(x, y + cw);
+    for (let i = 0; i < n; i++) { const x0 = x + i * 2 * cw; ctx.lineTo(x0, y); ctx.lineTo(x0 + cw, y); ctx.lineTo(x0 + cw, y + cw); if (i < n - 1) ctx.lineTo(x0 + 2 * cw, y + cw); }
+    ctx.lineTo(x + ww, y + cw);
+  };
+  // the middle tower (the hamster pops up over its top)
+  const mw = w * 0.34, mh = h * 0.9, mtop = py - mh;
+  if (peeking) {
+    const fr = mw * 0.5;
+    ctx.save(); ctx.beginPath(); ctx.rect(px - w, mtop - h * 3, w * 2, h * 3 + 2 * u); ctx.clip();
+    ctx.translate(px, mtop + fr * 0.5 - rise * fr * 1.2);
+    peeking.drawPeek(ctx, outfit, fr, t);
+    ctx.restore();
+  }
+  // flag
+  ctx.strokeStyle = ink; ctx.lineWidth = 1.4 * u; ctx.beginPath(); ctx.moveTo(px + mw * 0.3, mtop); ctx.lineTo(px + mw * 0.3, mtop - h * 0.3); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(px + mw * 0.3, mtop - h * 0.3); ctx.lineTo(px + mw * 0.3 + 14 * u, mtop - h * 0.25 + Math.sin(t * 6) * 1.5 * u); ctx.lineTo(px + mw * 0.3, mtop - h * 0.18); ctx.closePath();
+  paint(ctx, '#F2786C', '#B84A3E', 1 * u);
+  rr(ctx, px - mw / 2, mtop + mw * 0.12, mw, mh - mw * 0.12, 3 * u); paint(ctx, sand, ink, lw);
+  crenel(px - mw / 2, mtop, mw); ctx.lineTo(px + mw / 2, mtop + mw * 0.3); ctx.lineTo(px - mw / 2, mtop + mw * 0.3); ctx.closePath(); paint(ctx, sand, ink, lw);
+  // side towers
+  for (const d of [-1, 1]) {
+    const tw = w * 0.26, th = h * 0.64, tx = px + d * w * 0.34 - tw / 2, ty = py - th;
+    rr(ctx, tx, ty + tw * 0.14, tw, th - tw * 0.14, 3 * u); paint(ctx, sand, ink, lw);
+    crenel(tx, ty, tw); ctx.lineTo(tx + tw, ty + tw * 0.3); ctx.lineTo(tx, ty + tw * 0.3); ctx.closePath(); paint(ctx, sand, ink, lw);
+    rr(ctx, tx + tw * 0.36, ty + th * 0.35, tw * 0.28, th * 0.2, tw * 0.14); paint(ctx, '#7A5634');
+  }
+  // the wall between, with a door
+  const bw = w * 0.86, bh = h * 0.42;
+  rr(ctx, px - bw / 2, py - bh, bw, bh, 4 * u); paint(ctx, sand, ink, lw);
+  ctx.beginPath(); ctx.moveTo(px - w * 0.1, py); ctx.lineTo(px - w * 0.1, py - bh * 0.55); ctx.arc(px, py - bh * 0.55, w * 0.1, Math.PI, 0); ctx.lineTo(px + w * 0.1, py); ctx.closePath();
+  paint(ctx, '#7A5634', ink, lw * 0.8);
+  // window of the middle tower: eyes when somebody is inside
+  const wy = mtop + mh * 0.28;
+  rr(ctx, px - mw * 0.24, wy - mw * 0.16, mw * 0.48, mw * 0.32, mw * 0.16); paint(ctx, '#7A5634');
+  if (occ.length && !peeking && (t + occ[0].id) % 2.6 > 0.15) {
+    ctx.fillStyle = '#FFF3C4';
+    for (const d of [-1, 1]) { ctx.beginPath(); ctx.arc(px + d * mw * 0.1, wy, 2.3 * u, 0, TAU); ctx.fill(); }
+  }
+  // grains and shells pressed into the sand
+  ctx.fillStyle = dark;
+  for (let i = 0; i < 14; i++) { ctx.beginPath(); ctx.arc(px + (rnd(i + px) - 0.5) * bw * 0.9, py - rnd(i + 40) * h * 0.85, 0.9 * u, 0, TAU); ctx.fill(); }
+  disc(ctx, px - bw * 0.3, py - bh * 0.4, 2.6 * u, '#FBE6EA', ink, 0.8 * u);
+  disc(ctx, px + bw * 0.32, py - bh * 0.55, 2.2 * u, '#F5E9D2', ink, 0.8 * u);
+  ctx.restore();
+});
+
+// The shortcut: a hollow log of driftwood (works like a tube)
+registerSkin('tube', 'log', (ctx, s, u, inside, outfit) => {
+  const r = s.r, len = s.length, mrx = r * 0.42;
+  ctx.save();
+  ctx.translate(s.px1, s.py1);
+  shadow(ctx, Math.cos(s.angle) * len / 2, Math.sin(s.angle) * len / 2 + r * 0.95, len / 2 + mrx, r * 0.32, 0.25);
+  ctx.rotate(s.angle);
+  ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(0, -r); ctx.lineTo(len, -r); ctx.ellipse(len, 0, mrx, r, 0, -Math.PI / 2, Math.PI / 2); ctx.lineTo(0, r); ctx.ellipse(0, 0, mrx, r, 0, Math.PI / 2, Math.PI * 1.5); ctx.closePath();
+  paint(ctx, vgrad(ctx, -r, r, '#B88B62', '#8A6040'), '#5E3F28', 2 * u);
+  // bark grooves
+  ctx.strokeStyle = 'rgba(80,50,30,0.45)'; ctx.lineWidth = 1.4 * u; ctx.beginPath();
+  for (let i = 0; i < 5; i++) {
+    const y = -r * 0.7 + i * r * 0.35;
+    ctx.moveTo(mrx, y);
+    for (let x = mrx; x < len - mrx * 0.3; x += 12 * u) ctx.lineTo(x + 6 * u, y + Math.sin(x * 0.2 + i) * 2 * u);
+  }
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(255,240,210,0.35)'; ctx.lineWidth = 3 * u; ctx.beginPath(); ctx.moveTo(mrx, -r * 0.62); ctx.lineTo(len - mrx * 0.2, -r * 0.62); ctx.stroke();
+  for (const ex of [0, len]) {
+    oval(ctx, ex, 0, mrx, r, '#3E2A1C', '#E2C08F', 4 * u);
+    ctx.beginPath(); ctx.ellipse(ex, 0, mrx + 2 * u, r + 2 * u, 0, 0, TAU); paint(ctx, null, '#5E3F28', 1.3 * u);
+  }
+  if (inside && inside.length) {
+    ctx.save();
+    const BIG = 4000;
+    ctx.beginPath();
+    ctx.rect(-BIG, -BIG, BIG, BIG * 2); ctx.ellipse(0, 0, mrx * 0.9, r * 0.94, 0, 0, TAU);
+    ctx.rect(len, -BIG, BIG, BIG * 2); ctx.ellipse(len, 0, mrx * 0.9, r * 0.94, 0, 0, TAU);
+    ctx.clip();
+    for (const h of inside) {
+      ctx.save();
+      ctx.translate(h.tunnelData.along, r - h.radius * 0.68 - 4 * u);
+      if (!h.facingRight) ctx.scale(-1, 1);
+      h.drawLocal(ctx, outfit, true);
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+  ctx.restore();
+});
+
+// The crab: scuttles sideways along the beach; carry a hamster too close and it pinches it free
+// (the danger ring shows while you carry somebody, it turns red and the claws go up first)
+function drawCrabRing(ctx, cr, u, t) {
+  const R = cr.reach * 1.6, k = cr.warn;
+  ctx.save();
+  ctx.beginPath(); ctx.ellipse(cr.x, cr.y, R, R / 1.2, 0, 0, TAU);
+  ctx.fillStyle = `rgba(240,90,70,${0.07 + 0.16 * k})`; ctx.fill();
+  ctx.setLineDash([8 * u, 6 * u]); ctx.lineDashOffset = -t * 24 * u;
+  ctx.strokeStyle = k > 0 ? `rgba(225,60,45,${0.6 + 0.4 * Math.abs(Math.sin(t * 10))})` : 'rgba(225,90,70,0.5)'; ctx.lineWidth = (2.5 + k * 1.5) * u; ctx.stroke();
+  ctx.restore();
+}
+function drawCrab(ctx, cr, u, t, look) {
+  const { x, y, r } = cr;
+  if (cr.hide > 0) {
+    // buried: a heap of sand and two eyes
+    oval(ctx, x, y + r * 0.2, r * 1.2, r * 0.42, '#C9A26E', '#A57A45', 1.4 * u);
+    for (const d of [-1, 1]) { disc(ctx, x + d * r * 0.3, y - r * 0.2, r * 0.16, '#FFFFFF', '#5A2A1A', 1 * u); disc(ctx, x + d * r * 0.3, y - r * 0.18, r * 0.07, '#2A1410'); }
+    return;
+  }
+  shadow(ctx, x, y + r * 0.55, r * 1.3, r * 0.3, 0.25);
+  const walk = cr.state === 'walk' ? Math.sin(t * 14) : 0, up = cr.warn > 0 || cr.state === 'pinch';
+  const col = '#E8664A', ink = '#9C3A26';
+  // legs
+  ctx.strokeStyle = ink; ctx.lineWidth = 2.2 * u; ctx.lineCap = 'round';
+  for (const d of [-1, 1]) for (let i = 0; i < 3; i++) {
+    const bx = x + d * r * 0.7, by = y + r * (0.05 + i * 0.16), ph = walk * (i % 2 ? 1 : -1);
+    ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(bx + d * r * 0.45, by - r * 0.1 + ph * 2 * u); ctx.lineTo(bx + d * r * 0.62, by + r * 0.38 + ph * 2 * u); ctx.stroke();
+  }
+  // claws
+  const snap = cr.state === 'pinch' || cr.warn > 0.5 ? Math.abs(Math.sin(t * 16)) : 0.4;
+  for (const d of [-1, 1]) {
+    const ax = x + d * r * 0.8, ay = y - r * 0.1, cx = x + d * r * (up ? 1.15 : 1.35), cy = y - r * (up ? 1.05 : 0.35);
+    ctx.strokeStyle = ink; ctx.lineWidth = 3 * u; ctx.beginPath(); ctx.moveTo(ax, ay); ctx.quadraticCurveTo(x + d * r * 1.3, y - r * 0.2, cx, cy); ctx.stroke();
+    ctx.save(); ctx.translate(cx, cy); ctx.rotate(d * (up ? -0.3 : 0.4));
+    ctx.beginPath(); ctx.ellipse(0, -r * 0.2, r * 0.34, r * 0.28, 0, 0, TAU); paint(ctx, col, ink, 1.6 * u);
+    ctx.beginPath(); ctx.moveTo(-r * 0.05, -r * 0.4); ctx.lineTo(d * r * 0.05 + (snap * r * 0.25) * d, -r * 0.78); ctx.lineTo(r * 0.15 * d, -r * 0.42); ctx.closePath(); paint(ctx, col, ink, 1.4 * u);
+    ctx.restore();
+  }
+  // body
+  ctx.beginPath(); ctx.ellipse(x, y, r, r * 0.66, 0, 0, TAU); paint(ctx, col, ink, 2 * u);
+  ctx.beginPath(); ctx.ellipse(x, y - r * 0.18, r * 0.7, r * 0.3, 0, Math.PI, TAU); paint(ctx, null, 'rgba(255,220,200,0.55)', 2 * u);
+  for (const d of [-1, 1]) oval(ctx, x + d * r * 0.5, y + r * 0.12, r * 0.14, r * 0.08, 'rgba(255,170,170,0.7)');
+  ctx.beginPath(); ctx.arc(x, y + r * 0.12, r * 0.22, 0.2, Math.PI - 0.2); paint(ctx, null, ink, 1.6 * u);
+  // eyes on stalks, looking at what you carry
+  for (const d of [-1, 1]) {
+    const ex = x + d * r * 0.32, ey = y - r * 0.95;
+    ctx.strokeStyle = ink; ctx.lineWidth = 2 * u; ctx.beginPath(); ctx.moveTo(x + d * r * 0.22, y - r * 0.5); ctx.lineTo(ex, ey); ctx.stroke();
+    disc(ctx, ex, ey, r * 0.2, '#FFFFFF', ink, 1.2 * u);
+    const lx = look ? clamp((look.x - ex) / 80, -1, 1) : 0, ly = look ? clamp((look.y - ey) / 80, -1, 1) : 0;
+    disc(ctx, ex + lx * r * 0.08, ey + ly * r * 0.08, r * 0.09, '#2A1410');
+  }
+}
+
+// The surfer: runs to meet a wave and rides it further, standing on a little board
+PERSONALITIES.surfar = (h) => {
+  const w = h.g.w3, wv = w && w.wave;
+  if (!wv) return false;
+  if (wv.phase === 'calm') { h._toWave = -1; return false; }
+  if (h._toWave === wv.n || h.state !== 'wander') return false;
+  h._toWave = wv.n;
+  const p = h._fit(h.x + (wv.dir > 0 ? -1 : 1) * 40 * h.g.u, h.g.floorY + wv.reachMax * 0.45);
+  h._go('run', 1.4); h.burst = true;
+  h.targetX = p.x; h.targetY = p.y; h.nextTarget = null;
+  h.g.say(h, 'surf');
+  return true;
+};
+function drawBoard(ctx, h, u) {
+  const x = h.x, y = h.y + h.radius * 0.66, L = h.radius * 1.5;
+  ctx.save(); ctx.translate(x, y); ctx.rotate(Math.sin(h.t * 6) * 0.05);
+  oval(ctx, 0, 0, L, L * 0.2, '#FFC857', '#B07A12', 1.6 * u);
+  ctx.fillStyle = '#F2786C'; ctx.fillRect(-L * 0.6, -L * 0.04, L * 1.2, L * 0.08);
+  ctx.restore();
+}
+
 // ═════════════════════════ Props placed on the floor ═════════════════════════
 export const W3_PROPS = {
   jack(g, cell, { cx, cy, jit, rng }) {
@@ -649,10 +932,29 @@ class World3 {
     this.beat = cfg.beat ? { P: BEAT / cfg.beat, t: 0, n: 3, pulse: 0, big: 0 } : null;
     this.concert = null;
     g.statue = 0;
+    // (the first wave rises 1.2 s after the start and comes ashore 1.5 s later)
+    this.wave = cfg.wave ? { P: cfg.wave, phase: 'calm', t: 1.2, n: 0, dir: 1, k: 0, reach: 0, reachMax: 0 } : null;
+    this.crab = null;
     this.stats = { sneezes: 0, firstSneeze: null, scattered: 0, rolled: 0, lit: 0, warned: null,
-      bigBeats: 0, firstBig: null, statueGrabs: 0, starOrder: [], released: [] };
+      bigBeats: 0, firstBig: null, statueGrabs: 0, starOrder: [], released: [],
+      waves: 0, firstWave: null, firstSurge: null, carried: 0, rides: 0, crabWarned: null, pinches: 0 };
     this._skinCubes();
     this._fitArea();
+    this._waveGeom();
+  }
+
+  // how far up the beach the waves reach (the high tide twice as far)
+  _waveGeom() {
+    const g = this.g, wv = this.wave;
+    if (!wv) return;
+    wv.reachMax = Math.max(g.hamR * 2.4, (this.cfg.tide ? 0.5 : 0.3) * (g.H - g.floorY));
+  }
+
+  _placeCrab() {
+    const g = this.g, u = g.u, a = g.area, p = this._spots(1, 46 * u)[0];
+    const old = this.crab;
+    this.crab = { x: p.x, y: p.y, cx: p.x, amp: Math.min(110 * u, (a.maxX - a.minX) / 3), ph: old ? old.ph : 0, r: 24 * u, reach: 62 * u,
+      warn: 0, hide: old ? old.hide : 0, cd: 0, pinchT: 0, state: 'walk' };
   }
 
   // colours and shapes of the cubes (fixed per level), the side they roll to
@@ -685,6 +987,7 @@ class World3 {
       this.concert = { stars, next: 1, wait: 0, risers: stars.slice(1).map((h, i) => ({ h, n: i + 2, x: spots[i].x, y: spots[i].y, on: true })) };
       for (const r of this.concert.risers) this._seat(r);
     }
+    if (this.cfg.crab) this._placeCrab();
   }
 
   // the structures were laid out anew: Kýchal goes on where he was, lanterns and risers keep their state
@@ -701,6 +1004,8 @@ class World3 {
       const rs = this.concert.risers, sp = this._spots(rs.length, 44 * u, true);
       rs.forEach((r, i) => { r.x = sp[i].x; r.y = sp[i].y; if (r.on) this._seat(r); });
     }
+    this._waveGeom();
+    if (this.crab) this._placeCrab();
     this.drag = null;
   }
 
@@ -775,6 +1080,75 @@ class World3 {
       for (const r of c.risers) if (r.on) this._seat(r);
       if (c.wait > 0 && (c.wait -= dt) <= 0) this._release(c.next);
     }
+    if (this.wave) this._updateWave(dt, frozen);
+    if (this.crab) this._updateCrab(dt, frozen);
+  }
+
+  _updateWave(dt, frozen) {
+    const g = this.g, u = g.u, wv = this.wave, SURGE = 2.1;
+    if (!frozen) {
+      wv.t -= dt;
+      if (wv.phase === 'calm' && wv.t <= 0) {
+        wv.phase = 'warn'; wv.t = 1.5; wv.n++; wv.dir = -wv.dir; this.stats.waves++;
+        if (this.stats.firstWave === null) this.stats.firstWave = g.levelTime;
+        g.sfx('waveWarn');
+        if (this.stats.waves <= 2) g.fx.text(g.W * 0.3, g.floorY - 26 * u, W3_TEXT.waveSoon, { col: '#1C7C9A', size: 20 * u, life: 1.3 });
+      } else if (wv.phase === 'warn' && wv.t <= 0) {
+        wv.phase = 'surge'; wv.t = SURGE; g.sfx('waveSurge');
+        if (this.stats.firstSurge === null) this.stats.firstSurge = g.levelTime;
+      } else if (wv.phase === 'surge' && wv.t <= 0) {
+        wv.phase = 'calm'; wv.t = Math.max(1.5, wv.P - 3.6);
+      }
+    }
+    const p = wv.phase === 'surge' ? 1 - wv.t / SURGE : 0;
+    wv.k = p <= 0 ? 0 : p < 0.3 ? ease(p / 0.3) : p < 0.6 ? 1 : 1 - ease((p - 0.6) / 0.4);
+    wv.reach = wv.reachMax * wv.k;
+    // the water carries whoever stands in it along the shore
+    const edge = g.floorY + wv.reach + 4 * u, speed = (this.cfg.tide ? 150 : 120) * u;
+    for (const h of g.hamsters) {
+      if (h._ride > 0) h._ride -= dt;
+      const ok = h !== g.grabbedHamster && h.lift < 4 && (h.free || h.state === 'sleep' || h.state === 'eat' || h.state === 'pant' || h.state === 'dizzy');
+      if (!ok || wv.k < 0.05 || h.y + h.radius * 0.68 > edge) { if (wv.k < 0.05) h._waveT = 0; continue; }
+      const surf = h.type === 'surfar';
+      h.x = h._fit(h.x + wv.dir * speed * wv.k * dt * (surf ? 1.6 : 1), h.y).x;
+      h._ride = 0.3; h._waveT = (h._waveT || 0) + dt;
+      if (h._waveN !== wv.n) { h._waveN = wv.n; this.stats.carried++; g.say(h, surf ? 'surf' : 'wave'); }
+      if (h._waveT > 1 && h._rideN !== wv.n) { h._rideN = wv.n; this.stats.rides++; g.discover('m_vlna'); }
+      if (Math.random() < dt * 6) g.fx.drops(h.x - wv.dir * h.radius, h.y + h.radius * 0.5, 1, u);
+    }
+  }
+
+  _updateCrab(dt, frozen) {
+    const g = this.g, u = g.u, cr = this.crab, a = g.area;
+    if (cr.pinchT > 0) cr.pinchT -= dt;
+    if (cr.cd > 0) cr.cd -= dt;
+    if (cr.hide > 0) { cr.hide -= dt; cr.warn = 0; cr.state = 'hidden'; return; }
+    if (!frozen && cr.warn <= 0) cr.ph += dt * 0.55;
+    let x = cr.cx + Math.sin(cr.ph) * cr.amp;
+    x = clamp(x, a.minX + cr.r * 1.4, a.maxX - cr.r * 1.4);
+    if (cr.y < a.block.y1 + cr.r) x = Math.min(x, a.block.x0 - cr.r * 1.5);
+    cr.x = x;
+    cr.state = cr.pinchT > 0 ? 'pinch' : cr.warn > 0 ? 'warn' : 'walk';
+    const h = g.grabbedHamster;
+    const near = h && cr.cd <= 0 && Math.hypot(h.x - cr.x, (h.y - cr.y) * 1.2) < cr.reach * 1.6;
+    if (near && !frozen) {
+      if (cr.warn <= 0) {
+        g.sfx('crab');
+        g.fx.text(h.x, h.y - h.radius * 1.6, W3_TEXT.crabWarn, { col: '#E0442B', size: 19 * u, life: 1.1 });
+        if (this.stats.crabWarned === null) this.stats.crabWarned = g.levelTime;
+      }
+      cr.warn += dt / 1.15;
+      if (cr.warn >= 1) {
+        cr.warn = 0; cr.cd = 2.2; cr.pinchT = 0.5; this.stats.pinches++;
+        g.grabbedHamster = null; g.hold = null; g.drops++; g.combo = 0; g.comboT = 0;
+        const dx = h.x - cr.x || 1, dy = h.y - cr.y, d = Math.hypot(dx, dy) || 1;
+        h.y = clamp(h.y, a.minY, a.maxY);
+        h.launch(h.x + dx / d * 110 * u, h.y + dy / d * 80 * u, { T: 0.6, H: 52, next: 'dizzy', nextT: 0.8 });
+        g.say(h, 'crab', true);
+        g.sayAt(cr.x, cr.y - cr.r * 2, pick(LINES.crabSays));
+        g.sfx('crabPinch');
+      }
+    } else if (cr.warn > 0) cr.warn = Math.max(0, cr.warn - dt * 2.2);
   }
 
   _onBeat(big) {
@@ -886,6 +1260,13 @@ class World3 {
         return true;
       }
     }
+    // the crab burrows into the sand for a while
+    const cr = this.crab;
+    if (cr && Math.hypot(x - cr.x, y - cr.y) < cr.r * 1.8) {
+      if (cr.hide <= 0) { cr.hide = 4; cr.warn = 0; g.sfx('dig'); g.fx.dust(cr.x, cr.y, 8, u, 'rgba(210,180,130,0.7)'); g.sayAt(cr.x, cr.y - cr.r * 2, pick(LINES.crabCalm)); }
+      else { g.sfx('tap'); g.sayAt(cr.x, cr.y - cr.r * 1.6, pick(LINES.crabSays)); }
+      return true;
+    }
     // the audience cheers
     if (this.crowd && y > g.H - CROWD_H * u) {
       this.cheer = 1.4; g.sfx('cheer');
@@ -969,6 +1350,51 @@ class World3 {
     }
     if (this.beat) this._drawBeat(ctx, t);
     if (this.concert) this._drawSetlist(ctx, t);
+    if (this.wave) this._drawWave(ctx, t);
+    if (this.crab && g.grabbedHamster && this.crab.hide <= 0) drawCrabRing(ctx, this.crab, u, t);
+  }
+
+  // the wet band shows how far the waves reach; a crest rises on the sea before each wave
+  _drawWave(ctx, t) {
+    const g = this.g, u = g.u, wv = this.wave, W = g.W, fy = g.floorY;
+    ctx.save();
+    ctx.fillStyle = 'rgba(110,75,40,0.16)';
+    ctx.beginPath(); ctx.moveTo(0, fy);
+    for (let x = 0; x <= W + 10 * u; x += 10 * u) ctx.lineTo(x, fy + wv.reachMax + Math.sin(x * 0.03) * 4 * u);
+    ctx.lineTo(W, fy); ctx.closePath(); ctx.fill();
+    ctx.setLineDash([7 * u, 6 * u]); ctx.strokeStyle = 'rgba(255,255,255,0.6)'; ctx.lineWidth = 2 * u;
+    ctx.beginPath();
+    for (let x = 0; x <= W + 10 * u; x += 10 * u) ctx.lineTo(x, fy + wv.reachMax + Math.sin(x * 0.03) * 4 * u);
+    ctx.stroke(); ctx.setLineDash([]);
+    if (wv.phase === 'warn') {
+      const k = 1 - wv.t / 1.5, hgt = (6 + k * 20) * u;
+      ctx.beginPath(); ctx.moveTo(0, fy);
+      for (let x = 0; x <= W + 8 * u; x += 8 * u) ctx.lineTo(x, fy - hgt * (0.75 + 0.25 * Math.sin(x * 0.04 + t * 4)));
+      ctx.lineTo(W, fy); ctx.closePath();
+      ctx.fillStyle = 'rgba(95,200,215,0.92)'; ctx.fill();
+      ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 3 * u; ctx.stroke();
+      // which way the water will carry
+      const bx = 34 * u, by = fy - 36 * u, r = 15 * u;
+      disc(ctx, bx, by, r, '#2E9DB8', '#FFFFFF', 2.4 * u);
+      ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 3.4 * u; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      const d = wv.dir;
+      ctx.beginPath(); ctx.moveTo(bx - d * r * 0.5, by); ctx.lineTo(bx + d * r * 0.5, by); ctx.moveTo(bx + d * r * 0.1, by - r * 0.4); ctx.lineTo(bx + d * r * 0.5, by); ctx.lineTo(bx + d * r * 0.1, by + r * 0.4); ctx.stroke();
+    }
+    if (wv.reach > 1) {
+      const edge = (x) => fy + wv.reach + Math.sin(x * 0.035 + t * 3) * 5 * u * wv.k;
+      ctx.beginPath(); ctx.moveTo(0, fy - 4 * u);
+      for (let x = 0; x <= W + 8 * u; x += 8 * u) ctx.lineTo(x, edge(x));
+      ctx.lineTo(W, fy - 4 * u); ctx.closePath();
+      const gr = ctx.createLinearGradient(0, fy, 0, fy + wv.reach);
+      gr.addColorStop(0, 'rgba(70,180,205,0.62)'); gr.addColorStop(1, 'rgba(120,215,225,0.40)');
+      ctx.fillStyle = gr; ctx.fill();
+      ctx.beginPath();
+      for (let x = 0; x <= W + 8 * u; x += 8 * u) ctx.lineTo(x, edge(x));
+      ctx.strokeStyle = 'rgba(255,255,255,0.9)'; ctx.lineWidth = 3.5 * u; ctx.stroke();
+      ctx.fillStyle = 'rgba(255,255,255,0.7)';
+      for (let i = 0; i < 18; i++) { const x = rnd(i + wv.n * 7) * W; ctx.beginPath(); ctx.arc(x, edge(x) - 5 * u - rnd(i + 3) * 8 * u, (1.2 + rnd(i) * 1.6) * u, 0, TAU); ctx.fill(); }
+    }
+    ctx.restore();
   }
 
   // the visible beat: coloured light pools, a ring on the stage and a row of lamps on the wall
@@ -1037,6 +1463,11 @@ class World3 {
       items.push({ y: r.y, draw: () => { drawRiser(ctx, r.x, r.y, u, r.n, false); if (r.on) drawStanding(ctx, r.h, outfit, t); } });
     }
     if (this.crowd) items.push({ y: g.H + 999, draw: () => drawCrowd(ctx, g, t, this.beat, this.cheer) });
+    const cr = this.crab;
+    if (cr) items.push({ y: cr.y + cr.r * 0.5, draw: () => drawCrab(ctx, cr, u, t, g.grabbedHamster) });
+    if (this.wave) for (const h of g.hamsters) {
+      if (h.type === 'surfar' && h._ride > 0 && h.state !== 'grabbed' && h.state !== 'home' && h.isVisible()) items.push({ y: h.y + h.radius * 0.68 - 0.01, draw: () => drawBoard(ctx, h, u) });
+    }
   }
 
   lightHoles(holes) {
@@ -1078,6 +1509,8 @@ class World3 {
       statue: g.statue,
       concert: c ? { next: c.next, stars: c.stars.map(h => h.id), seated: c.risers.filter(r => r.on).map(r => r.n) } : null,
       crowdTop: this.crowd ? g.H - CROWD_H * g.u : null,
+      wave: this.wave ? { phase: this.wave.phase, n: this.wave.n, dir: this.wave.dir, reach: this.wave.reach, reachMax: this.wave.reachMax } : null,
+      crab: this.crab ? { x: this.crab.x, y: this.crab.y, r: this.crab.r, reach: this.crab.reach, warn: this.crab.warn, hide: this.crab.hide, state: this.crab.state } : null,
       stats: { ...this.stats, starOrder: [...this.stats.starOrder], released: [...this.stats.released] },
     };
   }
@@ -1093,6 +1526,10 @@ addSfx('beatBig', (ac, tone, noise) => {
   tone({ f0: 160, f1: 45, dur: 0.22, vol: 0.24 }); noise({ dur: 0.35, vol: 0.1, freq: 5200 });
   [440, 554.4, 659.3].forEach((f, i) => tone({ f0: f, dur: 0.3, vol: 0.06, type: 'triangle', at: i * 0.015 }));
 });
+addSfx('waveWarn', (ac, tone, noise) => { noise({ dur: 0.9, vol: 0.06, freq: 500 }); noise({ dur: 0.6, vol: 0.05, freq: 900, at: 0.5 }); });
+addSfx('waveSurge', (ac, tone, noise) => { noise({ dur: 1.0, vol: 0.12, freq: 1300 }); noise({ dur: 0.7, vol: 0.07, freq: 2600, at: 0.2 }); });
+addSfx('crab', (ac, tone) => { for (let i = 0; i < 3; i++) tone({ f0: 1500, f1: 1100, dur: 0.035, vol: 0.09, type: 'square', at: i * 0.11 }); });
+addSfx('crabPinch', (ac, tone) => { tone({ f0: 1700, f1: 900, dur: 0.06, vol: 0.12, type: 'square' }); tone({ f0: 420, f1: 260, dur: 0.18, vol: 0.12, type: 'triangle', at: 0.06 }); });
 addSfx('cheer', (ac, tone, noise) => { for (let i = 0; i < 4; i++) noise({ dur: 0.18, vol: 0.06, freq: 1400 + i * 500, at: i * 0.07 }); tone({ f0: 900, f1: 1500, dur: 0.25, vol: 0.05, at: 0.1 }); });
 addSfx('jackWarn', (ac, tone) => { for (let i = 0; i < 5; i++) tone({ f0: 520 + i * 90, dur: 0.07, vol: 0.07, type: 'triangle', at: i * 0.22 }); });
 addSfx('jackSneeze', (ac, tone, noise) => { tone({ f0: 420, f1: 980, dur: 0.22, vol: 0.12 }); noise({ dur: 0.3, vol: 0.24, freq: 2800, at: 0.22 }); tone({ f0: 1300, f1: 700, dur: 0.25, vol: 0.08, type: 'triangle', at: 0.3 }); });
@@ -1124,6 +1561,24 @@ export const ALBUM_LOOK3 = {
     c.strokeStyle = 'rgba(255,211,77,0.9)'; c.lineWidth = 3;
     c.beginPath(); c.ellipse(w / 2, h * 0.86, 38, 9, 0, 0, TAU); c.stroke();
     c.strokeStyle = 'rgba(255,211,77,0.45)'; c.beginPath(); c.ellipse(w / 2, h * 0.86, 48, 12, 0, 0, TAU); c.stroke();
+  } },
+  t_surfar: { side: true, mouth: 'grin', extra(c, w, h, layer) {
+    if (layer !== 'under') return;
+    c.fillStyle = 'rgba(95,200,215,0.55)'; c.beginPath(); c.moveTo(0, h);
+    for (let x = 0; x <= w; x += 4) c.lineTo(x, h * 0.84 + Math.sin(x * 0.12) * 3);
+    c.lineTo(w, h); c.closePath(); c.fill();
+    c.save(); c.translate(w / 2 - 2, h * 0.79); c.rotate(-0.06);
+    c.beginPath(); c.ellipse(0, 0, 40, 7, 0, 0, TAU); c.fillStyle = '#FFC857'; c.fill(); c.strokeStyle = '#B07A12'; c.lineWidth = 1.5; c.stroke();
+    c.fillStyle = '#F2786C'; c.fillRect(-26, -1.5, 52, 3); c.restore();
+  } },
+  m_vlna: { side: true, mouth: 'tongue', extra(c, w, h, layer) {
+    if (layer !== 'over') return;
+    c.fillStyle = 'rgba(95,200,215,0.7)'; c.beginPath(); c.moveTo(0, h);
+    for (let x = 0; x <= w; x += 4) c.lineTo(x, h * 0.8 + Math.sin(x * 0.1) * 4);
+    c.lineTo(w, h); c.closePath(); c.fill();
+    c.strokeStyle = '#FFFFFF'; c.lineWidth = 2.5; c.beginPath();
+    for (let x = 0; x <= w; x += 4) c.lineTo(x, h * 0.8 + Math.sin(x * 0.1) * 4);
+    c.stroke();
   } },
   m_kychal: { eyes: 'squint', mouth: 'o', extra(c, w, h, layer) {
     if (layer !== 'over') return;
