@@ -1447,10 +1447,11 @@ MODES.lever = class {
     const g = this.g, u = g.u, a = g.area;
     // It stands in the front right corner (under the thumb on a phone): nothing can stand in front
     // of it there, the hint card and the banner are far away. (The front left corner belongs to
-    // the game's own "Zpomalení" badge.) On a low screen it has to fit under the home.
+    // the game's own "Zpomalení" badge.) On a low screen there is no room under the home for it
+    // and its label: it stands right beside the home's column then.
     const hb = homeBounds(g.home), room = g.H - 8 * u - (hb.y + hb.h + 34 * u);
-    const h = Math.min(132 * u, (g.H - g.floorY) * 0.56, Math.max(90 * u, room)), w = Math.min(124 * u, g.W * 0.34, h * 0.95);
-    const x = g.W - 8 * u - w * 0.5 - 14 * u, y = g.H - 8 * u;
+    const h = Math.min(132 * u, (g.H - g.floorY) * 0.56), w = Math.min(124 * u, g.W * 0.34, h * 0.95);
+    const x = room >= h + 44 * u ? g.W - 8 * u - w * 0.5 - 14 * u : hb.x - 34 * u - w * 0.5, y = g.H - 8 * u;
     g.structures = g.structures.filter(q => q.type !== 'sxprop');
     this.m = { type: 'sxprop', x, y, w, h, sortY: y, bbox: { x: x - w / 2 - 4 * u, y: y - h - 6 * u, w: w + 26 * u, h: h + 6 * u },
       draw: (ctx, game, t) => { this.knob = timeMachine(ctx, x + (this.wob > 0 ? Math.sin(this.wob * 40) * 2.5 * u : 0), y, w, h, u, { mode: this.mode, k: this.k, t, spin: this.spin }); } };
@@ -1465,8 +1466,11 @@ MODES.lever = class {
       const fit = h._fit.bind(h);
       h._fit = (x, y) => {
         // (a whole hamster and the finger's reach away: its body never lies under a tap on the machine)
-        const p = fit(x, y), q = this.m.bbox, far = h.radius + 20 * g.u, zx = q.x - far, zy = q.y - far;
-        if (p.x > zx && p.y > zy) { if (p.x - zx < p.y - zy) p.x = zx; else p.y = zy; }
+        const p = fit(x, y), q = this.m.bbox, far = h.radius + 20 * g.u, x0 = q.x - far, x1 = q.x + q.w + far, y0 = q.y - far;
+        if (p.x > x0 && p.x < x1 && p.y > y0) {
+          const out = [[p.x - x0, x0, p.y], [p.y - y0, p.x, y0], ...(x1 < g.area.maxX ? [[x1 - p.x, x1, p.y]] : [])].sort((a, b) => a[0] - b[0])[0];
+          p.x = out[1]; p.y = out[2];
+        }
         return p;
       };
       h._clamp();
@@ -1601,7 +1605,8 @@ MODES.dream = class {
   _back() { const d = this.dog; return { x: d.x - d.dir * d.r * 0.12, y: d.y - d.r * 0.96 }; }
   _bounce(t) { const d = this.dog; return d.state === 'run' ? Math.abs(Math.sin(t * 14)) * d.r * 0.16 : d.state === 'happy' || d.pet > 0 ? Math.abs(Math.sin(t * 10)) * d.r * 0.08 : 0; }
   // where Bobík hands his passenger over: on the floor right under the home
-  _stop() { const g = this.g, hb = homeBounds(g.home), a = g.area; return { x: clamp(hb.x + hb.w * 0.3, a.minX, a.maxX), y: clamp(hb.y + hb.h + this.dog.r * 1.15, a.minY + this.dog.r, a.maxY) }; }
+  // (far enough down for his passenger's head to stay clear of the home's label)
+  _stop() { const g = this.g, hb = homeBounds(g.home), a = g.area; return { x: clamp(hb.x + hb.w * 0.3, a.minX, a.maxX), y: clamp(hb.y + hb.h + this.dog.r * 2.3, a.minY + this.dog.r, a.maxY) }; }
   _inHome(h) {
     const g = this.g, hm = g.home, m = 14 * g.u;
     return h.x >= hm.x - m && h.x <= hm.x + hm.w + m && h.y >= hm.y - m && h.y <= hm.y + hm.h + m;
