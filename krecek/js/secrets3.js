@@ -1384,6 +1384,176 @@ MODES.shadow = class {
 addSfx('sxWhistle', (ac, tone) => { tone({ f0: 1700, f1: 2300, dur: 0.45, vol: 0.07 }); tone({ f0: 2300, f1: 2100, dur: 0.2, vol: 0.05, at: 0.45 }); });
 addSfx('sxPrick', (ac, tone) => { tone({ f0: 1900, f1: 900, dur: 0.07, vol: 0.12, type: 'square' }); tone({ f0: 500, f1: 700, dur: 0.12, vol: 0.09, type: 'triangle', at: 0.08 }); });
 
+// ═════════════════════════ T8: Stroj na čas ═════════════════════════
+// The hamsters are very fast. A big lever on the time machine switches slow motion on for a few
+// seconds; then the machine recharges (the lamps fill up) before it can be pulled again.
+
+// (x, y): middle of the base; w × h the cabinet. m: { mode, k: 0…1 how far the phase has run, t }
+function timeMachine(c, x, y, w, h, u, m) {
+  const ink = '#8E6238', l = x - w / 2, top = y - h, slow = m.mode === 'slow', ready = m.mode === 'ready';
+  c.save(); c.lineJoin = 'round'; c.lineCap = 'round';
+  oval(c, x, y + 2 * u, w * 0.62, 9 * u, 'rgba(90,60,30,0.2)');
+  // two gears peeking over the top (they crawl while the time is slow)
+  const ga = m.spin;
+  for (const [gx, gr, dir, col] of [[l + w * 0.24, w * 0.15, 1, '#9AA6B8'], [l + w * 0.5, w * 0.11, -1.4, '#C3CBD8']]) {
+    c.save(); c.translate(gx, top + 2 * u); c.rotate(ga * dir);
+    c.beginPath();
+    for (let i = 0; i < 16; i++) { const a = i * TAU / 16, q = i % 2 ? gr : gr * 0.78; c.lineTo(Math.cos(a) * q, Math.sin(a) * q); }
+    c.closePath(); paint(c, col, '#6E7B90', 1.3 * u); disc(c, 0, 0, gr * 0.3, '#E7CFA2', '#6E7B90', 1.1 * u);
+    c.restore();
+  }
+  // cabinet
+  box(c, l, top + 6 * u, w, h - 6 * u, 9 * u, vgrad(c, top, y, '#D9A873', '#BD8A55'), ink, 1.8 * u);
+  box(c, l + 5 * u, top + 11 * u, w - 10 * u, h - 16 * u, 6 * u, null, 'rgba(255,240,210,0.35)', 1.4 * u);
+  box(c, l + 3 * u, y - 9 * u, w - 6 * u, 9 * u, 3 * u, '#A9774A', ink, 1.4 * u);
+  // the dial: the hand runs down while the time is slow and back up while the machine recharges
+  const dx = l + w * 0.36, dy = top + h * 0.38, dr = w * 0.26;
+  disc(c, dx, dy, dr, '#FFFDF8', '#E8743B', 3.4 * u);
+  const left = slow ? 1 - m.k : ready ? 1 : m.k;
+  c.beginPath(); c.moveTo(dx, dy); c.arc(dx, dy, dr - 3 * u, -Math.PI / 2, -Math.PI / 2 + TAU * left); c.closePath();
+  c.fillStyle = slow ? 'rgba(155,107,232,0.5)' : ready ? 'rgba(124,203,143,0.55)' : 'rgba(255,200,61,0.5)'; c.fill();
+  for (let i = 0; i < 12; i++) { const a = i * TAU / 12; line(c, dx + Math.cos(a) * dr * 0.74, dy + Math.sin(a) * dr * 0.74, dx + Math.cos(a) * dr * 0.86, dy + Math.sin(a) * dr * 0.86, '#B8A590', (i % 3 ? 1.1 : 2) * u); }
+  const ha = -Math.PI / 2 + TAU * left;
+  line(c, dx, dy, dx + Math.cos(ha) * dr * 0.68, dy + Math.sin(ha) * dr * 0.68, '#7A5A3C', 2.6 * u); disc(c, dx, dy, 2.6 * u, '#7A5A3C');
+  // the lamps: all green = charged
+  const n = 5, lit = ready ? n : slow ? 0 : Math.floor(m.k * n + 0.001);
+  for (let i = 0; i < n; i++) {
+    const lx = l + 13 * u + i * (w * 0.62 - 13 * u) / (n - 1), ly = y - h * 0.2;
+    if (i < lit) glow(c, lx, ly, 9 * u, '124,203,143', 0.6);
+    disc(c, lx, ly, 4.6 * u, i < lit ? '#7CCB8F' : '#E8E0D0', i < lit ? '#3F8C5C' : '#A99A84', 1.2 * u);
+  }
+  // the lever: a slot, a shaft and a red knob (up = ready, down = pulled)
+  const sx = l + w * 0.82, sy0 = top + h * 0.2, sy1 = top + h * 0.66;
+  box(c, sx - 5 * u, sy0, 10 * u, sy1 - sy0, 5 * u, '#5A4636', ink, 1.3 * u);
+  const down = slow ? 1 : ready ? 0 : 1 - m.k, ky = lerp(sy0 + 5 * u, sy1 - 5 * u, ease(down)) + (ready ? Math.sin(m.t * 5) * 1.5 * u : 0);
+  line(c, sx, (sy0 + sy1) / 2, sx + 15 * u, ky, '#6E7B90', 6.5 * u); line(c, sx, (sy0 + sy1) / 2, sx + 15 * u, ky, '#C3CBD8', 3.6 * u);
+  if (ready) glow(c, sx + 17 * u, ky, 22 * u * (1 + 0.15 * Math.sin(m.t * 5)), '255,214,94', 0.7);
+  disc(c, sx + 17 * u, ky, 10.5 * u, ready ? '#F0605A' : '#C9837F', '#A8322E', 1.6 * u);
+  disc(c, sx + 14 * u, ky - 3.5 * u, 3 * u, 'rgba(255,255,255,0.7)');
+  c.restore();
+  return { kx: sx + 17 * u, ky };
+}
+
+MODES.lever = class {
+  constructor(g, cfg) {
+    this.g = g; this.SLOW = cfg.slow || 5.5; this.CHARGE = cfg.charge || 5.5;
+    this.mode = 'ready'; this.t = 0; this.spin = 0; this.wob = 0; this.chat = 2.5;
+    this.stats = { pulls: 0, refused: 0, slowTime: 0, recharged: 0 };
+    // how fast everybody really is, with and without the machine, running and strolling (for the tests)
+    this.vs = { fast: { run: [], wander: [] }, slow: { run: [], wander: [] } };
+    this._place();
+  }
+  _place() {
+    const g = this.g, u = g.u, a = g.area;
+    // It stands in the front right corner (under the thumb on a phone): nothing can stand in front
+    // of it there, the hint card and the banner are far away. (The front left corner belongs to
+    // the game's own "Zpomalení" badge.) On a low screen it has to fit under the home.
+    const hb = homeBounds(g.home), room = g.H - 8 * u - (hb.y + hb.h + 34 * u);
+    const h = Math.min(132 * u, (g.H - g.floorY) * 0.56, Math.max(90 * u, room)), w = Math.min(124 * u, g.W * 0.34, h * 0.95);
+    const x = g.W - 8 * u - w * 0.5 - 14 * u, y = g.H - 8 * u;
+    g.structures = g.structures.filter(q => q.type !== 'sxprop');
+    this.m = { type: 'sxprop', x, y, w, h, sortY: y, bbox: { x: x - w / 2 - 4 * u, y: y - h - 6 * u, w: w + 26 * u, h: h + 6 * u },
+      draw: (ctx, game, t) => { this.knob = timeMachine(ctx, x + (this.wob > 0 ? Math.sin(this.wob * 40) * 2.5 * u : 0), y, w, h, u, { mode: this.mode, k: this.k, t, spin: this.spin }); } };
+    g.structures.push(this.m);
+  }
+  relayout() { this._place(); }
+  start() {
+    const g = this.g;
+    g.bonusTimer = 1e9;   // the lever is the only slow motion here
+    // nobody walks behind the machine: a finger on the lever must never find a hamster instead
+    for (const h of g.hamsters) {
+      const fit = h._fit.bind(h);
+      h._fit = (x, y) => {
+        const p = fit(x, y), q = this.m.bbox, zx = q.x - h.radius * 0.8, zy = q.y - h.radius * 0.3;
+        if (p.x > zx && p.y > zy) { if (p.x - zx < p.y - zy) p.x = zx; else p.y = zy; }
+        return p;
+      };
+      h._clamp();
+    }
+  }
+  // one remark of the machine at a time, as a bubble (the game puts it where it covers nobody)
+  _tell(text) {
+    const g = this.g, m = this.m;
+    if (this.note) g.bubbles = g.bubbles.filter(b => b !== this.note);
+    this.note = g.sayAt(m.x - m.w * 0.1, m.y - m.h - 2 * g.u, text);
+  }
+  get k() { return this.mode === 'ready' ? 1 : clamp(this.t / (this.mode === 'slow' ? this.SLOW : this.CHARGE), 0, 1); }
+
+  update(dt) {
+    const g = this.g, u = g.u, m = this.m;
+    this.t += dt; if (this.wob > 0) this.wob -= dt;
+    this.spin += dt * (this.mode === 'slow' ? 0.5 : 3.2);
+    if (this.mode === 'slow') {
+      this.stats.slowTime += dt;
+      // the game's own slow motion does the work (see Hamster.update): kept alive exactly as long as the dial runs
+      g.activePowerUp = { type: 'slowmo', timeLeft: Math.max(0.05, this.SLOW - this.t), cursorX: m.x, cursorY: m.y, nearestId: null };
+      if (this.t >= this.SLOW) { this.mode = 'charge'; this.t = 0; g.activePowerUp = null; g.sfx('sxWind'); }
+    } else if (this.mode === 'charge' && this.t >= this.CHARGE) {
+      this.mode = 'ready'; this.t = 0; this.stats.recharged++;
+      g.sfx('lantern'); g.fx.sparkle(m.x + m.w * 0.3, m.y - m.h * 0.6, 8, u, '#7CCB8F');
+      this._tell(SX_TEXT.leverReady);
+    }
+    // how fast everybody really runs, with and without the machine (for the tests)
+    for (const h of g.hamsters) {
+      if (h.state !== 'run' && h.state !== 'wander') { h.sx = null; continue; }
+      const p = h.sx;
+      if (p && dt > 0) {
+        const v = Math.hypot(h.x - p.x, h.y - p.y) / dt / u, a = (this.mode === 'slow' ? this.vs.slow : this.vs.fast)[h.state];
+        // (only while it is really on the move: standing about does not count)
+        if (v > 20 && p.st === h.state) { a.push(v); if (a.length > 1000) a.shift(); }
+        // a streak of dust behind whoever races at full speed
+        if (!g.sim && this.mode !== 'slow' && v > 150 && Math.random() < dt * 9) g.fx.dust(h.x - (h.facingRight ? 1 : -1) * h.radius * 0.7, h.y + h.radius * 0.6, 1, u, 'rgba(226,190,128,0.55)');
+      }
+      h.sx = { x: h.x, y: h.y, st: h.state };
+    }
+    if (!g.sim && (this.chat -= dt) <= 0) {
+      this.chat = 3.5 + Math.random() * 3;
+      const free = g.hamsters.filter(h => h.free);
+      if (free.length) g.say(pick(free), this.mode === 'slow' ? 'slowSay' : 'fastSay');
+    }
+  }
+
+  pointerDown(x, y) {
+    const g = this.g, u = g.u, q = this.m.bbox, m = this.m;
+    if (x < q.x - 8 * u || x > q.x + q.w + 10 * u || y < q.y - 8 * u || y > q.y + q.h + 8 * u) return false;
+    if (this.mode === 'ready') {
+      this.mode = 'slow'; this.t = 0; this.stats.pulls++;
+      g.sfx('sxLever'); g.fx.ring(m.x, m.y - m.h * 0.5, u, 'rgba(183,154,224,0.9)'); g.fx.shake(3 * u, 0.2);
+      this._tell(SX_TEXT.leverPull);
+    } else {
+      this.wob = 0.35; this.stats.refused++;
+      g.sfx('bonk');
+      if (this.mode === 'charge') this._tell(SX_TEXT.leverWait);
+    }
+    return true;
+  }
+
+  // "Páka" with an arrow, until the lever has been pulled for the first time
+  drawOver(ctx, t) {
+    const g = this.g, u = g.u, kn = this.knob;
+    if (this.stats.pulls || this.mode !== 'ready' || !kn || g.won || g.failed) return;
+    const y = kn.ky - 30 * u - Math.abs(Math.sin(t * 4)) * 6 * u, fs = Math.round(15 * u);
+    ctx.save();
+    ctx.font = `900 ${fs}px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    const tw = ctx.measureText(SX_TEXT.leverLabel).width + fs * 1.2, x = Math.min(kn.kx, g.W - tw / 2 - 6), ax = Math.min(kn.kx, x + tw / 2 - 12 * u);
+    box(ctx, x - tw / 2, y - fs * 0.85, tw, fs * 1.7, fs * 0.85, '#FFFFFF', '#C2255C', 2.4 * u);
+    ctx.beginPath(); ctx.moveTo(ax - 7 * u, y + fs * 0.8); ctx.lineTo(ax, y + fs * 0.8 + 9 * u); ctx.lineTo(ax + 7 * u, y + fs * 0.8); ctx.closePath(); paint(ctx, '#C2255C');
+    ctx.fillStyle = '#3F2214'; ctx.fillText(SX_TEXT.leverLabel, x, y + 1);
+    ctx.restore();
+  }
+
+  keepOut() { const q = this.m.bbox; return [{ ...q }]; }
+  state() {
+    const med = (a) => (a.length ? [...a].sort((p, q) => p - q)[a.length >> 1] : 0), F = this.vs.fast, S = this.vs.slow;
+    // slow against fast, like with like (runners with runners, strollers with strollers)
+    const rs = ['run', 'wander'].filter(k => F[k].length >= 8 && S[k].length >= 8).map(k => med(S[k]) / med(F[k]));
+    return { phase: this.mode, k: this.k, slow: this.SLOW, charge: this.CHARGE, machine: { ...this.m.bbox },
+      stats: { ...this.stats, vFast: med([...F.run, ...F.wander]), vSlow: med([...S.run, ...S.wander]), ratio: rs.length ? Math.max(...rs) : null } };
+  }
+};
+addSfx('sxLever', (ac, tone, noise) => { noise({ dur: 0.06, vol: 0.2, freq: 900 }); tone({ f0: 900, f1: 180, dur: 0.6, vol: 0.12, type: 'sawtooth', at: 0.05 }); });
+addSfx('sxWind', (ac, tone) => { tone({ f0: 200, f1: 700, dur: 0.5, vol: 0.09, type: 'sawtooth' }); });
+
 // ═════════════════════════ Album ═════════════════════════
 ALBUM_LOOK3.m_tajemstvi = { eyes: 'happy', mouth: 'grin', extra(c, w, h, layer) {
   if (layer === 'under') {

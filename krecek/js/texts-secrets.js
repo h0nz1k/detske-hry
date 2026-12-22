@@ -59,6 +59,17 @@ export const SECRETS3 = [
     tip: 'Křeččí stín se hýbe. Konvice, pantofel a kaktus stojí na místě.',
     times: [110, 30, 55],
   },
+  {
+    id: 's8', num: 306, badge: 'T8', roomId: 'dilna',
+    name: 'Stroj na čas',
+    riddle: 'V Dílně visí nářadí. Ťukni na kladivo, pak na pilu a nakonec na klíč.',
+    ham: ['sprinter', 'obyc', 'zvedavec', 'obyc', 'jedlik'],
+    speed: 1.9, structs: [], sx: { mode: 'lever', slow: 5.5, charge: 5.5 },
+    event: 'secret8', title: 'Stroj na čas!',
+    hint: 'Křečci jsou jako blesk! Zatáhni za páku a zpomalí.',
+    tip: 'Ťukni na páku a chytej, dokud je čas pomalý. Pak počkej na nabití.',
+    times: [120, 38, 68],
+  },
 ];
 
 // What the riddle things say when they are tapped: the first tap, the second one (a promise that
@@ -108,6 +119,9 @@ export const LINES_S = {
   // ── Stínové divadlo ──
   shadow:    ['Jsem strašidelný stín! Bu!', 'Hádej, kdo jsem.', 'Můj stín má větší uši než já.', 'Dnes hraju hlavní roli.', 'Pst, jsem jen stín konvice.'],
   shadowOut: ['Opona! Prozrazen!', 'Jé, mám zase barvy!', 'Byl jsem dobrý stín, že jo?'],
+  // ── Stroj na čas ──
+  fastSay:   ['Víííím!', 'Jsem rychlejší než můj stín!', 'Kdo mi nalil kakao do misky?', 'Brzdy? Neznám!', 'Fíííí!'],
+  slowSay:   ['Pooomaaaluuu…', 'Běžííím… jaaakooo… v meeeduuu…', 'Kdo zastavil čas?', 'Moje nohy usnuly!', 'Tooo… neee…'],
 };
 
 export const MOMENTS_S = {
