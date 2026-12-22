@@ -1,0 +1,47 @@
+// Secret levels T3–T12: their definitions, riddles and every word they say.
+// Plain data (no drawing, no imports): levels.js reads SECRETS3, secrets3.js the rest
+// (it also adds the lines and the album moment to the shared tables of texts.js).
+// `num` is only the layout seed (never a level number); sx: the one changed rule (see secrets3.js);
+// find: what unlocks the level (room + thing to tap, or something to do several times in one level)
+export const SECRETS3 = [
+];
+
+// What the riddle things say when they are tapped: the first tap, the second one (a promise that
+// more is coming) and what they say once the secret is known.
+export const FIND_TEXT = {
+  clock:  { one: 'Tik… ťak… kdo mě lechtá?', two: 'Ještě jednou a odbiju tajemství!', again: ['Tik ťak! Tajemství už znáš.', 'Kuku! Je čas na semínko.', 'Bim, bam! Jdu přesně.'] },
+  duck:   { one: 'Kvák! To šimrá!', two: 'Kvák, kvák! Ještě jednou a vyplujeme!', again: ['Kvák! Plavba už čeká.', 'Kvák? Mýdlo nejím.', 'Kvák! Kapitán na palubě.'] },
+  bird:   { one: 'Píp? Kdo mě budí?', two: 'Píp, píp! Ještě jednou a něco ti zazpívám!', again: ['Píp! Noc světlušek už znáš.', 'Čim, čim, čimčarara!', 'Píp! Dobrou noc, zahrado.'] },
+  star:   { one: 'Cink! Svítím nejvíc ze všech.', two: 'Cink, cink! Ještě jednou a zatřesu se!', again: ['Cink! Sněžítko už znáš.', 'Cink! Šťastné a chlupaté!', 'Bliky, blik!'] },
+  moon:   { one: 'Uááá… kdo mě budí?', two: 'Ještě jedno ťuknutí a rozsvítím divadlo!', again: ['Divadlo stínů už znáš.', 'Dobrou noc, křečci.', 'Uááá… svítím, svítím.'] },
+  planet: { one: 'Vrrr! Točí se mi prstenec.', two: 'Ještě jednou a přitáhnu tě blíž!', again: ['Malou planetu už znáš.', 'Vrrr! Kroužím dál.', 'Pozdrav z oběžné dráhy!'] },
+  hammer: { ok: 'Ťuk! Kladivo sedí. Co přijde potom?', again: ['Ťuk, ťuk!', 'Buch! Hřebík nikde.'] },
+  saw:    { ok: 'Vrz, vrz! Ještě jedno nářadí!', again: ['Vrz, vrz!', 'Řežu, řežu polínko.'] },
+  wrench: { again: ['Cvak! Šroubek drží.', 'Utahuju, povoluju.'] },
+  wrong:  ['Kdepak! Stroj se skládá jinak.', 'Špatné pořadí. Zkus to od kladiva!', 'Skříp! Tohle do sebe nezapadá.'],
+  bobik:  (n, of) => `Bobík vrní blahem: ${n} z ${of}`,
+  bobikSoon: 'Hlaď dál, Bobíkovi se klíží oči…',
+  kychal: (n, of) => `Zahnané kýchnutí: ${n} ze ${of}`,
+  kychalSoon: 'Ještě chvíli a Kýchal ti něco prozradí!',
+  unlocked: 'Tajná úroveň odemčena!',
+};
+
+// Level select and result screens
+export const SECRET_UI = {
+  count: (n, of) => `Objeveno ${n} z ${of}`,
+  locked: (n) => `Tajná úroveň ${n}`,
+  opened: (name) => `Odemkla se tajná úroveň: ${name}${/[!?.]$/.test(name) ? '' : '!'}`,
+  play: 'Hrát tajnou úroveň',
+  allFound: 'Všechna tajemství objevena! V albu čeká kartička Lovec tajemství.',
+};
+
+export const LINES_S = {
+};
+
+export const MOMENTS_S = {
+  m_tajemstvi: { name: 'Lovec tajemství', hint: 'Objev všech dvanáct tajných úrovní.', fact: 'Dvanáct tajemství a žádné neuniklo. Křečci ti za to ušili medaili ze slupek.' },
+};
+
+// Short labels inside the secret levels
+export const SX_TEXT = {
+};

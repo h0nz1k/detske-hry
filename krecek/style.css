@@ -393,7 +393,7 @@ button { font-family: inherit; color: inherit; }
 .room-gate-bar i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, #FFD34D, #FFAE1A); min-width: 6px; }
 .room-gate-text small.room-gate-first { grid-column: 1 / -1; color: #7A5A3C; }
 .rooms-soon { margin: 2px 0 0; text-align: center; font-size: 15px; font-weight: 800; color: #A9856A; }
-/* Two sparkly secret bonus cards below the ten worlds */
+/* The sparkly secret bonus cards below the worlds: compact, so twelve of them fit a phone */
 .secrets-box {
   grid-column: 1 / -1;
   background: linear-gradient(135deg, #F6ECFF 0%, #FFF3DC 100%);
@@ -401,16 +401,23 @@ button { font-family: inherit; color: inherit; }
   padding: 12px 11px 14px; box-shadow: 0 4px 0 #C29EEB;
 }
 .secrets-head {
-  display: flex; align-items: center; justify-content: center; gap: 7px;
+  display: flex; align-items: center; justify-content: center; gap: 7px; flex-wrap: wrap;
   margin-bottom: 10px;
 }
+.secrets-count {
+  margin-left: 4px; padding: 3px 11px; border-radius: 99px; background: #FFFDF8; border: 2px solid #D3B4F5;
+  font-size: 14px; font-weight: 900; color: #6A3FB0; font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.btn-secret { background: linear-gradient(135deg, #9B6BE8, #F2679B); color: #fff; box-shadow: 0 5px 0 #7A4FC0; }
+.btn-secret:active { transform: translateY(4px); box-shadow: 0 1px 0 #7A4FC0; }
 .secrets-head h3 { font-size: 19px; font-weight: 900; color: #7A4FC0; margin: 0; }
-.secrets-list { display: flex; flex-direction: column; gap: 10px; }
-@media (min-width: 720px) { .secrets-list { display: grid; grid-template-columns: 1fr 1fr; } }
+.secrets-list { display: flex; flex-direction: column; gap: 7px; }
+@media (min-width: 720px) { .secrets-list { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 10px; } }
+@media (min-width: 1000px) { .secrets-list { grid-template-columns: 1fr 1fr 1fr; } }
 .secret-card {
-  position: relative; width: 100%; min-height: 68px;
-  display: flex; align-items: center; gap: 11px; text-align: left;
-  padding: 10px 14px; border-radius: 18px; overflow: hidden;
+  position: relative; width: 100%; min-height: 54px;
+  display: flex; align-items: center; gap: 10px; text-align: left;
+  padding: 6px 12px; border-radius: 16px; overflow: hidden;
   font-family: inherit;
 }
 .secret-card.locked {
@@ -424,17 +431,22 @@ button { font-family: inherit; color: inherit; }
   transition: transform 0.08s;
 }
 .secret-card.unlocked:active { transform: translateY(3px); box-shadow: none; }
-.secret-lock { display: flex; flex: none; animation: lockWiggle 3.2s ease-in-out infinite; }
+.secret-lock { position: relative; display: flex; flex: none; width: 38px; height: 38px; align-items: center; justify-content: center; border-radius: 13px; background: #EFE3FC; }
+.secret-lock .ic { animation: lockWiggle 3.2s ease-in-out infinite; }
+.secret-lock i {
+  position: absolute; right: -4px; bottom: -4px; min-width: 18px; height: 18px; padding: 0 3px; border-radius: 9px; background: #7A4FC0; color: #fff;
+  font-size: 12px; font-weight: 900; font-style: normal; line-height: 18px; text-align: center;
+}
 .secret-badge {
-  flex: none; width: 42px; height: 42px; border-radius: 14px;
+  flex: none; width: 38px; height: 38px; border-radius: 13px;
   display: flex; align-items: center; justify-content: center;
   background: linear-gradient(135deg, #9B6BE8, #F2679B); color: #fff;
-  font-size: 17px; font-weight: 900; box-shadow: 0 2px 0 #7A4FC0;
+  font-size: 15px; font-weight: 900; box-shadow: 0 2px 0 #7A4FC0;
 }
 .secret-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .secret-info b { font-size: 16px; font-weight: 900; color: #7A4FC0; line-height: 1.15; }
 .secret-card.unlocked .secret-info b { color: #C2255C; }
-.secret-info small { font-size: 13.5px; font-weight: 700; color: #6E5880; line-height: 1.25; }
+.secret-info small { font-size: 13.5px; font-weight: 700; color: #5E4A70; line-height: 1.22; }
 .secret-stars { flex: none; display: flex; gap: 1px; }
 .secret-sparkle {
   position: absolute; pointer-events: none; opacity: 0.7;

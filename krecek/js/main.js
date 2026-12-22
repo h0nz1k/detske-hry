@@ -16,6 +16,7 @@ import {
   TYPES, MOMENTS, COAT_FACTS, ALBUM_HINTS, FACTS, WIN_TITLES, WIN_LINES, FAIL_TITLE, FAIL_LINES,
   HINT_NEED_STARS, LEVELS_HELLO, LEVELS_HELLO_FIRST, LEVELS_NEXT, LEVELS_WAIT, LEVELS_GO, LEVELS_FIRST, LEVELS_SOON, hamsterOfTheDay, pick,
 } from './texts.js';
+import { SECRET_UI } from './texts-secrets.js';
 
 // ── DOM refs ──────────────────────────────────────────────────────────────────
 const $ = (id) => document.getElementById(id);
@@ -212,10 +213,11 @@ function buildLevelSelect(keepScroll = null) {
     drawRoomBackground(ctx, room.id, w, h, 0, h * 0.66, 0.55, 3);
   });
 
-  // Two sparkly secret bonus levels at the bottom of the list
+  // The sparkly secret bonus levels at the bottom of the list (compact cards: twelve fit a phone)
   const secBox = document.createElement('div');
   secBox.className = 'secrets-box';
-  secBox.innerHTML = `<div class="secrets-head">${icon('star', 20)}<h3>Tajné úrovně</h3>${icon('star', 20)}</div><div class="secrets-list"></div>`;
+  const found = SECRET_LEVELS.filter(s => isSecretUnlocked(s.id, progress)).length;
+  secBox.innerHTML = `<div class="secrets-head">${icon('star', 20)}<h3>Tajné úrovně</h3><span class="secrets-count">${SECRET_UI.count(found, SECRET_LEVELS.length)}</span></div><div class="secrets-list"></div>`;
   const sList = secBox.querySelector('.secrets-list');
   SECRET_LEVELS.forEach((s, idx) => {
     const open = isSecretUnlocked(s.id, progress);
@@ -227,15 +229,16 @@ function buildLevelSelect(keepScroll = null) {
       card.innerHTML =
         `<span class="secret-sparkle s-a">${icon('star', 14)}</span><span class="secret-sparkle s-b">${icon('star', 12)}</span>` +
         `<span class="secret-badge">${s.badge}</span>` +
-        `<span class="secret-info"><b>${s.name}</b><small>Tajná bonusová úroveň</small></span>` +
+        `<span class="secret-info"><b>${s.name}</b></span>` +
         `<span class="secret-stars">${starsHtml(stars, 17)}</span>`;
       card.setAttribute('aria-label', `Tajná úroveň ${s.name}, hvězdičky: ${stars}`);
       card.addEventListener('click', () => { unlockAudio(); startLevel(s.id); });
     } else {
       card.innerHTML =
         `<span class="secret-sparkle s-a">${icon('star', 14)}</span><span class="secret-sparkle s-b">${icon('star', 12)}</span>` +
-        `<span class="secret-lock">${icon('lock', 26)}</span>` +
-        `<span class="secret-info"><b>Tajná úroveň ${idx + 1}</b><small>${s.riddle}</small></span>`;
+        `<span class="secret-lock">${icon('lock', 22)}<i>${idx + 1}</i></span>` +
+        `<span class="secret-info"><small>${s.riddle}</small></span>`;
+      card.setAttribute('aria-label', `${SECRET_UI.locked(idx + 1)}, zamčeno. ${s.riddle}`);
     }
     sList.appendChild(card);
   });
@@ -500,7 +503,11 @@ function startLevel(n) {
       saveProgress(progress);
     },
     onDiscover: discover,
-    onSecret() { saveProgress(progress); },
+    onSecret(id) {
+      saveProgress(progress);
+      game.foundSecrets = [...(game.foundSecrets || []), id];
+      if (secretHunter()) game.newCards.push('m_tajemstvi');
+    },
   });
   game.start();
   updateHud();
@@ -517,19 +524,23 @@ function onLevelComplete(result) {
   updateHud();
   const n = result.levelNum, isSecret = typeof n === 'string', next = isSecret ? MAX_LEVELS + 1 : n + 1;
   const nextWasOpen = !isSecret && next <= MAX_LEVELS && isUnlocked(next, progress);
-  const s2WasOpen = isSecretUnlocked('s2', progress);
+  const wasOpen = SECRET_LEVELS.filter(s => isSecretUnlocked(s.id, progress)).map(s => s.id);
 
   // Update progress
   const prev = progress.levelStars[n] || 0;
   if (result.stars > prev) progress.levelStars[n] = result.stars;
   progress.coins += result.coinsEarned;
   if (!isSecret && n >= (progress.unlockedLevel || 1)) progress.unlockedLevel = Math.min(MAX_LEVELS, next);
-  const s2JustOpened = !s2WasOpen && isSecretUnlocked('s2', progress);
-  if (s2JustOpened) {
+  // secret levels this win has opened (all three stars of a world, every other secret finished…)
+  const justOpened = SECRET_LEVELS.filter(s => !wasOpen.includes(s.id) && isSecretUnlocked(s.id, progress)).map(s => s.id);
+  for (const id of justOpened) {
     if (!progress.secrets) progress.secrets = [];
-    if (!progress.secrets.includes('s2')) progress.secrets.push('s2');
+    if (!progress.secrets.includes(id)) progress.secrets.push(id);
   }
   saveProgress(progress);
+  // …and the ones found by tapping while the level ran
+  const newSecrets = [...new Set([...(currentGame && currentGame.foundSecrets || []), ...justOpened])];
+  if (secretHunter()) result.newCards.push('m_tajemstvi');
   hudCoins.textContent = fmtCoins(progress.coins);
 
   // Build complete screen
@@ -551,7 +562,8 @@ function onLevelComplete(result) {
   const news = [];
   const cards = result.newCards.length;
   if (cards) news.push(`${icon('album', 22)}<span>${cards} ${plural(cards, 'nová kartička', 'nové kartičky', 'nových kartiček')} v albu!</span>`);
-  if (s2JustOpened) news.push(`${icon('star', 22)}<span>Odemkla se tajná úroveň: Obr Křeček!</span>`);
+  for (const id of newSecrets) news.push(`${icon('star', 22)}<span>${SECRET_UI.opened(SECRET_LEVELS.find(s => s.id === id).name)}</span>`);
+  offerSecret($('btn-play-secret'), newSecrets);
   const nextBtn = $('btn-next-level');
   if (isSecret) {
     nextBtn.style.display = 'none';
@@ -579,6 +591,16 @@ function onLevelComplete(result) {
   showScreen('complete');
 }
 
+// "Hrát tajnou úroveň": offered on the result screen when this level has opened one
+function offerSecret(btn, ids) {
+  btn.style.display = ids.length ? '' : 'none';
+  if (ids.length) btn.onclick = () => startLevel(ids[ids.length - 1]);
+}
+// All the secret levels found: the album card Lovec tajemství (true the first time)
+function secretHunter() {
+  return SECRET_LEVELS.every(s => isSecretUnlocked(s.id, progress)) && discover('m_tajemstvi');
+}
+
 function onLevelFail(info) {
   updateHud();
   mood = { eyes: 'happy', mouth: 'tongue', seed: false };
@@ -590,6 +612,7 @@ function onLevelFail(info) {
   const ext = $('btn-fail-extend');
   ext.style.display = info.canExtend ? '' : 'none';
   ext.onclick = () => { if (currentGame) { currentGame.addTime(20); showScreen('game'); } };
+  offerSecret($('btn-fail-secret'), currentGame && currentGame.foundSecrets || []);
   $('btn-fail-retry').onclick = () => startLevel(info.levelNum);
   $('btn-fail-levels').onclick = () => { stopGame(); showScreen('levels'); };
   showScreen('fail');
