@@ -305,8 +305,20 @@ function shield(ctx, s, rip) {
 function kacenkaBox(ctx, side) {
   if (side) rr(ctx, -0.2, -1.03, 0.98, 1.08, 0.36); else rr(ctx, -0.9, -1.08, 1.8, 1.2, 0.44);
 }
+// The three lobes share one base at the crown.
+function kacenkaTuft(ctx) {
+  ctx.beginPath(); ctx.moveTo(-0.253, 0.006);
+  ctx.bezierCurveTo(-0.287, -0.036, -0.267, -0.148, -0.201, -0.151);
+  ctx.bezierCurveTo(-0.15, -0.158, -0.108, -0.115, -0.09, -0.066);
+  ctx.bezierCurveTo(-0.106, -0.124, -0.072, -0.222, -0.007, -0.226);
+  ctx.bezierCurveTo(0.06, -0.23, 0.105, -0.139, 0.088, -0.064);
+  ctx.bezierCurveTo(0.11, -0.115, 0.164, -0.161, 0.21, -0.152);
+  ctx.bezierCurveTo(0.274, -0.142, 0.282, -0.043, 0.249, 0.003);
+  ctx.quadraticCurveTo(0.005, 0.083, -0.253, 0.006); ctx.closePath();
+  paint(ctx, '#FFEC6E', HOODS2.kacenka.dark, 0.035);
+}
 // The ear pockets blend into the bonnet, with three soft feathers on the crown.
-function kacenkaTop(ctx, r, m, F) {
+function kacenkaTop(ctx, r, m, F, hasHat) {
   const side = m.view === 'side', { col, dark } = HOODS2.kacenka;
   const [fx, fy, frx, fry, rot] = F.anchors(m).face;
   if (m.ears) {
@@ -320,22 +332,12 @@ function kacenkaTop(ctx, r, m, F) {
   ctx.fillStyle = 'rgba(255,255,255,0.4)';
   if (side) rr(ctx, 0.0, -0.96, 0.56, 0.08, 0.04); else rr(ctx, -0.56, -1.01, 1.12, 0.08, 0.04);
   ctx.fill();
-  for (const d of [-1, 0, 1]) {
-    ctx.save();
-    ctx.translate((side ? 0.29 : 0) + d * 0.17, (side ? -1.025 : -1.075) + Math.abs(d) * 0.012);
-    ctx.rotate(d * 0.28);
-    ctx.beginPath(); ctx.moveTo(-0.044, 0.014);
-    ctx.bezierCurveTo(-0.06, -0.05, -0.057, -0.15, -0.012, -0.15);
-    ctx.bezierCurveTo(0.054, -0.15, 0.064, -0.043, 0.044, 0.014);
-    ctx.quadraticCurveTo(0, 0.029, -0.044, 0.014); ctx.closePath();
-    paint(ctx, '#FFEC6E', dark, 0.035);
-    ctx.restore();
+  if (!hasHat) {
+    ctx.translate(side ? 0.31 : 0, side ? -1.024 : -1.075);
+    ctx.transform(side ? 0.91 : 1, 0, side ? 0.31 : 0.10, 1, 0, 0);
+    kacenkaTuft(ctx);
   }
   ctx.restore();
-}
-// Little block feathers resting on the curled head.
-function kacenkaCurlTuft(ctx) {
-  cube(ctx, 0.1, -0.2, 0.13, '#FFE27A', 0.5); cube(ctx, -0.02, -0.07, 0.2, '#FFD23F', -0.12);
 }
 function stick(ctx, x0, y0, x1, y1) {
   ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1);
@@ -752,7 +754,7 @@ export function c2Front(ctx, id, r, m, t, hasHat, F, cx) {
   } else if (id === 'kacenka') {
     // the bill sits on the nose, right above the neck; it opens for a quack
     const bill = '#F28C28', bd = '#B45A10', open = P.act > 0 ? 0.07 : 0;
-    kacenkaTop(ctx, r, m, F);
+    kacenkaTop(ctx, r, m, F, hasHat);
     head();
     if (side) {
       const gap = open * 3.2;
@@ -1038,7 +1040,8 @@ function curlTop(ctx, id, t) {
     rr(ctx, -0.46, -0.06, 0.92, 0.12, 0.04); paint(ctx, NAVY, '#161F47', 0.04);
     star(ctx, -0.06, -0.36, 0.08); ctx.fillStyle = GOLD; ctx.fill();
   } else if (id === 'kacenka') {
-    kacenkaCurlTuft(ctx);
+    ctx.scale(0.9, 0.9);
+    kacenkaTuft(ctx);
   } else if (id === 'kometa' || id === 'bublina') {
     const col = id === 'kometa' ? '#DDE2EC' : '#4AA3F0', dark = id === 'kometa' ? '#8C96A8' : '#1F62B0';
     ctx.beginPath(); ctx.moveTo(-0.42, 0.06); ctx.bezierCurveTo(-0.5, -0.34, 0.4, -0.4, 0.46, 0.04); ctx.lineTo(0.3, -0.06); ctx.lineTo(0.16, 0.08); ctx.lineTo(0, -0.06); ctx.lineTo(-0.16, 0.08); ctx.lineTo(-0.3, -0.06); ctx.closePath();
