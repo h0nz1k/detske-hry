@@ -404,9 +404,9 @@ function drawLantern(ctx, l, u, t) {
 // The somersault artist: every few seconds a forward roll, then a dizzy moment (easy to catch)
 PERSONALITIES.kotrmelec = (h, dt) => {
   const g = h.g;
-  if (h._rollCd === undefined) h._rollCd = 2.5 + Math.random() * 2;
+  if (h._rollCd === undefined) h._rollCd = 1.5 + Math.random() * 1.5;
   h._rollCd -= dt;
-  if (h._rollCd <= 0 && h.state === 'wander' && h.lift < 2) {
+  if (h._rollCd <= 0 && (h.state === 'wander' || h.state === 'sniff' || h.state === 'run') && h.lift < 2) {
     h._rollCd = 4.5 + Math.random() * 2.5;
     const a = h.area;
     // roll towards the open side of the room
@@ -607,7 +607,7 @@ PERSONALITIES.tanecnik = (h, dt) => {
   if (h.state !== 'wander' && h.state !== 'run') return false;
   h.sqv = -5;
   if (b.n % 4 === 2) {
-    h._idle(1.1, 'stand');
+    h._idle(1.1, 'stand'); h._groove = b.n;
     h.g.say(h, 'groove');
     h.g.fx.sparkle(h.x, h.y - h.radius * 1.4, 4, h.g.u, '#FF8FC4');
     return true;
@@ -881,11 +881,13 @@ function drawCrab(ctx, cr, u, t, look) {
 PERSONALITIES.surfar = (h) => {
   const w = h.g.w3, wv = w && w.wave;
   if (!wv) return false;
-  if (wv.phase === 'calm') { h._toWave = -1; return false; }
-  if (h._toWave === wv.n || h.state !== 'wander') return false;
-  h._toWave = wv.n;
-  const p = h._fit(h.x + (wv.dir > 0 ? -1 : 1) * 40 * h.g.u, h.g.floorY + wv.reachMax * 0.45);
-  h._go('run', 1.4); h.burst = true;
+  // he senses the next wave a second before it shows on the sea
+  const next = wv.phase === 'calm' ? wv.n + 1 : wv.n;
+  if (wv.phase === 'calm' && wv.t > 1.1) return false;
+  if (wv.phase === 'surge' || h._toWave === next || !(h.state === 'wander' || h.state === 'sniff')) return false;
+  h._toWave = next;
+  const p = h._fit(h.x + (wv.dir > 0 ? -1 : 1) * 40 * h.g.u, h.g.floorY + wv.reachMax * 0.4 - h.radius * 0.68);
+  h._go('run', 2.4); h.burst = true;
   h.targetX = p.x; h.targetY = p.y; h.nextTarget = null;
   h.g.say(h, 'surf');
   return true;
@@ -947,7 +949,7 @@ class World3 {
   _waveGeom() {
     const g = this.g, wv = this.wave;
     if (!wv) return;
-    wv.reachMax = Math.max(g.hamR * 2.4, (this.cfg.tide ? 0.5 : 0.3) * (g.H - g.floorY));
+    wv.reachMax = Math.max(g.hamR * 2.4, (this.cfg.tide ? 0.52 : 0.34) * (g.H - g.floorY));
   }
 
   _placeCrab() {
