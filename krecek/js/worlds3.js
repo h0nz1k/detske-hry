@@ -1163,7 +1163,8 @@ class World3 {
     this.stats.bigBeats++;
     if (this.stats.firstBig === null) this.stats.firstBig = g.levelTime;
     g.sfx('beatBig');
-    if (this.stats.bigBeats <= 2) g.fx.text(g.W * 0.32, g.floorY - 16 * u, W3_TEXT.bigBeat, { col: '#FFD34D', size: 20 * u, life: 1.2, icon: 'star' });
+    // rises from just under the beat meter, so it never lands on the set list above it
+    if (this.stats.bigBeats <= 2) g.fx.text(Math.min(g.home.x - 14 * u, g.W * 0.62) - 40 * u, g.floorY + 30 * u, W3_TEXT.bigBeat, { col: '#FFD34D', size: 20 * u, life: 1.2, icon: 'star' });
     // the boom shakes whoever hides in a speaker up to its top
     for (const h of g.hamsters) if (h.state === 'hiding' && h.inHouse && h.inHouse.skin === 'speaker') h.tapHouse();
   }
@@ -1442,7 +1443,16 @@ class World3 {
   // the setlist on the wall: who goes home first, second and third
   _drawSetlist(ctx, t) {
     const g = this.g, u = g.u, c = this.concert, n = c.stars.length;
-    const w = n * 50 * u + 10 * u, h = 40 * u, x0 = 12 * u, y0 = g.floorY - 30 * u - h - 8 * u;
+    const w = n * 50 * u + 10 * u, h = 40 * u;
+    // the opening hint must not hide the order: step aside (to its right if there is room, else below it)
+    let x0 = 12 * u, y0 = g.floorY - 30 * u - h - 8 * u;
+    const hb = g.hintBox;
+    if (hb && x0 < hb.x + hb.w && hb.x < x0 + w && y0 < hb.y + hb.h && hb.y < y0 + h) {
+      if (hb.x + hb.w + 10 * u + w < g.home.x - 8 * u) x0 = hb.x + hb.w + 10 * u; else y0 = hb.y + hb.h + 6 * u;
+    }
+    const sl = this._sl || (this._sl = { x: x0, y: y0 });
+    sl.x += (x0 - sl.x) * 0.2; sl.y += (y0 - sl.y) * 0.2;
+    x0 = sl.x; y0 = sl.y;
     rr(ctx, x0, y0, w, h, 10 * u); paint(ctx, 'rgba(20,14,40,0.85)', '#FFD34D', 2 * u);
     c.stars.forEach((h2, i) => {
       const x = x0 + 10 * u + i * 50 * u, cy = y0 + h / 2, done = h2.state === 'home';
