@@ -7,7 +7,7 @@ import {
   drawTube, drawHouse, drawWheel, drawBridge,
   drawCoin, drawBonus, drawTutorialArrow, homeLabelBox, drawHomeLabel, drawHint, drawPowerUpGlow, drawPowerUpBadge, FONT,
 } from './render.js';
-import { drawCat, drawVacuum, drawBall, drawToy, drawPepper, drawFood, drawBubble, bubbleBox, bubbleRect, hamsterRect, drawCard, drawBanner, drawCombo, drawMound } from './scene.js';
+import { drawCat, drawVacuum, drawBall, drawToy, drawPepper, drawFood, drawBubble, bubbleBox, bubbleRect, drawCard, drawBanner, drawCombo, drawMound } from './scene.js';
 import { drawRoomBackground } from './rooms.js';
 import { drawDarkness, drawFlashlight, drawWarmGlow, drawMoonPatch, drawMoonBeam, drawOwl, drawOwlPerch, drawCar, drawBelt } from './worlds.js';
 import { drawFootprints, drawPartyDecor, drawMagpiePerch, drawMagpie, drawMagpieTarget, drawSnowman, drawCeiling, drawUfoBeam, drawDogBed, drawDog, drawToyBall, drawMoonCat, drawUfo } from './worlds2.js';
@@ -627,29 +627,44 @@ export class Game {
   }
 
   // Worlds 11+: "Nová kartička do alba!" goes into the slot under the HUD (or just below the card,
-  // hint or banner up there) once that spot is clear of hamsters and the home; it waits until then.
+  // hint or banner up there) once that spot is clear of hamsters, the home and the world's things;
+  // it waits until then. Every frame it checks again (see placeText): a hamster that comes there
+  // sends it on to the next free slot down the wall and the floor, none free → unseen meanwhile.
   _placeToast(ctx) {
-    const T = this._toast, u = this.u, W = this.W, str = 'Nová kartička do alba!', size = 19 * u;
+    const T = this._toast, u = this.u, str = 'Nová kartička do alba!', size = 19 * u;
     if (this.time - T.t0 > 12) { this._toast = null; return; }
     if (this.fx.texts.some(t => t.placement === 'toast')) return;
     ctx.save(); ctx.font = `900 ${Math.round(size)}px ${FONT}`;
-    const w = (ctx.measureText(str).width + size * 1.15) * 1.25 + 12 * u, h = size * 1.8;
+    // its size at the largest (pop-in included): every slot is checked at that size
+    const full = { w: (ctx.measureText(str).width + size * 1.15) * 1.25 + 12 * u, h: size * 1.8 };
     ctx.restore();
-    const keep = [...this._homeRects(ctx), this.hintBox, this.bannerBox, this.cardBox].filter(Boolean);
-    for (const q of this.hamsters) { const r = hamsterRect(q, u); if (r) keep.push(r); }
-    const hb = homeBounds(this.home), below = Math.max(HUD_H, ...[this.hintBox, this.bannerBox, this.cardBox].filter(Boolean).map(r => r.y + r.h));
-    for (const cy of [HUD_H + 6 * u + h / 2, below + 6 * u + h / 2]) {
-      if (cy + h / 2 > this.floorY) continue;
-      for (const cx of [W / 2, (hb.x - 8 * u) / 2]) {
-        const r = { x: cx - w / 2, y: cy - h / 2, w, h };
-        if (r.x < 6 || r.x + r.w > W - 6) continue;
-        if (keep.some(q => r.x < q.x + q.w && q.x < r.x + r.w && r.y < q.y + q.h && q.y < r.y + r.h)) continue;
-        this.fx.text(cx, cy, str, { col: '#7A4FC0', size, life: 2.2, icon: 'star', rise: 0, placement: 'toast' });
-        sfx('fanfare');
-        this._toast = null;
-        return;
+    const at = this._toastSpot(full, null, true, this._homeRects(ctx), this._toastAvoid());
+    if (!at) return;
+    this.fx.text(at.cx, at.cy, str, { col: '#7A4FC0', size, life: 2.2, icon: 'star', rise: 0, placement: 'toast' });
+    Object.assign(this.fx.texts[this.fx.texts.length - 1], { full, at });
+    sfx('fanfare');
+    this._toast = null;
+  }
+  _toastAvoid() {
+    return [this.bannerBox, this.hintBox, this.cardBox, ...this.w3.keepOut(), ...this.structures.map(s => s.bbox),
+      ...(this.bubbleBoxes || []).flatMap(b => [b, b.tail])].filter(Boolean);
+  }
+  // The first free slot for the toast: where it stands now (cur), else under the HUD, under the
+  // card/hint/banner, then (unless wall) lower down the wall and over the floor.
+  _toastSpot(full, cur, wall, homeRects, avoid) {
+    const u = this.u, W = this.W, { w, h } = full, hb = homeBounds(this.home);
+    const below = Math.max(HUD_H, ...[this.hintBox, this.bannerBox, this.cardBox].filter(Boolean).map(r => r.y + r.h));
+    const ys = [HUD_H + 6 * u + h / 2, below + 6 * u + h / 2];
+    if (!wall) for (let cy = ys[1] + h + 6 * u; cy + h / 2 <= this.H - 6 * u; cy += h + 6 * u) ys.push(cy);
+    const slots = cur ? [cur] : [];
+    for (const [i, cy] of ys.entries()) {
+      if (cy + h / 2 > (i < 2 ? this.floorY : this.H - 6 * u)) continue;
+      for (const cx of [W / 2, (hb.x - 8 * u) / 2, 6 + w / 2, W - 6 - w / 2]) {
+        if (cx - w / 2 >= 6 && cx + w / 2 <= W - 6) slots.push({ cx, cy });
       }
     }
+    return slots.find(c => bubbleRect(c.cx - w / 2, c.cy - h / 2, w, h, this.hamsters, homeRects, {
+      u, W, minY: HUD_H, maxY: this.H, avoid, withTail: false, fixed: true })) || null;
   }
 
   start() {
@@ -2259,12 +2274,18 @@ export class Game {
       for (const ft of this.fx.texts) ft.y = ft._oy;
     } else {
       const placeText = w3 && this.fx.texts.some(t => t.placement) && ((text, box) => {
-        const toast = text.placement === 'toast';
+        if (text.placement === 'toast') {
+          // the album toast stays clear of the hamsters all the time (see _placeToast)
+          const at = text.full && this._toastSpot(text.full, text.at, false, homeRects, this._toastAvoid());
+          if (!at) return null;
+          text.at = at;
+          return { x: at.cx - box.w / 2, y: at.cy - box.h / 2 };
+        }
         const avoid = [this.bannerBox, this.hintBox, this.cardBox, ...w3.keepOut(),
           ...this.bubbleBoxes.flatMap(b => [b, b.tail])].filter(Boolean);
         const spot = bubbleRect(box.x, box.y, box.w, box.h, this.hamsters, homeRects, {
-          u, W, minY: HUD_H, maxY: toast ? this.floorY : H,
-          avoid, withTail: false, fixed: toast, prev: text.offset,
+          u, W, minY: HUD_H, maxY: H,
+          avoid, withTail: false, prev: text.offset,
         });
         text.offset = spot && { dx: spot.x - box.x, dy: spot.y - box.y };
         return spot;
