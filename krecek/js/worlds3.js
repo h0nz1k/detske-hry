@@ -1097,7 +1097,7 @@ class World3 {
     return { x: j.px - j.s * 0.72, y: top, w: j.s * 1.44, h: j.py - top + 4 * this.g.u };
   }
 
-  // Where a speech bubble stands: 32 px clear of every other hamster, 20 px clear of the home and its
+  // Where a speech bubble stands: 32 px clear of every other hamster (its tail 20 px), 20 px clear of the home and its
   // "Domov" label, clear of the world's things (keepOut) and of `avoid` (banner, hint, other bubbles).
   // Over the speaker first, then right of, left of, higher above and below it; no clean spot → not drawn.
   // b.src (Kýchal's box or 'crab') is the speaker of a bubble without a hamster.
@@ -1109,9 +1109,11 @@ class World3 {
     const own = h ? hamsterRect(h, u) : b.src === 'crab' ? this.crab && this._crabRect() : b.src ? this._jackRect(b.src) : null;
     const things = [...avoid, ...this.keepOut(b.src)];
     const keep = [...homeRects.map(r => grow(r, P)), ...things.map(r => grow(r, gap))];
+    // the tail keeps 20 px from every other hamster too (it may only reach its own speaker)
+    const tailKeep = [];
     for (const q of g.hamsters) {
       const r = q !== h && hamsterRect(q, u);
-      if (r) keep.push(grow(r, M));
+      if (r) { keep.push(grow(r, M)); tailKeep.push(grow(r, P)); }
     }
     if (own) keep.push(grow(own, gap));
     const s = own || { x: ax, y: ay, w: 0, h: 0 };
@@ -1130,7 +1132,7 @@ class World3 {
       if (x < 6 || x + w > W - 6 || y < minY + 4 || y + bh > maxY - 4) continue;
       if (keep.some(q => hit(r, q))) continue;
       const spot = bubbleRect(x, y, w, bh, g.hamsters, homeRects, { u, W, minY, maxY, speaker: h, ax: tx, ay: ty, avoid: things, fixed: true });
-      if (!spot) continue;
+      if (!spot || spot.tail && tailKeep.some(q => hit(spot.tail, q))) continue;
       b.pick = k;
       return spot;
     }
