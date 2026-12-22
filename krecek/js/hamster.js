@@ -256,8 +256,11 @@ export class Hamster {
     if (this.foamT > 0) this.foamT -= dt;
     if (this.riseT > 0) this.riseT -= dt;
     this.sayCd -= dt; this.fxCd -= dt; this.dodgeCd -= dt; this.sneezeCd -= dt; this.curiousCd -= dt; this.rideCd -= dt;
-    // squash & stretch spring
-    this.sqv += (-220 * this.sq - 14 * this.sqv) * dt; this.sq += this.sqv * dt;
+    // squash & stretch spring (in steps of at most 1/60 s: one long frame on a slow phone would make it blow up)
+    for (let left = dt; left > 1e-6; left -= 1 / 60) {
+      const s = Math.min(left, 1 / 60);
+      this.sqv += (-220 * this.sq - 14 * this.sqv) * s; this.sq += this.sqv * s;
+    }
 
     if (this.state === 'home') {
       this.bouncePhase += dt * 3;
