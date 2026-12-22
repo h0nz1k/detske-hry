@@ -37,6 +37,17 @@ export const SECRETS3 = [
     tip: 'Nejdřív rozsviť světlušky. Křečka ve světle chytíš snadno.',
     times: [110, 32, 58],
   },
+  {
+    id: 's6', num: 304, badge: 'T6', roomId: 'vanoce',
+    name: 'Ve sněžítku',
+    riddle: 'Na vánočním stromku svítí hvězda. Ťukni na ni třikrát!',
+    ham: ['obyc', 'jedlik', 'zvedavec', 'sprinter', 'spac'],
+    speed: 1.0, structs: ['hide'], sx: { mode: 'globe', every: 11 },
+    event: 'secret6', title: 'Ve sněžítku!',
+    hint: 'Jsme ve sněžítku! Po zatřesení všichni sklouznou.',
+    tip: 'Po zatřesení se křečkům točí hlava. To je chvíle pro tebe!',
+    times: [110, 32, 58],
+  },
 ];
 
 // What the riddle things say when they are tapped: the first tap, the second one (a promise that
@@ -81,6 +92,8 @@ export const LINES_S = {
   night:     ['Kdo zhasnul zahradu?', 'Vidím jen svůj čumáček.', 'Světluško, posviť mi na semínko!', 'Ve tmě jsem neviditelný ninja.', 'Bojím se tmy. Trošičku.'],
   lit:       ['Jé, světlo! Schovka skončila.', 'Kdo rozsvítil?', 'Teď je mě vidět, že jo?'],
   firefly:   ['Blik! Svítím ti.', 'Blik, blik! Kdo se bojí tmy?', 'Jsem lampička s křidélky.', 'Blik! Baterky nepotřebuju.'],
+  // ── Ve sněžítku ──
+  globe:     ['Jééé, zemětřesení!', 'Kdo třese naším světem?', 'Točí se mi sníh i hlava!', 'Ještě jednou! Ne, radši ne.', 'Mám sníh až za ušima.', 'Kloužu a nemám brusle!'],
 };
 
 export const MOMENTS_S = {

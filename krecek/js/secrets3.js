@@ -1054,6 +1054,155 @@ MODES.fireflies = class {
   }
 };
 
+// ═════════════════════════ T6: Ve sněžítku ═════════════════════════
+// The room sits inside a snow globe. Every now and then it is announced and then shaken:
+// the snow whirls and everybody slides to one side (and sits there dizzy for a moment).
+MODES.globe = class {
+  constructor(g, cfg) {
+    this.g = g; this.every = cfg.every || 11;
+    this.phase = 'calm'; this.t = 1.1; this.dir = g.level.num % 2 ? 1 : -1; this.k = 0;
+    this.stats = { shakes: 0, warned: null, firstShake: null, slid: 0, meanDx: 0, whirl: 0 };
+    this.snow = [];
+    this._fit();
+  }
+  // the wooden base takes a strip at the bottom
+  _fit() {
+    const g = this.g, a = g.area, u = g.u;
+    this.base = 36 * u;
+    a.maxY = Math.min(a.maxY, g.H - this.base - g.hamR * 0.8);
+    a.block.y1 = Math.min(a.block.y1, a.maxY - g.hamR * 1.2);
+    // the glass is as round as the home in the corner allows
+    const hb = homeBounds(g.home), px = g.W - (hb.x + hb.w) - 6 * u, py = hb.y - 26 * u - HUD_H;
+    let rc = Math.min(g.W * 0.24, (g.H - HUD_H) * 0.24, 150 * u);
+    while (rc > 20 * u && px < rc && py < rc && (rc - px) ** 2 + (rc - py) ** 2 > (rc - 5 * u) ** 2) rc -= 4;
+    this.rc = rc;
+  }
+  start() {
+    const g = this.g;
+    if (g.sim) return;
+    const n = Math.round(clamp(g.W * g.H / 5200, 50, 110));
+    this.snow = Array.from({ length: n }, (_, i) => ({ x: rnd(i + 1) * g.W, y: HUD_H + rnd(i + 200) * (g.H - HUD_H), vx: 0, vy: 0, r: (1.3 + rnd(i + 400) * 2.2) * g.u, ph: rnd(i + 600) * 6 }));
+  }
+  relayout() { this._fit(); for (const f of this.snow) { f.x = Math.random() * this.g.W; f.y = HUD_H + Math.random() * (this.g.H - HUD_H); } }
+
+  _shake() {
+    const g = this.g, u = g.u, a = g.area, R = g.hamR, dir = this.dir;
+    this.stats.shakes++;
+    if (this.stats.firstShake === null) this.stats.firstShake = g.levelTime;
+    g.sfx('sxShake'); g.fx.shake(10 * u, 0.9);
+    for (const f of this.snow) { f.vx += dir * (260 + Math.random() * 380) * u; f.vy += (Math.random() - 0.65) * 520 * u; }
+    let n = 0, sum = 0, said = false;
+    for (const h of g.hamsters) {
+      const st = h.state;
+      if (h === g.grabbedHamster || st === 'home' || st === 'fly' || st === 'in_ball') continue;
+      if (st === 'hiding' && h.inHouse) { const s = h.inHouse; h.inHouse = null; h.peekTimer = 0; h.x = s.px; h.y = clamp(s.py + R * 0.3, a.minY, a.maxY); h.escapedCooldown = 4; }
+      else if (!(h.free || st === 'sleep' || st === 'eat' || st === 'pant' || st === 'dizzy')) continue;
+      // to the wall on that side, a few abreast
+      const col = n % 2, tx = dir > 0 ? a.maxX - R * 0.4 - col * R * 2.1 - Math.random() * R * 0.6 : a.minX + R * 0.4 + col * R * 2.1 + Math.random() * R * 0.6;
+      const ty = clamp(h.y + (Math.random() - 0.5) * 50 * u, a.minY, a.maxY);
+      const x0 = h.x;
+      h.food = null; h.state = 'wander';
+      h.launch(tx, ty, { T: 0.7 + Math.random() * 0.15, H: 22, next: 'dizzy', nextT: 1.5, spin: dir });
+      sum += h.fly.x1 - x0; n++; this.stats.slid++;
+      if (!said && Math.random() < 0.6) { g.say(h, 'globe', true); said = true; }
+    }
+    this.stats.meanDx = n ? sum / n : 0;
+    for (const s of g.structures) if (s.type === 'house') s.wob = 0.5;
+  }
+
+  update(dt, frozen) {
+    const g = this.g, u = g.u, W = g.W, H = g.H;
+    if (!frozen) this.t -= dt;
+    if (this.phase === 'calm' && this.t <= 0) {
+      this.phase = 'warn'; this.t = 1.6;
+      if (this.stats.warned === null) this.stats.warned = g.levelTime;
+      g.sfx('sxRattle'); g.fx.shake(2.5 * u, 1.5);
+    } else if (this.phase === 'warn' && this.t <= 0) {
+      this.phase = 'shake'; this.t = 0.9; this._shake();
+    } else if (this.phase === 'shake' && this.t <= 0) {
+      this.phase = 'calm'; this.t = this.every; this.dir = -this.dir;
+    }
+    this.k += ((this.phase === 'shake' ? 1 : 0) - this.k) * Math.min(1, dt * 5);
+    // snow: drifts down, whirls after a shake
+    let sp = 0;
+    for (const f of this.snow) {
+      f.ph += dt;
+      const damp = Math.pow(0.12, dt);
+      f.vx *= damp; f.vy *= damp;
+      f.x += (f.vx + Math.sin(f.ph * 1.3) * 12 * u) * dt; f.y += (f.vy + (16 + f.r * 7) * u) * dt;
+      sp += Math.hypot(f.vx, f.vy);
+      if (f.y > H + 4) { f.y = HUD_H - 4; f.x = Math.random() * W; }
+      if (f.y < HUD_H - 6) f.y = H;
+      if (f.x < -4) f.x += W + 8; if (f.x > W + 4) f.x -= W + 8;
+    }
+    if (this.snow.length) this.stats.whirl = Math.max(this.stats.whirl, sp / this.snow.length / u);
+  }
+
+  drawOver(ctx, t) {
+    const g = this.g, u = g.u, W = g.W, H = g.H, top = HUD_H, rc = this.rc, bh = this.base;
+    ctx.save();
+    ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    // snow
+    ctx.fillStyle = 'rgba(255,255,255,0.9)'; ctx.beginPath();
+    for (const f of this.snow) { ctx.moveTo(f.x + f.r, f.y); ctx.arc(f.x, f.y, f.r, 0, TAU); }
+    ctx.fill();
+    // everything outside the glass: the night around the globe
+    const gb = H - bh;   // where the glass meets the base
+    ctx.beginPath();
+    ctx.rect(-20, top - 20, W + 40, H - top + 40);
+    ctx.moveTo(rc, top); ctx.arcTo(0, top, 0, top + rc, rc); ctx.lineTo(0, gb - rc * 0.45);
+    ctx.arcTo(0, gb, rc * 0.45, gb, rc * 0.45); ctx.lineTo(W - rc * 0.45, gb); ctx.arcTo(W, gb, W, gb - rc * 0.45, rc * 0.45);
+    ctx.lineTo(W, top + rc); ctx.arcTo(W, top, W - rc, top, rc); ctx.closePath();
+    ctx.fillStyle = '#2A3566'; ctx.fill('evenodd');
+    // the glass: its rim and two streaks of light
+    const glass = () => {
+      ctx.beginPath();
+      ctx.moveTo(rc, top + 2 * u); ctx.arcTo(2 * u, top + 2 * u, 2 * u, top + rc, rc - 2 * u); ctx.lineTo(2 * u, gb - rc * 0.45);
+      ctx.arcTo(2 * u, gb, rc * 0.45, gb, rc * 0.45 - 2 * u); ctx.lineTo(W - rc * 0.45, gb); ctx.arcTo(W - 2 * u, gb, W - 2 * u, gb - rc * 0.45, rc * 0.45 - 2 * u);
+      ctx.lineTo(W - 2 * u, top + rc); ctx.arcTo(W - 2 * u, top + 2 * u, W - rc, top + 2 * u, rc - 2 * u); ctx.closePath();
+    };
+    glass(); paint(ctx, null, 'rgba(190,225,255,0.16)', 26 * u);
+    glass(); paint(ctx, null, 'rgba(255,255,255,0.9)', 4 * u);
+    glass(); paint(ctx, null, 'rgba(160,205,240,0.6)', 1.5 * u);
+    ctx.strokeStyle = 'rgba(255,255,255,0.5)'; ctx.lineWidth = 6 * u;
+    ctx.beginPath(); ctx.arc(rc + 8 * u, top + rc + 8 * u, rc * 0.86, Math.PI * 1.04, Math.PI * 1.36); ctx.stroke();
+    ctx.lineWidth = 3.5 * u; ctx.beginPath(); ctx.arc(rc + 8 * u, top + rc + 8 * u, rc * 0.86, Math.PI * 1.4, Math.PI * 1.46); ctx.stroke();
+    // the wooden base with a little brass plate
+    ctx.beginPath(); ctx.moveTo(-4, gb + 3 * u); ctx.lineTo(W + 4, gb + 3 * u); ctx.lineTo(W + 4, H + 4); ctx.lineTo(-4, H + 4); ctx.closePath();
+    paint(ctx, vgrad(ctx, gb, H, '#C99668', '#A6764A'), null);
+    box(ctx, -4, gb - 2 * u, W + 8, 8 * u, 4 * u, '#DDB07E', '#8E6238', 1.6 * u);
+    ctx.strokeStyle = 'rgba(142,98,56,0.45)'; ctx.lineWidth = 1.2 * u;
+    for (let i = 0; i < 4; i++) { const x = (0.12 + i * 0.25) * W; ctx.beginPath(); ctx.moveTo(x, gb + 12 * u); ctx.quadraticCurveTo(x + 30 * u, gb + 16 * u, x + 60 * u, gb + 12 * u); ctx.stroke(); }
+    // The plate: a star while all is calm; the announcement and the way everybody will slide
+    // otherwise (down here it never covers a hamster)
+    const talk = this.phase !== 'calm', label = this.phase === 'shake' ? SX_TEXT.shakeNow : SX_TEXT.shakeSoon;
+    const fs = Math.round(15 * u), ph = talk ? 24 * u : 15 * u, py = gb + 8 * u + (bh - 8 * u - ph) / 2;
+    ctx.font = `900 ${fs}px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    const pw = talk ? ctx.measureText(label).width + 86 * u : 64 * u, pulse = talk ? 0.5 + 0.5 * Math.sin(t * 12) : 0;
+    box(ctx, W / 2 - pw / 2, py, pw, ph, 5 * u, talk ? `rgb(255,${Math.round(236 - 26 * pulse)},${Math.round(150 - 40 * pulse)})` : '#FFD76A', '#B8860B', 1.6 * u);
+    if (!talk) { starPath(ctx, W / 2, py + ph / 2, 5 * u); paint(ctx, '#FFF6D0', '#B8860B', 0.9 * u); }
+    else {
+      ctx.fillStyle = '#6B3A12'; ctx.fillText(label, W / 2, py + ph / 2 + 1);
+      const p = (t * 2.2) % 1;
+      ctx.strokeStyle = '#B8520B'; ctx.lineWidth = 3.6 * u;
+      for (const side of [-1, 1]) for (let i = 0; i < 2; i++) {
+        const x = W / 2 + side * (pw / 2 - 20 * u) + this.dir * ((i - 0.5) * 11 + p * 4) * u;
+        ctx.globalAlpha = 0.45 + 0.55 * ((i / 2 + p) % 1);
+        ctx.beginPath(); ctx.moveTo(x - this.dir * 4 * u, py + ph / 2 - 6 * u); ctx.lineTo(x + this.dir * 2.5 * u, py + ph / 2); ctx.lineTo(x - this.dir * 4 * u, py + ph / 2 + 6 * u); ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+    }
+    disc(ctx, W / 2 - pw / 2 + 6 * u, py + ph / 2, 1.5 * u, '#B8860B'); disc(ctx, W / 2 + pw / 2 - 6 * u, py + ph / 2, 1.5 * u, '#B8860B');
+    ctx.restore();
+  }
+
+  // (the base with its plate: no bubble over it)
+  keepOut() { const g = this.g; return [{ x: 0, y: g.H - this.base, w: g.W, h: this.base }]; }
+  state() { return { phase: this.phase, t: this.t, dir: this.dir, rc: this.rc, base: this.base, flakes: this.snow.length, stats: { ...this.stats } }; }
+};
+addSfx('sxRattle', (ac, tone, noise) => { for (let i = 0; i < 6; i++) noise({ dur: 0.05, vol: 0.07, freq: 2400 + (i % 2) * 900, at: i * 0.22 }); });
+addSfx('sxShake', (ac, tone, noise) => { for (let i = 0; i < 5; i++) { noise({ dur: 0.1, vol: 0.14, freq: 1100 + i * 300, at: i * 0.14 }); tone({ f0: 240 - i * 20, f1: 150, dur: 0.1, vol: 0.08, type: 'triangle', at: i * 0.14 }); } tone({ f0: 1568, f1: 2093, dur: 0.5, vol: 0.05, type: 'triangle', at: 0.2 }); });
+
 // ═════════════════════════ Album ═════════════════════════
 ALBUM_LOOK3.m_tajemstvi = { eyes: 'happy', mouth: 'grin', extra(c, w, h, layer) {
   if (layer === 'under') {
