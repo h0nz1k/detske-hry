@@ -48,6 +48,15 @@ function star(ctx, x, y, R, rot = 0) {
   }
   ctx.closePath();
 }
+// a four-pointed glint
+function twinkle(ctx, x, y, R, rot = 0) {
+  ctx.beginPath();
+  for (let i = 0; i < 8; i++) {
+    const a = i * Math.PI / 4 + rot, q = i % 2 ? R * 0.3 : R;
+    i ? ctx.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q) : ctx.moveTo(x + Math.cos(a) * q, y + Math.sin(a) * q);
+  }
+  ctx.closePath();
+}
 // a toy cube seen from the front: bevelled, a light top and a dark foot
 function cube(ctx, x, y, s, col, rot = 0) {
   ctx.save(); ctx.translate(x, y); if (rot) ctx.rotate(rot);
@@ -197,28 +206,19 @@ export function c2Behind(ctx, id, r, m, t, F, cx) {
     }
     ctx.restore();
   } else if (id === 'kacenka') {
-    // the corners of the cube hood stick out past the round head
+    // the soft corners of the block bonnet stick out past the round head
     enter(ctx, F, m, r, 'head');
     kacenkaBox(ctx, side);
     paint(ctx, HOODS2.kacenka.col, HOODS2.kacenka.dark, 0.05);
-    ctx.fillStyle = 'rgba(255,255,255,0.4)';
-    if (side) ctx.fillRect(-0.02, -0.94, 0.92, 0.09); else ctx.fillRect(-0.84, -1.01, 1.68, 0.09);
     ctx.restore();
   } else if (id === 'kometa') {
-    if (side && (P.demo || P.mv > 0.15)) {
-      // white comet trail
-      enter(ctx, F, m, r, 'body');
-      const a = P.demo ? 0.9 : Math.min(1, P.mv * 1.2);
-      [[-0.50, 0.95, 0], [-0.10, 1.25, 1.7], [0.28, 0.8, 3.1]].forEach(([y, len, ph], i) => {
-        const l = len * (0.85 + 0.15 * Math.sin(t * 9 + ph));
-        ctx.beginPath(); ctx.moveTo(-0.7, y - 0.11); ctx.quadraticCurveTo(-0.9 - l * 0.5, y - 0.04, -0.85 - l, y + 0.02);
-        ctx.quadraticCurveTo(-0.9 - l * 0.5, y + 0.07, -0.7, y + 0.11); ctx.closePath();
-        ctx.fillStyle = `rgba(255,255,255,${0.92 * a})`; ctx.fill();
-        ctx.strokeStyle = `rgba(150,200,240,${0.8 * a})`; L(ctx, 0.03); ctx.stroke();
-        ctx.fillStyle = `rgba(255,214,90,${a})`; star(ctx, -0.95 - l, y + 0.02 + (i - 1) * 0.05, 0.07, t * 3 + i); ctx.fill();
-      });
-      ctx.restore();
-    }
+    // the tail of the comet: a thin ribbon of light, white at the body and orange at the tip,
+    // with star dust along it. Long on the run, a short glow at rest.
+    enter(ctx, F, m, r, 'body');
+    const len = side ? (P.demo ? 1.15 : 0.3 + 1.25 * Math.min(1, P.mv * 1.2)) : 1;
+    if (!side) { ctx.translate(0.55, 0.42 - bup); ctx.rotate(2.62); ctx.scale(0.8, 0.8); ctx.translate(0.5, 0.12); }
+    cometTail(ctx, len, t);
+    ctx.restore();
   } else if (id === 'dj') {
     if (side) {
       // the hood of the sweatshirt lies on the back of the neck
@@ -262,22 +262,82 @@ export function c2Behind(ctx, id, r, m, t, F, cx) {
   }
 }
 
-// little open helm: copper dome, a band of tiles, a crest cube
+// knight's helm with the visor pushed up: round copper dome with a few tiles,
+// a red plume, the visor plate with its dark slit
 function helm(ctx) {
-  cube(ctx, 0, -0.4, 0.2, TILE);
-  ctx.beginPath(); ctx.ellipse(0, -0.04, 0.33, 0.33, 0, Math.PI, 0); ctx.closePath(); paint(ctx, COPPER, '#7C4318', 0.04);
-  ctx.beginPath(); ctx.ellipse(0, -0.04, 0.24, 0.22, 0, Math.PI * 1.1, Math.PI * 1.45); ctx.strokeStyle = 'rgba(255,255,255,0.5)'; L(ctx, 0.045); ctx.stroke();
-  rr(ctx, -0.38, -0.12, 0.76, 0.16, 0.04); paint(ctx, COPPER, '#7C4318', 0.04);
-  ctx.fillStyle = TILE; for (const x of [-0.29, -0.05, 0.19]) ctx.fillRect(x, -0.085, 0.1, 0.09);
+  const dk = '#7C4318';
+  ctx.beginPath(); ctx.moveTo(0.04, -0.48); ctx.bezierCurveTo(0.0, -0.9, -0.5, -0.92, -0.66, -0.52);
+  ctx.bezierCurveTo(-0.5, -0.68, -0.26, -0.64, -0.1, -0.42); ctx.closePath(); paint(ctx, RED, '#8A2422', 0.04);
+  ctx.beginPath(); ctx.moveTo(-0.02, -0.56); ctx.quadraticCurveTo(-0.2, -0.78, -0.46, -0.66); ctx.strokeStyle = 'rgba(255,255,255,0.45)'; L(ctx, 0.035); ctx.stroke();
+  ctx.beginPath(); ctx.ellipse(0, -0.02, 0.42, 0.52, 0, Math.PI, 0); ctx.closePath(); paint(ctx, COPPER, dk, 0.045);
+  ctx.fillStyle = TILE; ctx.fillRect(-0.05, -0.47, 0.1, 0.1); ctx.fillStyle = '#E4A96F'; ctx.fillRect(-0.22, -0.4, 0.1, 0.1); ctx.fillRect(0.12, -0.4, 0.1, 0.1);
+  ctx.beginPath(); ctx.ellipse(0, -0.02, 0.33, 0.43, 0, Math.PI * 1.06, Math.PI * 1.26); ctx.strokeStyle = 'rgba(255,255,255,0.55)'; L(ctx, 0.04); ctx.stroke();
+  // visor
+  rr(ctx, -0.48, -0.27, 0.96, 0.29, 0.08); paint(ctx, '#EDB77E', dk, 0.045);
+  rr(ctx, -0.35, -0.18, 0.7, 0.1, 0.025); ctx.fillStyle = '#2E1B10'; ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,0.5)'; ctx.fillRect(-0.38, -0.24, 0.76, 0.025);
+  for (const d of [-1, 1]) { oval(ctx, d * 0.42, -0.13, 0.04, 0.04); ctx.fillStyle = dk; ctx.fill(); }
 }
+// heater shield laid with copper and cream tiles
+function shield(ctx, s, rip) {
+  const dk = '#7C4318';
+  const path = () => {
+    ctx.beginPath(); ctx.moveTo(-s, -s * 0.92); ctx.quadraticCurveTo(0, -s * 1.12, s, -s * 0.92); ctx.lineTo(s, s * 0.05);
+    ctx.quadraticCurveTo(s * 0.92, s * 0.85, 0, s * 1.3); ctx.quadraticCurveTo(-s * 0.92, s * 0.85, -s, s * 0.05); ctx.closePath();
+  };
+  path(); ctx.fillStyle = COPPER; ctx.fill();
+  ctx.save(); path(); ctx.clip();
+  const q = s / 2.5;
+  for (let j = -3; j < 4; j++) for (let i = -3; i < 3; i++) {
+    ctx.fillStyle = (i + j) & 1 ? TILE : (i * 3 + j * 5) % 4 ? '#D9905A' : '#C77B3F';
+    ctx.fillRect(i * q + 0.012, j * q - q * 0.3 + 0.012, q - 0.024, q - 0.024);
+    if (rip > 0) {
+      const k = Math.max(0, Math.sin((i + j) * 0.9 - (1 - rip) * 9)) * rip;
+      if (k > 0.05) { ctx.fillStyle = `rgba(255,255,255,${0.75 * k})`; ctx.fillRect(i * q, j * q - q * 0.3, q, q); }
+    }
+  }
+  ctx.fillStyle = 'rgba(255,255,255,0.3)'; ctx.fillRect(-s, -s * 1.1, s * 0.34, s * 2.6);
+  ctx.restore();
+  path(); ctx.strokeStyle = dk; L(ctx, 0.1); ctx.stroke();
+  ctx.strokeStyle = '#E9A66B'; L(ctx, 0.04); ctx.stroke();
+}
+// the bonnet of the duckling: a soft block that ends above the chin, so the bill and the cheeks stay free
 function kacenkaBox(ctx, side) {
-  if (side) rr(ctx, -0.14, -1.0, 1.16, 1.2, 0.17); else rr(ctx, -1.0, -1.07, 2.0, 1.42, 0.22);
+  if (side) rr(ctx, -0.2, -1.03, 0.98, 1.08, 0.36); else rr(ctx, -0.9, -1.08, 1.8, 1.2, 0.44);
+}
+// two little block feathers on the crown
+function kacenkaTuft(ctx) {
+  cube(ctx, 0.1, -0.2, 0.13, '#FFE27A', 0.5); cube(ctx, -0.02, -0.07, 0.2, '#FFD23F', -0.12);
 }
 function stick(ctx, x0, y0, x1, y1) {
   ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1);
   ctx.strokeStyle = '#8A5A2B'; L(ctx, 0.105); ctx.stroke();
   ctx.strokeStyle = '#EBC98E'; L(ctx, 0.06); ctx.stroke();
   oval(ctx, x1, y1, 0.075, 0.075); paint(ctx, '#F6E3BC', '#8A5A2B', 0.03);
+}
+// the tail of the comet, drawn towards -x from x = -0.5 (the rear of the body in profile)
+function cometTail(ctx, len, t) {
+  const x0 = -0.5, x1 = -0.95 - len, w = Math.sin(t * 7) * 0.05;
+  const ribbon = (y, half, k, c0, c1, c2) => {
+    const xe = x0 + (x1 - x0) * k;
+    const g = ctx.createLinearGradient(x0 - 0.3, 0, xe, 0);
+    g.addColorStop(0, c0); g.addColorStop(0.5, c1); g.addColorStop(1, c2);
+    ctx.beginPath(); ctx.moveTo(x0, y - half);
+    ctx.bezierCurveTo(x0 + (xe - x0) * 0.4, y - half * 0.9, x0 + (xe - x0) * 0.7, y - half * 0.3 + w, xe, y + w * 2);
+    ctx.bezierCurveTo(x0 + (xe - x0) * 0.7, y + half * 0.5 + w, x0 + (xe - x0) * 0.4, y + half * 0.9, x0, y + half);
+    ctx.closePath(); ctx.fillStyle = g; ctx.fill();
+  };
+  ribbon(-0.12, 0.46, 1, 'rgba(255,170,70,0.5)', 'rgba(255,150,60,0.32)', 'rgba(255,120,40,0)');     // glow
+  ribbon(-0.42, 0.07, 0.62, 'rgba(255,255,255,0.95)', 'rgba(255,214,90,0.8)', 'rgba(255,138,60,0)');  // side streaks
+  ribbon(0.2, 0.07, 0.72, 'rgba(255,255,255,0.95)', 'rgba(255,214,90,0.8)', 'rgba(255,138,60,0)');
+  ribbon(-0.12, 0.2, 1, '#FFFFFF', '#FFC84A', 'rgba(255,122,40,0.05)');                               // the ribbon itself
+  ribbon(-0.12, 0.08, 0.7, '#FFFFFF', '#FFFFFF', 'rgba(255,240,200,0)');                              // white-hot core
+  // star dust
+  [[0.3, -0.36, 0.1], [0.48, 0.14, 0.075], [0.62, -0.3, 0.085], [0.8, 0.02, 0.065], [1.0, -0.12, 0.09]].forEach(([k, y, R], i) => {
+    const x = x0 + (x1 - x0) * k, tw = 0.75 + 0.25 * Math.sin(t * 6 + i * 2.1);
+    star(ctx, x, y + w * k * 2, R * tw, t * 1.5 + i); paint(ctx, i % 2 ? '#FFF4C2' : GOLD, '#D9860C', 0.022);
+    if (i % 2 === 0) { ctx.fillStyle = '#FFFFFF'; twinkle(ctx, x + 0.14, y - 0.16 + w, 0.07 * tw, 0.4); ctx.fill(); }
+  });
 }
 // a cube can: square body, stepped spout, handle
 function wateringCan(ctx, x, y, s, d) {
@@ -380,14 +440,20 @@ export function c2Body(ctx, id, r, m, t, F, cx) {
     }
     ctx.restore();
   } else if (id === 'kacenka') {
-    // the hood is the cube itself: one yellow block with a hole for the face
+    // a yellow bonnet, open at the chin: the face looks out and the bill sits on the nose
     const [fx, fy, frx, fry, rot] = F.anchors(m).face;
     enter(ctx, F, m, r, 'head');
-    kacenkaBox(ctx, side); ctx.ellipse(fx, fy, frx, fry, rot, 0, TAU);
+    ctx.save(); kacenkaBox(ctx, side); ctx.clip();
+    ctx.beginPath(); ctx.rect(-2, -2, 4, 4); ctx.ellipse(fx, fy, frx, fry, rot, 0, TAU);
     ctx.fillStyle = HOODS2.kacenka.col; ctx.fill('evenodd');
+    ctx.fillStyle = 'rgba(255,255,255,0.4)';
+    if (side) rr(ctx, 0.0, -0.96, 0.56, 0.08, 0.04); else rr(ctx, -0.56, -1.01, 1.12, 0.08, 0.04);
+    ctx.fill();
+    ctx.strokeStyle = HOODS2.kacenka.dark; L(ctx, 0.05);
+    oval(ctx, fx, fy, frx, fry, rot); ctx.stroke();
+    ctx.restore();
     ctx.strokeStyle = HOODS2.kacenka.dark; L(ctx, 0.05);
     kacenkaBox(ctx, side); ctx.stroke();
-    oval(ctx, fx, fy, frx, fry, rot); ctx.stroke();
     ctx.restore();
   } else if (id === 'kometa') {
     const col = '#FF8A3C', dark = '#C45A16';
@@ -400,8 +466,17 @@ export function c2Body(ctx, id, r, m, t, F, cx) {
     else { ctx.moveTo(-0.7, 0.2); ctx.lineTo(0, 0.52); ctx.lineTo(0.7, 0.2); }
     ctx.stroke(); ctx.lineCap = 'round';
     ctx.fillStyle = GOLD; ctx.strokeStyle = '#C98A0C'; L(ctx, 0.025);
-    if (side) { star(ctx, -0.55, -0.22, 0.15); ctx.fill(); ctx.stroke(); star(ctx, -0.2, 0.3, 0.08); ctx.fill(); }
-    else { star(ctx, -0.42, 0.66, 0.14); ctx.fill(); ctx.stroke(); ctx.strokeStyle = dark; L(ctx, 0.03); ctx.beginPath(); ctx.moveTo(0, 0.52); ctx.lineTo(0, 1.2); ctx.stroke(); }
+    const tw = (i) => 0.8 + 0.2 * Math.sin(t * 5 + i * 1.9);
+    if (side) {
+      star(ctx, -0.5, -0.24, 0.2); ctx.fill(); ctx.stroke();
+      [[-0.14, 0.3, 0.09], [-0.86, 0.02, 0.08], [-0.22, -0.62, 0.07], [-0.62, 0.46, 0.06]].forEach(([x, y, R], i) => { star(ctx, x, y, R * tw(i), i); ctx.fill(); });
+      ctx.fillStyle = '#FFFFFF'; twinkle(ctx, -0.36, -0.4, 0.07); ctx.fill();
+    } else {
+      star(ctx, -0.42, 0.68, 0.17); ctx.fill(); ctx.stroke();
+      [[0.5, 0.56, 0.08], [0.3, 0.86, 0.065], [0.72, 0.84, 0.055], [-0.74, 0.44, 0.055]].forEach(([x, y, R], i) => { star(ctx, x, y, R * tw(i), i); ctx.fill(); });
+      ctx.fillStyle = '#FFFFFF'; twinkle(ctx, -0.3, 0.56, 0.06); ctx.fill();
+      ctx.strokeStyle = dark; L(ctx, 0.03); ctx.beginPath(); ctx.moveTo(0, 0.52); ctx.lineTo(0, 1.2); ctx.stroke();
+    }
     ctx.restore();
     ctx.restore();
   } else if (id === 'karamelka') {
@@ -581,21 +656,15 @@ export function c2Front(ctx, id, r, m, t, hasHat, F, cx) {
       ctx.restore();
     }
   } else if (id === 'rytir') {
-    // round mosaic shield
+    // mosaic shield on the arm
     body();
     ctx.save();
-    if (side) ctx.translate(-0.34, 0.1); else { ctx.translate(-0.66, 0.6 - bup * 0.5); ctx.scale(0.86, 0.86); }
-    oval(ctx, 0, 0, 0.36, 0.36); paint(ctx, COPPER, '#7C4318', 0.05);
-    for (let i = 0; i < 6; i++) {
-      ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, 0.27, i * TAU / 6, (i + 1) * TAU / 6); ctx.closePath();
-      paint(ctx, i % 2 ? TILE : '#E9A66B', '#7C4318', 0.022);
-    }
-    oval(ctx, 0, 0, 0.09, 0.09); paint(ctx, COPPER, '#7C4318', 0.03);
-    if (P.rip > 0) { oval(ctx, 0, 0, 0.36 * (1.1 - P.rip * 0.5), 0.36 * (1.1 - P.rip * 0.5)); ctx.strokeStyle = `rgba(255,255,255,${P.rip})`; L(ctx, 0.06); ctx.stroke(); }
+    if (side) { ctx.translate(-0.3, 0.06); ctx.rotate(-0.08); } else { ctx.translate(-0.68, 0.56 - bup * 0.5); ctx.rotate(-0.1); ctx.scale(0.9, 0.9); }
+    shield(ctx, 0.36, P.rip);
     ctx.restore();
     ctx.restore();
     if (!hasHat) {
-      // tile circlet with a crest cube
+      // helm with a raised visor
       enterHat(ctx, F, m, r);
       helm(ctx);
       ctx.restore();
@@ -653,20 +722,24 @@ export function c2Front(ctx, id, r, m, t, hasHat, F, cx) {
       ctx.restore();
     }
   } else if (id === 'kacenka') {
-    const bill = '#F28C28', bd = '#B45A10', open = P.act > 0 ? 0.06 : 0;
+    // the bill sits on the nose, right above the neck; it opens for a quack
+    const bill = '#F28C28', bd = '#B45A10', open = P.act > 0 ? 0.07 : 0;
     head();
     if (side) {
-      if (open) { ctx.beginPath(); ctx.moveTo(0.84, -0.48); ctx.lineTo(1.2, -0.44 + open); ctx.quadraticCurveTo(1.26, -0.38 + open, 1.2, -0.36 + open); ctx.lineTo(0.84, -0.4); ctx.closePath(); paint(ctx, shade(bill, -0.15), bd, 0.035); }
-      ctx.beginPath(); ctx.moveTo(0.78, -0.7); ctx.lineTo(1.26, -0.6 - open); ctx.quadraticCurveTo(1.4, -0.52 - open, 1.26, -0.45 - open); ctx.lineTo(0.84, -0.45); ctx.closePath();
+      ctx.beginPath(); ctx.moveTo(0.80, 0.05); ctx.lineTo(1.04, 0.06 + open); ctx.quadraticCurveTo(1.1, 0.09 + open, 1.04, 0.12 + open); ctx.lineTo(0.82, 0.13); ctx.closePath();
+      paint(ctx, shade(bill, -0.16), bd, 0.035);
+      ctx.beginPath(); ctx.moveTo(0.78, -0.13); ctx.quadraticCurveTo(0.96, -0.14, 1.1, -0.07 - open); ctx.quadraticCurveTo(1.22, -0.01 - open, 1.1, 0.06 - open); ctx.lineTo(0.8, 0.08); ctx.closePath();
       paint(ctx, bill, bd, 0.04);
-      ctx.strokeStyle = 'rgba(255,255,255,0.55)'; L(ctx, 0.035); ctx.beginPath(); ctx.moveTo(0.9, -0.62); ctx.lineTo(1.18, -0.56 - open); ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,255,255,0.6)'; L(ctx, 0.03); ctx.beginPath(); ctx.moveTo(0.9, -0.08); ctx.quadraticCurveTo(1.0, -0.08, 1.07, -0.03 - open); ctx.stroke();
+      ctx.fillStyle = bd; oval(ctx, 0.97, -0.02 - open * 0.5, 0.02, 0.015, 0.3); ctx.fill();
     } else {
-      if (open) { rr(ctx, -0.22, -0.62, 0.44, 0.1 + open, 0.05); paint(ctx, shade(bill, -0.15), bd, 0.035); }
-      rr(ctx, -0.37, -0.83 - open, 0.74, 0.25, 0.11); paint(ctx, bill, bd, 0.04);
-      ctx.fillStyle = 'rgba(255,255,255,0.5)'; ctx.fillRect(-0.24, -0.79 - open, 0.48, 0.045);
-      ctx.fillStyle = bd; oval(ctx, -0.08, -0.69 - open, 0.026, 0.026); ctx.fill(); oval(ctx, 0.08, -0.69 - open, 0.026, 0.026); ctx.fill();
+      rr(ctx, -0.19, 0.0, 0.38, 0.13 + open, 0.06); paint(ctx, shade(bill, -0.16), bd, 0.035);
+      rr(ctx, -0.3, -0.17 - open, 0.6, 0.22, 0.1); paint(ctx, bill, bd, 0.04);
+      ctx.fillStyle = 'rgba(255,255,255,0.55)'; rr(ctx, -0.2, -0.14 - open, 0.4, 0.04, 0.02); ctx.fill();
+      ctx.fillStyle = bd; oval(ctx, -0.07, -0.05 - open, 0.024, 0.02); ctx.fill(); oval(ctx, 0.07, -0.05 - open, 0.024, 0.02); ctx.fill();
     }
     ctx.restore();
+    if (!hasHat) { enterHat(ctx, F, m, r); kacenkaTuft(ctx); ctx.restore(); }
     ctx.save(); ctx.scale(r, r); shoes(ctx, m, 'boot'); ctx.restore();
   } else if (id === 'kometa') {
     const hair = '#CDD2E4', hd = '#7F88A6';
@@ -674,9 +747,17 @@ export function c2Front(ctx, id, r, m, t, hasHat, F, cx) {
     // a cowlick on top
     ctx.save(); if (hasHat) ctx.globalAlpha = 0; ctx.translate(side ? 0.46 : 0.06, side ? -1.0 : -1.08); ctx.rotate((side ? 0.3 : 0.1) + run * 0.15);
     ctx.beginPath(); ctx.moveTo(-0.12, 0.04); ctx.quadraticCurveTo(-0.06, -0.24, 0.16, -0.26); ctx.quadraticCurveTo(0.06, -0.12, 0.12, 0.04); ctx.closePath();
-    paint(ctx, hair, hd, 0.035); ctx.restore();
+    paint(ctx, hair, hd, 0.035);
+    ctx.beginPath(); ctx.moveTo(0.0, -0.17); ctx.quadraticCurveTo(0.06, -0.25, 0.16, -0.26); ctx.quadraticCurveTo(0.1, -0.18, 0.09, -0.1); ctx.closePath();
+    ctx.fillStyle = '#FF8A3C'; ctx.fill();   // the tip glows
+    ctx.restore();
     hairCap(ctx, side, hair, hd, '#FFFFFF');
-    star(ctx, side ? 0.6 : -0.4, side ? -0.84 : -0.9, 0.13, 0.2); paint(ctx, GOLD, '#C98A0C', 0.03);
+    star(ctx, side ? 0.6 : -0.4, side ? -0.84 : -0.9, 0.15, 0.2); paint(ctx, GOLD, '#C98A0C', 0.03);
+    // star dust twinkling around the head
+    (side ? [[0.12, -1.22, 0.09], [0.86, -1.08, 0.07], [-0.12, -0.9, 0.06]] : [[-0.84, -1.0, 0.09], [0.62, -1.2, 0.07], [0.92, -0.78, 0.06]]).forEach(([x, y, R], i) => {
+      const k = 0.55 + 0.45 * Math.sin(t * 4.5 + i * 2.2);
+      twinkle(ctx, x, y, R * (0.7 + 0.5 * k), 0); paint(ctx, i === 1 ? '#FFFFFF' : '#FFE27A', '#E0A21B', 0.018);
+    });
     // headset microphone
     ctx.strokeStyle = '#3A3F4B'; L(ctx, 0.035);
     ctx.beginPath();
@@ -817,7 +898,7 @@ export function c2Curl(ctx, id, r, m, t, hasHat, F) {
   else if (id === 'rytir') { for (let j = 0; j < 9; j++) for (let i = 0; i < 8; i++) { const q = (i * 7 + j * 13 + i * j * 3) % 5; if (q !== 1) { ctx.fillStyle = q === 0 ? TILE : q < 3 ? '#E4A96F' : '#D9905A'; ctx.fillRect(-1.2 + i * 0.22, -0.8 + j * 0.22, 0.21, 0.21); } } }
   else if (id === 'veznik') { ctx.fillStyle = RED; ctx.fillRect(-1.6, 0.3, 2.2, 1.2); for (let x = -1.1; x < 0.4; x += 0.36) ctx.fillRect(x, 0.14, 0.18, 0.18); }
   else if (id === 'kkouzelnik') { ctx.fillStyle = GOLD; star(ctx, -0.4, -0.1, 0.13); ctx.fill(); star(ctx, -0.7, 0.4, 0.09); ctx.fill(); star(ctx, -0.2, 0.55, 0.07); ctx.fill(); }
-  else if (id === 'kometa') { ctx.strokeStyle = '#FFFFFF'; L(ctx, 0.1); ctx.beginPath(); ctx.moveTo(0.2, -0.5); ctx.quadraticCurveTo(-0.5, 0.1, -1.1, 0.2); ctx.stroke(); ctx.fillStyle = GOLD; star(ctx, -0.45, 0.45, 0.14); ctx.fill(); }
+  else if (id === 'kometa') { ctx.strokeStyle = '#FFFFFF'; L(ctx, 0.1); ctx.beginPath(); ctx.moveTo(0.2, -0.5); ctx.quadraticCurveTo(-0.5, 0.1, -1.1, 0.2); ctx.stroke(); ctx.fillStyle = GOLD; star(ctx, -0.45, 0.45, 0.17); ctx.fill(); star(ctx, -0.8, -0.1, 0.08); ctx.fill(); star(ctx, -0.15, 0.75, 0.07); ctx.fill(); star(ctx, -0.3, -0.5, 0.06); ctx.fill(); }
   else if (id === 'karamelka') { ctx.fillStyle = CREAM; ctx.fillRect(-1.6, 0.62, 2.2, 0.14); ctx.fillStyle = '#3F9A7C'; for (let x = -1.3; x < 0.5; x += 0.13) ctx.fillRect(x, 0.62, 0.05, 0.14); }
   else if (id === 'bublina') { ctx.fillStyle = '#E8394A'; for (let j = 0; j < 6; j++) for (let i = 0; i < 5; i++) { oval(ctx, -1.0 + i * 0.32 + (j % 2) * 0.16, -0.6 + j * 0.27, 0.07, 0.07); ctx.fill(); } }
   else if (id === 'dj') { rr(ctx, -0.75, 0.0, 0.66, 0.4, 0.06); paint(ctx, '#232833', '#12151C', 0.03); ['#39D0C0', '#7CE36B', '#FFD23F', '#FF9A3C', '#FF5C8A'].forEach((c, i) => { ctx.fillStyle = c; ctx.fillRect(-0.7 + i * 0.12, 0.3, 0.07, 0.06); }); }
@@ -835,7 +916,23 @@ export function c2Curl(ctx, id, r, m, t, hasHat, F) {
     if (id === 'liska') mirrorTiles(ctx, [[0.3, -0.25], [0.2, 0.2], [0.24, 0.7], [0.6, -0.2]], t);
     oval(ctx, 0.62, 0.42, 0.37, 0.47, 0.1); ctx.strokeStyle = 'rgba(60,40,30,0.5)'; L(ctx, 0.045); ctx.stroke();
   }
+  if (id === 'panda') {
+    // black shoulders, and the patch around the sleeping eye
+    ctx.beginPath(); ctx.moveTo(0.34, -1.2); ctx.bezierCurveTo(0.0, -0.3, -0.1, 0.4, 0.22, 1.3);
+    ctx.strokeStyle = '#3A3536'; L(ctx, 0.3); ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,255,255,0.16)'; L(ctx, 0.05); ctx.stroke();
+    oval(ctx, 0.585, 0.275, 0.2, 0.15, 0.45); ctx.fillStyle = 'rgba(52,47,48,0.92)'; ctx.fill();
+    ctx.beginPath(); ctx.moveTo(0.49, 0.25); ctx.quadraticCurveTo(0.6, 0.36, 0.7, 0.3);
+    ctx.strokeStyle = '#F4F1EC'; L(ctx, 0.035); ctx.stroke();
+  }
   ctx.restore();
+  if (id === 'kacenka') {
+    // the bill rests on the sleeping nose
+    ctx.save(); ctx.scale(r, r); ctx.translate(0.76, 0.66); ctx.rotate(0.85);
+    rr(ctx, -0.14, -0.13, 0.42, 0.26, 0.12); paint(ctx, '#F28C28', '#B45A10', 0.04);
+    ctx.fillStyle = 'rgba(255,255,255,0.55)'; rr(ctx, -0.04, -0.09, 0.22, 0.045, 0.02); ctx.fill();
+    ctx.restore();
+  }
   if (hasHat) return;
   // hat or hair on the sleeping head
   enterHat(ctx, F, m, r);
@@ -861,7 +958,7 @@ function curlTop(ctx, id, t) {
     rr(ctx, -0.46, -0.06, 0.92, 0.12, 0.04); paint(ctx, NAVY, '#161F47', 0.04);
     star(ctx, -0.06, -0.36, 0.08); ctx.fillStyle = GOLD; ctx.fill();
   } else if (id === 'kacenka') {
-    rr(ctx, -0.1, -0.2, 0.6, 0.18, 0.08); paint(ctx, '#F28C28', '#B45A10', 0.04);
+    kacenkaTuft(ctx);
   } else if (id === 'kometa' || id === 'bublina') {
     const col = id === 'kometa' ? '#DDE2EC' : '#4AA3F0', dark = id === 'kometa' ? '#8C96A8' : '#1F62B0';
     ctx.beginPath(); ctx.moveTo(-0.42, 0.06); ctx.bezierCurveTo(-0.5, -0.34, 0.4, -0.4, 0.46, 0.04); ctx.lineTo(0.3, -0.06); ctx.lineTo(0.16, 0.08); ctx.lineTo(0, -0.06); ctx.lineTo(-0.16, 0.08); ctx.lineTo(-0.3, -0.06); ctx.closePath();
