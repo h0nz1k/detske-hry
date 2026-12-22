@@ -3,8 +3,40 @@ import { SHOP_ITEMS, SLOTS, SLOT_LABELS, COSTUME_SETS, outfitFrom } from './item
 import { drawHamster, drawHamsterFront, VARIANTS, frameBudget, pumpSprites } from './hamster.js';
 import { saveProgress, resetProgress } from './storage.js';
 import { icon } from './icons.js';
-import { C2 } from './costumes2.js';
 
+// The pictures on the cards: the figure fills about nine tenths of the height. What a figure
+// with its costume takes up is measured once (drawn aside at a trial size) and remembered.
+const THUMB_H = 130, TRIAL = 45, fits = new Map();
+// the box of a drawing around its origin, in units of the hamster radius
+function extent(draw) {
+  const dpr = window.devicePixelRatio || 1, S = TRIAL * 8, c = document.createElement('canvas');
+  c.width = c.height = Math.round(S * dpr);
+  const g = c.getContext('2d', { willReadFrequently: true });
+  g.scale(dpr, dpr); g.translate(S / 2, S / 2);
+  draw(g, TRIAL);
+  const d = g.getImageData(0, 0, c.width, c.height).data, n = c.width;
+  let x0 = n, x1 = -1, y0 = n, y1 = -1;
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    if (d[(y * n + x) * 4 + 3] > 60) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  }
+  if (x1 < 0) return null;
+  const q = TRIAL * dpr;
+  return { L: (x0 - n / 2) / q, R: (x1 + 1 - n / 2) / q, T: (y0 - n / 2) / q, B: (y1 + 1 - n / 2) / q };
+}
+function thumbFit(item, w, h) {
+  const key = item.id + '|' + w;
+  if (fits.has(key)) return fits.get(key);
+  const e = extent((g, r) => drawHamster(g, VARIANTS[0], r, { outfit: { [item.slot]: item } }));
+  let fit = { r: Math.min(46, w / 3.5), x: w / 2, y: h * 0.57 };
+  if (e) {
+    const rH = (h * 0.9) / (e.B - e.T), rW = (w - 4) / (e.R - e.L);
+    // a long tail or trail may run out of the picture a little rather than shrink the hamster
+    const r = rH <= rW ? rH : Math.max(rW, Math.min(rH, 54 * w / 158));
+    fit = { r, x: r > rW ? w - 2 - e.R * r : w / 2 - (e.L + e.R) / 2 * r, y: h - (h - (e.B - e.T) * r) / 2 - e.B * r + 1 };
+  }
+  fits.set(key, fit);
+  return fit;
+}
 export class Shop {
   constructor(el, previewCanvas, progress, onClose) {
     this.el = el;
@@ -290,18 +322,15 @@ export class Shop {
     this._renderList();
   }
 
-  // Small picture of a hamster wearing just this item
+  // Small picture of a hamster wearing just this item: as big as the picture lets it be
   _drawThumb(c, item, w = 132) {
-    const h = 130, dpr = window.devicePixelRatio || 1;
+    const h = THUMB_H, dpr = window.devicePixelRatio || 1;
     c.style.width = w + 'px'; c.style.height = h + 'px';
     c.width = Math.round(w * dpr); c.height = Math.round(h * dpr);
     const ctx = c.getContext('2d');
     ctx.scale(dpr, dpr);
-    const tall = item.slot === 'hat' || item.slot === 'costume';
-    // (hats, and the costumes with a tower or juggled cubes on top, need the headroom)
-    const high = item.slot === 'hat' || C2[item.id] === 2;
-    const r = Math.min(high ? 38 : 46, w / (tall ? 3.5 : 3.2));
-    ctx.translate(w / 2 + (item.slot === 'costume' ? r * 0.16 : -1), tall ? h - 7 - r * 0.7 : h * 0.57);
+    const { r, x, y } = thumbFit(item, w, h);
+    ctx.translate(x, y);
     drawHamster(ctx, VARIANTS[0], r, { outfit: { [item.slot]: item } });
   }
 
