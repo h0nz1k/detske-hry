@@ -1,6 +1,6 @@
 // Main entry — screen management, HUD, level select, album, test hook
 import { loadProgress, saveProgress } from './storage.js';
-import { getLevel, MAX_LEVELS, ROOMS, LEVELS_PER_ROOM, SECRET_LEVELS, roomIndexOf, totalStars, isUnlocked, isSecretUnlocked, roomGate } from './levels.js';
+import { getLevel, MAX_LEVELS, ROOMS, LEVELS_PER_ROOM, SECRET_LEVELS, PLANNED_ROOMS, FINALE_LEVEL, roomIndexOf, totalStars, isUnlocked, isSecretUnlocked, roomGate, nextLevel } from './levels.js';
 import { createCourseBuilder } from './draha.js';
 import { createCareMode } from './pece.js';
 import { Game } from './game.js';
@@ -128,15 +128,7 @@ function syncCostumes() {
 
 // ── Title screen ──────────────────────────────────────────────────────────────
 // "Hrát!" continues with the first open level that has no stars yet
-function nextLevelToPlay() {
-  let last = 1;
-  for (let n = 1; n <= MAX_LEVELS; n++) {
-    if (!isUnlocked(n, progress)) break;
-    last = n;
-    if (!progress.levelStars[n]) return n;
-  }
-  return last;
-}
+const nextLevelToPlay = () => nextLevel(progress);
 $('btn-play').addEventListener('click', () => { unlockAudio(); startLevel(nextLevelToPlay()); });
 $('btn-draha').addEventListener('click', () => showScreen('draha'));
 $('btn-pece').addEventListener('click', () => showScreen('pece'));
@@ -248,14 +240,76 @@ function buildLevelSelect(keepScroll = null) {
   });
   grid.appendChild(secBox);
 
-  grid.insertAdjacentHTML('beforeend', `<p class="rooms-soon">${LEVELS_SOON}</p>`);
+  grid.insertAdjacentHTML('beforeend', `<p class="rooms-soon">${LEVELS_SOON(ROOMS.length, PLANNED_ROOMS.length > 0)}</p>`);
+  buildWorldJump(current);
   // the world with the level to play next is the one on the screen
   if (current && keepScroll === null) {
     const scr = screens.levels, head = scr.querySelector('.screen-header').offsetHeight;
     const top = current.offsetTop - head - 10;
     scr.scrollTop = top + current.offsetHeight > scr.clientHeight - head ? top : 0;
   } else if (keepScroll !== null) screens.levels.scrollTop = keepScroll;
+  markWorldInView();
 }
+
+// A strip of little world pictures under the title: one tap jumps to that world,
+// so even twenty worlds never mean a long scroll. The world in view is marked.
+function buildWorldJump(current) {
+  const bar = $('world-jump');
+  bar.innerHTML = '';
+  const targets = [...$('level-grid').querySelectorAll('.room'), $('level-grid').querySelector('.secrets-box')];
+  targets.forEach((sec, i) => {
+    const secret = i === ROOMS.length, room = ROOMS[i];
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'wj-chip' + (secret ? ' wj-secret' : '') + (sec === current ? ' wj-here' : '');
+    btn.dataset.target = i;
+    if (secret) {
+      btn.innerHTML = `<span class="wj-pic wj-star">${icon('star', 26)}</span><b>T</b>`;
+      btn.setAttribute('aria-label', 'Tajné úrovně');
+    } else {
+      const first = i * LEVELS_PER_ROOM + 1, gate = roomGate(i, progress);
+      const got = Array.from({ length: LEVELS_PER_ROOM }, (_, k) => progress.levelStars[first + k] || 0).reduce((a, b) => a + b, 0);
+      const full = got === LEVELS_PER_ROOM * 3;
+      if (gate) btn.classList.add('wj-locked');
+      btn.innerHTML = `<canvas class="wj-pic" aria-hidden="true"></canvas><b>${i + 1}</b>` +
+        (gate ? `<span class="wj-badge">${icon('lock', 13)}</span>` : full ? `<span class="wj-badge wj-full">${icon('star', 13)}</span>` : '');
+      btn.setAttribute('aria-label', `Svět ${i + 1}: ${room.name}${gate ? ', zamčeno' : `, hvězdičky ${got} z ${LEVELS_PER_ROOM * 3}`}`);
+    }
+    btn.addEventListener('click', () => {
+      const scr = screens.levels, head = scr.querySelector('.screen-header').offsetHeight;
+      scr.scrollTo({ top: Math.max(0, sec.offsetTop - head - 10), behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    });
+    bar.appendChild(btn);
+    if (!secret) {
+      const c = btn.querySelector('canvas'), s = 40;
+      const ctx = sizeCanvas(c, s, s);
+      drawRoomBackground(ctx, room.id, s * 2.2, s, 0, s * 0.62, 0.42, 3);
+    }
+  });
+}
+
+function markWorldInView() {
+  const scr = screens.levels, bar = $('world-jump');
+  if (!bar || !bar.children.length) return;
+  const head = scr.querySelector('.screen-header').offsetHeight;
+  const line = scr.scrollTop + head + Math.min(140, (scr.clientHeight - head) * 0.35);
+  const targets = [...$('level-grid').querySelectorAll('.room'), $('level-grid').querySelector('.secrets-box')];
+  let on = 0;
+  targets.forEach((sec, i) => { if (sec && sec.offsetTop <= line) on = i; });
+  // (at the very bottom the last card counts, even when it is too short to reach the line)
+  if (scr.scrollTop + scr.clientHeight >= scr.scrollHeight - 4) on = targets.length - 1;
+  [...bar.children].forEach((b, i) => b.classList.toggle('wj-on', i === on));
+  const chip = bar.children[on];
+  if (chip) {
+    const l = chip.offsetLeft - bar.offsetLeft, r = l + chip.offsetWidth;
+    if (l < bar.scrollLeft + 8) bar.scrollLeft = l - 8;
+    else if (r > bar.scrollLeft + bar.clientWidth - 8) bar.scrollLeft = r - bar.clientWidth + 8;
+  }
+}
+screens.levels.addEventListener('scroll', () => {
+  if (markWorldInView._raf) return;
+  markWorldInView._raf = requestAnimationFrame(() => { markWorldInView._raf = 0; markWorldInView(); });
+}, { passive: true });
 
 // ── Album ─────────────────────────────────────────────────────────────────────
 $('btn-back-album').addEventListener('click', () => showScreen('title'));
@@ -476,9 +530,12 @@ function onLevelComplete(result) {
   hudCoins.textContent = fmtCoins(progress.coins);
 
   // Build complete screen
-  mood = result.stars === 3 || n === 60 || isSecret ? { eyes: 'happy', mouth: 'grin', seed: false } : {};
-  $('complete-title').textContent = n === 60 ? 'Mistr vesmíru!' : isSecret ? 'Tajný úspěch!' : pick(WIN_TITLES[result.stars] || WIN_TITLES[1]);
-  $('complete-line').textContent = n === 60
+  const finale = n === FINALE_LEVEL;
+  mood = result.stars === 3 || n === 60 || finale || isSecret ? { eyes: 'happy', mouth: 'grin', seed: false } : {};
+  $('complete-title').textContent = finale ? 'Velké finále!' : n === 60 ? 'Mistr vesmíru!' : isSecret ? 'Tajný úspěch!' : pick(WIN_TITLES[result.stars] || WIN_TITLES[1]);
+  $('complete-line').textContent = finale
+    ? `Všech ${FINALE_LEVEL} úrovní je za tebou! Křečci tančí na duze a děkují za to největší dobrodružství.`
+    : n === 60
     ? 'Všech šedesát úrovní je za tebou! Křečci mávají z rakety a děkují za nejlepší dobrodružství.'
     : isSecret ? 'Zvládla jsi tajnou bonusovou úroveň! Křečci tleskají tlapkami.'
     : pick(WIN_LINES);
@@ -498,10 +555,13 @@ function onLevelComplete(result) {
     news.push(`${icon('star', 22)}<span>Tajná úroveň splněna! Zkus ji zlepšit na všechny tři hvězdičky.</span>`);
   } else if (next > MAX_LEVELS) {
     nextBtn.style.display = 'none';
-    news.push(`${icon('heart', 22)}<span>Všech deset světů je uklizených. Křečci ti mávají z rakety!</span>`);
+    news.push(`${icon('heart', 22)}<span>${finale ? 'Všech dvacet světů je uklizených. Jsi nejlepší lapač křečků na světě!'
+      : `Všech ${ROOMS.length} světů je uklizených! Křečci už pro tebe staví další svět.`}</span>`);
   } else if (isUnlocked(next, progress)) {
     nextBtn.style.display = '';
-    if (!nextWasOpen && roomIndexOf(next) !== roomIndexOf(n)) news.push(`${icon('home', 22)}<span>Nový pokoj: ${ROOMS[roomIndexOf(next)].name}!</span>`);
+    // after the space finale the rocket lands in the next world: the adventure goes on
+    if (n === 60) news.push(`${icon('home', 22)}<span>Raketa přistála v novém světě: ${ROOMS[roomIndexOf(next)].name}! Pokračuj dál.</span>`);
+    else if (!nextWasOpen && roomIndexOf(next) !== roomIndexOf(n)) news.push(`${icon('home', 22)}<span>Nový pokoj: ${ROOMS[roomIndexOf(next)].name}!</span>`);
   } else {
     nextBtn.style.display = 'none';
     const room = ROOMS[roomIndexOf(next)];
@@ -520,7 +580,9 @@ function onLevelFail(info) {
   updateHud();
   mood = { eyes: 'happy', mouth: 'tongue', seed: false };
   $('fail-title').textContent = FAIL_TITLE;
-  $('fail-line').textContent = pick(FAIL_LINES);
+  // the newer levels know what usually goes wrong and say how to do it
+  const tip = getLevel(info.levelNum).tip;
+  $('fail-line').textContent = tip ? `Tip: ${tip}` : pick(FAIL_LINES);
   $('fail-home').innerHTML = `${icon('hamster', 26)}<b>Doma ${info.home} z ${info.total}</b>`;
   const ext = $('btn-fail-extend');
   ext.style.display = info.canExtend ? '' : 'none';

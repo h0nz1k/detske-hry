@@ -21,6 +21,23 @@ export const ROOMS = [
 ];
 export const LEVELS_PER_ROOM = 6;
 
+// Worlds still being built: never shown and never playable. A finished world moves
+// from here into ROOMS (with its six levels); the last one ends with the grand finale.
+export const PLANNED_ROOMS = [
+  { id: 'kostky',  name: 'Kostičkový svět' },
+  { id: 'podium',  name: 'Pódium' },
+  { id: 'plaz',    name: 'Pláž' },
+  { id: 'dzungle', name: 'Džungle' },
+  { id: 'hrad',    name: 'Strašidelný hrad' },
+  { id: 'cukrarna', name: 'Cukrárna' },
+  { id: 'more',    name: 'Podmořský svět' },
+  { id: 'pout',    name: 'Pouť' },
+  { id: 'dino',    name: 'Dinosauří údolí' },
+  { id: 'duha',    name: 'Duhové nebe' },
+];
+export const WORLDS_TOTAL = ROOMS.length + PLANNED_ROOMS.length;
+export const FINALE_LEVEL = WORLDS_TOTAL * LEVELS_PER_ROOM;
+
 // ham: personalities (see texts.js TYPES); structs: 'hide' is the room's own
 // hiding place (little house, cereal box, flower pot, foam pile, gift box)
 const L = [
@@ -135,7 +152,8 @@ const TIMES = [
 export const MAX_LEVELS = L.length;
 
 // Two discoverable secret bonus levels (played via id 's1' / 's2', kept separate
-// from MAX_LEVELS so regular progression 1..60 stays untouched).
+// from MAX_LEVELS so regular progression stays untouched). `num` is only their layout
+// seed: it keeps their look and is never a level number (levels 61, 62 are regular ones).
 export const SECRET_LEVELS = [
   {
     id: 's1', num: 61, badge: 'T1', roomId: 'pokoj',
@@ -215,7 +233,20 @@ export function getLevel(n) {
     event: d.event || null, title: d.title || null, hint: d.hint || null, tutorial: !!d.tutorial,
     hasLid: d.ham.includes('utekar'), homeType: room.home,
     coinInterval: 6 - 2.5 * t, bonusChance: n < 3 ? 0 : 0.25 + 0.3 * t,
+    // worlds 11+: their own mechanics (see worlds3.js) and a tip for a failed try
+    ...(d.w3 ? { w3: d.w3 } : {}), ...(d.tip ? { tip: d.tip } : {}),
   };
+}
+
+// "Hrát!" continues with the first open level that has no stars yet (never a secret one)
+export function nextLevel(progress) {
+  let last = 1;
+  for (let n = 1; n <= MAX_LEVELS; n++) {
+    if (!isUnlocked(n, progress)) break;
+    last = n;
+    if (!progress.levelStars[n]) return n;
+  }
+  return last;
 }
 
 export function totalStars(progress) {

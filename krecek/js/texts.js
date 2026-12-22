@@ -156,7 +156,9 @@ export const LEVELS_NEXT = (n) => `Zkus úroveň ${n}!`;
 export const LEVELS_WAIT = '6 dalších úrovní';
 export const LEVELS_GO = 'Hraj!';
 export const LEVELS_FIRST = (n) => `Nejdřív dokonči úroveň ${n}`;
-export const LEVELS_SOON = 'Všech 10 světů je tady — najdeš i tajné úrovně?';
+export const LEVELS_SOON = (worlds, more) => more
+  ? `Všech ${worlds} světů je tady a křečci už staví další. Najdeš i tajné úrovně?`
+  : `Všech ${worlds} světů je tady — najdeš i tajné úrovně?`;
 export const HINT_NEED_STARS = (n) => `Ještě ${n} ${n === 1 ? 'hvězdička' : n < 5 ? 'hvězdičky' : 'hvězdiček'}`;
 
 // Coat colours (album)
