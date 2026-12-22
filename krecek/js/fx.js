@@ -63,9 +63,10 @@ export class Fx {
   }
 
   // bouncy pop-up text ("+1", "3× série!")
-  text(x, y, str, { col = '#C2255C', size = 20, life = 1.1, icon = null } = {}) {
+  // rise: how far it floats up over its life
+  text(x, y, str, { col = '#C2255C', size = 20, life = 1.1, icon = null, rise = 46 } = {}) {
     if (this.quiet) return;
-    this.texts.push({ x, y, str, col, size, life, age: 0, icon });
+    this.texts.push({ x, y, str, col, size, life, age: 0, icon, rise });
   }
 
   shake(amp = 6, t = 0.3) { if (!this.quiet) { this.shakeAmp = Math.max(this.shakeAmp, amp); this.shakeT = Math.max(this.shakeT, t); } }
@@ -147,7 +148,7 @@ export class Fx {
       ctx.font = `900 ${fs}px ${font}`;
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       const tw = ctx.measureText(t.str).width + (t.icon ? fs * 1.15 : 0);
-      const x = Math.max(tw / 2 + 6, Math.min(W - tw / 2 - 6, t.x)), y = t.y - k * 46;
+      const x = Math.max(tw / 2 + 6, Math.min(W - tw / 2 - 6, t.x)), y = t.y - k * (t.rise ?? 46);
       const tx = x + (t.icon ? fs * 0.55 : 0);
       ctx.lineJoin = 'round'; ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = Math.max(4, fs * 0.28);
       ctx.strokeText(t.str, tx, y);

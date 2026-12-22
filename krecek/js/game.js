@@ -7,7 +7,7 @@ import {
   drawTube, drawHouse, drawWheel, drawBridge,
   drawCoin, drawBonus, drawTutorialArrow, homeLabelBox, drawHomeLabel, drawHint, drawPowerUpGlow, drawPowerUpBadge, FONT,
 } from './render.js';
-import { drawCat, drawVacuum, drawBall, drawToy, drawPepper, drawFood, drawBubble, bubbleBox, drawCard, drawBanner, drawCombo, drawMound } from './scene.js';
+import { drawCat, drawVacuum, drawBall, drawToy, drawPepper, drawFood, drawBubble, bubbleBox, bubbleRect, hamsterRect, drawCard, drawBanner, drawCombo, drawMound } from './scene.js';
 import { drawRoomBackground } from './rooms.js';
 import { drawDarkness, drawFlashlight, drawWarmGlow, drawMoonPatch, drawMoonBeam, drawOwl, drawOwlPerch, drawCar, drawBelt } from './worlds.js';
 import { drawFootprints, drawPartyDecor, drawMagpiePerch, drawMagpie, drawMagpieTarget, drawSnowman, drawCeiling, drawUfoBeam, drawDogBed, drawDog, drawToyBall, drawMoonCat, drawUfo } from './worlds2.js';
@@ -582,6 +582,8 @@ export class Game {
       // several cards at once share one announcement
       if (this.time - (this._noteT || -9) < 2.2) return;
       this._noteT = this.time;
+      // worlds 11+: it waits for a free spot in the slot under the HUD (see _placeToast)
+      if (this.w3) { this._toast = { t0: this.time }; return; }
       this.fx.text(this.W / 2, this.H - 96 * this.u, 'Nová kartička do alba!', { col: '#7A4FC0', size: 19 * this.u, life: 2.2, icon: 'star' });
       sfx('fanfare');
     }
@@ -595,6 +597,12 @@ export class Game {
     const arr = LINES[key];
     if (!arr) return;
     if (!prio && (this.sayGap > 0 || h.sayCd > 0 || this.bubbles.length >= 2)) return;
+    // worlds 11+: no idle chatter in a crowd or right under the home (the bubble would land on them)
+    if (!prio && this.w3) {
+      const R = this.hamR, hb = homeBounds(this.home);
+      if (h.x > hb.x - R && h.x < hb.x + hb.w + R && h.topY < hb.y + hb.h + R * 2.2) return;
+      if (this.hamsters.some(q => q !== h && q.state !== 'home' && q.isVisible() && Math.abs(q.x - h.x) < R * 2.2 && q.y < h.y + R * 0.6 && q.y > h.y - R * 2.8)) return;
+    }
     this.bubbles = this.bubbles.filter(b => b.h !== h);
     if (this.bubbles.length >= 3) this.bubbles.shift();
     const text = pick(arr);
@@ -602,8 +610,41 @@ export class Game {
     h.sayCd = 5; this.sayGap = 1.3;
   }
   sayAt(x, y, text) {
-    if (this.sim) return;
-    this.bubbles.push({ h: null, x, y, text, age: 0, dur: 1.6 + text.length * 0.05 });
+    if (this.sim) return null;
+    const b = { h: null, x, y, text, age: 0, dur: 1.6 + text.length * 0.05 };
+    this.bubbles.push(b);
+    return b;
+  }
+
+  // The home on screen, for whatever must keep clear of it: glass, frame, the lid with its handle, the label
+  _homeRects(ctx) {
+    const u = this.u, hb = homeBounds(this.home), lb = homeLabelBox(ctx, this.home, u);
+    return [{ x: hb.x - 7 * u, y: hb.y - 24 * u, w: hb.w + 14 * u, h: hb.h + 26 * u }, { x: lb.x, y: lb.y, w: lb.w, h: lb.h }];
+  }
+
+  // Worlds 11+: "Nová kartička do alba!" goes into the slot under the HUD (or just below the card,
+  // hint or banner up there) once that spot is clear of hamsters and the home; it waits until then.
+  _placeToast(ctx) {
+    const T = this._toast, u = this.u, W = this.W, str = 'Nová kartička do alba!', size = 19 * u;
+    if (this.time - T.t0 > 12) { this._toast = null; return; }
+    ctx.save(); ctx.font = `900 ${Math.round(size)}px ${FONT}`;
+    const w = (ctx.measureText(str).width + size * 1.15) * 1.25 + 8 * u, h = size * 1.5;
+    ctx.restore();
+    const keep = [...this._homeRects(ctx), this.hintBox, this.bannerBox, this.cardBox].filter(Boolean);
+    for (const q of this.hamsters) { const r = q !== this.grabbedHamster && hamsterRect(q, u); if (r) keep.push(r); }
+    const hb = homeBounds(this.home), below = Math.max(HUD_H, ...[this.hintBox, this.bannerBox, this.cardBox].filter(Boolean).map(r => r.y + r.h));
+    for (const cy of [HUD_H + 6 * u + h / 2, below + 6 * u + h / 2]) {
+      if (cy + h / 2 > this.floorY) continue;
+      for (const cx of [W / 2, (hb.x - 8 * u) / 2]) {
+        const r = { x: cx - w / 2, y: cy - h / 2, w, h };
+        if (r.x < 6 || r.x + r.w > W - 6) continue;
+        if (keep.some(q => r.x < q.x + q.w && q.x < r.x + r.w && r.y < q.y + q.h && q.y < r.y + r.h)) continue;
+        this.fx.text(cx, cy, str, { col: '#7A4FC0', size, life: 2.2, icon: 'star', rise: 0 });
+        sfx('fanfare');
+        this._toast = null;
+        return;
+      }
+    }
   }
 
   start() {
@@ -2144,6 +2185,10 @@ export class Game {
     // either stays hidden meanwhile (its time keeps running, so a late remark never pops up).
     const walls = [this.bannerBox, this.hintBox].filter(Boolean).map(r => ({ bx: r.x, by: r.y, bw: r.w, bh: r.h }));
     const placed = [];
+    // worlds 11+: every bubble keeps clear of all the hamsters, the home and the world's own things (see bubbleRect)
+    const w3 = this.w3 && !up ? this.w3 : null;
+    const homeRects = w3 && this._homeRects(ctx);
+    const keepOut = w3 && [...walls.map(r => ({ x: r.bx, y: r.by, w: r.bw, h: r.bh })), ...w3.keepOut()];
     for (const b of this.bubbles) {
       const h = b.h;
       let x = b.x, y = b.y;
@@ -2151,11 +2196,24 @@ export class Game {
       if (h) {
         if (h.state === 'hiding' && h.peekTimer <= 0 || h.state === 'in_tube' || h.state === 'burrow') continue;
         const home = h.state === 'home';
-        const top = h.state === 'hiding' ? h.inHouse.py - h.inHouse.h * 0.9 : home ? this.home.y - 2 * u : h.topY;
+        const top = h.state === 'hiding' ? h.inHouse.py - h.inHouse.h * 0.9 : home ? (w3 ? homeRects[0].y : this.home.y - 2 * u) : h.topY;
         x = h.x; y = top - 4 * u;
       }
       if (up) y = Math.max(HUD_H + 54 * u, HUD_H + H - y - 16 * u);
       const box = bubbleBox(ctx, x, y, b.text, u, W, HUD_H), gap = 6 * u;
+      if (w3) {
+        const spot = bubbleRect(box.bx, box.by, box.bw, box.bh, this.hamsters, homeRects, {
+          u, W, minY: HUD_H, maxY: H, speaker: h, ax: x, ay: y, prev: b.off,
+          avoid: [...keepOut, ...placed.map(p => ({ x: p.bx, y: p.by, w: p.bw, h: p.bh })), ...placed.map(p => p.at.tail)],
+          bubbles: placed.map(p => ({ x: p.bx, y: p.by, w: p.bw, h: p.bh })),
+        });
+        // no clean spot: it stays hidden (its time keeps running, so a stale remark never pops up later)
+        b.off = spot && { dx: spot.x - box.bx, dy: spot.y - box.by };
+        if (!spot) continue;
+        b.lift = 0;
+        placed.push({ b, x: spot.ax, y: spot.ay, ...box, bx: spot.x, by: spot.y, at: spot });
+        continue;
+      }
       let lift = 0, free = false;
       for (let n = 0; n <= placed.length && !free; n++) {
         const hit = placed.find(p => box.bx < p.bx + p.bw + gap && p.bx < box.bx + box.bw + gap && box.by - lift < p.by + p.bh + gap && p.by < box.by - lift + box.bh + gap);
@@ -2172,8 +2230,10 @@ export class Game {
     // the highest first: its long tail runs behind the bubbles below
     for (const p of placed.sort((p, q) => q.b.lift - p.b.lift)) {
       const b = p.b;
-      drawBubble(ctx, p.x, p.y, b.text, u, Math.min(1, b.age * 6, (b.dur - b.age) * 4), W, HUD_H, b.lift);
+      drawBubble(ctx, p.x, p.y, b.text, u, Math.min(1, b.age * 6, (b.dur - b.age) * 4), W, HUD_H, b.lift, p.at);
     }
+    // (where the bubbles stand this frame, for the test hook)
+    this.bubbleBoxes = placed.map(p => ({ text: p.b.text, x: p.bx, y: p.by, w: p.bw, h: p.bh, h0: p.b.h ? p.b.h.id : null, tail: p.at ? p.at.tail : null }));
     // Hint: on the wall after the banner; it makes room for the hamster's card
     if (lv.hint && !this.intro && !this.card) {
       const t0 = lv.title || this.banner ? 2.7 : 0;
@@ -2187,7 +2247,9 @@ export class Game {
       let cx = 10 * u;
       if (bird && bird.py - bird.r * 1.5 < HUD_H + 100 * u && W - (bird.px + bird.r * 2.35) >= 264 * u) cx = bird.px + bird.r * 2.35;
       drawCard(ctx, c.h, cx, HUD_H + 10 * u, u, Math.min(1, c.t * 3, Math.max(0, (c.dur - c.t) * 3) + (grabbed === c.h ? 1 : 0)), Math.max(W, 2 * cx + 250 * u));
-    }
+      this.cardBox = { x: cx, y: HUD_H + 10 * u, w: Math.min(Math.max(W, 2 * cx + 250 * u) - 2 * cx, 250 * u), h: 96 * u };
+    } else this.cardBox = null;
+    if (this._toast) this._placeToast(ctx);
 
     if (up) {
       for (const ft of this.fx.texts) ft._oy = ft.y, ft.y = HUD_H + H - ft.y;

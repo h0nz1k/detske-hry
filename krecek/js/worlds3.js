@@ -16,6 +16,8 @@ const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const ease = (k) => k * k * (3 - 2 * k);
 
 const W3_ROOMS = new Set(['kostky', 'podium', 'plaz']);
+// hamsters not standing on the floor (the crab's zone leaves them be)
+const OFF_FLOOR = new Set(['home', 'hiding', 'in_tube', 'in_wheel', 'riding', 'carried', 'fly', 'burrow', 'dig']);
 
 // ───── Drawing helpers ─────
 function rr(c, x, y, w, h, r) {
@@ -1043,6 +1045,45 @@ class World3 {
     h.facingRight = r.x < this.g.W / 2;
   }
 
+  // the beat meter on the wall (left of the home)
+  _meter() {
+    const g = this.g, u = g.u, x1 = Math.min(g.home.x - 14 * u, g.W * 0.62), x0 = Math.max(14 * u, x1 - 230 * u), y = g.floorY - 15 * u;
+    return { x0, x1, y, x: x0 - 6 * u, top: y - 13 * u, w: x1 - x0 + 6 * u, h: 26 * u };
+  }
+  _setlistRect() {
+    const sl = this._sl, c = this.concert, u = this.g.u;
+    return sl && c ? { x: sl.x, y: sl.y, w: c.stars.length * 50 * u + 10 * u, h: 40 * u } : null;
+  }
+  // the top of Kýchal: the box, the "!" badge while he wobbles, his head while he is out
+  _jackTop(j) {
+    const s = j.s;
+    return j.py - s * (j.state === 'pop' ? 2.75 : j.state === 'hello' ? 2.4 : j.state === 'warn' ? 1.55 : 1.15) - (j.state === 'warn' ? 18 * this.g.u : 0);
+  }
+
+  // What the speech bubbles keep clear of besides the hamsters and the home: the crab (the player
+  // must always see it), Kýchal, the lanterns, the beat meter, the set list and the wave arrow.
+  keepOut() {
+    const g = this.g, u = g.u, out = [], cr = this.crab;
+    if (cr) {
+      out.push(cr.hide > 0 ? { x: cr.x - cr.r * 1.3, y: cr.y - cr.r * 0.5, w: cr.r * 2.6, h: cr.r * 1.1 }
+        : { x: cr.x - cr.r * 1.8, y: cr.y - cr.r * 1.6, w: cr.r * 3.6, h: cr.r * 2.4 });
+    }
+    for (const j of this.jacks) { const top = this._jackTop(j); out.push({ x: j.px - j.s * 0.72, y: top, w: j.s * 1.44, h: j.py - top + 4 * u }); }
+    for (const l of this.lanterns) out.push({ x: l.x - 16 * u, y: l.y - 62 * u, w: 32 * u, h: 64 * u });
+    if (this.beat) { const m = this._meter(); out.push({ x: m.x, y: m.top, w: m.w, h: m.h }); }
+    const sl = this._setlistRect();
+    if (sl) out.push(sl);
+    if (this.wave && this.wave.phase === 'warn') out.push({ x: 17 * u, y: g.floorY - 53 * u, w: 34 * u, h: 34 * u });
+    return out;
+  }
+
+  // Kýchal talks in one bubble: a new line replaces the old one in place ("Hep… hep…" becomes "Hepčí!")
+  _jackSay(j, text) {
+    const g = this.g, y = this._jackTop(j) - 4 * g.u, b = j.bub;
+    if (b && g.bubbles.includes(b)) { b.text = text; b.x = j.px; b.y = y; b.age = 0; b.dur = 1.6 + text.length * 0.05; b.off = null; }
+    else j.bub = g.sayAt(j.px, y, text);
+  }
+
   get jacks() { return this.g.structures.filter(s => s.type === 'jack'); }
   get cubes() { return this.g.structures.filter(s => s.type === 'house' && s.skin === 'cube'); }
   get speakers() { return this.g.structures.filter(s => s.type === 'house' && s.skin === 'speaker'); }
@@ -1131,11 +1172,48 @@ class World3 {
     if (cr.pinchT > 0) cr.pinchT -= dt;
     if (cr.cd > 0) cr.cd -= dt;
     if (cr.hide > 0) { cr.hide -= dt; cr.warn = 0; cr.state = 'hidden'; return; }
-    if (!frozen && cr.warn <= 0) cr.ph += dt * 0.55;
-    let x = cr.cx + Math.sin(cr.ph) * cr.amp;
-    x = clamp(x, a.minX + cr.r * 1.4, a.maxX - cr.r * 1.4);
-    if (cr.y < a.block.y1 + cr.r) x = Math.min(x, a.block.x0 - cr.r * 1.5);
-    cr.x = x;
+    const xAt = (ph) => {
+      const x = clamp(cr.cx + Math.sin(ph) * cr.amp, a.minX + cr.r * 1.4, a.maxX - cr.r * 1.4);
+      return cr.y < a.block.y1 + cr.r ? Math.min(x, a.block.x0 - cr.r * 1.5) : x;
+    };
+    // A clear zone of at least 80 px around the crab, so no hamster ever hides it: it turns back
+    // (or waits) rather than walk into a hamster, and hamsters walking about step out of the zone.
+    // The one being carried is not kept away: that is the crab's game.
+    const Z = Math.max(80, 80 * u), h0 = g.grabbedHamster;
+    const inZone = (q) => q !== h0 && q.state !== 'home' && q.state !== 'hiding' && q.isVisible() && Math.hypot(q.x - cr.x, (q.y - cr.y) * 1.2) < Z;
+    if (!frozen && cr.warn <= 0) {
+      const dir = cr.dir || 1, step = dt * 0.55;
+      const closer = (nx) => g.hamsters.some(q => inZone(q) && Math.abs(q.x - nx) < Math.abs(q.x - cr.x));
+      if (!closer(xAt(cr.ph + step * dir))) cr.ph += step * dir;
+      else if (!closer(xAt(cr.ph - step * dir))) { cr.dir = -dir; cr.ph -= step * dir; }
+    }
+    cr.x = xAt(cr.ph);
+    if (!frozen) {
+      // pushed out a little past the zone: they still take their own step after this one
+      const Zp = Z * 1.15;
+      for (const q of g.hamsters) {
+        if (q === h0 || OFF_FLOOR.has(q.state) || !q.isVisible() || q.lift > 2) continue;
+        const dx = q.x - cr.x, dy = (q.y - cr.y) * 1.2, d = Math.hypot(dx, dy) || 1;
+        if (d >= Zp) continue;
+        const push = Math.min(Zp - d, 480 * u * dt), sx = dx < 0 ? -1 : 1;
+        let p = q._fit(q.x + dx / d * push, q.y + dy / d * push / 1.2);
+        // against the edge of the floor: step aside instead, and do not try to pass behind the crab
+        const moved = (m) => Math.hypot(m.x - q.x, m.y - q.y);
+        if (moved(p) < push * 0.5) {
+          const side = q._fit(q.x + sx * push, q.y), up = q._fit(q.x, q.y + (dy < 0 ? -push : push));
+          p = moved(side) >= moved(up) ? side : up;
+          if ((q.targetX - cr.x) * sx < 0) { const t = q._fit(cr.x + sx * Z * 1.4, q.targetY); q.targetX = t.x; q.targetY = t.y; }
+        }
+        q.x = p.x; q.y = p.y;
+        // a rolling ball bounces off the zone like off a wall
+        const b = q.state === 'in_ball' && q.ball, nx = dx / d, ny = dy / d, vn = b ? b.vx * nx + b.vy * ny : 0;
+        if (vn < 0) { b.vx -= 2 * vn * nx; b.vy -= 2 * vn * ny; }
+        if (Math.hypot(q.targetX - cr.x, (q.targetY - cr.y) * 1.2) < Zp) {
+          const t = q._fit(cr.x + dx / d * Z * 1.25, cr.y + dy / d * Z * 1.25 / 1.2);
+          q.targetX = t.x; q.targetY = t.y;
+        }
+      }
+    }
     cr.state = cr.pinchT > 0 ? 'pinch' : cr.warn > 0 ? 'warn' : 'walk';
     const h = g.grabbedHamster;
     const near = h && cr.cd <= 0 && Math.hypot(h.x - cr.x, (h.y - cr.y) * 1.2) < cr.reach * 1.6;
@@ -1160,7 +1238,7 @@ class World3 {
   }
 
   _onBeat(big) {
-    const g = this.g, u = g.u, b = this.beat;
+    const g = this.g, b = this.beat;
     b.pulse = 1; bassStep = b.n;
     for (const s of this.speakers) s.pulse = big ? 1 : 0.6;
     if (!big) { g.sfx(b.n % 2 ? 'beatKick' : 'beatHat'); return; }
@@ -1169,10 +1247,37 @@ class World3 {
     this.stats.bigBeats++;
     if (this.stats.firstBig === null) this.stats.firstBig = g.levelTime;
     g.sfx('beatBig');
-    // rises from just under the beat meter, so it never lands on the set list above it
-    if (this.stats.bigBeats <= 2) g.fx.text(Math.min(g.home.x - 14 * u, g.W * 0.62) - 40 * u, g.floorY + 30 * u, W3_TEXT.bigBeat, { col: '#FFD34D', size: 20 * u, life: 1.2, icon: 'star' });
+    if (this.stats.bigBeats <= 2) this._bigBeatText();
     // the boom shakes whoever hides in a speaker up to its top
     for (const h of g.hamsters) if (h.state === 'hiding' && h.inHouse && h.inHouse.skin === 'speaker') h.tapHouse();
+  }
+
+  // "Velký úder!" stands on the curtain right above the beat meter, left of the home (right edge at
+  // least 20 px from the screen edge), clear of the set list, the hint and the banner. Too narrow: it shrinks.
+  _bigBeatText() {
+    const g = this.g, u = g.u, m = this._meter(), str = W3_TEXT.bigBeat, ctx = g.ctx;
+    if (!ctx) return;
+    const xMin = 10 * u, xMax = Math.min(g.home.x - 12 * u, g.W - 20);
+    ctx.save(); ctx.font = `900 ${Math.round(20 * u)}px ${FONT}`;
+    const tw0 = ctx.measureText(str).width + 20 * u * 1.15;
+    ctx.restore();
+    const sl = this._setlistRect(), keep = [sl, g.hintBox, g.bannerBox].filter(Boolean);
+    // (the pop-in overshoots by a quarter)
+    const fit = Math.min(1, (xMax - xMin) / (tw0 * 1.25));
+    for (const k of [1, 0.85, 0.72]) {
+      const size = 20 * u * fit * k, w = tw0 * fit * k * 1.25, h = size * 1.4;
+      const cx = clamp((m.x0 + m.x1) / 2, xMin + w / 2, xMax - w / 2);
+      const ys = [m.top - 4 * u - h / 2];
+      if (sl) ys.push(sl.y - 4 * u - h / 2);
+      for (const cy of ys) {
+        const r = { x: cx - w / 2, y: cy - h / 2, w, h };
+        if (keep.some(q => r.x < q.x + q.w && q.x < r.x + r.w && r.y < q.y + q.h && q.y < r.y + r.h)) continue;
+        g.fx.text(cx, cy, str, { col: '#FFD34D', size, life: 1.2, icon: 'star', rise: 0 });
+        return;
+      }
+    }
+    const size = 20 * u * fit * 0.72;
+    g.fx.text(clamp((m.x0 + m.x1) / 2, xMin + tw0 * fit * 0.45, xMax - tw0 * fit * 0.45), m.top - 4 * u - size * 0.7, str, { col: '#FFD34D', size, life: 1.2, icon: 'star', rise: 0 });
   }
 
   _release(n) {
@@ -1199,7 +1304,7 @@ class World3 {
       if (j.cd <= 0) {
         j.state = 'warn'; j.t = 0; g.sfx('jackWarn');
         if (this.stats.warned === null) this.stats.warned = g.levelTime;
-        g.sayAt(j.px, j.py - j.s * 1.35, pick(LINES.kychalWarn));
+        this._jackSay(j, pick(LINES.kychalWarn));
       }
     } else if (j.state === 'warn') {
       if (j.t >= JACK_WARN) this._sneeze(j);
@@ -1216,7 +1321,7 @@ class World3 {
     this.stats.sneezes++;
     if (this.stats.firstSneeze === null) this.stats.firstSneeze = g.levelTime;
     g.sfx('jackSneeze'); g.fx.confetti(j.px, j.py - j.s * 1.7, 34, u); g.fx.shake(3 * u, 0.2);
-    g.sayAt(j.px, j.py - j.s * 2.3, pick(LINES.kychalSneeze));
+    this._jackSay(j, pick(LINES.kychalSneeze));
     const cx = j.px, cy = j.py - j.s * 0.2, R = j.R;
     let said = false;
     for (const h of g.hamsters) {
@@ -1318,15 +1423,15 @@ class World3 {
     if (!d) return;
     this.drag = null;
     const g = this.g, u = g.u, j = d.j;
-    if (d.moved) { g.fx.dust(j.px, j.py, 5, u); g.sfx('land'); if (Math.random() < 0.6) g.sayAt(j.px, j.py - j.s * 1.3, pick(LINES.kychalMove)); return; }
+    if (d.moved) { g.fx.dust(j.px, j.py, 5, u); g.sfx('land'); if (Math.random() < 0.6) this._jackSay(j, pick(LINES.kychalMove)); return; }
     j.wob = 0.4;
     if (j.state === 'warn') {
       j.state = 'idle'; j.t = 0; j.cd = 5 + Math.random() * 2;
       g.sfx('magic'); g.fx.sparkle(j.px, j.py - j.s, 8, u);
-      g.sayAt(j.px, j.py - j.s * 1.35, pick(LINES.kychalStop));
+      this._jackSay(j, pick(LINES.kychalStop));
     } else if (j.state === 'idle') {
       j.state = 'hello'; j.t = 0; j.cd = Math.max(j.cd, 2.5);
-      g.sfx('toy'); g.sayAt(j.px, j.py - j.s * 2.1, pick(LINES.kychalHello));
+      g.sfx('toy'); this._jackSay(j, pick(LINES.kychalHello));
     } else g.sfx('bonk');
   }
 
@@ -1395,7 +1500,8 @@ class World3 {
       for (let x = 0; x <= W + 8 * u; x += 8 * u) ctx.lineTo(x, edge(x));
       ctx.lineTo(W, fy - 4 * u); ctx.closePath();
       const gr = ctx.createLinearGradient(0, fy, 0, fy + wv.reach);
-      gr.addColorStop(0, 'rgba(70,180,205,0.62)'); gr.addColorStop(1, 'rgba(120,215,225,0.40)');
+      // sea blue over the warm sand (a paler, thinner blue would mix with the sand into grey-green)
+      gr.addColorStop(0, 'rgba(40,150,222,0.72)'); gr.addColorStop(1, 'rgba(64,172,230,0.52)');
       ctx.fillStyle = gr; ctx.fill();
       ctx.beginPath();
       for (let x = 0; x <= W + 8 * u; x += 8 * u) ctx.lineTo(x, edge(x));
@@ -1430,7 +1536,7 @@ class World3 {
     }
     ctx.restore();
     // the lamps: one more lights up with every beat, the eighth (the star) is the big beat
-    const x1 = Math.min(g.home.x - 14 * u, W * 0.62), x0 = Math.max(14 * u, x1 - 230 * u), step = (x1 - x0) / 8, y = fy - 15 * u;
+    const { x0, x1, y } = this._meter(), step = (x1 - x0) / 8;
     const pos = b.n % 8;
     rr(ctx, x0 - 6 * u, y - 13 * u, x1 - x0 + 6 * u, 26 * u, 13 * u); paint(ctx, 'rgba(20,14,40,0.75)', 'rgba(255,255,255,0.25)', 1.4 * u);
     for (let i = 1; i <= 8; i++) {
