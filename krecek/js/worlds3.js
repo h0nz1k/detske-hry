@@ -9,6 +9,7 @@ import { addSfx } from './audio.js';
 import { LINES } from './texts.js';
 import { W3_TEXT } from './texts3.js';
 import { bubbleRect, hamsterRect } from './scene.js';
+import { drawIcon } from './icons.js';
 
 const TAU = Math.PI * 2;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -284,6 +285,9 @@ registerSkin('tube', 'cubewall', (ctx, s, u, inside, outfit) => {
 // out and sneezes confetti; hamsters standing in the ring tumble away. Tap him while he
 // wobbles and the sneeze goes away; tap him any other time and he says hello; drag his box.
 const JACK_WARN = 1.4;
+const BIG_LIFE = 1.2;   // how long "Velký úder!" stays up
+// the top of the wall under the HUD (where the banner may start)
+const HUD_TOP = (g) => { const r = g._bannerRegion(); return r.cy - r.maxH / 2; };
 function jackBox(o) {
   const s = o.s;
   o.bbox = { x: o.px - s * 0.62, y: o.py - s * 1.2, w: s * 1.3, h: s * 1.22 };
@@ -936,6 +940,7 @@ class World3 {
     // (the first big beat comes three seconds after the start)
     this.beat = cfg.beat ? { P: BEAT / cfg.beat, t: 0, n: 3, pulse: 0, big: 0 } : null;
     this.concert = null;
+    this.bigText = null; this.bigTextBox = null;
     g.statue = 0;
     // (the first wave rises 1.2 s after the start and comes ashore 1.5 s later)
     this.wave = cfg.wave ? { P: cfg.wave, phase: 'calm', t: 1.2, n: 0, dir: 1, k: 0, reach: 0, reachMax: 0 } : null;
@@ -1187,6 +1192,10 @@ class World3 {
       b.pulse = Math.max(0, b.pulse - dt * 3); b.big = Math.max(0, b.big - dt * 1.1);
       for (const s of this.speakers) s.pulse = Math.max(0, (s.pulse || 0) - dt * 4);
     }
+    // "Velký úder!" with no room yet waits up to half a second for one (its clock stands still meanwhile)
+    const bt = this.bigText;
+    if (bt && bt.blocked && !bt.shown && bt.wait < 0.5) bt.wait += dt;
+    else if (bt && (bt.t += dt) > BIG_LIFE) this.bigText = null;
     if (g.statue > 0) g.statue = Math.max(0, g.statue - dt);
     if (this.cheer > 0) this.cheer = Math.max(0, this.cheer - dt);
     // the concert: the stars wait on their risers until it is their turn
@@ -1326,37 +1335,65 @@ class World3 {
     this.stats.bigBeats++;
     if (this.stats.firstBig === null) this.stats.firstBig = g.levelTime;
     g.sfx('beatBig');
-    if (this.stats.bigBeats <= 2) this._bigBeatText();
+    // (it waits 300 ms until the lamps on the meter have flashed and settled)
+    if (this.stats.bigBeats <= 2) this.bigText = { t: -0.3, pos: null, wait: 0, shown: false, blocked: false };
     // the boom shakes whoever hides in a speaker up to its top
     for (const h of g.hamsters) if (h.state === 'hiding' && h.inHouse && h.inHouse.skin === 'speaker') h.tapHouse();
   }
 
   // "Velký úder!" stands on the curtain right above the beat meter, left of the home (right edge at
-  // least 20 px from the screen edge), clear of the set list, the hint and the banner. Too narrow: it shrinks.
-  _bigBeatText() {
-    const g = this.g, u = g.u, m = this._meter(), str = W3_TEXT.bigBeat, ctx = g.ctx;
-    if (!ctx) return;
+  // least 20 px from the screen edge), clear of the set list, the hint, the banner and the card.
+  // It is placed anew every frame at its largest (pop-in) size, so it never touches the meter's
+  // lamps or the set list, not even while they move; no clean spot this frame: it stays unseen.
+  _drawBigText(ctx) {
+    const g = this.g, u = g.u, bt = this.bigText, str = W3_TEXT.bigBeat;
+    this.bigTextBox = null;
+    if (!bt || bt.t < 0) return;
+    const m = this._meter(), sl = this._setlistRect();
     const xMin = 10 * u, xMax = Math.min(g.home.x - 12 * u, g.W - 20);
-    ctx.save(); ctx.font = `900 ${Math.round(20 * u)}px ${FONT}`;
-    const tw0 = ctx.measureText(str).width + 20 * u * 1.15;
-    ctx.restore();
-    const sl = this._setlistRect(), keep = [sl, g.hintBox, g.bannerBox].filter(Boolean);
-    // (the pop-in overshoots by a quarter)
-    const fit = Math.min(1, (xMax - xMin) / (tw0 * 1.25));
-    for (const k of [1, 0.85, 0.72]) {
-      const size = 20 * u * fit * k, w = tw0 * fit * k * 1.25, h = size * 1.4;
-      const cx = clamp((m.x0 + m.x1) / 2, xMin + w / 2, xMax - w / 2);
-      const ys = [m.top - 4 * u - h / 2];
-      if (sl) ys.push(sl.y - 4 * u - h / 2);
-      for (const cy of ys) {
-        const r = { x: cx - w / 2, y: cy - h / 2, w, h };
-        if (keep.some(q => r.x < q.x + q.w && q.x < r.x + r.w && r.y < q.y + q.h && q.y < r.y + r.h)) continue;
-        g.fx.text(cx, cy, str, { col: '#FFD34D', size, life: 1.2, icon: 'star', rise: 0 });
-        return;
+    // the star lamp swells by a third on the big beat: the meter reaches 2 px higher then
+    const keep = [{ x: m.x, y: m.top - 2 * u, w: m.w, h: m.h + 2 * u }, sl, g.hintBox, g.bannerBox, g.cardBox].filter(Boolean);
+    for (const h of g.hamsters) { const r = hamsterRect(h, u); if (r) keep.push(r); }
+    const free = r => r.x >= xMin && r.x + r.w <= xMax && r.y >= HUD_TOP(g) &&
+      !keep.some(q => r.x < q.x + q.w + 4 * u && q.x < r.x + r.w + 4 * u && r.y < q.y + q.h + 4 * u && q.y < r.y + r.h + 4 * u);
+    const box = (size, cx, cy) => {
+      // the largest it gets (the pop-in overshoots by a quarter), with the white outline and the star
+      const fs = size * 1.25, stroke = Math.max(4, fs * 0.28);
+      ctx.save(); ctx.font = `900 ${Math.round(fs)}px ${FONT}`;
+      const w = ctx.measureText(str).width + fs * 1.15 + stroke + 4, h = fs * 1.1 + stroke;
+      ctx.restore();
+      return { x: clamp(cx, xMin + w / 2, xMax - w / 2) - w / 2, y: cy - h / 2, w, h };
+    };
+    let pos = bt.pos && box(bt.pos.size, bt.pos.cx, bt.pos.cy);
+    if (!pos || !free(pos)) {
+      pos = null;
+      for (const k of [1, 0.85, 0.72, 0.6]) {
+        const size = 20 * u * k, b0 = box(size, 0, 0), ys = [m.top - 6 * u - b0.h / 2];
+        if (sl) ys.push(sl.y - 4 * u - b0.h / 2, sl.y + sl.h + (m.top - 2 * u - sl.y - sl.h) / 2);
+        // (the hint still up above a low meter: on the stage right under the lamps, if no hamster is there)
+        ys.push(m.top + m.h + 6 * u + b0.h / 2);
+        for (const cy of ys) {
+          const r = box(size, (m.x0 + m.x1) / 2, cy);
+          if (free(r)) { pos = r; bt.pos = { size, cx: r.x + r.w / 2, cy }; break; }
+        }
+        if (pos) break;
       }
+      bt.blocked = !pos;
+      if (!pos) { bt.pos = null; return; }
     }
-    const size = 20 * u * fit * 0.72;
-    g.fx.text(clamp((m.x0 + m.x1) / 2, xMin + tw0 * fit * 0.45, xMax - tw0 * fit * 0.45), m.top - 4 * u - size * 0.7, str, { col: '#FFD34D', size, life: 1.2, icon: 'star', rise: 0 });
+    this.bigTextBox = pos; bt.shown = true;
+    // pop in with an overshoot, fade out at the end (like the other pop-up texts)
+    const k = bt.t / BIG_LIFE, s = k < 0.18 ? 0.4 + (k / 0.18) * 0.85 : k < 0.3 ? 1.25 - ((k - 0.18) / 0.12) * 0.25 : 1;
+    const fs = Math.round(bt.pos.size * s), stroke = Math.max(4, fs * 0.28);
+    ctx.save();
+    ctx.globalAlpha = k > 0.75 ? 1 - (k - 0.75) / 0.25 : 1;
+    ctx.font = `900 ${fs}px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    const tw = ctx.measureText(str).width + fs * 1.15, x = pos.x + pos.w / 2, y = pos.y + pos.h / 2;
+    ctx.lineJoin = 'round'; ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = stroke;
+    ctx.strokeText(str, x + fs * 0.55, y);
+    ctx.fillStyle = '#FFD34D'; ctx.fillText(str, x + fs * 0.55, y);
+    drawIcon(ctx, 'star', x - tw / 2 + fs * 0.5, y, fs * 1.05);
+    ctx.restore();
   }
 
   _release(n) {
@@ -1637,7 +1674,7 @@ class World3 {
     const w = n * 50 * u + 10 * u, h = 40 * u;
     // the opening hint must not hide the order: step aside (to its right if there is room, else below it)
     // Leave room between the set list and the meter for the big-beat announcement.
-    let x0 = 12 * u, y0 = this._meter().top - h - 38 * u;
+    let x0 = 12 * u, y0 = this._meter().top - h - 46 * u;
     const hb = g.hintBox;
     if (hb && x0 < hb.x + hb.w && hb.x < x0 + w && y0 < hb.y + hb.h && hb.y < y0 + h) {
       if (hb.x + hb.w + 10 * u + w < g.home.x - 8 * u) x0 = hb.x + hb.w + 10 * u; else y0 = hb.y + hb.h + 6 * u;
@@ -1685,6 +1722,7 @@ class World3 {
 
   drawOver(ctx, t) {
     const g = this.g, u = g.u;
+    this._drawBigText(ctx);
     for (const j of this.jacks) {
       if (j.state !== 'warn') continue;
       // the warning badge above the box
