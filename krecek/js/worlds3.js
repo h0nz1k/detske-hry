@@ -3,7 +3,7 @@
 // through a few hooks (createWorld3, W3_PROPS, registered skins and rooms).
 // Levels 1–60 and the secret levels never get a controller, so they stay as they were.
 import { registerRoom } from './rooms.js';
-import { registerSkin, FONT } from './render.js';
+import { registerSkin, FONT, homeBounds } from './render.js';
 import { PERSONALITIES, drawHamsterFront } from './hamster.js';
 import { addSfx } from './audio.js';
 import { LINES } from './texts.js';
@@ -960,14 +960,38 @@ class World3 {
     wv.reachMax = Math.max(g.hamR * 2.4, (this.cfg.tide ? 0.52 : 0.34) * (g.H - g.floorY));
   }
 
+  // How much room the crab has at p: the distance to the nearest hamster out on the floor or to the
+  // home (glass, frame and lid)
+  _crabRoom(p) {
+    let d = this._crabHome(p);
+    for (const h of this.g.hamsters) if (h.state !== 'home' && h.isVisible()) d = Math.min(d, Math.hypot(p.x - h.x, p.y - h.y + h.lift));
+    return d;
+  }
+  // where the crab may walk along x: off the edges, out from under the home
+  _crabX(x, y, r) {
+    const a = this.g.area;
+    x = clamp(x, a.minX + r * 1.4, a.maxX - r * 1.4);
+    return y < a.block.y1 + r ? Math.min(x, a.block.x0 - r * 1.5) : x;
+  }
+  _crabHome(p) {
+    const g = this.g, u = g.u, hb = homeBounds(g.home);
+    const H = g.ctx ? g._homeRects(g.ctx)[0] : { x: hb.x - 8 * u, y: hb.y - 24 * u, w: hb.w + 16 * u, h: hb.h + 27 * u };
+    return Math.hypot(Math.max(H.x - p.x, 0, p.x - H.x - H.w), Math.max(H.y - p.y, 0, p.y - H.y - H.h));
+  }
+  // The crab comes out at least 80 px from every hamster and the home (12 px more when it picks the
+  // spot: they move on, the lid swings); no such spot: the roomiest one
   _placeCrab() {
-    const g = this.g, u = g.u, a = g.area, zone = Math.max(80, 80 * u);
-    const clear = p => g.hamsters.every(h => h.state === 'home' || !h.isVisible() ||
-      Math.hypot(p.x - h.x, p.y - h.y + h.lift) >= zone);
-    const p = this._spots(1, 46 * u, false, clear)[0];
-    const old = this.crab;
-    this.crab = { x: p.x, y: p.y, cx: p.x, amp: Math.min(110 * u, (a.maxX - a.minX) / 3), ph: old ? old.ph : 0, r: 24 * u, reach: 62 * u,
-      warn: 0, hide: old ? old.hide : 0, cd: 0, pinchT: 0, state: 'walk' };
+    const g = this.g, u = g.u, a = g.area, zone = Math.max(80, 80 * u) + 12 * u;
+    // (checked where it really stands: its walk keeps it off the edges and out from under the home)
+    // (with room to spare if there is any: 80 px between the centres still lets the claws come close)
+    const at = q => ({ x: this._crabX(q.x, q.y, 24 * u), y: q.y }), clear = q => this._crabRoom(at(q)) >= zone;
+    let p = at(this._spots(1, 46 * u, false, q => this._crabRoom(at(q)) >= zone + 40 * u)[0]);
+    if (!clear(p)) p = at(this._spots(1, 46 * u, false, clear)[0]);
+    if (!clear(p)) for (const q of this._spots(24, 46 * u)) if (q.x < a.maxX && q.y < a.maxY && this._crabRoom(at(q)) > this._crabRoom(p)) p = at(q);
+    const old = this.crab, ph = old ? old.ph : 0, amp = Math.min(110 * u, (a.maxX - a.minX) / 3);
+    // (it walks along x = cx + sin(ph)·amp: it goes on with its step, right at p)
+    this.crab = { x: p.x, y: p.y, cx: p.x - Math.sin(ph) * amp, amp, ph, r: 24 * u, reach: 62 * u,
+      warn: 0, hide: old ? old.hide : 0, cd: 0, pinchT: 0, state: 'walk', dir: old ? old.dir : 1 };
   }
 
   // colours and shapes of the cubes (fixed per level), the side they roll to
@@ -1079,11 +1103,15 @@ class World3 {
   }
 
   // What the speech bubbles keep clear of besides the hamsters and the home: the crab (the player
-  // must always see it), Kýchal, the lanterns, the beat meter, the set list and the wave arrow.
+  // must always see it; 100 px around it while its hint is up or it warns), Kýchal, the lanterns, the beat meter, the set list and the wave arrow.
   // skip: the thing that is talking (a Kýchal box or 'crab'), its own bubble may point at it
   keepOut(skip = null) {
     const g = this.g, u = g.u, out = [], cr = this.crab;
-    if (cr && skip !== 'crab') out.push(this._crabRect());
+    if (cr && skip !== 'crab') {
+      out.push(this._crabRect());
+      // while the hint about it is up or it warns, the crab has 100 px of room around it
+      if (cr.hide <= 0 && (g.hintBox || cr.warn > 0)) { const R = Math.max(100, 100 * u); out.push({ x: cr.x - R, y: cr.y - cr.r * 0.5 - R, w: 2 * R, h: 2 * R }); }
+    }
     for (const j of this.jacks) if (j !== skip) out.push(this._jackRect(j));
     for (const l of this.lanterns) out.push({ x: l.x - 16 * u, y: l.y - 62 * u, w: 32 * u, h: 64 * u });
     if (this.beat) { const m = this._meter(); out.push({ x: m.x, y: m.top, w: m.w, h: m.h }); }
@@ -1248,15 +1276,19 @@ class World3 {
     const g = this.g, u = g.u, cr = this.crab, a = g.area;
     if (cr.pinchT > 0) cr.pinchT -= dt;
     if (cr.cd > 0) cr.cd -= dt;
-    if (cr.hide > 0) { cr.hide -= dt; cr.warn = 0; cr.state = 'hidden'; return; }
-    const xAt = (ph) => {
-      const x = clamp(cr.cx + Math.sin(ph) * cr.amp, a.minX + cr.r * 1.4, a.maxX - cr.r * 1.4);
-      return cr.y < a.block.y1 + cr.r ? Math.min(x, a.block.x0 - cr.r * 1.5) : x;
-    };
+    if (cr.hide > 0) {
+      cr.hide -= dt; cr.warn = 0; cr.state = 'hidden';
+      // back out of the sand: somewhere else if a hamster (or the home) is too close now
+      if (cr.hide <= 0 && this._crabRoom(cr) < Math.max(80, 80 * u) + 12 * u) this._placeCrab();
+      return;
+    }
+    const xAt = (ph) => this._crabX(cr.cx + Math.sin(ph) * cr.amp, cr.y, cr.r);
     const zone = Math.max(80, 80 * u);
     if (!frozen && cr.warn <= 0) {
       const dir = cr.dir || 1, step = dt * 0.55;
-      const blocked = nx => g.hamsters.some(h => {
+      // (it does not walk up to the home either)
+      const homeNow = this._crabHome(cr), toHome = nx => { const d = this._crabHome({ x: nx, y: cr.y }); return d < zone && d < homeNow; };
+      const blocked = nx => toHome(nx) || g.hamsters.some(h => {
         if (h === g.grabbedHamster || h.state === 'home' || !h.isVisible()) return false;
         const y = h.y - h.lift - cr.y;
         const next = Math.hypot(h.x - nx, y);
