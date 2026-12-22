@@ -305,6 +305,27 @@ function shield(ctx, s, rip) {
 function kacenkaBox(ctx, side) {
   if (side) rr(ctx, -0.2, -1.03, 0.98, 1.08, 0.36); else rr(ctx, -0.9, -1.08, 1.8, 1.2, 0.44);
 }
+// the ear pockets melt into the bonnet (no round bear ears); instead two flat feather tufts
+// stand on its top corners, in profile they sweep back from the crown
+function kacenkaTop(ctx, r, m, F) {
+  const side = m.view === 'side', { col, dark } = HOODS2.kacenka;
+  const [fx, fy, frx, fry, rot] = F.anchors(m).face;
+  if (m.ears) {
+    ctx.fillStyle = col;
+    for (const [x, y, rx, ry, a] of m.ears) { oval(ctx, x * r, y * r, rx * r * 1.12 + 0.03 * r, ry * r * 1.12 + 0.03 * r, a); ctx.fill(); }
+  }
+  enter(ctx, F, m, r, 'head');
+  ctx.strokeStyle = dark; L(ctx, 0.05);
+  kacenkaBox(ctx, side); ctx.stroke();
+  ctx.save(); kacenkaBox(ctx, side); ctx.clip(); oval(ctx, fx, fy, frx, fry, rot); ctx.stroke(); ctx.restore();
+  ctx.fillStyle = 'rgba(255,255,255,0.4)';
+  if (side) rr(ctx, 0.0, -0.96, 0.56, 0.08, 0.04); else rr(ctx, -0.56, -1.01, 1.12, 0.08, 0.04);
+  ctx.fill();
+  const tufts = side ? [[[-0.16, -0.52], [-0.1, -0.78], [-0.4, -0.72]], [[-0.06, -0.74], [0.14, -1.0], [-0.36, -1.04]]]
+    : [-1, 1].flatMap(d => [[[d * 0.26, -1.07], [d * 0.5, -1.07], [d * 0.46, -1.2]], [[d * 0.5, -1.06], [d * 0.86, -0.98], [d * 0.92, -1.22]]]);
+  for (const pts of tufts) { poly(ctx, pts); paint(ctx, '#FFE27A', dark, 0.045); }
+  ctx.restore();
+}
 // two little block feathers on the crown
 function kacenkaTuft(ctx) {
   cube(ctx, 0.1, -0.2, 0.13, '#FFE27A', 0.5); cube(ctx, -0.02, -0.07, 0.2, '#FFD23F', -0.12);
@@ -724,6 +745,7 @@ export function c2Front(ctx, id, r, m, t, hasHat, F, cx) {
   } else if (id === 'kacenka') {
     // the bill sits on the nose, right above the neck; it opens for a quack
     const bill = '#F28C28', bd = '#B45A10', open = P.act > 0 ? 0.07 : 0;
+    kacenkaTop(ctx, r, m, F);
     head();
     if (side) {
       ctx.beginPath(); ctx.moveTo(0.80, 0.05); ctx.lineTo(1.04, 0.06 + open); ctx.quadraticCurveTo(1.1, 0.09 + open, 1.04, 0.12 + open); ctx.lineTo(0.82, 0.13); ctx.closePath();
@@ -733,10 +755,22 @@ export function c2Front(ctx, id, r, m, t, hasHat, F, cx) {
       ctx.strokeStyle = 'rgba(255,255,255,0.6)'; L(ctx, 0.03); ctx.beginPath(); ctx.moveTo(0.9, -0.08); ctx.quadraticCurveTo(1.0, -0.08, 1.07, -0.03 - open); ctx.stroke();
       ctx.fillStyle = bd; oval(ctx, 0.97, -0.02 - open * 0.5, 0.02, 0.015, 0.3); ctx.fill();
     } else {
-      rr(ctx, -0.19, 0.0, 0.38, 0.13 + open, 0.06); paint(ctx, shade(bill, -0.16), bd, 0.035);
-      rr(ctx, -0.3, -0.17 - open, 0.6, 0.22, 0.1); paint(ctx, bill, bd, 0.04);
-      ctx.fillStyle = 'rgba(255,255,255,0.55)'; rr(ctx, -0.2, -0.14 - open, 0.4, 0.04, 0.02); ctx.fill();
-      ctx.fillStyle = bd; oval(ctx, -0.07, -0.05 - open, 0.024, 0.02); ctx.fill(); oval(ctx, 0.07, -0.05 - open, 0.024, 0.02); ctx.fill();
+      // seen from the front: a broad spoon bill, the lower jaw dropped a little (wide for a quack)
+      const gap = 0.05 + open * 1.6;
+      ctx.beginPath(); ctx.moveTo(-0.27, 0.0); ctx.lineTo(0.27, 0.0);
+      ctx.bezierCurveTo(0.3, 0.16 + gap, 0.14, 0.2 + gap, 0, 0.2 + gap); ctx.bezierCurveTo(-0.14, 0.2 + gap, -0.3, 0.16 + gap, -0.27, 0.0); ctx.closePath();
+      paint(ctx, shade(bill, -0.16), bd, 0.04);
+      ctx.beginPath(); ctx.moveTo(-0.21, 0.02); ctx.lineTo(0.21, 0.02);
+      ctx.bezierCurveTo(0.22, 0.1 + gap, 0.1, 0.13 + gap, 0, 0.13 + gap); ctx.bezierCurveTo(-0.1, 0.13 + gap, -0.22, 0.1 + gap, -0.21, 0.02); ctx.closePath();
+      ctx.fillStyle = '#7A2A1C'; ctx.fill();
+      oval(ctx, 0, 0.115 + gap, 0.1, 0.045); ctx.fillStyle = '#F2798A'; ctx.fill();
+      ctx.beginPath(); ctx.moveTo(-0.26, -0.2); ctx.bezierCurveTo(-0.14, -0.29, 0.14, -0.29, 0.26, -0.2);
+      ctx.bezierCurveTo(0.4, -0.12, 0.47, -0.02, 0.4, 0.05); ctx.bezierCurveTo(0.2, 0.12, -0.2, 0.12, -0.4, 0.05);
+      ctx.bezierCurveTo(-0.47, -0.02, -0.4, -0.12, -0.26, -0.2); ctx.closePath();
+      paint(ctx, bill, bd, 0.045);
+      ctx.strokeStyle = 'rgba(255,255,255,0.6)'; L(ctx, 0.04);
+      ctx.beginPath(); ctx.moveTo(-0.2, -0.19); ctx.quadraticCurveTo(0, -0.25, 0.2, -0.19); ctx.stroke();
+      ctx.fillStyle = bd; oval(ctx, -0.08, -0.1, 0.028, 0.022, -0.3); ctx.fill(); oval(ctx, 0.08, -0.1, 0.028, 0.022, 0.3); ctx.fill();
     }
     ctx.restore();
     if (!hasHat) { enterHat(ctx, F, m, r); kacenkaTuft(ctx); ctx.restore(); }
