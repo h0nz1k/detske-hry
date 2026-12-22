@@ -802,7 +802,7 @@ export function c2Front(ctx, id, r, m, t, hasHat, F, cx) {
       // The short vertical edge sits on the shoulder and pivots as the duck quacks.
       const { col, dark } = HOODS2.kacenka;
       body();
-      ctx.translate(0.02, -0.225);
+      ctx.translate(-0.17, -0.14);
       if (P.act > 0) ctx.rotate(Math.sin(t * 30) * 0.26);
       ctx.beginPath(); ctx.moveTo(0, -0.115);
       ctx.bezierCurveTo(-0.2, -0.178, -0.45, -0.16, -0.601, -0.106);
