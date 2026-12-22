@@ -290,8 +290,12 @@ export class Shop {
     // while trying something on, keep the hamster above the buy bar
     const barH = this._sel && this._bar ? this._bar.offsetHeight + 16 : 0;
     const Hs = H - barH;
-    const r = Math.min(W / 2.7, Hs / 2.75, 160);
-    const cx = W / 2, cy = Hs * 0.5 + r * 0.42;
+    const sel = this._sel && SHOP_ITEMS.find(i => i.id === this._sel);
+    const outfit = outfitFrom(sel ? { ...this.progress.equipped, [sel.slot]: sel.id } : this.progress.equipped);
+    // (the block and stage costumes have tails, trails and flags: a little more room around)
+    const roomy = outfit && outfit.costume && outfit.costume.set;
+    const r = Math.min(W / (roomy ? 3.4 : 2.7), Hs / (roomy ? 3.1 : 2.75), 160);
+    const cx = W / 2 + (roomy ? r * 0.2 : 0), cy = Hs * 0.5 + r * (roomy ? 0.6 : 0.42);
 
     // Spotlight + little podium
     const g = ctx.createRadialGradient(cx, cy - r * 0.2, r * 0.2, cx, cy - r * 0.2, r * 1.7);
@@ -308,8 +312,6 @@ export class Shop {
     ctx.translate(cx, cy - hop + r * 0.68);
     ctx.scale(1 / sq, sq);
     ctx.translate(0, -r * 0.68);
-    const sel = this._sel && SHOP_ITEMS.find(i => i.id === this._sel);
-    const outfit = outfitFrom(sel ? { ...this.progress.equipped, [sel.slot]: sel.id } : this.progress.equipped);
     // shows the outfit from the side, then turns to face us (and has a look around)
     // (big sprites: a pose not painted yet is stood in for by the resting one for a moment)
     const turn = t % 9;

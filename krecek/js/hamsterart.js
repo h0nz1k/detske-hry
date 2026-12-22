@@ -798,7 +798,8 @@ export function mountTitleScene(canvas, getInfo = null, onTap = null) {
     // room for the whiskers at the side and for the hamster standing tall; in portrait the top of
     // the canvas slides under the logo (negative margin), so the sitting hamster fills the part below it
     if (w !== lastW || h !== lastH) { lastW = w; lastH = h; over = Math.max(0, -parseFloat(getComputedStyle(canvas.parentElement).marginTop) || 0); }
-    const r = Math.min(w / (big ? 3.3 : 2.6), (h - over) / (big ? 2.5 : 2.12), h / (big ? 3.05 : 2.6));
+    const tall = outfit && outfit.costume && !outfit.hat && C2[outfit.costume.id] === 2 ? 0.82 : 1;   // tower with a flag, juggled cubes
+    const r = Math.min(w / (big ? 3.3 : 2.6), (h - over) / (big ? 2.5 : 2.12), h / (big ? 3.05 : 2.6)) * tall;
     const fr = r * 0.85;
     const k = Math.min(1, (t - hopT) / 0.55);            // 0..1 during a jump
     const jump = k < 1 ? Math.sin(Math.PI * k) * r * 0.42 : 0;

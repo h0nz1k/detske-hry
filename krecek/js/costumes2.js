@@ -6,8 +6,9 @@ import { trace } from './fur.js';
 
 const TAU = Math.PI * 2;
 
+// (2: a tall one, the title screen leaves it more headroom)
 export const C2 = {
-  zahradnik: 1, dracek: 1, rytir: 1, veznik: 1, kkouzelnik: 1, kacenka: 1,
+  zahradnik: 1, dracek: 1, rytir: 1, veznik: 2, kkouzelnik: 2, kacenka: 1,
   kometa: 1, karamelka: 1, bublina: 1, dj: 1, liska: 1, panda: 1,
 };
 // hoods: the colour of the pockets for the ears (see wear() in hamsterart.js)
