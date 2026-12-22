@@ -904,6 +904,156 @@ MODES.ducks = class {
 addSfx('sxSplash', (ac, tone, noise) => { noise({ dur: 0.22, vol: 0.16, freq: 1500 }); tone({ f0: 500, f1: 180, dur: 0.18, vol: 0.08 }); });
 addSfx('sxPlip', (ac, tone) => { tone({ f0: 900, f1: 1500, dur: 0.06, vol: 0.08 }); });
 
+// ═════════════════════════ T5: Noc světlušek ═════════════════════════
+// The garden at night. A tapped firefly shines for a while and lights up everything around it.
+
+// n spots on the floor, spread out, clear of the structures and the home corner (the same every time)
+function floorSpots(g, n, pad, seed = 1) {
+  const u = g.u, a = g.area, b = a.block;
+  const blocked = (x, y) => (x > b.x0 - pad && y < b.y1 + pad) ||
+    g.structures.some(s => { const q = s.bbox; return x > q.x - pad && x < q.x + q.w + pad && y > q.y - pad * 0.5 && y < q.y + q.h + pad * 1.4; });
+  const cands = [];
+  for (let i = 0; i < 9; i++) for (let j = 0; j < 7; j++) {
+    const x = a.minX + 14 * u + (i + 0.5) * (a.maxX - a.minX - 28 * u) / 9;
+    const y = a.minY + 50 * u + (j + 0.5) * (a.maxY - a.minY - 56 * u) / 7;
+    if (!blocked(x, y)) cands.push({ x, y });
+  }
+  const out = [];
+  while (out.length < n && cands.length) {
+    let best = 0, bd = -Infinity;
+    cands.forEach((p, i) => {
+      const d = out.length ? Math.min(...out.map(q => Math.hypot(q.x - p.x, (q.y - p.y) * 1.3))) : rnd(seed * 13 + i) * 100;
+      if (d > bd) { bd = d; best = i; }
+    });
+    out.push(cands.splice(best, 1)[0]);
+  }
+  while (out.length < n) out.push({ x: a.minX + 40 * u + out.length * 60 * u, y: a.maxY - 40 * u });
+  return out;
+}
+
+function drawFirefly(c, f, u, t) {
+  const k = f.k, x = f.x, y = f.y, flap = Math.sin(t * 34 + f.ph) * 0.5;
+  // the light it gives (over the darkness)
+  glow(c, x, y + 3 * u, (16 + 30 * k) * u * (1 + 0.08 * Math.sin(t * 5 + f.ph)), '236,255,140', 0.35 + 0.5 * k);
+  c.save(); c.translate(x, y); c.rotate(Math.sin(t * 1.3 + f.ph) * 0.25);
+  c.lineJoin = 'round';
+  for (const s of [-1, 1]) oval(c, s * 5.5 * u, -5 * u, 7 * u, 3.6 * u, 'rgba(225,240,255,0.55)', 'rgba(150,180,215,0.8)', 0.9, s * (0.6 + flap));
+  oval(c, 0, 4 * u, 5.4 * u, 7 * u, k > 0.05 ? '#F4FF9A' : '#C9DB6A', '#7C8B2E', 1.2);
+  if (k > 0.05) oval(c, 0, 5 * u, 3.2 * u, 4.4 * u, `rgba(255,255,255,${0.75 * k})`);
+  disc(c, 0, -3.6 * u, 4.2 * u, '#5A4A3A', '#3F3228', 1);
+  disc(c, -1.6 * u, -4.4 * u, 0.9 * u, '#FFFFFF'); disc(c, 1.6 * u, -4.4 * u, 0.9 * u, '#FFFFFF');
+  c.restore();
+}
+
+MODES.fireflies = class {
+  constructor(g, cfg) {
+    this.g = g; this.n = cfg.n || 6; this.flies = []; this.dark = 0; this.chat = 2.2;
+    this.stats = { lit: 0, firstLit: null, maxLit: 0, demo: false };
+    this.LIT = 13;   // seconds a firefly shines
+  }
+  start() { this._place(); }
+  relayout() { this._place(); }
+  _place() {
+    const g = this.g, u = g.u, sp = floorSpots(g, this.n, 46 * u, g.level.num);
+    const old = this.flies;
+    this.flies = sp.map((p, i) => ({ ax: p.x, ay: p.y, x: p.x, y: p.y - 30 * u, ph: i * 2.1, on: old[i] ? old[i].on : 0, k: old[i] ? old[i].k : 0, said: 0 }));
+  }
+  get R() { return 150 * this.g.u; }
+
+  _light(f, demo) {
+    const g = this.g, u = g.u;
+    f.on = this.LIT; this.stats.lit++;
+    if (this.stats.firstLit === null) this.stats.firstLit = g.levelTime;
+    g.sfx('lantern'); g.fx.sparkle(f.x, f.y, 10, u, '#F4FF9A'); g.fx.ring(f.x, f.y, u, 'rgba(244,255,154,0.9)');
+    if (demo || Math.random() < 0.5) g.sayAt(f.x, f.y - 16 * u, pick(LINES.firefly));
+    const near = g.hamsters.find(h => h.free && Math.hypot(h.x - f.x, h.y - f.y) < this.R * 0.8);
+    if (near && Math.random() < 0.6) g.say(near, 'lit');
+  }
+
+  update(dt, frozen) {
+    const g = this.g, u = g.u;
+    // night falls a moment after the start and lifts when the level is over
+    this.dark = clamp(this.dark + (g.levelTime > 0.5 ? 1 : -1) * dt * 1.6, 0, 1);
+    const t = g.time;
+    for (const f of this.flies) {
+      if (!frozen) { f.x = f.ax + Math.sin(t * 0.55 + f.ph) * 30 * u; f.y = f.ay - 32 * u + Math.sin(t * 0.83 + f.ph * 1.7) * 14 * u; }
+      if (f.on > 0) f.on -= dt;
+      // (the last two seconds it flickers: time to tap it again)
+      const want = f.on > 2 ? 1 : f.on > 0 ? 0.55 + 0.45 * Math.sin(f.on * 12) * (f.on / 2) + 0.2 * (f.on / 2) : 0;
+      f.k += (clamp(want, 0, 1) - f.k) * Math.min(1, dt * 7);
+    }
+    this.stats.maxLit = Math.max(this.stats.maxLit, this.flies.filter(f => f.on > 0).length);
+    // the first one lights up by itself: this is how the night works
+    if (!this.stats.demo && g.levelTime > 1.3) {
+      this.stats.demo = true;
+      const h = g.hamsters.find(q => q.free) || g.hamsters[0];
+      let best = this.flies[0], bd = 1e9;
+      for (const f of this.flies) { const d = Math.hypot(f.x - h.x, f.y - h.y); if (d < bd) { bd = d; best = f; } }
+      if (best) { this._light(best, true); best.on = 7; }
+    }
+    if (!g.sim && (this.chat -= dt) <= 0) {
+      this.chat = 6 + Math.random() * 5;
+      const out = g.hamsters.filter(h => h.free && !this.lit(h.x, h.y));
+      if (out.length) g.say(pick(out), 'night');
+    }
+  }
+  // how brightly a spot is lit by the fireflies (0…1)
+  lit(x, y) {
+    let m = 0;
+    for (const f of this.flies) if (f.k > 0.05) m = Math.max(m, f.k * clamp(1.25 - Math.hypot(x - f.x, (y - f.y) * 1.15) / this.R, 0, 1));
+    return m;
+  }
+
+  pointerDown(x, y) {
+    const g = this.g, u = g.u;
+    let best = null, bd = 34 * u;
+    for (const f of this.flies) { const d = Math.hypot(x - f.x, y - f.y); if (d < bd) { bd = d; best = f; } }
+    if (!best) return false;
+    this._light(best, false);
+    return true;
+  }
+
+  drawOver(ctx, t) {
+    const g = this.g, u = g.u, hm = g.home, R = this.R;
+    const k = this.dark * (g.won || g.failed ? 0.35 : 1);
+    if (!g.sim && k > 0.01) {
+      const holes = [{ x: hm.x + hm.w / 2, y: hm.y + hm.h * 0.5, rx: hm.w * 0.86, ry: hm.h * 1.0, k: 0.7 }];
+      for (const f of this.flies) {
+        if (f.k > 0.02) holes.push({ x: f.x, y: f.y + 26 * u, rx: R * (0.5 + 0.5 * f.k), ry: R * 0.86 * (0.5 + 0.5 * f.k), k: 0.97 * f.k });
+        else holes.push({ x: f.x, y: f.y, rx: 22 * u, ry: 22 * u, k: 0.5 });
+      }
+      // whoever is out in the dark can just about be made out (one even veil over the whole body)
+      // (a tight veil: the body is clearly lighter than the lawn right around it)
+      for (const h of g.hamsters) if (h !== g.grabbedHamster && h.state !== 'home' && h.isVisible()) holes.push({ x: h.x, y: h.y - h.lift, rx: h.radius * 1.2, ry: h.radius * 1.08, k: 0.6, flat: 0.72 });
+      for (const s of g.structures) if (s.type === 'house') holes.push({ x: s.px, y: s.py - s.h * 0.36, rx: s.w * 0.74, ry: s.h * 0.62, k: 0.55, flat: 0.62 });
+      for (const c of g.coins) holes.push({ x: c.x, y: c.y, rx: 26 * u, ry: 26 * u, k: 0.6 });
+      for (const b of g.bonuses) holes.push({ x: b.x, y: b.y, rx: 34 * u, ry: 34 * u, k: 0.7 });
+      drawDarkness(ctx, g.W, g.H, HUD_H - 8, 0.8 * k, holes);
+      // the moon where the sun was, and a few stars over the hedge
+      const L = wallLayout(g), mx = 30 * L.d, my = g.floorY + (L.T + 28) * L.d, mr = 13 * L.d;
+      ctx.save(); ctx.globalAlpha = k;
+      glow(ctx, mx, my, mr * 2.6, '255,244,190', 0.35);
+      disc(ctx, mx, my, mr, '#FFF2B8', '#E5CF86', 1.4);
+      disc(ctx, mx - mr * 0.3, my - mr * 0.2, mr * 0.2, 'rgba(226,200,130,0.6)'); disc(ctx, mx + mr * 0.3, my + mr * 0.25, mr * 0.14, 'rgba(226,200,130,0.6)');
+      const top = HUD_H + 8 * u, span = Math.max(10, g.floorY - 62 * L.d - top);
+      for (let i = 0; i < 16; i++) {
+        const x = (0.1 + rnd(i + 31) * 0.9) * g.W, y = top + rnd(i + 47) * span, tw = 0.5 + 0.5 * Math.sin(t * 2.2 + i * 1.9);
+        if (Math.hypot(x - mx, y - my) < mr * 2) continue;
+        ctx.globalAlpha = k * (0.35 + 0.65 * tw);
+        starPath(ctx, x, y, (1.6 + rnd(i) * 1.8) * u, 0.42); paint(ctx, '#FFFBE0');
+      }
+      ctx.restore();
+    }
+    for (const f of this.flies) drawFirefly(ctx, f, u, t);
+  }
+
+  keepOut() { const u = this.g.u; return this.flies.map(f => ({ x: f.x - 18 * u, y: f.y - 18 * u, w: 36 * u, h: 36 * u })); }
+  state() {
+    return { dark: this.dark, R: this.R, flies: this.flies.map(f => ({ x: f.x, y: f.y, on: f.on > 0, k: f.k })), stats: { ...this.stats },
+      hamLit: this.g.hamsters.map(h => +this.lit(h.x, h.y).toFixed(2)) };
+  }
+};
+
 // ═════════════════════════ Album ═════════════════════════
 ALBUM_LOOK3.m_tajemstvi = { eyes: 'happy', mouth: 'grin', extra(c, w, h, layer) {
   if (layer === 'under') {

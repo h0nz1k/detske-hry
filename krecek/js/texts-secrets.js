@@ -26,6 +26,17 @@ export const SECRETS3 = [
     tip: 'Kachničky plují pomalu. Počkej si na ně blízko domečku.',
     times: [100, 30, 55],
   },
+  {
+    id: 's5', num: 303, badge: 'T5', roomId: 'zahrada',
+    name: 'Noc světlušek',
+    riddle: 'V Zahradě sedí na budce ptáček. Třikrát na něj ťukni.',
+    ham: ['obyc', 'zvedavec', 'jedlik', 'spac', 'sprinter'],
+    speed: 0.9, structs: ['hide'], crumbs: 2, sx: { mode: 'fireflies', n: 6 },
+    event: 'secret5', title: 'Noc světlušek!',
+    hint: 'Je tma! Ťukni na světlušku a rozsvítí se.',
+    tip: 'Nejdřív rozsviť světlušky. Křečka ve světle chytíš snadno.',
+    times: [110, 32, 58],
+  },
 ];
 
 // What the riddle things say when they are tapped: the first tap, the second one (a promise that
@@ -66,6 +77,10 @@ export const LINES_S = {
   duckBump:  ['Ťuk! Pardon, kachno.', 'Srážka lodí!', 'Kdo tu řídí?'],
   splash:    ['Žbluňk! Zpátky na palubu!', 'Brr, mokré tlapky!', 'Muž přes palubu! Tedy křeček.'],
   quack:     ['Kvák!', 'Kvák? Kde mám námořníka?', 'Kvák, volná kajuta!', 'Kvák! Jedu naprázdno.'],
+  // ── Noc světlušek ──
+  night:     ['Kdo zhasnul zahradu?', 'Vidím jen svůj čumáček.', 'Světluško, posviť mi na semínko!', 'Ve tmě jsem neviditelný ninja.', 'Bojím se tmy. Trošičku.'],
+  lit:       ['Jé, světlo! Schovka skončila.', 'Kdo rozsvítil?', 'Teď je mě vidět, že jo?'],
+  firefly:   ['Blik! Svítím ti.', 'Blik, blik! Kdo se bojí tmy?', 'Jsem lampička s křidélky.', 'Blik! Baterky nepotřebuju.'],
 };
 
 export const MOMENTS_S = {
