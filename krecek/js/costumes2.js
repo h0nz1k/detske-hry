@@ -305,8 +305,7 @@ function shield(ctx, s, rip) {
 function kacenkaBox(ctx, side) {
   if (side) rr(ctx, -0.2, -1.03, 0.98, 1.08, 0.36); else rr(ctx, -0.9, -1.08, 1.8, 1.2, 0.44);
 }
-// the ear pockets melt into the bonnet (no round bear ears); instead two flat feather tufts
-// stand on its top corners, in profile they sweep back from the crown
+// The ear pockets blend into the bonnet, with three soft feathers on the crown.
 function kacenkaTop(ctx, r, m, F) {
   const side = m.view === 'side', { col, dark } = HOODS2.kacenka;
   const [fx, fy, frx, fry, rot] = F.anchors(m).face;
@@ -321,19 +320,21 @@ function kacenkaTop(ctx, r, m, F) {
   ctx.fillStyle = 'rgba(255,255,255,0.4)';
   if (side) rr(ctx, 0.0, -0.96, 0.56, 0.08, 0.04); else rr(ctx, -0.56, -1.01, 1.12, 0.08, 0.04);
   ctx.fill();
-  if (side) {
-    for (const [x, y, k] of [[-0.15, -0.5, 0.8], [0.12, -0.99, 1.2]]) {
-      ctx.beginPath(); ctx.moveTo(x, y); ctx.quadraticCurveTo(x - 0.24 * k, y - 0.2 * k, x - 0.5 * k, y - 0.05 * k);
-      ctx.quadraticCurveTo(x - 0.3 * k, y + 0.02 * k, x - 0.2 * k, y + 0.2 * k); ctx.closePath();
-      paint(ctx, '#FFE27A', dark, 0.045);
-    }
-  } else for (const d of [-1, 1]) for (const pts of [[[d * 0.26, -1.07], [d * 0.5, -1.07], [d * 0.46, -1.2]], [[d * 0.5, -1.06], [d * 0.86, -0.98], [d * 0.92, -1.22]]]) {
-    poly(ctx, pts); paint(ctx, '#FFE27A', dark, 0.045);
+  for (const d of [-1, 0, 1]) {
+    ctx.save();
+    ctx.translate((side ? 0.29 : 0) + d * 0.17, (side ? -1.025 : -1.075) + Math.abs(d) * 0.012);
+    ctx.rotate(d * 0.28);
+    ctx.beginPath(); ctx.moveTo(-0.044, 0.014);
+    ctx.bezierCurveTo(-0.06, -0.05, -0.057, -0.15, -0.012, -0.15);
+    ctx.bezierCurveTo(0.054, -0.15, 0.064, -0.043, 0.044, 0.014);
+    ctx.quadraticCurveTo(0, 0.029, -0.044, 0.014); ctx.closePath();
+    paint(ctx, '#FFEC6E', dark, 0.035);
+    ctx.restore();
   }
   ctx.restore();
 }
-// two little block feathers on the crown
-function kacenkaTuft(ctx) {
+// Little block feathers resting on the curled head.
+function kacenkaCurlTuft(ctx) {
   cube(ctx, 0.1, -0.2, 0.13, '#FFE27A', 0.5); cube(ctx, -0.02, -0.07, 0.2, '#FFD23F', -0.12);
 }
 function stick(ctx, x0, y0, x1, y1) {
@@ -794,7 +795,6 @@ export function c2Front(ctx, id, r, m, t, hasHat, F, cx) {
       ctx.beginPath(); ctx.moveTo(0.0, -0.15); ctx.quadraticCurveTo(-0.24, -0.22, -0.44, -0.14); ctx.stroke();
       ctx.restore();
     }
-    if (!hasHat) { enterHat(ctx, F, m, r); kacenkaTuft(ctx); ctx.restore(); }
     ctx.save(); ctx.scale(r, r); shoes(ctx, m, 'boot'); ctx.restore();
   } else if (id === 'kometa') {
     const hair = '#CDD2E4', hd = '#7F88A6';
@@ -1013,7 +1013,7 @@ function curlTop(ctx, id, t) {
     rr(ctx, -0.46, -0.06, 0.92, 0.12, 0.04); paint(ctx, NAVY, '#161F47', 0.04);
     star(ctx, -0.06, -0.36, 0.08); ctx.fillStyle = GOLD; ctx.fill();
   } else if (id === 'kacenka') {
-    kacenkaTuft(ctx);
+    kacenkaCurlTuft(ctx);
   } else if (id === 'kometa' || id === 'bublina') {
     const col = id === 'kometa' ? '#DDE2EC' : '#4AA3F0', dark = id === 'kometa' ? '#8C96A8' : '#1F62B0';
     ctx.beginPath(); ctx.moveTo(-0.42, 0.06); ctx.bezierCurveTo(-0.5, -0.34, 0.4, -0.4, 0.46, 0.04); ctx.lineTo(0.3, -0.06); ctx.lineTo(0.16, 0.08); ctx.lineTo(0, -0.06); ctx.lineTo(-0.16, 0.08); ctx.lineTo(-0.3, -0.06); ctx.closePath();
