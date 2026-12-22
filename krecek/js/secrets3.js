@@ -214,15 +214,21 @@ class Finder {
     return th;
   }
 
+  // The pegboard is one tap area split into a column per tool (the tools hang too close together
+  // for a circle each): where every column lies on the screen.
+  _columns(th) {
+    const g = this.g, d = th.L.d, pad = Math.max(0, (52 - (th.board.y1 - th.board.y0) * d) / 2);
+    const first = th.parts[0], last = th.parts[th.parts.length - 1];
+    const left = Math.max(0, first.x - Math.max(30, 24 * d)), right = Math.min(g.W, last.x + Math.max(46, 30 * d));
+    const y0 = g.floorY + th.board.y0 * d - pad, y1 = g.floorY + th.board.y1 * d + pad;
+    return th.parts.map(p => ({ p, x0: Math.max(left, p.x0 * d), x1: Math.min(right, p.x1 * d), y0, y1 }));
+  }
   _hit(x, y) {
     const th = this.things();
     if (!th) return null;
     if (th.board) {
-      const d = th.L.d, fy = this.g.floorY, pad = Math.max(0, (52 - (th.board.y1 - th.board.y0) * d) / 2);
-      if (y < fy + th.board.y0 * d - pad || y > fy + th.board.y1 * d + pad) return null;
-      const first = th.parts[0], last = th.parts[th.parts.length - 1];
-      if (x < first.x - Math.max(30, 24 * d) || x > last.x + Math.max(30, 24 * d)) return null;
-      return th.parts.find(p => x >= p.x0 * d && x < p.x1 * d) || null;
+      const c = this._columns(th).find(q => x >= q.x0 && x < q.x1 && y >= q.y0 && y <= q.y1);
+      return c ? c.p : null;
     }
     let best = null, bd = 1e9;
     for (const p of th.parts) { const dd = Math.hypot(x - p.x, y - p.y); if (dd < p.R && dd < bd) { bd = dd; best = p; } }
@@ -355,6 +361,7 @@ class Finder {
     return {
       id: this.def.id, known: this.known, taps: this.taps, seqAt: this.seqAt, n: this.n, own: !!(th && th.own),
       parts: th ? th.parts.map(p => ({ key: p.key, x: p.x, y: p.y, R: p.R })) : [],
+      columns: th && th.board ? this._columns(th).map(c => ({ key: c.p.key, x0: c.x0, x1: c.x1, y0: c.y0, y1: c.y1 })) : null,
       bubble: this.bub ? this.bub.text : null, pops: this.pops.length, popped: this.popped,
     };
   }
