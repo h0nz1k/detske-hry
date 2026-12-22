@@ -755,30 +755,31 @@ export function c2Front(ctx, id, r, m, t, hasHat, F, cx) {
     kacenkaTop(ctx, r, m, F);
     head();
     if (side) {
-      const gap = open * 1.8, seam = '#793812';
-      // The lower jaw drops from the hinge while the upper bill keeps its shape.
+      const gap = open * 3.2;
+      ctx.beginPath(); ctx.moveTo(0.75, -0.035);
+      ctx.bezierCurveTo(0.86, -0.014, 1.11, -0.061, 1.189, -0.088);
+      ctx.bezierCurveTo(1.218, -0.005 + gap, 1.16, 0.073 + gap, 1.046, 0.089 + gap);
+      ctx.bezierCurveTo(0.916, 0.113 + gap, 0.793, 0.063 + gap * 0.32, 0.752, 0.028);
+      ctx.quadraticCurveTo(0.724, 0.005, 0.75, -0.035); ctx.closePath();
+      paint(ctx, shade(bill, -0.16), bd, 0.039);
       if (gap) {
-        ctx.beginPath(); ctx.moveTo(0.84, 0.008); ctx.lineTo(1.35, -0.014);
-        ctx.quadraticCurveTo(1.26, 0.095, 1.13, 0.094); ctx.closePath();
+        ctx.beginPath(); ctx.moveTo(0.769, -0.034);
+        ctx.quadraticCurveTo(0.989, -0.039, 1.177, -0.063);
+        ctx.bezierCurveTo(1.174, 0.148, 1.145, 0.26, 1.039, 0.265);
+        ctx.bezierCurveTo(0.929, 0.28, 0.836, 0.162, 0.769, -0.034); ctx.closePath();
         ctx.fillStyle = '#7A2A1C'; ctx.fill();
+        oval(ctx, 1.035, 0.217, 0.092, 0.039, -0.15); ctx.fillStyle = '#F2798A'; ctx.fill();
       }
-      ctx.beginPath(); ctx.moveTo(0.83, 0.008); ctx.lineTo(1.34, -0.004 + gap);
-      ctx.quadraticCurveTo(1.445, -0.018 + gap, 1.398, 0.027 + gap);
-      ctx.quadraticCurveTo(1.365, 0.05 + gap, 1.29, 0.05 + gap);
-      ctx.lineTo(0.9, 0.067); ctx.quadraticCurveTo(0.83, 0.064, 0.83, 0.008); ctx.closePath();
-      paint(ctx, shade(bill, -0.16), bd, 0.028);
-      ctx.beginPath(); ctx.moveTo(0.81, -0.04); ctx.quadraticCurveTo(0.82, -0.103, 0.94, -0.103);
-      ctx.lineTo(1.27, -0.103); ctx.quadraticCurveTo(1.34, -0.103, 1.396, -0.126);
-      ctx.bezierCurveTo(1.455, -0.146, 1.465, -0.082, 1.432, -0.048);
-      ctx.quadraticCurveTo(1.401, -0.012, 1.33, -0.008); ctx.lineTo(0.866, 0.015);
-      ctx.quadraticCurveTo(0.808, 0.014, 0.81, -0.04); ctx.closePath();
-      paint(ctx, bill, bd, 0.032);
-      ctx.beginPath(); ctx.moveTo(0.866, 0.015); ctx.lineTo(1.33, -0.008);
-      ctx.quadraticCurveTo(1.394, -0.012, 1.423, -0.04);
-      ctx.strokeStyle = seam; L(ctx, 0.027); ctx.stroke();
-      ctx.fillStyle = seam;
-      oval(ctx, 0.955, -0.052, 0.022, 0.016, -0.2); ctx.fill();
-      oval(ctx, 1.021, -0.062, 0.017, 0.011, -0.2); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(0.743, -0.021);
+      ctx.bezierCurveTo(0.695, -0.069, 0.733, -0.189, 0.815, -0.217);
+      ctx.bezierCurveTo(0.902, -0.249, 0.991, -0.147, 1.095, -0.15);
+      ctx.bezierCurveTo(1.144, -0.151, 1.178, -0.192, 1.204, -0.153);
+      ctx.bezierCurveTo(1.244, -0.079, 1.14, -0.025, 1.048, -0.007);
+      ctx.quadraticCurveTo(0.835, 0.045, 0.743, -0.021); ctx.closePath();
+      paint(ctx, bill, bd, 0.041);
+      ctx.strokeStyle = 'rgba(255,255,255,0.6)'; L(ctx, 0.032);
+      ctx.beginPath(); ctx.moveTo(0.772, -0.163); ctx.quadraticCurveTo(0.826, -0.204, 0.91, -0.164); ctx.stroke();
+      ctx.fillStyle = bd; oval(ctx, 0.848, -0.125, 0.027, 0.019, 0.18); ctx.fill();
     } else {
       // seen from the front: a broad spoon bill, the lower jaw dropped a little (wide for a quack)
       const gap = 0.05 + open * 1.6;
