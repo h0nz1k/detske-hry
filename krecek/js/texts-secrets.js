@@ -15,6 +15,17 @@ export const SECRETS3 = [
     tip: 'Jeď lupou po podlaze. Malinké křečky chytíš stejně snadno jako velké.',
     times: [100, 30, 55],
   },
+  {
+    id: 's4', num: 302, badge: 'T4', roomId: 'koupelna',
+    name: 'Kachní plavba',
+    riddle: 'V Koupelně plave ve vaně gumová kachnička. Ťukni na ni třikrát!',
+    ham: ['obyc', 'spac', 'zvedavec', 'sprinter', 'obyc'],
+    speed: 1.0, structs: [], sx: { mode: 'ducks' },
+    event: 'secret4', title: 'Kachní plavba!',
+    hint: 'Křečci plují na kachničkách. Zvedni je z nich!',
+    tip: 'Kachničky plují pomalu. Počkej si na ně blízko domečku.',
+    times: [100, 30, 55],
+  },
 ];
 
 // What the riddle things say when they are tapped: the first tap, the second one (a promise that
@@ -50,6 +61,11 @@ export const LINES_S = {
   // ── Malinkatí křečci ──
   tiny:      ['Ta lžíce je jako skluzavka!', 'Kdo zvětšil sušenku?', 'Jsem malý, ale šikovný!', 'Drobek větší než já. Sen!', 'Haló, tady dole!', 'Hrnek? To je koupaliště!'],
   tinyGrab:  ['Vidíš mě tou lupou?', 'Jé, obří prst!', 'Opatrně, jsem kapesní!', 'Zvětši mě ještě!'],
+  // ── Kachní plavba ──
+  duck:      ['Plnou parou vpřed!', 'Kapitán Křeček hlásí: mokro!', 'Kachničko, doleva!', 'Neumím plavat, umím se vézt.', 'Ahoj, námořníci!', 'Vidím pevninu! Vlastně mýdlo.'],
+  duckBump:  ['Ťuk! Pardon, kachno.', 'Srážka lodí!', 'Kdo tu řídí?'],
+  splash:    ['Žbluňk! Zpátky na palubu!', 'Brr, mokré tlapky!', 'Muž přes palubu! Tedy křeček.'],
+  quack:     ['Kvák!', 'Kvák? Kde mám námořníka?', 'Kvák, volná kajuta!', 'Kvák! Jedu naprázdno.'],
 };
 
 export const MOMENTS_S = {
@@ -58,4 +74,27 @@ export const MOMENTS_S = {
 
 // Short labels inside the secret levels
 export const SX_TEXT = {
+  surprise: (name) => `Překvapení: ${name}`,
+  dominoGo: 'Ťukni!',
+  dominoDone: 'Domino!',
+  dominoAgain: 'Postavit znovu',
+  dominoUp: 'Domino stojí. Ťukni znovu!',
+  dominoCube: ['Mě shodí jen domino!', 'Ťukni na kostku s hvězdou.', 'Jsem těžká. Pošli na mě domino!'],
+  dogSays: ['Haf… chrr… vezu!', 'Ve snu jsem pošťák.', 'Chrr… další pasažér?', 'Haf! Nastupovat!'],
+  dogPet: ['Chrr… drbej dál…', 'Haf… to je sen!', 'Vrtím ocasem i ve spaní.'],
+  dogOnly: 'Do domečku vozí jen Bobík!',
+  dogBusy: 'Bobík má plná záda. Chvilku počkej!',
+  dogHere: 'Sem!',
+  leverPull: 'Cvak! Čas se vleče.',
+  leverWait: 'Ještě se nabíjím!',
+  leverReady: 'Nabito!',
+  leverLabel: 'Páka',
+  props: {
+    teapot:  ['Jsem konvice. Nejsem křeček, čestné slovo!', 'Píííp! Čaj je hotový.', 'Mám hubičku, ne čumáček.'],
+    slipper: ['Jsem pantofel. Voním po sýru.', 'Nešlapat, jen nazouvat!', 'Hledáš druhý do páru?'],
+    cactus:  ['Au! Vlastně: au ty!', 'Jsem kaktus. Chlupatý, ale pichlavý.', 'Hladit jen očima.'],
+    wool:    ['Jsem klubíčko. Křeček spí jinde.', 'Koulím se, ale nechrápu.', 'Nerozmotávat, prosím.'],
+  },
+  shakeSoon: 'Pozor, třesu sněžítkem!',
+  shakeNow: 'Třes, třes!',
 };

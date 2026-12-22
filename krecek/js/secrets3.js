@@ -9,7 +9,10 @@ import { HUD_H } from './game.js';   // (a cycle: only read while a level runs)
 import { SECRET_LEVELS } from './levels.js';
 import { FONT, homeBounds } from './render.js';
 import { bubbleBox, drawBubble } from './scene.js';
-import { addSfx } from './audio.js';
+import { drawDarkness } from './worlds.js';
+import { drawDog } from './worlds2.js';
+import { addSfx, playSqueek } from './audio.js';
+import { drawCatchGlow } from './hamster.js';
 import { LINES, MOMENTS, pick } from './texts.js';
 import { ALBUM_LOOK3 } from './worlds3.js';
 import { FIND_TEXT, LINES_S, MOMENTS_S, SX_TEXT } from './texts-secrets.js';
@@ -188,7 +191,7 @@ class Finder {
   constructor(g, spec, def) {
     this.g = g; this.spec = spec; this.def = def;
     this.taps = 0; this.seqAt = 0; this.n = 0; this.again = 0;
-    this.pops = []; this.bub = null; this.wrongT = 0;
+    this.pops = []; this.popped = 0; this.bub = null; this.wrongT = 0;
     this.wall = WALL_THINGS[g.level.room.id] || null;
     if (spec.watch === 'bobik') {
       // a stroke = a plain tap on Bobík (a drag is a walk); the game's own reaction stays as it is
@@ -255,7 +258,7 @@ class Finder {
       if (this.taps >= spec.taps) { big = true; this._unlock(p); }
       else text = this.taps === 1 ? T.one : T.two;
     }
-    this.pops.push({ key: p.key, t: 0, T: big ? 1.1 : 0.55, big });
+    this.pops.push({ key: p.key, t: 0, T: big ? 1.1 : 0.55, big }); this.popped++;
     g.fx.sparkle(p.x, p.y, big ? 16 : 6, g.u, '#FFE27A');
     if (text) this.bub = { key: p.key, text, age: 0, dur: 1.9 + text.length * 0.05 };
     return true;
@@ -267,9 +270,10 @@ class Finder {
     if (this.known) return;
     this.n++;
     if (this.n >= spec.count) { this._unlock({ x, y }); return; }
+    // (at the top of the wall strip: never over a hamster or the home)
     const u = g.u, T = FIND_TEXT[spec.watch];
-    g.fx.text(clamp(x, 110 * u, g.W - 110 * u), Math.max(HUD_H + 30 * u, y), T(this.n, spec.count), { col: '#7A4FC0', size: 18 * u, life: 1.9, icon: 'star', rise: 22 });
-    if (this.n === 2) this._soon = 1.1;
+    g.fx.text(g.W / 2, HUD_H + 30 * u, T(this.n, spec.count), { col: '#7A4FC0', size: 18 * u, life: 1.9, icon: 'star', rise: 0 });
+    if (this.n === 2) this._soon = 2.0;
   }
 
   _unlock(p) {
@@ -295,7 +299,7 @@ class Finder {
     if (this.wrongT > 0) this.wrongT -= dt;
     if (this._soon > 0 && (this._soon -= dt) <= 0 && !this.known) {
       const u = g.u, soon = FIND_TEXT[this.spec.watch + 'Soon'];
-      g.fx.text(g.W / 2, HUD_H + 34 * u, soon, { col: '#7A4FC0', size: 17 * u, life: 2.2, rise: 0 });
+      g.fx.text(g.W / 2, HUD_H + 30 * u, soon, { col: '#7A4FC0', size: 17 * u, life: 2.2, rise: 0 });
     }
     if (this.spec.watch === 'kychal') {
       // a sneeze that was coming and did not come (warn → idle) was stopped by a tap
@@ -351,7 +355,7 @@ class Finder {
     return {
       id: this.def.id, known: this.known, taps: this.taps, seqAt: this.seqAt, n: this.n, own: !!(th && th.own),
       parts: th ? th.parts.map(p => ({ key: p.key, x: p.x, y: p.y, R: p.R })) : [],
-      bubble: this.bub ? this.bub.text : null, pops: this.pops.length,
+      bubble: this.bub ? this.bub.text : null, pops: this.pops.length, popped: this.popped,
     };
   }
 }
@@ -407,8 +411,12 @@ export function wrapSecret(g, inner) {
 class Secret3 {
   constructor(g, inner, cfg) {
     this.g = g; this.inner = inner; this.cfg = cfg;
+    this._headRoom();
     this.mode = new MODES[cfg.mode](g, cfg, inner);
   }
+  // Nobody stands right at the wall: even a hamster up on its hind legs keeps its ears clear of
+  // the hint card and the banner on a low screen.
+  _headRoom() { const g = this.g, a = g.area; a.minY = Math.max(a.minY, Math.min(g.floorY + g.hamR * 0.62, a.maxY - g.hamR)); }
   get darkMul() { return this.inner ? this.inner.darkMul : 1; }
   get beat() { return this.inner ? this.inner.beat : null; }
   get wave() { return this.inner ? this.inner.wave : null; }
@@ -417,7 +425,7 @@ class Secret3 {
     if (this.mode[name]) this.mode[name](...a);
   }
   start() { this._both('start'); }
-  relayout() { this._both('relayout'); }
+  relayout() { this._headRoom(); this._both('relayout'); }
   update(dt, frozen) { this._both('update', dt, frozen); }
   pointerDown(x, y, kind) {
     return (this.mode.pointerDown && this.mode.pointerDown(x, y, kind)) || (this.inner ? this.inner.pointerDown(x, y, kind) : false);
@@ -642,6 +650,259 @@ MODES.tiny = class {
     return { lens: { x: L.x, y: L.y, R: this.R }, tiny: TINY, stats: { ...this.stats }, cup: { ...this.cup.bbox }, biscuit: { ...this.biscuit }, spoon: { ...this.spoon } };
   }
 };
+
+// ═════════════════════════ T4: Kachní plavba ═════════════════════════
+// The floor is water. Every hamster rides a rubber duck that drifts about and gently bumps into
+// the others; the finger lifts the hamster off its duck.
+
+// The rubber duck of the bathroom wall, big enough to carry a hamster. (x, y): middle of the
+// waterline, r: the rider's radius, dir: 1 = swims to the right. part: 'back' (behind the rider) or 'front'.
+function rubberDuck(c, x, y, r, dir, t, part) {
+  const ink = '#E0A62A';
+  c.save(); c.translate(x, y); c.scale(dir, 1);
+  c.lineJoin = 'round'; c.lineCap = 'round';
+  if (part === 'back') {
+    // tail, body, head
+    c.beginPath(); c.moveTo(-r * 1.02, -r * 0.42); c.lineTo(-r * 1.5, -r * 0.86); c.lineTo(-r * 0.86, -r * 0.7); c.closePath(); paint(c, '#FFD23F', ink, 1.6);
+    oval(c, 0, -r * 0.34, r * 1.22, r * 0.62, vgrad(c, -r, r * 0.3, '#FFE25A', '#FFC933'), ink, 1.8);
+    disc(c, r * 0.98, -r * 1.02, r * 0.52, '#FFDD4A', ink, 1.8);
+    c.beginPath(); c.moveTo(r * 1.42, -r * 1.14); c.lineTo(r * 1.92, -r * 0.98); c.lineTo(r * 1.42, -r * 0.8); c.closePath(); paint(c, '#F78F3F', '#D9702A', 1.4);
+    disc(c, r * 1.14, -r * 1.14, r * 0.075, '#3F4A5A'); disc(c, r * 1.16, -r * 1.17, r * 0.028, '#FFFFFF');
+    oval(c, r * 0.86, -r * 1.28, r * 0.2, r * 0.1, 'rgba(255,255,255,0.55)', null, 0, -0.5);
+  } else {
+    // the wing and the breast lie over the rider's feet; the water laps at the hull
+    c.beginPath(); c.ellipse(0, -r * 0.34, r * 1.22, r * 0.62, 0, 0.12, Math.PI - 0.12); c.closePath(); paint(c, '#FFCB36');
+    c.beginPath(); c.ellipse(0, -r * 0.34, r * 1.22, r * 0.62, 0, 0.12, Math.PI - 0.12); paint(c, null, ink, 1.8);
+    oval(c, -r * 0.12, -r * 0.3, r * 0.56, r * 0.3, '#FFE680', ink, 1.4, -0.12);
+    const w = Math.sin(t * 2.6) * r * 0.03;
+    c.strokeStyle = 'rgba(255,255,255,0.9)'; c.lineWidth = 2.2;
+    c.beginPath(); c.ellipse(0, r * 0.1 + w, r * 1.1, r * 0.2, 0, Math.PI * 0.08, Math.PI * 0.92); c.stroke();
+    c.fillStyle = 'rgba(120,200,225,0.75)';
+    c.beginPath(); c.ellipse(0, r * 0.14 + w, r * 1.12, r * 0.2, 0, 0, Math.PI); c.fill();
+  }
+  c.restore();
+}
+
+MODES.ducks = class {
+  constructor(g) {
+    this.g = g; this.ducks = []; this.rip = [];
+    this.stats = { bumps: 0, lifted: 0, splashes: 0, drift: 0 };
+    this.chat = 3.5;
+  }
+
+  // the tiled ledge the home stands on (the only dry spot)
+  _ledge() {
+    const g = this.g, u = g.u, hb = homeBounds(g.home);
+    return { x0: hb.x - 16 * u, y0: g.floorY, x1: g.W + 4, y1: hb.y + hb.h + 30 * u };
+  }
+  _bounds() {
+    const g = this.g, R = g.hamR, a = g.area;
+    return { x0: a.minX + R * 0.8, x1: a.maxX - R * 0.8, y0: g.floorY + R * 2.05, y1: g.H - R * 0.5 };
+  }
+  _seat(d) { const h = d.h, R = h.radius; h.x = d.x - d.face * R * 0.2; h.y = d.y - R * 1.42 + Math.sin(d.ph) * 1.5 * this.g.u; h.facingRight = d.dir > 0; }
+
+  start() {
+    const g = this.g, u = g.u, R = g.hamR, b = this._bounds();
+    g.foodMax = 0; g.foods = [];
+    this.ducks = g.hamsters.map((h, i) => {
+      const a = rnd(i * 3 + g.level.num) * TAU, sp = (30 + rnd(i + 9) * 12) * u;
+      const d = { h, rider: true, x: clamp(h.x, b.x0, b.x1), y: clamp(h.y + R * 1.4, b.y0, b.y1), vx: Math.cos(a) * sp, vy: Math.sin(a) * sp * 0.7,
+        sp, dir: Math.cos(a) >= 0 ? 1 : -1, face: Math.cos(a) >= 0 ? 1 : -1, ph: i * 1.7, quack: 0, turn: 2 + rnd(i) * 3 };
+      take(h).duck = d;
+      return d;
+    });
+    for (let k = 0; k < 30; k++) this._collide(0);
+    for (const d of this.ducks) this._seat(d);
+  }
+  relayout() {
+    const b = this._bounds();
+    for (const d of this.ducks) {
+      d.x = clamp(d.x, b.x0, b.x1); d.y = clamp(d.y, b.y0, b.y1);
+      if (d.h.state !== 'home' && d.h.state !== 'grabbed') { take(d.h); d.rider = true; }
+    }
+    for (let k = 0; k < 30; k++) this._collide(0);
+    for (const d of this.ducks) if (d.rider) this._seat(d);
+  }
+
+  // walls, the ledge under the home and the other ducks: a soft bump, never a pile
+  _collide(dt) {
+    const g = this.g, R = g.hamR, b = this._bounds(), L = this._ledge(), min = R * 3.2, VY = 1.02;
+    for (const d of this.ducks) {
+      if (d.x < b.x0) { d.x = b.x0; d.vx = Math.abs(d.vx); }
+      if (d.x > b.x1) { d.x = b.x1; d.vx = -Math.abs(d.vx); }
+      if (d.y < b.y0) { d.y = b.y0; d.vy = Math.abs(d.vy); }
+      if (d.y > b.y1) { d.y = b.y1; d.vy = -Math.abs(d.vy); }
+      const lx = L.x0 - R * 1.7, ly = L.y1 + R * 1.6;
+      if (d.x > lx && d.y < ly) {
+        if (d.x - lx < ly - d.y || ly > b.y1) { d.x = lx; d.vx = -Math.abs(d.vx); } else { d.y = ly; d.vy = Math.abs(d.vy); }
+      }
+    }
+    for (let i = 0; i < this.ducks.length; i++) for (let j = i + 1; j < this.ducks.length; j++) {
+      const a = this.ducks[i], c = this.ducks[j];
+      let dx = c.x - a.x, dy = (c.y - a.y) * VY;
+      const dist = Math.hypot(dx, dy);
+      if (dist >= min) continue;
+      if (dist < 0.01) { dx = 1; dy = 0; }
+      const nx = dx / (dist || 1), ny = dy / (dist || 1), push = (min - dist) / 2;
+      a.x -= nx * push; a.y -= ny * push / VY; c.x += nx * push; c.y += ny * push / VY;
+      // they swap the speed along the line between them (a gentle, bouncy bump)
+      const va = a.vx * nx + a.vy * ny, vc = c.vx * nx + c.vy * ny;
+      if (va - vc > 0) {
+        a.vx += (vc - va) * nx; a.vy += (vc - va) * ny; c.vx += (va - vc) * nx; c.vy += (va - vc) * ny;
+        if (dt > 0 && (a.bumpCd || 0) <= 0) {
+          a.bumpCd = c.bumpCd = 1.2; this.stats.bumps++;
+          g.sfx('bonk'); this.rip.push({ x: (a.x + c.x) / 2, y: (a.y + c.y) / 2, t: 0 });
+          const who = a.rider ? a : c.rider ? c : null;
+          if (who && Math.random() < 0.5) g.say(who.h, 'duckBump');
+        }
+      }
+    }
+  }
+
+  update(dt, frozen) {
+    const g = this.g, u = g.u, R = g.hamR;
+    const pu = g.activePowerUp, k = frozen ? 0 : pu && pu.type === 'slowmo' ? 0.3 : 1;
+    for (const r of this.rip) r.t += dt;
+    this.rip = this.rip.filter(r => r.t < 0.9);
+    for (const d of this.ducks) {
+      d.ph += dt * 2.1; if (d.quack > 0) d.quack -= dt; if (d.bumpCd > 0) d.bumpCd -= dt;
+      // a lazy course: now and then it turns a little, and it always keeps its cruising speed
+      if ((d.turn -= dt) <= 0) { d.turn = 2.5 + Math.random() * 3; const a = Math.atan2(d.vy, d.vx) + (Math.random() - 0.5) * 1.4; const s = Math.hypot(d.vx, d.vy); d.vx = Math.cos(a) * s; d.vy = Math.sin(a) * s; }
+      if (Math.hypot(d.vx, d.vy) < 3 * u) { const a = Math.random() * TAU; d.vx = Math.cos(a) * 8 * u; d.vy = Math.sin(a) * 8 * u; }   // (becalmed after a bump: off again)
+      const s = Math.hypot(d.vx, d.vy) || 1, want = d.sp * (d.rider ? 1 : 0.7);
+      d.vx *= 1 + (want / s - 1) * Math.min(1, dt * 2); d.vy *= 1 + (want / s - 1) * Math.min(1, dt * 2);
+      d.x += d.vx * dt * k; d.y += d.vy * 0.75 * dt * k;
+      this.stats.drift += Math.hypot(d.vx, d.vy * 0.75) * dt * k;
+      if (Math.abs(d.vx) > 6 * u) d.dir = d.vx > 0 ? 1 : -1;
+      d.face += (d.dir - d.face) * Math.min(1, dt * 12);
+    }
+    this._collide(dt);
+    for (const d of this.ducks) {
+      const h = d.h, st = h.state;
+      if (st === 'home') { d.rider = false; continue; }
+      if (st === 'grabbed') continue;
+      if (st === 'fly') { if (h.fly && h.sx.back) { h.fly.x1 = d.x - d.face * R * 0.2; h.fly.y1 = d.y - R * 1.42; } continue; }
+      if (st !== 'carried') {
+        // put down on the water: a splash, and a hop back onto its own duck
+        if (!h.sx.back) {
+          h.sx.back = true; this.stats.splashes++;
+          g.sfx('sxSplash'); g.fx.drops(h.x, h.y + R * 0.5, 8, u, '#BFE9F5'); this.rip.push({ x: h.x, y: h.y + R * 0.6, t: 0 });
+          g.say(h, 'splash', true);
+          h.launch(d.x, d.y - R * 1.42, { T: 0.5, H: 54, next: 'wander' });
+        } else { h.sx.back = false; take(h); d.rider = true; d.ph = 0; g.sfx('land'); this.rip.push({ x: d.x, y: d.y, t: 0 }); }
+      }
+      if (h.state === 'carried') this._seat(d);
+    }
+    if (!g.sim && (this.chat -= dt) <= 0) {
+      this.chat = 5 + Math.random() * 4;
+      const on = this.ducks.filter(d => d.rider && d.h.state === 'carried');
+      if (on.length) g.say(pick(on).h, 'duck');
+    }
+  }
+
+  pointerDown(x, y, kind) {
+    const g = this.g, u = g.u, R = g.hamR;
+    // a rider under the finger is lifted off its duck
+    let best = null, bd = 1e9;
+    for (const d of this.ducks) {
+      const h = d.h;
+      if (!d.rider || h.state !== 'carried' || !h.containsPoint(x, y, (kind === 'touch' ? 18 : 12) * u)) continue;
+      const dd = Math.hypot(x - h.x, y - h.y);
+      if (dd < bd) { bd = dd; best = d; }
+    }
+    if (best) {
+      best.rider = false; best.quack = 0.6; this.stats.lifted++;
+      g.sfx('sxQuack'); this.rip.push({ x: best.x, y: best.y, t: 0 });
+      return pickUp(g, best.h, x, y, kind, g.sim ? null : playSqueek);
+    }
+    // an empty duck quacks
+    for (const d of this.ducks) {
+      if (d.rider || Math.hypot(x - d.x, y - (d.y - R * 0.6)) > R * 1.5) continue;
+      if (d.quack <= 0) { d.quack = 0.7; g.sfx('sxQuack'); g.sayAt(d.x + d.dir * R * 1.1, d.y - R * 1.9, pick(LINES.quack)); }
+      return true;
+    }
+    // the water itself: a little splash
+    const L = this._ledge();
+    if (y > g.floorY + 6 * u && !(x > L.x0 && y < L.y1)) {
+      this.rip.push({ x, y, t: 0 }); g.fx.drops(x, y, 3, u, '#DDF4FA'); g.sfx('sxPlip');
+      return true;
+    }
+    return false;
+  }
+
+  drawFloor(ctx, t) {
+    const g = this.g, u = g.u, W = g.W, H = g.H, fy = g.floorY;
+    // water from the wall down
+    ctx.fillStyle = vgrad(ctx, fy, H, '#9ADCEB', '#58B3D3'); ctx.fillRect(0, fy, W, H - fy);
+    // slow light ripples
+    ctx.save(); ctx.beginPath(); ctx.rect(0, fy, W, H - fy); ctx.clip();
+    ctx.lineCap = 'round';
+    for (let i = 0; i < 26; i++) {
+      const y = fy + 18 * u + rnd(i + 3) * (H - fy - 24 * u), len = (26 + rnd(i + 7) * 46) * u;
+      const x = ((rnd(i + 5) * (W + 200 * u) + t * (7 + rnd(i) * 9) * u) % (W + 200 * u)) - 100 * u;
+      ctx.strokeStyle = `rgba(255,255,255,${0.2 + 0.2 * Math.sin(t * 1.3 + i)})`; ctx.lineWidth = (2 + rnd(i + 2) * 1.6) * u;
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.quadraticCurveTo(x + len / 2, y - 4 * u, x + len, y); ctx.stroke();
+    }
+    // foam islands (decor only)
+    for (let i = 0; i < 5; i++) {
+      const x = rnd(i + 70) * W, y = fy + (0.15 + rnd(i + 80) * 0.8) * (H - fy), s = (9 + rnd(i + 90) * 7) * u;
+      // (little heaps of bath foam, like the ones spilling out of the tub)
+      const bub = [[0, 0, 1], [1.1, 0.25, 0.7], [-0.95, 0.3, 0.62], [0.3, -0.75, 0.55], [1.9, 0.5, 0.36], [-1.7, 0.55, 0.3]];
+      ctx.strokeStyle = 'rgba(140,200,215,0.75)'; ctx.lineWidth = 2 * u;
+      for (const [bx, by, br] of bub) { ctx.beginPath(); ctx.arc(x + bx * s, y + by * s * 0.7, br * s, 0, TAU); ctx.stroke(); }
+      ctx.fillStyle = 'rgba(255,255,255,0.9)'; ctx.beginPath();
+      for (const [bx, by, br] of bub) { ctx.moveTo(x + bx * s + br * s, y + by * s * 0.7); ctx.arc(x + bx * s, y + by * s * 0.7, br * s, 0, TAU); }
+      ctx.fill();
+    }
+    for (const r of this.rip) {
+      const k = r.t / 0.9;
+      ctx.strokeStyle = `rgba(255,255,255,${0.8 * (1 - k)})`; ctx.lineWidth = 2.4 * u;
+      ctx.beginPath(); ctx.ellipse(r.x, r.y, (12 + 46 * k) * u, (5 + 17 * k) * u, 0, 0, TAU); ctx.stroke();
+    }
+    ctx.restore();
+    // the shadow of the wall and the white rim of the pool
+    const sh = ctx.createLinearGradient(0, fy, 0, fy + 26 * u);
+    sh.addColorStop(0, 'rgba(40,110,140,0.28)'); sh.addColorStop(1, 'rgba(40,110,140,0)');
+    ctx.fillStyle = sh; ctx.fillRect(0, fy, W, 26 * u);
+    // the tiled ledge under the home
+    const L = this._ledge(), rad = 16 * u;
+    ctx.fillStyle = 'rgba(40,110,140,0.25)'; rr(ctx, L.x0 - 3 * u, L.y0, L.x1 - L.x0 + 3 * u, L.y1 - L.y0 + 7 * u, rad); ctx.fill();
+    rr(ctx, L.x0, L.y0 - rad, L.x1 - L.x0 + rad, L.y1 - L.y0 + rad, rad); paint(ctx, '#FFFFFF', '#8CC3CB', 1.8 * u);
+    ctx.save(); ctx.clip();
+    ctx.strokeStyle = 'rgba(140,195,203,0.55)'; ctx.lineWidth = 1.2 * u; ctx.beginPath();
+    for (let x = L.x0 + 22 * u; x < L.x1; x += 30 * u) { ctx.moveTo(x, L.y0); ctx.lineTo(x, L.y1); }
+    for (let y = L.y0 + 24 * u; y < L.y1; y += 30 * u) { ctx.moveTo(L.x0, y); ctx.lineTo(L.x1, y); }
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(87,195,204,0.16)';
+    for (let x = L.x0 - 8 * u, i = 0; x < L.x1; x += 30 * u, i++) for (let y = L.y0 - 6 * u, j = 0; y < L.y1; y += 30 * u, j++) if ((i + j) % 2) ctx.fillRect(x, y, 30 * u, 30 * u);
+    ctx.restore();
+  }
+
+  items(items, ctx, t, grabbed, outfit) {
+    const g = this.g, R = g.hamR;
+    for (const d of this.ducks) {
+      const h = d.h, on = d.rider && h.state === 'carried';
+      const bob = Math.sin(d.ph) * 1.5 * g.u + (d.quack > 0 ? -Math.sin(d.quack / 0.7 * Math.PI) * 5 * g.u : 0);
+      items.push({ y: d.y, draw: () => {
+        if (on && !g.won && !g.failed) { ctx.save(); ctx.translate(h.x, h.y); drawCatchGlow(ctx, R, h.t + h.id * 1.9); ctx.restore(); }
+        const sx = Math.abs(d.face) < 0.2 ? 0.2 * (d.face < 0 ? -1 : 1) : d.face;
+        rubberDuck(ctx, d.x, d.y + bob, R * 1.22, sx, t + d.ph, 'back');
+        if (on) drawAs(h, ctx, outfit, 'riding');
+        rubberDuck(ctx, d.x, d.y + bob, R * 1.22, sx, t + d.ph, 'front');
+      } });
+    }
+  }
+
+  keepOut() {
+    const R = this.g.hamR;
+    return this.ducks.map(d => (d.rider && d.h.state === 'carried' ? { x: d.x + (d.dir > 0 ? R * 0.6 : -R * 2.3), y: d.y - R * 1.9, w: R * 1.7, h: R * 1.2 } : { x: d.x - R * 1.9, y: d.y - R * 2, w: R * 3.9, h: R * 2.2 }));
+  }
+  state() {
+    return { ducks: this.ducks.map(d => ({ x: d.x, y: d.y, rider: d.rider && d.h.state === 'carried', id: d.h.id, vx: d.vx, vy: d.vy })), ledge: this._ledge(), stats: { ...this.stats } };
+  }
+};
+addSfx('sxSplash', (ac, tone, noise) => { noise({ dur: 0.22, vol: 0.16, freq: 1500 }); tone({ f0: 500, f1: 180, dur: 0.18, vol: 0.08 }); });
+addSfx('sxPlip', (ac, tone) => { tone({ f0: 900, f1: 1500, dur: 0.06, vol: 0.08 }); });
 
 // ═════════════════════════ Album ═════════════════════════
 ALBUM_LOOK3.m_tajemstvi = { eyes: 'happy', mouth: 'grin', extra(c, w, h, layer) {
