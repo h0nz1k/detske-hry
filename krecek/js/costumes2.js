@@ -14,7 +14,6 @@ export const C2 = {
 // hoods: the colour of the pockets for the ears (see wear() in hamsterart.js)
 export const HOODS2 = {
   dracek:  { col: '#C8643C', dark: '#8E3F22' },
-  kacenka: { col: '#FFD23F', dark: '#D9A21B' },
   liska:   { col: '#F27A2A', dark: '#B94F12' },
   panda:   { col: '#3A3536', dark: '#1F1B1C' },
 };
@@ -206,10 +205,12 @@ export function c2Behind(ctx, id, r, m, t, F, cx) {
     }
     ctx.restore();
   } else if (id === 'kacenka') {
-    // the soft corners of the block bonnet stick out past the round head
-    enter(ctx, F, m, r, 'head');
-    kacenkaBox(ctx, side);
-    paint(ctx, HOODS2.kacenka.col, HOODS2.kacenka.dark, 0.05);
+    // a short tail curling up from the rump; from the front only its tips peek out
+    enter(ctx, F, m, r, 'body');
+    const w = Math.sin(t * 5) * 0.04;
+    if (side) { ctx.translate(-0.84, -0.2); ctx.rotate(w); ctx.scale(1.35, 1.35); }
+    else { ctx.translate(0.72, 0.62); ctx.scale(-0.6, 0.6); ctx.rotate(0.5 + w); }
+    duckTail(ctx);
     ctx.restore();
   } else if (id === 'kometa') {
     // the tail of the comet: a thin ribbon of light, white at the body and orange at the tip,
@@ -301,10 +302,6 @@ function shield(ctx, s, rip) {
   path(); ctx.strokeStyle = dk; L(ctx, 0.1); ctx.stroke();
   ctx.strokeStyle = '#E9A66B'; L(ctx, 0.04); ctx.stroke();
 }
-// the bonnet of the duckling: a soft block that ends above the chin, so the bill and the cheeks stay free
-function kacenkaBox(ctx, side) {
-  if (side) rr(ctx, -0.2, -1.03, 0.98, 1.08, 0.36); else rr(ctx, -0.9, -1.08, 1.8, 1.2, 0.44);
-}
 // The three lobes share one base at the crown.
 function kacenkaTuft(ctx) {
   ctx.beginPath(); ctx.moveTo(-0.331, 0.012);
@@ -317,58 +314,214 @@ function kacenkaTuft(ctx) {
   ctx.bezierCurveTo(0.161, -0.12, 0.194, -0.188, 0.256, -0.187);
   ctx.bezierCurveTo(0.343, -0.186, 0.383, -0.055, 0.332, 0.012);
   ctx.quadraticCurveTo(0, 0.1, -0.331, 0.012); ctx.closePath();
-  paint(ctx, '#FFEC6E', HOODS2.kacenka.dark, 0.035);
+  paint(ctx, '#FFEC6E', DUCK_LINE, 0.035);
 }
-// The ear pockets blend into the bonnet, with three soft feathers on the crown.
-function kacenkaTop(ctx, r, m, F, hasHat) {
-  const side = m.view === 'side', { col, dark } = HOODS2.kacenka;
+// ── the duckling: a plush yellow onesie with a round hood, wings, a tail and webbed feet
+const DUCK = '#FFD84F', DUCK_L = '#FFEB97', DUCK_D = '#EDB52A', DUCK_LINE = '#C99317', DUCK_CREAM = '#FFF6D2';
+const WING = '#F7B91E', WING_D = '#B9800F', FOOT = '#F59A2B', FOOT_D = '#B25A12';
+// a closed smooth curve through the points
+function smooth(ctx, pts) {
+  const n = pts.length;
+  ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]);
+  for (let i = 0; i < n; i++) {
+    const p0 = pts[(i + n - 1) % n], p1 = pts[i], p2 = pts[(i + 1) % n], p3 = pts[(i + 2) % n];
+    ctx.bezierCurveTo(p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6,
+      p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6, p2[0], p2[1]);
+  }
+  ctx.closePath();
+}
+// The hood (head frame) wraps the crown and the back of the head and ends round the cheeks.
+const HOOD_SIDE = [[0.9, -0.47], [0.86, -0.86], [0.62, -1.08], [0.22, -1.13], [-0.13, -0.97], [-0.30, -0.56],
+  [-0.27, -0.16], [-0.08, 0.15], [0.24, 0.37], [0.5, 0.44], [0.72, 0.39], [0.84, 0.3]];
+const HOOD_FRONT = [[0, -1.15], [0.58, -1.08], [0.93, -0.80], [1.04, -0.38], [0.98, 0.03], [0.80, 0.25], [0.46, 0.27],
+  [-0.46, 0.27], [-0.80, 0.25], [-0.98, 0.03], [-1.04, -0.38], [-0.93, -0.80], [-0.58, -1.08]];
+function duckHood(ctx, side) { smooth(ctx, side ? HOOD_SIDE : HOOD_FRONT); }
+// Clip away what stays free: the face (and the snout in profile); seen from the front also
+// a round neckline under the chin, where the forepaws hold their seed.
+function duckOpening(ctx, F, m, r) {
   const [fx, fy, frx, fry, rot] = F.anchors(m).face;
+  const cut = (add) => { ctx.beginPath(); ctx.rect(-4 * r, -4 * r, 8 * r, 8 * r); ctx.save(); add(); ctx.restore(); ctx.clip('evenodd'); };
+  cut(() => { F.inHead(ctx, m, r); ctx.ellipse(fx * r, fy * r, frx * r, fry * r, rot, 0, TAU); });
+  if (m.view === 'side') cut(() => { F.inHead(ctx, m, r); ctx.scale(r, r); [[0.97, -2], [3, -2], [3, 1], [1.08, 1], [0.84, 0.3], [0.97, 0.25]].forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.closePath(); });
+  else cut(() => { const [x, y, rx, ry] = neckline(m); ctx.ellipse(x * r, y * r, rx * r, ry * r, 0, 0, TAU); });
+}
+// the neckline runs from under the chin down past the forepaws (they follow the head only partly)
+function neckline(m) {
+  const up = m.up || 0, top = up + 0.06, bottom = 0.58 + up * 0.64;
+  return [(m.dx || 0) * 0.5, (top + bottom) / 2, 0.3, (bottom - top) / 2];
+}
+// the scalloped hem of the onesie (body frame), filled above
+function duckHemPath(ctx, side) {
+  const y = side ? 0.31 : 0.69, w = side ? 0.34 : 0.3, x0 = side ? -1.24 : -1.2, x1 = side ? 1.1 : 1.2;
+  ctx.moveTo(-2, -2); ctx.lineTo(2, -2); ctx.lineTo(2, y); ctx.lineTo(x1, y);
+  for (let x = x1; x > x0; x -= w) ctx.quadraticCurveTo(x - w / 2, y + 0.17, x - w, y);
+  ctx.lineTo(-2, y); ctx.closePath();
+}
+function duckHemLine(ctx, side) {
+  const y = side ? 0.31 : 0.69, w = side ? 0.34 : 0.3, x0 = side ? -1.24 : -1.2, x1 = side ? 1.1 : 1.2;
+  ctx.beginPath(); ctx.moveTo(x1, y);
+  for (let x = x1; x > x0; x -= w) ctx.quadraticCurveTo(x - w / 2, y + 0.17, x - w, y);
+}
+// The onesie on the body: drawn inside the clip of the fur outline (c2Body).
+function duckSuit(ctx, F, m, r) {
+  const side = m.view === 'side';
+  ctx.save();
+  duckOpening(ctx, F, m, r);
+  enter(ctx, F, m, r, 'body');
+  ctx.beginPath(); duckHemPath(ctx, side); ctx.clip();
+  // light from above, darker towards the belly and the flanks
+  let g = ctx.createLinearGradient(0, side ? -1.05 : -0.2, 0, side ? 0.5 : 0.95);
+  g.addColorStop(0, DUCK_L); g.addColorStop(0.45, DUCK); g.addColorStop(1, DUCK_D);
+  ctx.fillStyle = g; ctx.fillRect(-2, -2, 4, 4);
+  // the cream tummy
+  const [bx, by] = side ? [0.42, 0.28] : [0, 0.6];
+  g = ctx.createRadialGradient(bx, by, 0.05, bx, by, side ? 0.55 : 0.5);
+  g.addColorStop(0, DUCK_CREAM); g.addColorStop(0.55, 'rgba(255,246,210,0.75)'); g.addColorStop(1, 'rgba(255,246,210,0)');
+  ctx.fillStyle = g; ctx.fillRect(-2, -2, 4, 4);
+  if (!side) for (const d of [-1, 1]) {
+    g = ctx.createRadialGradient(d * 1.05, 0.55, 0.1, d * 1.05, 0.55, 0.6);
+    g.addColorStop(0, 'rgba(214,150,20,0.32)'); g.addColorStop(1, 'rgba(214,150,20,0)');
+    ctx.fillStyle = g; ctx.fillRect(-2, -2, 4, 4);
+  }
+  ctx.restore();
+  // the soft shadow the hood casts on the onesie and the neck
+  enter(ctx, F, m, r, 'head');
+  ctx.fillStyle = 'rgba(170,105,0,0.16)';
+  for (const k of [0.07, 0.035]) { ctx.save(); ctx.translate(0, k); duckHood(ctx, side); ctx.fill(); ctx.restore(); }
+  ctx.restore();
+  // a thin seam along the fur outline
+  ctx.save(); F.inBody(ctx, m, r); ctx.scale(r, r); ctx.beginPath(); duckHemPath(ctx, side); ctx.restore();
+  ctx.clip();
+  trace(ctx, m.outline, r); ctx.strokeStyle = DUCK_LINE; ctx.lineWidth = Math.max(1, 0.05 * r); ctx.stroke();
+  ctx.restore();
+  enter(ctx, F, m, r, 'body');
+  duckHemLine(ctx, side); ctx.strokeStyle = DUCK_LINE; L(ctx, 0.03); ctx.stroke();
+  // a few wisps of down over the hem
+  ctx.strokeStyle = 'rgba(255,240,170,0.6)'; L(ctx, 0.02);
+  ctx.beginPath();
+  for (const x of side ? [-0.84, -0.16, 0.52] : [-0.6, 0.0, 0.6]) {
+    const y = (side ? 0.31 : 0.69) + 0.12;
+    ctx.moveTo(x - 0.05, y - 0.03); ctx.quadraticCurveTo(x - 0.03, y + 0.04, x + 0.01, y + 0.03);
+    ctx.moveTo(x + 0.04, y - 0.02); ctx.quadraticCurveTo(x + 0.05, y + 0.03, x + 0.08, y + 0.02);
+  }
+  ctx.stroke();
+  ctx.restore();
+}
+// The hood over the head (c2Face: after the fur, so whiskers and stray hairs stay under it).
+function duckHoodTop(ctx, F, m, r) {
+  const side = m.view === 'side';
+  const [fx, fy, frx, fry, rot] = F.anchors(m).face;
+  ctx.save();
+  duckOpening(ctx, F, m, r);
+  // the ears sit in pockets of the hood (outside the face)
   if (m.ears) {
-    ctx.fillStyle = col;
+    ctx.fillStyle = DUCK;
     for (const [x, y, rx, ry, a] of m.ears) { oval(ctx, x * r, y * r, rx * r * 1.12 + 0.03 * r, ry * r * 1.12 + 0.03 * r, a); ctx.fill(); }
   }
   enter(ctx, F, m, r, 'head');
-  ctx.strokeStyle = dark; L(ctx, 0.05);
-  kacenkaBox(ctx, side); ctx.stroke();
-  ctx.save(); kacenkaBox(ctx, side); ctx.clip(); oval(ctx, fx, fy, frx, fry, rot); ctx.stroke(); ctx.restore();
-  ctx.fillStyle = 'rgba(255,255,255,0.4)';
-  if (side) rr(ctx, 0.0, -0.96, 0.56, 0.08, 0.04); else rr(ctx, -0.56, -1.01, 1.12, 0.08, 0.04);
-  ctx.fill();
-  if (!hasHat) {
-    ctx.translate(side ? 0.31 : 0, side ? -1.024 : -1.075);
-    ctx.transform(side ? 0.64 : 1, 0, side ? 0.13 : 0.10, side ? 0.86 : 1, 0, 0);
-    kacenkaTuft(ctx);
-  }
+  const g = ctx.createRadialGradient(side ? 0.18 : -0.3, side ? -0.86 : -0.9, 0.05, side ? 0.3 : 0, side ? -0.5 : -0.45, side ? 0.95 : 1.25);
+  g.addColorStop(0, DUCK_L); g.addColorStop(0.55, DUCK); g.addColorStop(1, DUCK_D);
+  duckHood(ctx, side); ctx.fillStyle = g; ctx.fill();
+  ctx.strokeStyle = DUCK_LINE; L(ctx, 0.035); ctx.stroke();
+  // a soft sheen on the crown
+  ctx.strokeStyle = 'rgba(255,255,255,0.45)'; L(ctx, 0.07);
+  ctx.beginPath();
+  if (side) ctx.ellipse(0.3, -0.5, 0.5, 0.5, 0, 3.6, 4.6); else ctx.ellipse(0, -0.42, 0.78, 0.56, 0, 3.75, 4.6);
+  ctx.stroke();
+  // the plush rim round the face
+  ctx.beginPath(); ctx.ellipse(fx, fy, frx + 0.035, fry + 0.035, rot, side ? 1.55 : 2.15, side ? 5.65 : TAU + 1.0);
+  ctx.strokeStyle = DUCK_L; L(ctx, 0.07); ctx.stroke();
+  ctx.restore(); ctx.restore();
+  enter(ctx, F, m, r, 'head');
+  ctx.beginPath(); ctx.ellipse(fx, fy, frx, fry, rot, side ? 1.55 : 2.15, side ? 5.65 : TAU + 1.0);
+  ctx.strokeStyle = DUCK_LINE; L(ctx, 0.03); ctx.stroke();
   ctx.restore();
-}
-function kacenkaFrontWings(ctx, flap) {
-  const { col, dark } = HOODS2.kacenka;
-  for (const dir of [-1, 1]) {
-    ctx.save(); ctx.scale(dir, 1);
-    ctx.translate(0.70, 0.30); ctx.rotate(flap);
-    ctx.beginPath(); ctx.moveTo(-0.065, 0.015);
-    ctx.bezierCurveTo(-0.07, -0.1, 0.19, -0.14, 0.454, -0.037);
-    ctx.bezierCurveTo(0.609, 0.024, 0.527, 0.134, 0.419, 0.103);
-    ctx.quadraticCurveTo(0.374, 0.089, 0.319, 0.081);
-    ctx.bezierCurveTo(0.36, 0.108, 0.488, 0.185, 0.465, 0.243);
-    ctx.bezierCurveTo(0.432, 0.327, 0.304, 0.229, 0.244, 0.177);
-    ctx.bezierCurveTo(0.266, 0.218, 0.354, 0.312, 0.31, 0.359);
-    ctx.bezierCurveTo(0.234, 0.44, 0.052, 0.238, -0.03, 0.117);
-    ctx.quadraticCurveTo(-0.067, 0.064, -0.065, 0.015); ctx.closePath();
-    paint(ctx, col, dark, 0.036);
-
-    // Cream shows between the feathers where they fan out from the shoulder.
-    ctx.beginPath();
-    ctx.moveTo(0.022, 0.015); ctx.quadraticCurveTo(0.139, 0.004, 0.291, 0.072);
-    ctx.moveTo(0.019, 0.054); ctx.quadraticCurveTo(0.112, 0.077, 0.219, 0.159);
-    ctx.strokeStyle = '#FFED9A'; L(ctx, 0.037); ctx.stroke();
-
-    ctx.beginPath();
-    ctx.moveTo(0.045, -0.036); ctx.quadraticCurveTo(0.229, -0.065, 0.446, 0.031);
-    ctx.moveTo(0.051, 0.042); ctx.quadraticCurveTo(0.194, 0.073, 0.379, 0.203);
-    ctx.moveTo(0.025, 0.092); ctx.quadraticCurveTo(0.091, 0.178, 0.243, 0.308);
-    ctx.strokeStyle = '#BE8A16'; L(ctx, 0.024); ctx.stroke();
+  if (!side) {
+    // the rim of the neckline, below the hood
+    ctx.save();
+    ctx.beginPath(); ctx.rect(-4 * r, -4 * r, 8 * r, 8 * r);
+    ctx.save(); F.inHead(ctx, m, r); ctx.ellipse(fx * r, fy * r, frx * r, fry * r, rot, 0, TAU); ctx.restore();
+    ctx.clip('evenodd');
+    ctx.scale(r, r);
+    const [nx, ny, nrx, nry] = neckline(m);
+    ctx.beginPath(); ctx.ellipse(nx, ny, nrx, nry, 0, 0, TAU);
+    ctx.strokeStyle = DUCK_L; L(ctx, 0.06); ctx.stroke();
+    ctx.strokeStyle = DUCK_LINE; L(ctx, 0.025); ctx.stroke();
     ctx.restore();
+  }
+}
+// A wing of three round feathers, root at (0, 0), pointing to -x, its leading edge on top.
+function duckWing(ctx) {
+  ctx.save(); ctx.translate(0.02, 0.07);
+  duckWingPath(ctx); ctx.fillStyle = 'rgba(150,90,0,0.22)'; ctx.fill();
+  ctx.restore();
+  duckWingPath(ctx);
+  const g = ctx.createLinearGradient(0, -0.2, 0, 0.3);
+  g.addColorStop(0, '#FFCB3A'); g.addColorStop(1, WING);
+  ctx.fillStyle = g; ctx.fill();
+  ctx.strokeStyle = WING_D; L(ctx, 0.032); ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(-0.6, 0.045); ctx.quadraticCurveTo(-0.4, 0.0, -0.17, 0.0);
+  ctx.moveTo(-0.47, 0.165); ctx.quadraticCurveTo(-0.32, 0.12, -0.14, 0.07);
+  ctx.strokeStyle = WING_D; L(ctx, 0.026); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(-0.04, -0.1); ctx.quadraticCurveTo(-0.34, -0.17, -0.66, -0.09);
+  ctx.strokeStyle = 'rgba(255,240,180,0.85)'; L(ctx, 0.035); ctx.stroke();
+}
+function duckWingPath(ctx) {
+  ctx.beginPath(); ctx.moveTo(0.05, -0.1);
+  ctx.bezierCurveTo(-0.1, -0.22, -0.5, -0.2, -0.74, -0.1);
+  ctx.bezierCurveTo(-0.87, -0.05, -0.84, 0.07, -0.72, 0.055);
+  ctx.quadraticCurveTo(-0.66, 0.05, -0.6, 0.045);
+  ctx.bezierCurveTo(-0.73, 0.1, -0.71, 0.21, -0.59, 0.2);
+  ctx.quadraticCurveTo(-0.53, 0.19, -0.47, 0.165);
+  ctx.bezierCurveTo(-0.55, 0.24, -0.49, 0.33, -0.37, 0.3);
+  ctx.bezierCurveTo(-0.22, 0.26, -0.04, 0.17, 0.05, 0.08);
+  ctx.quadraticCurveTo(0.11, -0.01, 0.05, -0.1); ctx.closePath();
+}
+// the short tail: three feathers curling up
+function duckTail(ctx) {
+  for (const [a, l, w] of [[-2.55, 0.3, 0.1], [-2.15, 0.36, 0.11], [-1.8, 0.28, 0.1]]) {
+    ctx.save(); ctx.rotate(a);
+    ctx.beginPath(); ctx.moveTo(0, -w); ctx.quadraticCurveTo(l * 0.7, -w * 1.1, l, -w * 0.2);
+    ctx.quadraticCurveTo(l * 1.08, w * 0.5, l * 0.8, w * 0.6); ctx.quadraticCurveTo(l * 0.4, w, 0, w); ctx.closePath();
+    paint(ctx, WING, WING_D, 0.03);
+    ctx.restore();
+  }
+}
+// orange webbed feet instead of boots
+function duckFeet(ctx, m) {
+  if (!m.feet) return;
+  if (m.view === 'side') {
+    for (const far of [true, false]) for (const [x, y, a, hind, isFar] of m.feet) {
+      if (!!isFar !== far) continue;
+      const l = hind ? 1 : 0.85;
+      ctx.save(); ctx.translate(x, y - 0.02); ctx.rotate(a); ctx.scale(l, l);
+      ctx.beginPath(); ctx.moveTo(-0.07, -0.05);
+      ctx.quadraticCurveTo(0.08, -0.08, 0.22, -0.09);
+      ctx.quadraticCurveTo(0.27, -0.06, 0.22, -0.03);
+      ctx.quadraticCurveTo(0.29, 0.0, 0.24, 0.035);
+      ctx.quadraticCurveTo(0.3, 0.07, 0.23, 0.09);
+      ctx.quadraticCurveTo(0.06, 0.1, -0.07, 0.06);
+      ctx.quadraticCurveTo(-0.11, 0.0, -0.07, -0.05); ctx.closePath();
+      paint(ctx, far ? shade(FOOT, -0.18) : FOOT, FOOT_D, 0.03);
+      ctx.strokeStyle = 'rgba(178,90,18,0.7)'; L(ctx, 0.02);
+      ctx.beginPath(); ctx.moveTo(0.02, 0.0); ctx.lineTo(0.19, -0.03); ctx.moveTo(0.02, 0.03); ctx.lineTo(0.2, 0.06); ctx.stroke();
+      ctx.restore();
+    }
+  } else if (m.view === 'front') {
+    for (const [x, y, held] of m.feet) {
+      const d = x < 0 ? -1 : 1;
+      ctx.save(); ctx.translate(x, y + 0.02); ctx.rotate(held ? d * -0.25 : d * 0.12);
+      ctx.beginPath(); ctx.moveTo(-0.07, -0.07);
+      ctx.lineTo(-0.19, 0.04);
+      ctx.quadraticCurveTo(-0.2, 0.11, -0.13, 0.1); ctx.quadraticCurveTo(-0.07, 0.15, 0, 0.11);
+      ctx.quadraticCurveTo(0.07, 0.15, 0.13, 0.1); ctx.quadraticCurveTo(0.2, 0.11, 0.19, 0.04);
+      ctx.lineTo(0.07, -0.07); ctx.quadraticCurveTo(0, -0.1, -0.07, -0.07); ctx.closePath();
+      paint(ctx, FOOT, FOOT_D, 0.03);
+      ctx.strokeStyle = 'rgba(178,90,18,0.7)'; L(ctx, 0.02);
+      ctx.beginPath(); ctx.moveTo(-0.04, -0.02); ctx.lineTo(-0.08, 0.08); ctx.moveTo(0.04, -0.02); ctx.lineTo(0.08, 0.08); ctx.stroke();
+      ctx.restore();
+    }
   }
 }
 function stick(ctx, x0, y0, x1, y1) {
@@ -502,21 +655,7 @@ export function c2Body(ctx, id, r, m, t, F, cx) {
     }
     ctx.restore();
   } else if (id === 'kacenka') {
-    // a yellow bonnet, open at the chin: the face looks out and the bill sits on the nose
-    const [fx, fy, frx, fry, rot] = F.anchors(m).face;
-    enter(ctx, F, m, r, 'head');
-    ctx.save(); kacenkaBox(ctx, side); ctx.clip();
-    ctx.beginPath(); ctx.rect(-2, -2, 4, 4); ctx.ellipse(fx, fy, frx, fry, rot, 0, TAU);
-    ctx.fillStyle = HOODS2.kacenka.col; ctx.fill('evenodd');
-    ctx.fillStyle = 'rgba(255,255,255,0.4)';
-    if (side) rr(ctx, 0.0, -0.96, 0.56, 0.08, 0.04); else rr(ctx, -0.56, -1.01, 1.12, 0.08, 0.04);
-    ctx.fill();
-    ctx.strokeStyle = HOODS2.kacenka.dark; L(ctx, 0.05);
-    oval(ctx, fx, fy, frx, fry, rot); ctx.stroke();
-    ctx.restore();
-    ctx.strokeStyle = HOODS2.kacenka.dark; L(ctx, 0.05);
-    kacenkaBox(ctx, side); ctx.stroke();
-    ctx.restore();
+    duckSuit(ctx, F, m, r);
   } else if (id === 'kometa') {
     const col = '#FF8A3C', dark = '#C45A16';
     body();
@@ -654,6 +793,7 @@ export function c2Body(ctx, id, r, m, t, F, cx) {
 
 // ───────────────────────────────────────────────────────────── between the fur and the eyes
 export function c2Face(ctx, id, r, m, t, F, cx) {
+  if (id === 'kacenka') { PX = 1 / r; duckHoodTop(ctx, F, m, r); return; }
   if (id !== 'panda') return;
   // dark patches around the eyes (they come with the sprite, so no head frame)
   ctx.save(); ctx.scale(r, r);
@@ -787,11 +927,24 @@ export function c2Front(ctx, id, r, m, t, hasHat, F, cx) {
     // the bill sits on the nose, right above the neck; it opens for a quack
     const bill = '#F28C28', bd = '#B45A10', open = P.act > 0 ? 0.07 : 0;
     if (!side) {
+      // wings out of the shoulders of the onesie; for a quack they spread to the sides
       body();
-      kacenkaFrontWings(ctx, open ? -0.93 - Math.sin(t * 30) * 0.33 : 0.38);
+      const flap = open ? -0.1 - Math.sin(t * 30) * 0.22 : 1.05;
+      for (const d of [-1, 1]) {
+        ctx.save(); ctx.scale(d, 1); ctx.translate(0.66, 0.36); ctx.rotate(flap); ctx.scale(-0.82, 0.82);
+        duckWing(ctx);
+        ctx.restore();
+      }
       ctx.restore();
     }
-    kacenkaTop(ctx, r, m, F, hasHat);
+    if (!hasHat) {
+      // three soft feathers on the crown of the hood
+      head();
+      ctx.translate(side ? 0.3 : 0, side ? -1.1 : -1.13);
+      if (side) ctx.transform(0.7, 0, 0.16, 0.9, 0, 0);
+      kacenkaTuft(ctx);
+      ctx.restore();
+    }
     head();
     if (side) {
       const gap = open * 3.2;
@@ -839,35 +992,14 @@ export function c2Front(ctx, id, r, m, t, hasHat, F, cx) {
     }
     ctx.restore();
     if (side) {
-      const { col, dark } = HOODS2.kacenka;
+      // the wing lies along the flank, its root on the shoulder just behind the hood
       body();
-      ctx.translate(-0.38, 0.12);
-      ctx.rotate(P.act > 0 ? 0.54 + Math.sin(t * 30) * 0.19 : -0.10);
-      ctx.beginPath(); ctx.moveTo(0.06, -0.08);
-      ctx.bezierCurveTo(-0.04, -0.199, -0.28, -0.194, -0.44, -0.13);
-      ctx.bezierCurveTo(-0.56, -0.082, -0.52, 0.044, -0.41, 0.019);
-      ctx.quadraticCurveTo(-0.35, 0.005, -0.29, -0.005);
-      ctx.bezierCurveTo(-0.34, 0.024, -0.48, 0.074, -0.45, 0.142);
-      ctx.bezierCurveTo(-0.417, 0.213, -0.30, 0.156, -0.207, 0.086);
-      ctx.bezierCurveTo(-0.24, 0.128, -0.355, 0.214, -0.312, 0.272);
-      ctx.bezierCurveTo(-0.25, 0.352, -0.07, 0.192, 0.02, 0.089);
-      ctx.quadraticCurveTo(0.121, -0.027, 0.06, -0.08);
-      ctx.closePath();
-      paint(ctx, col, dark, 0.043);
-
-      ctx.beginPath();
-      ctx.moveTo(-0.046, -0.047); ctx.quadraticCurveTo(-0.165, -0.062, -0.275, -0.009);
-      ctx.moveTo(-0.025, 0.019); ctx.quadraticCurveTo(-0.111, 0.029, -0.194, 0.076);
-      ctx.strokeStyle = '#FFED9A'; L(ctx, 0.043); ctx.stroke();
-
-      ctx.beginPath();
-      ctx.moveTo(-0.075, -0.091); ctx.quadraticCurveTo(-0.237, -0.125, -0.438, -0.061);
-      ctx.moveTo(-0.16, 0.005); ctx.quadraticCurveTo(-0.273, 0.035, -0.376, 0.112);
-      ctx.moveTo(-0.11, 0.092); ctx.quadraticCurveTo(-0.186, 0.152, -0.254, 0.235);
-      ctx.strokeStyle = dark; L(ctx, 0.023); ctx.stroke();
+      ctx.translate(-0.16, -0.02);
+      ctx.rotate(P.act > 0 ? 0.55 + Math.sin(t * 30) * 0.22 : -0.04);
+      duckWing(ctx);
       ctx.restore();
     }
-    ctx.save(); ctx.scale(r, r); shoes(ctx, m, 'boot'); ctx.restore();
+    ctx.save(); ctx.scale(r, r); duckFeet(ctx, m); ctx.restore();
   } else if (id === 'kometa') {
     const hair = '#CDD2E4', hd = '#7F88A6';
     head();
@@ -1008,12 +1140,13 @@ export function c2Front(ctx, id, r, m, t, hasHat, F, cx) {
 // ───────────────────────────────────────────────────────────── asleep (curled up)
 // The ball keeps the colours of the costume and its hat or hair.
 const CURL_FILL = {
-  zahradnik: '#F08A2E', dracek: BRICK, rytir: COPPER, veznik: '#9AA1AD', kkouzelnik: NAVY, kacenka: '#FFD23F',
+  zahradnik: '#F08A2E', dracek: BRICK, rytir: COPPER, veznik: '#9AA1AD', kkouzelnik: NAVY,
   kometa: '#FF8A3C', karamelka: '#8FDCC2', bublina: 'rgba(186,228,255,0.5)', dj: '#8E96A3', liska: '#F27A2A', panda: '#D8343F',
 };
 export function c2Curl(ctx, id, r, m, t, hasHat, F) {
   PX = 1 / r;
-  const hoodCol = { dracek: BRICK, kacenka: '#FFD23F', liska: '#F27A2A', panda: '#FAFAF6' }[id];
+  if (id === 'kacenka') { duckCurl(ctx, r, m, t, hasHat, F); return; }
+  const hoodCol = { dracek: BRICK, liska: '#F27A2A', panda: '#FAFAF6' }[id];
   ctx.save();
   trace(ctx, m.outline, r); ctx.clip();
   ctx.scale(r, r); ctx.lineJoin = 'round';
@@ -1053,17 +1186,53 @@ export function c2Curl(ctx, id, r, m, t, hasHat, F) {
     ctx.strokeStyle = '#F4F1EC'; L(ctx, 0.035); ctx.stroke();
   }
   ctx.restore();
-  if (id === 'kacenka') {
-    // the bill rests on the sleeping nose
-    ctx.save(); ctx.scale(r, r); ctx.translate(0.76, 0.66); ctx.rotate(0.85);
-    rr(ctx, -0.14, -0.13, 0.42, 0.26, 0.12); paint(ctx, '#F28C28', '#B45A10', 0.04);
-    ctx.fillStyle = 'rgba(255,255,255,0.55)'; rr(ctx, -0.04, -0.09, 0.22, 0.045, 0.02); ctx.fill();
-    ctx.restore();
-  }
   if (hasHat) return;
   // hat or hair on the sleeping head
   enterHat(ctx, F, m, r);
   curlTop(ctx, id, t);
+  ctx.restore();
+}
+// Curled up in the onesie: the hood round the sleeping face, a wing over the flank.
+function duckCurl(ctx, r, m, t, hasHat, F) {
+  const face = () => ctx.ellipse(0.62, 0.42, 0.37, 0.47, 0.1, 0, TAU);
+  ctx.save(); ctx.scale(r, r); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  ctx.translate(-0.72, -0.06); ctx.rotate(Math.sin(t * 1.3) * 0.04); ctx.scale(1.2, 1.2); duckTail(ctx);
+  ctx.restore();
+  ctx.save();
+  trace(ctx, m.outline, r); ctx.clip();
+  ctx.scale(r, r); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.rect(-2, -2, 4, 4); face(); ctx.clip('evenodd');
+  let g = ctx.createLinearGradient(0, -0.9, 0, 1.0);
+  g.addColorStop(0, DUCK_L); g.addColorStop(0.5, DUCK); g.addColorStop(1, DUCK_D);
+  ctx.save(); ctx.beginPath(); ctx.rect(-2, -2, 4, 2.76);
+  for (let x = 1.2; x > -1.3; x -= 0.32) ctx.quadraticCurveTo(x - 0.16, 0.93, x - 0.32, 0.76);
+  ctx.lineTo(-2, 0.76); ctx.closePath(); ctx.clip();
+  ctx.fillStyle = g; ctx.fillRect(-2, -2, 4, 4);
+  // the hood round the face, its shadow on the back
+  ctx.beginPath(); ctx.ellipse(0.56, 0.36, 0.66, 0.74, 0.1, 0, TAU);
+  ctx.fillStyle = 'rgba(170,105,0,0.16)'; ctx.save(); ctx.translate(-0.05, 0.04); ctx.fill(); ctx.restore();
+  g = ctx.createRadialGradient(0.4, -0.1, 0.05, 0.56, 0.3, 0.8);
+  g.addColorStop(0, DUCK_L); g.addColorStop(0.6, DUCK); g.addColorStop(1, DUCK_D);
+  ctx.fillStyle = g; ctx.fill(); ctx.strokeStyle = DUCK_LINE; L(ctx, 0.035); ctx.stroke();
+  ctx.restore();
+  ctx.beginPath(); for (let x = 1.2; x > -1.3; x -= 0.32) { ctx.moveTo(x, 0.76); ctx.quadraticCurveTo(x - 0.16, 0.93, x - 0.32, 0.76); }
+  ctx.strokeStyle = DUCK_LINE; L(ctx, 0.03); ctx.stroke();
+  ctx.restore();
+  ctx.save(); trace(ctx, m.outline, r); ctx.strokeStyle = DUCK_LINE; ctx.lineWidth = Math.max(1, 0.04 * r); ctx.stroke(); ctx.restore();
+  ctx.save(); ctx.scale(r, r); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  // the plush rim round the face
+  ctx.beginPath(); ctx.ellipse(0.62, 0.42, 0.4, 0.5, 0.1, 0, TAU); ctx.strokeStyle = DUCK_L; L(ctx, 0.07); ctx.stroke();
+  ctx.beginPath(); face(); ctx.strokeStyle = DUCK_LINE; L(ctx, 0.03); ctx.stroke();
+  // the wing over the flank
+  ctx.save(); ctx.translate(-0.08, 0.12); ctx.rotate(0.25); ctx.scale(0.9, 0.9); duckWing(ctx); ctx.restore();
+  // the bill rests on the sleeping nose
+  ctx.translate(0.76, 0.66); ctx.rotate(0.85);
+  rr(ctx, -0.14, -0.13, 0.42, 0.26, 0.12); paint(ctx, '#F28C28', '#B45A10', 0.04);
+  ctx.fillStyle = 'rgba(255,255,255,0.55)'; rr(ctx, -0.04, -0.09, 0.22, 0.045, 0.02); ctx.fill();
+  ctx.restore();
+  if (hasHat) return;
+  enterHat(ctx, F, m, r);
+  curlTop(ctx, 'kacenka', t);
   ctx.restore();
 }
 function curlTop(ctx, id, t) {
