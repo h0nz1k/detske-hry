@@ -2169,9 +2169,15 @@ MODES.dream = class {
     for (const h of g.hamsters) h.noShadow = true;
     this._clearDog();
     // and no walk ends behind him either: such a goal moves in front of his paws
+    // (only where a walk is chosen: the game's own clamp of a position must never move anybody)
     for (const h of g.hamsters) {
-      const fit = h._fit.bind(h);
-      h._fit = (x, y) => { const p = fit(x, y); return this._hidden(h, p.x, p.y) ? fit(p.x, this.dog.y + this.dog.r * 0.2 + h.radius * 0.1) : p; };
+      const pickGoal = h._pick.bind(h);
+      h._pick = (fast) => {
+        pickGoal(fast);
+        if (h.nextTarget || !this._hidden(h, h.targetX, h.targetY)) return;
+        const p = h._fit(h.targetX, this.dog.y + this.dog.r * 0.2 + h.radius * 0.1);
+        h.targetX = p.x; h.targetY = p.y;
+      };
     }
     if (g.sim) return;
     // and the picture's own soft shade under the feet is cut away: on the puff it read as a tray
