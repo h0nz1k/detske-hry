@@ -336,7 +336,7 @@ function kacenkaTop(ctx, r, m, F, hasHat) {
   ctx.fill();
   if (!hasHat) {
     ctx.translate(side ? 0.31 : 0, side ? -1.024 : -1.075);
-    ctx.transform(side ? 0.64 : 1, 0, side ? 0.23 : 0.10, 1, 0, 0);
+    ctx.transform(side ? 0.64 : 1, 0, side ? 0.13 : 0.10, side ? 0.86 : 1, 0, 0);
     kacenkaTuft(ctx);
   }
   ctx.restore();
@@ -345,7 +345,7 @@ function kacenkaFrontWings(ctx, flap) {
   const { col, dark } = HOODS2.kacenka;
   for (const dir of [-1, 1]) {
     ctx.save(); ctx.scale(dir, 1);
-    ctx.translate(0.67, 0.29); ctx.rotate(flap);
+    ctx.translate(0.70, 0.30); ctx.rotate(flap);
     ctx.beginPath(); ctx.moveTo(-0.065, 0.015);
     ctx.bezierCurveTo(-0.07, -0.1, 0.19, -0.14, 0.454, -0.037);
     ctx.bezierCurveTo(0.609, 0.024, 0.527, 0.134, 0.419, 0.103);
@@ -361,13 +361,13 @@ function kacenkaFrontWings(ctx, flap) {
     ctx.beginPath();
     ctx.moveTo(0.022, 0.015); ctx.quadraticCurveTo(0.139, 0.004, 0.291, 0.072);
     ctx.moveTo(0.019, 0.054); ctx.quadraticCurveTo(0.112, 0.077, 0.219, 0.159);
-    ctx.strokeStyle = '#FFF1B0'; L(ctx, 0.047); ctx.stroke();
+    ctx.strokeStyle = '#FFED9A'; L(ctx, 0.037); ctx.stroke();
 
     ctx.beginPath();
     ctx.moveTo(0.045, -0.036); ctx.quadraticCurveTo(0.229, -0.065, 0.446, 0.031);
     ctx.moveTo(0.051, 0.042); ctx.quadraticCurveTo(0.194, 0.073, 0.379, 0.203);
     ctx.moveTo(0.025, 0.092); ctx.quadraticCurveTo(0.091, 0.178, 0.243, 0.308);
-    ctx.strokeStyle = '#B48216'; L(ctx, 0.026); ctx.stroke();
+    ctx.strokeStyle = '#BE8A16'; L(ctx, 0.024); ctx.stroke();
     ctx.restore();
   }
 }
