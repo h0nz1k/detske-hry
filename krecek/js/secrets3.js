@@ -2433,40 +2433,90 @@ MODES.dream = class {
     return k;
   }
   // A puff of cloud under the feet: whoever stands on the cloud stands in a little mound of it.
-  // (x, y): the feet, w: how wide, up: how high it rises behind the feet (about an eighth of the
-  // body), seed: its own bumps. It is drawn BEHIND the body: the feet and the bottom of the body
-  // stand over it, the bumps show round them; in the tone of the bank under the feet, melting into
-  // that bank downwards (no shadow, no edge of its own). Painted once per bank and size, see still:
-  // it moves with its owner and only changes when he steps onto another bank.
+  // (x, y): the feet, w: how wide at the base, up: how high it rises behind the feet (about a third
+  // of the body), seed: its own bumps (3 to 5 of them, each its own size and height, the middle ones
+  // highest: a mound, not a tray). The back part is drawn BEHIND the body, the small front bump
+  // (_puffFront) in front of it: it rises a little over the feet, so he stands in the cloud. Both in
+  // the tone of the bank under the feet, melting into that bank downwards (no shadow, no edge of
+  // their own). Painted once per bank and size, see still: it moves with its owner and only changes
+  // when he steps onto another bank.
+  _puffTone(k) {
+    // the lit top of a bump must stand out from the bank around it (ΔE ≥ 10), else it is lightened
+    const rgb = (hex) => [1, 3, 5].map(i => parseInt(hex.substr(i, 2), 16));
+    const lab = ([R, G, B]) => {
+      const f = (v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
+      const r = f(R), gg = f(G), b = f(B), X = (r * 0.4124 + gg * 0.3576 + b * 0.1805) / 0.95047, Y = r * 0.2126 + gg * 0.7152 + b * 0.0722, Z = (r * 0.0193 + gg * 0.1192 + b * 0.9505) / 1.08883;
+      const q = (t) => (t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116);
+      return [116 * q(Y) - 16, 500 * (q(X) - q(Y)), 200 * (q(Y) - q(Z))];
+    };
+    const m = lab(rgb(k.mid));
+    let top = rgb('#F8F2FF');
+    for (let i = 0; i < 6; i++) {
+      const t = lab(top);
+      if (Math.hypot(t[0] - m[0], t[1] - m[1], t[2] - m[2]) >= 10) break;
+      top = top.map(v => Math.round(v + (255 - v) * 0.5));
+    }
+    return `rgb(${top.join(',')})`;
+  }
+  _puffBumps(w, up, seed) {
+    const n = 3 + Math.floor(rnd(seed * 5 + 1) * 3), hw = w / 2, bumps = [];
+    for (let i = 0; i < n; i++) {
+      const f = n === 1 ? 0.5 : i / (n - 1), mid = 1 - Math.abs(f - 0.5) * 2;
+      const r = hw * (0.34 + 0.16 * mid) * (0.8 + 0.4 * rnd(seed * 7 + i)) * (4 / (n + 1));
+      const x = lerp(-hw + r * 0.95, hw - r * 0.95, f) + (rnd(seed * 13 + i) - 0.5) * r * 0.3;
+      const ry = r * 0.82, top = -up * (0.72 + 0.28 * mid) * (0.86 + 0.14 * rnd(seed * 3 + i));
+      bumps.push({ x, y: top + ry, r, ry, mid });
+    }
+    return bumps;
+  }
+  _puffPaint(q, k, bumps, fade0, fade1) {
+    const A = (hex, al) => `rgba(${parseInt(hex.substr(1, 2), 16)},${parseInt(hex.substr(3, 2), 16)},${parseInt(hex.substr(5, 2), 16)},${al})`;
+    const top = this._puffTone(k);
+    // the outer bumps first, the middle ones over them; each light on top with a soft crease of the
+    // bank's shade under its round edge
+    q.lineCap = 'round';
+    for (const b of bumps.slice().sort((p0, p1) => p0.mid - p1.mid)) {
+      const gr = q.createLinearGradient(0, b.y - b.ry, 0, b.y + b.ry);
+      gr.addColorStop(0, top); gr.addColorStop(0.5, top); gr.addColorStop(1, k.mid);
+      oval(q, b.x, b.y, b.r, b.ry, gr);
+      q.strokeStyle = A(k.bot, 0.45); q.lineWidth = Math.max(1.2, b.r * 0.08);
+      q.beginPath(); q.ellipse(b.x, b.y, b.r - q.lineWidth * 0.5, b.ry - q.lineWidth * 0.5, 0, Math.PI * 0.1, Math.PI * 0.9); q.stroke();
+      const lw = Math.max(1.5, b.r * 0.12); q.strokeStyle = 'rgba(255,255,255,0.8)'; q.lineWidth = lw;
+      q.beginPath(); q.ellipse(b.x - lw * 0.1, b.y + lw * 0.3, b.r - lw * 0.7, b.ry - lw * 0.7, 0, Math.PI * 1.12, Math.PI * 1.6); q.stroke();
+    }
+    // melting into the bank downwards: no edge, no shadow
+    q.globalCompositeOperation = 'destination-out';
+    const fade = q.createLinearGradient(0, fade0, 0, fade1);
+    fade.addColorStop(0, 'rgba(0,0,0,0)'); fade.addColorStop(0.55, 'rgba(0,0,0,0.6)'); fade.addColorStop(1, 'rgba(0,0,0,1)');
+    q.fillStyle = fade; q.fillRect(-1e4, fade0, 2e4, 1e4);
+    q.globalCompositeOperation = 'source-over';
+  }
   _puff(c, own, x, y, w, up, seed) {
-    const g = this.g, k = this._bankAt(y), down = up * 1.3, pad = 2;
+    const g = this.g, k = this._bankAt(y), down = up * 0.9, pad = 2;
     const key = `${this._banks().key}|${k.base}|${Math.round(w)}|${Math.round(up)}|${seed}|${g.dpr}`;
-    const s = still(null, own, 'puff', key, g.dpr, -w / 2 - pad, -up * 1.15 - pad, w + pad * 2, up * 1.15 + down + pad * 2, (q) => {
-      const n = 4, br = w / (n * 1.55), bumps = [];
-      for (let i = 0; i < n; i++) {
-        const e = i === 0 || i === n - 1, rr = br * (e ? 0.8 : 1) * (0.9 + 0.2 * rnd(seed * 7 + i));
-        bumps.push({ x: lerp(-w / 2 + br * 0.85, w / 2 - br * 0.85, i / (n - 1)), y: -up * (e ? 0.62 : 0.86 + 0.14 * rnd(seed * 3 + i)) + rr * 0.72, r: rr });
+    const s = still(null, own, 'puff', key, g.dpr, -w / 2 - pad, -up - pad, w + pad * 2, up + down + pad * 2, (q) => {
+      const bumps = this._puffBumps(w, up, seed);
+      // the body of the mound: narrower than its bumps, so its sides are round, not a straight slab
+      oval(q, 0, down * 0.2, w * 0.4, down * 0.8, k.mid);
+      this._puffPaint(q, k, bumps, -up * 0.1, down);
+    });
+    c.drawImage(s.cv, x + s.x, y + s.y, s.w, s.h);
+  }
+  // the little bump of the same puff in front of the feet: it rises over them by `over`
+  _puffFront(c, own, x, y, R, over, seed) {
+    const g = this.g, k = this._bankAt(y), pad = 2, rx = R * 0.42, ry = R * 0.22;
+    const key = `${this._banks().key}|${k.base}|${Math.round(R)}|${Math.round(over)}|${seed}|${g.dpr}`;
+    const s = still(null, own, 'puffF', key, g.dpr, -R - pad, -over - pad, R * 2 + pad * 2, over + ry * 2.2 + pad * 2, (q) => {
+      // a cluster of three, each its own size and height; the two outer ones stand in front of the
+      // paws (front and back paw are some 0.4 R apart from the middle), one of them reaches the highest
+      const dx = (rnd(seed * 19) - 0.5) * R * 0.16, side = rnd(seed * 17) < 0.5 ? -1 : 1, bumps = [];
+      for (const sd of [-1, 1]) {
+        const m = 0.72 + 0.2 * rnd(seed * 23 + sd), top = -over * (sd === side ? 1 : 0.62 + 0.2 * rnd(seed * 29 + sd));
+        bumps.push({ x: dx + sd * R * (0.4 + 0.08 * rnd(seed * 31 + sd)), y: top + ry * m, r: rx * m, ry: ry * m, mid: 1 });
       }
-      const A = (hex, al) => `rgba(${parseInt(hex.substr(1, 2), 16)},${parseInt(hex.substr(3, 2), 16)},${parseInt(hex.substr(5, 2), 16)},${al})`;
-      // the body of the puff, then its bumps (the outer ones first, the middle ones over them), each
-      // light on top with a soft crease of the bank's shade under its round edge
-      oval(q, 0, 0, w / 2, down, A(k.mid, 1));
-      const order = bumps.map((b, i) => [Math.abs(i - (n - 1) / 2), b]).sort((p0, p1) => p1[0] - p0[0]).map(p0 => p0[1]);
-      q.lineCap = 'round';
-      for (const b of order) {
-        const ry = b.r * 0.72;
-        oval(q, b.x, b.y, b.r, ry, vgrad(q, b.y - ry, b.y + ry * 0.7, '#FFFBFF', k.mid));
-        q.strokeStyle = A(k.bot, 0.55); q.lineWidth = Math.max(1.2, b.r * 0.09);
-        q.beginPath(); q.ellipse(b.x, b.y, b.r - q.lineWidth * 0.5, ry - q.lineWidth * 0.5, 0, Math.PI * 0.08, Math.PI * 0.92); q.stroke();
-        const lw = Math.max(1.5, b.r * 0.16); q.strokeStyle = 'rgba(255,255,255,0.9)'; q.lineWidth = lw;
-        q.beginPath(); q.ellipse(b.x - lw * 0.1, b.y + lw * 0.3, b.r - lw * 0.7, ry - lw * 0.7, 0, Math.PI * 1.12, Math.PI * 1.6); q.stroke();
-      }
-      // melting into the bank downwards: no edge, no shadow
-      q.globalCompositeOperation = 'destination-out';
-      const fade = q.createLinearGradient(0, -up * 0.05, 0, down);
-      fade.addColorStop(0, 'rgba(0,0,0,0)'); fade.addColorStop(0.55, 'rgba(0,0,0,0.6)'); fade.addColorStop(1, 'rgba(0,0,0,1)');
-      q.fillStyle = fade; q.fillRect(-w, -up * 0.05, w * 2, down + up + 4);
-      q.globalCompositeOperation = 'source-over';
+      const m = 0.85 + 0.2 * rnd(seed * 37);
+      bumps.push({ x: dx, y: -over * 0.45 + ry * m, r: rx * m, ry: ry * m, mid: 0 });
+      this._puffPaint(q, k, bumps, ry * 0.3, ry * 2.1);
     });
     c.drawImage(s.cv, x + s.x, y + s.y, s.w, s.h);
   }
@@ -2535,9 +2585,11 @@ MODES.dream = class {
     const pf = this.mounds || (this.mounds = new Map());
     for (const h of g.hamsters) {
       if (!this._wades(h)) continue;
-      const R = h.radius, y = h.y + R * 0.68;
+      const R = h.radius, y = h.y + R * 0.68, py = y + R * 0.05;
       if (!pf.has(h.id)) pf.set(h.id, {});
-      items.push({ y: y - 0.01, draw: () => this._puff(ctx, pf.get(h.id), h.x, y, R * 2.8, R * 0.24, h.id + 1) });
+      items.push({ y: y - 0.01, draw: () => this._puff(ctx, pf.get(h.id), h.x, py, R * 2.0, R * 0.39, h.id + 1) });
+      // (the paws end about 0.62 R under the centre: the front bump rises some 0.14 R over them)
+      items.push({ y: y + 0.01, draw: () => this._puffFront(ctx, pf.get(h.id), h.x, y, R, R * 0.2, h.id + 1) });
     }
     items.push({ y: d.y + 1, draw: () => {
       const free = !d.rider && grabbed && !g.won;
