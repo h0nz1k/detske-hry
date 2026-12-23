@@ -1097,12 +1097,23 @@ class Jungle {
     return { cx: beside ? 20 * u + maxW / 2 : W / 2, cy: this.hud + 6 * u + maxH / 2, maxW, maxH };
   }
 
+  vineBubbleRects() {
+    const v = this.vine;
+    if (!v) return [];
+    const u = this.g.u, tip = this.vinePoint(this.sway());
+    return [
+      { x: v.x - 42 * u, y: this.hud, w: 84 * u, h: v.y - this.hud + 4 * u },
+      { x: Math.min(v.x, tip.x) - 7 * u, y: v.y, w: Math.abs(v.x - tip.x) + 14 * u, h: tip.y - v.y + 4 * u },
+      { x: tip.x - 40 * u, y: tip.y - 22 * u, w: 44 * u, h: 33 * u },
+    ];
+  }
+
   placeBubble(b, box, ax, ay, home, avoid, minY, maxY) {
     const u = this.g.u, d = 14 * u;
     const seeds = this.g.coins.map(({ x, y }) => ({ x: x - d, y: y - d, w: 2 * d, h: 2 * d }));
     const spot = bubbleRect(box.bx, box.by, box.bw, box.bh, this.g.hamsters, [...home, this.homeBounds], {
       ax, ay, u, W: this.g.W, minY, maxY, speaker: b.h,
-      avoid: [...avoid, ...this.keepOut(), ...seeds], withTail: !!b.h,
+      avoid: [...avoid, ...this.keepOut(), ...this.vineBubbleRects(), ...seeds], withTail: !!b.h && b.h.state !== 'liana',
     });
     return spot;
   }
