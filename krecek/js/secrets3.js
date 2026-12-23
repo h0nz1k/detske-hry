@@ -1757,7 +1757,7 @@ MODES.shadow = class {
         o.x = nx; o.y = ny;
         // (the side it hangs to stays the same while that is still clear)
         const kp = held._fit(nx + o.tx, ny + o.ty), keep = (o.tx || o.ty) && Math.abs(kp.x - nx - o.tx) + Math.abs(kp.y - ny - o.ty) < 1 && this._clear(held, kp.x, kp.y).d >= gap + 2 * u && Math.hypot(o.tx, o.ty) < 160 * u;
-        if (this._clear(held, nx, ny).d >= gap + 6 * u) o.tx = o.ty = 0;
+        if (this._clear(held, nx, ny).d >= gap + 6 * u || this._overHome(nx, ny)) o.tx = o.ty = 0;
         else if (!keep) { const q = this._free(held, nx, ny, gap + 6 * u); o.tx = q.x - nx; o.ty = q.y - ny; }
       }
       const k = Math.min(1, dt * 12);
@@ -1791,13 +1791,13 @@ MODES.shadow = class {
       }
       if (!f) {
         // deep in (pushed there by somebody): a quick slide to the nearest clear spot
-        const q = this._free(h, h.x, h.y, gap + 4 * u), dx = q.x - h.x, dy = q.y - h.y, l = Math.hypot(dx, dy), st = Math.min(l, 420 * u * dt);
+        const q = this._free(h, h.x, h.y, gap + 4 * u), dx = q.x - h.x, dy = q.y - h.y, l = Math.hypot(dx, dy), st = Math.min(l, 360 * u * dt);
         f = l > 0 ? h._fit(h.x + dx / l * st, h.y + dy / l * st) : { x: h.x, y: h.y };
       }
       h.x = f.x; h.y = f.y; this.stats.nudged++;
       // head-on into it: round it, on the side of the goal
       const tx = h.targetX - h.x, ty = h.targetY - h.y, tl = Math.hypot(tx, ty);
-      if (tl > 8 && (tx * c.nx + ty * c.ny) / tl < -0.35) {
+      if (tl > 8 && pen <= 6 * u && (tx * c.nx + ty * c.ny) / tl < -0.35) {
         let sx = -c.ny, sy = c.nx;
         if (sx * tx + sy * ty < 0) { sx = -sx; sy = -sy; }
         const sp = Math.max(h.speed || 0, 60 * u) * dt;
@@ -1808,10 +1808,15 @@ MODES.shadow = class {
     }
   }
   onGrab(h) { this._out(h); }
+  // (over the home a hamster is let go into it: it never hangs aside there)
+  _overHome(x, y) {
+    const g = this.g, hm = g.home, m = 14 * g.u;
+    return x >= hm.x - m && x <= hm.x + hm.w + m && y >= hm.y - m - (g.hasLid ? 16 * g.u : 0) && y <= hm.y + hm.h + m;
+  }
   // Let go over a thing: it is put down where it hangs aside (still in the hand, before the game drops it)
   pointerUp() {
     const g = this.g, h = g.grabbedHamster;
-    if (!h || h.state !== 'grabbed' || !h._nat) return;
+    if (!h || h.state !== 'grabbed' || !h._nat || this._overHome(h.x, h.y)) return;
     // (where it will stand: the game puts it on the floor first)
     const want = this.GAP + 2 * g.u, p = h._fit(h.x, h.y);
     if (this._clear(h, p.x, p.y).d >= want) return;
