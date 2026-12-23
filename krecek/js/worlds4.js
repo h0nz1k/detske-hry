@@ -822,6 +822,18 @@ class Jungle {
     return false;
   }
 
+  tapVineLine(x, y) {
+    const v = this.vine;
+    if (!v || v.rider) return false;
+    const tip = this.vinePoint(this.sway());
+    const f = clamp((y - v.y) / (tip.y - v.y), 0, 1);
+    const target = Math.max(24, 25 * this.g.u);
+    if (Math.hypot(x - v.x - (tip.x - v.x) * f, y - v.y - (tip.y - v.y) * f) > target) return false;
+    this.startVine(null);
+    this.g.sfx('whee');
+    return true;
+  }
+
   tapBush(h) {
     if (h.peekTimer > 0) return;
     h.bushPeekAt = this.g.time + .23;

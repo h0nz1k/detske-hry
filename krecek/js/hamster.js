@@ -426,7 +426,7 @@ export class Hamster {
   _steer(dt, dvx, dvy) {
     const lv = this.g.level;
     const k = lv.slippery ? 1.7 : lv.space ? 3.4 : 16;
-    const pace = this.g.w4?.pace(this) ?? 1;
+    const pace = this.g.w4 && (dvx || dvy) ? this.g.w4.pace(this) : 1;
     dvx *= pace; dvy *= pace;
     this.vx += (dvx - this.vx) * Math.min(1, dt * k);
     this.vy += (dvy - this.vy) * Math.min(1, dt * k);

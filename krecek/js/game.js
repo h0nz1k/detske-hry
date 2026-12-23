@@ -1680,9 +1680,10 @@ export class Game {
     if (this.w4?.pointerDown(x, y)) return false;
 
     // Coins
+    const coinTarget = this.w4 ? Math.max(24, 26 * u) : 26 * u;
     for (let i = this.coins.length - 1; i >= 0; i--) {
       const c = this.coins[i];
-      if ((x - c.x) ** 2 + (y - c.y) ** 2 < (26 * u) ** 2) {
+      if ((x - c.x) ** 2 + (y - c.y) ** 2 < coinTarget ** 2) {
         this.coins.splice(i, 1);
         if (!this.sim) playCoin();
         this.fx.sparkle(c.x, c.y, 6, u);
@@ -1750,6 +1751,8 @@ export class Game {
       if (this.w3) this.w3.onGrab(best);
       return true;
     }
+
+    if (this.w4?.tapVineLine(x, y)) return false;
 
     // Worlds 11+: their creatures and props (a drag keeps the pointer)
     if (this.w3) { const r = this.w3.pointerDown(x, y, kind); if (r) return r === 'drag'; }
