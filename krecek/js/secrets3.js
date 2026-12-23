@@ -81,6 +81,26 @@ function still(ctx, own, name, key, res, x, y, w, h, draw) {
   return s;
 }
 
+// Faint pixels away: inside (x, y, w, h) (device pixels) of a spare canvas every pixel keeps its
+// colour, its opacity goes to the 5th power: what is solid stays, a soft shade of 0.4 drops to 0.01.
+// (A hamster's picture brings its own soft contact shade under the feet; where that shade does not
+// belong, it is cut away like this.)
+let faintCv = null;
+function cutFaint(cv, x, y, w, h) {
+  w = Math.ceil(w); h = Math.ceil(h);
+  if (w <= 0 || h <= 0) return;
+  if (!faintCv) faintCv = document.createElement('canvas');
+  if (faintCv.width < w || faintCv.height < h) { faintCv.width = Math.max(faintCv.width, w); faintCv.height = Math.max(faintCv.height, h); }
+  const fc = faintCv.getContext('2d'), oc = cv.getContext('2d');
+  fc.setTransform(1, 0, 0, 1, 0, 0); fc.globalCompositeOperation = 'copy';
+  fc.drawImage(cv, x, y, w, h, 0, 0, w, h);                                       // a
+  oc.save(); oc.setTransform(1, 0, 0, 1, 0, 0); oc.beginPath(); oc.rect(x, y, w, h); oc.clip();
+  oc.globalCompositeOperation = 'destination-in'; oc.drawImage(faintCv, 0, 0, w, h, x, y, w, h);   // a²
+  fc.globalCompositeOperation = 'destination-in'; fc.drawImage(cv, x, y, w, h, 0, 0, w, h);       // a³
+  oc.drawImage(faintCv, 0, 0, w, h, x, y, w, h);                                                  // a⁵
+  oc.restore();
+}
+
 // A still that is a frame round the screen with a clear middle (the glass of the snow globe): only
 // what lies left and right of the clear middle is stamped, band by band, so the clear part costs nothing.
 function stampFrame(ctx, s, res) {
@@ -2119,6 +2139,61 @@ MODES.dream = class {
     g.foodMax = 0; g.foods = [];
     // a fainter golden halo: on the lavender cloud every coat stands out better without it
     for (const h of g.hamsters) h.drawGlow = (ctx) => { ctx.save(); ctx.translate(h.x, h.y - h.lift); drawCatchGlow(ctx, h.radius, h.t + h.id * 1.9, 0.45); ctx.restore(); };
+    // nobody throws a shadow on a cloud (each stands in a puff of it, see _puff)
+    for (const h of g.hamsters) h.noShadow = true;
+    this._clearDog();
+    // and no walk ends behind him either: such a goal moves in front of his paws
+    for (const h of g.hamsters) {
+      const fit = h._fit.bind(h);
+      h._fit = (x, y) => { const p = fit(x, y); return this._hidden(h, p.x, p.y) ? fit(p.x, this.dog.y + this.dog.r * 0.2 + h.radius * 0.1) : p; };
+    }
+    if (g.sim) return;
+    // and the picture's own soft shade under the feet is cut away: on the puff it read as a tray
+    // (the cut runs along a row of device pixels: no seam between the two parts)
+    const mode = this;
+    for (const h of g.hamsters) {
+      const draw = h.draw.bind(h);
+      h.draw = (ctx, outfit, scale = 1) => {
+        if (scale !== 1 || !mode._wades(h)) return draw(ctx, outfit, scale);
+        const R = h.radius, dp = g.dpr, x0 = Math.floor((h.x - R * 2) * dp) / dp, w = Math.ceil(R * 4 * dp) / dp, top = h.y - h.lift - R * 3, yb = Math.round((h.y - h.lift + R * 0.5) * dp) / dp, hb = Math.ceil(R * 0.75 * dp) / dp;
+        ctx.save(); ctx.beginPath(); ctx.rect(x0, top, w, yb - top); ctx.clip(); draw(ctx, outfit, scale); ctx.restore();
+        mode._feet(ctx, x0, yb, w, hb, (oc) => draw(oc, outfit, scale));
+      };
+    }
+  }
+  // the feet of a hamster: drawn into a spare canvas, the faint shade cut away (see cutFaint), stamped
+  _feet(ctx, x0, y0, w, hh, draw) {
+    const res = this.g.dpr, pw = Math.ceil(w * res), ph = Math.ceil(hh * res);
+    const cv = this.feetCv || (this.feetCv = document.createElement('canvas'));
+    if (cv.width < pw || cv.height < ph) { cv.width = Math.max(cv.width, pw); cv.height = Math.max(cv.height, ph); }
+    const oc = cv.getContext('2d');
+    oc.setTransform(1, 0, 0, 1, 0, 0); oc.globalCompositeOperation = 'source-over'; oc.globalAlpha = 1; oc.clearRect(0, 0, pw, ph);
+    oc.setTransform(res, 0, 0, res, -x0 * res, -y0 * res);
+    draw(oc);
+    cutFaint(cv, 0, 0, pw, ph);
+    ctx.drawImage(cv, 0, 0, pw, ph, x0, y0, pw / res, ph / res);
+  }
+  // Nobody starts hidden behind Bobík: whoever would stand behind him (or in him) is put beside him
+  // or in front of him, wherever there is room
+  // would a hamster at (x, y) stand behind Bobík (or in him)?
+  _hidden(h, x, y) {
+    const d = this.dog, R = h.radius, fy = d.y + d.r * 0.2;
+    return x + R * 1.2 > d.x - d.r * 1.45 && x - R * 1.2 < d.x + d.r * 1.35 && y - R * 1.0 < fy && y + R * 0.68 > d.y - d.r * 1.75 && y + R * 0.68 < fy + R * 0.5;
+  }
+  _clearDog() {
+    const g = this.g, d = this.dog, a = g.area, fy = d.y + d.r * 0.2, hits = (h, x, y) => this._hidden(h, x, y);
+    for (const h of g.hamsters) {
+      if (h.state === 'home' || !hits(h, h.x, h.y)) continue;
+      const R = h.radius, gy = fy - R * 0.68, others = g.hamsters.filter(o => o !== h && o.state !== 'home');
+      const spots = [[d.x + d.r * 1.35 + R * 1.3, gy], [d.x - d.r * 1.45 - R * 1.3, gy], [d.x + d.r * 0.4, gy + R * 1.5], [d.x - d.r * 0.5, gy + R * 1.5], [d.x + d.r * 1.35 + R * 1.3, gy + R * 1.6], [d.x, gy + R * 2.6]];
+      for (const [sx, sy] of spots) {
+        const x = clamp(sx, a.minX, a.maxX), y = clamp(sy, a.minY, a.maxY);
+        if (hits(h, x, y) || (x > a.block.x0 - R && y < a.block.y1 + R)) continue;
+        if (others.some(o => Math.hypot(o.x - x, (o.y - y) * 1.4) < R * 2.2)) continue;
+        h.x = x; h.y = y; h.targetX = x; h.targetY = y;
+        break;
+      }
+    }
   }
   relayout() { const g = this.g, d = this.dog, a = g.area; this.puffs = []; this.last.clear(); d.r = 66 * g.u; d.x = clamp(d.x, a.minX, a.maxX); d.y = clamp(d.y, a.minY + d.r, a.maxY); if (d.rider && d.rider.state !== 'home') take(d.rider); }
 
@@ -2258,16 +2333,23 @@ MODES.dream = class {
   _banks() {
     const g = this.g, u = g.u, W = g.W, H = g.H, fy = g.floorY, key = `${W}|${H}|${fy}|${u}`;
     if (this.cloud && this.cloud.key === key) return this.cloud;
-    const F = [0, 0.12, 0.27, 0.44, 0.63, 0.83], n = F.length, banks = [];
+    // (the last, biggest bank reaches down to the bottom edge: no empty gradient under the front one)
+    const F = [0, 0.12, 0.27, 0.44, 0.63, 0.83, 0.97], n = F.length, banks = [];
     const mix = (a, b, k) => '#' + [0, 2, 4].map(i => Math.round(lerp(parseInt(a.substr(1 + i, 2), 16), parseInt(b.substr(1 + i, 2), 16), k)).toString(16).padStart(2, '0')).join('');
     for (let i = 0; i < n; i++) {
-      const base = fy - 10 * u + (H - fy + 10 * u) * F[i], r = (13 + i * 6.5) * u, pale = (1 - i / (n - 1)) * 0.3;
+      const base = fy - 10 * u + (H - fy + 10 * u) * F[i], r = (13 + i * 6.5) * u, pale = (1 - Math.min(i, 5) / 5) * 0.3;
       const bumps = [];
       let x = -r * (0.4 + rnd(i * 31) * 0.8), j = 0;
       while (x < W + r) {
         const k = rnd(i * 97 + j * 13), rr = r * (0.75 + rnd(i * 53 + j * 7) * 0.5);
         bumps.push({ x, y: base - rr * (0.18 + rnd(i * 11 + j * 3) * 0.22), r: rr, kind: Math.floor(k * 6), pink: rnd(i * 71 + j * 19) < 0.3 });
         x += rr * (1.25 + rnd(i * 17 + j * 5) * 0.55); j++;
+      }
+      // a low round saddle between every two bumps: the body of the bank never shows a flat top
+      // (between two bumps its straight edge read as a notch cut into the cloud)
+      for (let m = bumps.length - 1; m > 0; m--) {
+        const a = bumps[m - 1], b = bumps[m];
+        bumps.push({ x: (a.x + b.x) / 2, y: base + r * 0.06, r: (b.x - a.x) * 0.62, ry: r * 0.44, kind: 6 });
       }
       banks.push({ base, r, bumps, top: mix('#FFF8FF', '#F4ECFF', pale), mid: mix('#CEBFF1', '#DDD2F6', pale), bot: mix('#AE9BDA', '#C8BAEC', pale) });
     }
@@ -2282,6 +2364,7 @@ MODES.dream = class {
     else if (b.kind === 2) { put(x - r * 0.55, y + r * 0.1, r * 0.75, r * 0.75); put(x + r * 0.45, y - r * 0.12, r * 0.85, r * 0.85); }
     else if (b.kind === 3) put(x, y + r * 0.3, r * 0.7, r * 0.62);
     else if (b.kind === 4) put(x, y - r * 0.05, r * 0.95, r * 1.0);
+    else if (b.kind === 6) put(x, y, r, b.ry);
     else { put(x - r * 0.7, y + r * 0.2, r * 0.5, r * 0.5); put(x, y - r * 0.05, r * 0.66, r * 0.66); put(x + r * 0.7, y + r * 0.22, r * 0.48, r * 0.48); }
   }
   _bankPath(c, k) {
@@ -2302,6 +2385,7 @@ MODES.dream = class {
     c.save(); this._bankPath(c, k); c.clip();
     c.lineCap = 'round';
     for (const b of k.bumps) {
+      if (b.kind === 6) continue;
       const lw = Math.max(2 * u, b.r * 0.15);
       c.strokeStyle = k.top; c.lineWidth = lw; c.globalAlpha = 0.95;
       c.beginPath(); c.arc(b.x - lw * 0.15, b.y + lw * 0.5, b.r - lw * 0.55, Math.PI * 1.08, Math.PI * 1.62); c.stroke();
@@ -2316,20 +2400,43 @@ MODES.dream = class {
     for (const b of bs) if (b.base - b.r * 0.4 <= y) k = b;
     return k;
   }
-  // A strip of cloud in front of the feet: whoever stands on the cloud sinks into it a little
-  _sink(c, x, y, half, hgt, t, ph) {
-    const k = this._bankAt(y), r = hgt * 0.62, n = Math.max(3, Math.round(half * 2 / (r * 1.25))), sw = Math.sin(t * 1.6 + ph) * r * 0.08;
-    c.beginPath();
-    for (let i = 0; i <= n; i++) {
-      const px = x - half + (i / n) * half * 2, rr = r * (0.8 + 0.3 * rnd(ph * 7 + i)) * (i === 0 || i === n ? 0.75 : 1), py = y - hgt * 0.55 + (i % 2 ? sw : -sw) + (i === 0 || i === n ? hgt * 0.25 : 0);
-      c.moveTo(px + rr, py); c.ellipse(px, py, rr, rr * 0.9, 0, 0, TAU);
-    }
-    c.moveTo(x - half, y - hgt * 0.5); c.rect(x - half * 0.92, y - hgt * 0.5, half * 1.84, hgt * 0.75);
-    // (light on top, the bank's own middle tone below, melting into the bank at the bottom: no edge of its own)
-    const A = (hex, a) => `rgba(${parseInt(hex.substr(1, 2), 16)},${parseInt(hex.substr(3, 2), 16)},${parseInt(hex.substr(5, 2), 16)},${a})`;
-    const gr = c.createLinearGradient(0, y - hgt * 1.15, 0, y + hgt * 0.25);
-    gr.addColorStop(0, A(k.top, 1)); gr.addColorStop(0.45, A(k.mid, 1)); gr.addColorStop(0.75, A(k.mid, 0.9)); gr.addColorStop(1, A(k.mid, 0));
-    c.fillStyle = gr; c.fill();
+  // A puff of cloud under the feet: whoever stands on the cloud stands in a little mound of it.
+  // (x, y): the feet, w: how wide, up: how high it rises behind the feet (about an eighth of the
+  // body), seed: its own bumps. It is drawn BEHIND the body: the feet and the bottom of the body
+  // stand over it, the bumps show round them; in the tone of the bank under the feet, melting into
+  // that bank downwards (no shadow, no edge of its own). Painted once per bank and size, see still:
+  // it moves with its owner and only changes when he steps onto another bank.
+  _puff(c, own, x, y, w, up, seed) {
+    const g = this.g, k = this._bankAt(y), down = up * 1.3, pad = 2;
+    const key = `${this._banks().key}|${k.base}|${Math.round(w)}|${Math.round(up)}|${seed}|${g.dpr}`;
+    const s = still(null, own, 'puff', key, g.dpr, -w / 2 - pad, -up * 1.15 - pad, w + pad * 2, up * 1.15 + down + pad * 2, (q) => {
+      const n = 4, br = w / (n * 1.55), bumps = [];
+      for (let i = 0; i < n; i++) {
+        const e = i === 0 || i === n - 1, rr = br * (e ? 0.8 : 1) * (0.9 + 0.2 * rnd(seed * 7 + i));
+        bumps.push({ x: lerp(-w / 2 + br * 0.85, w / 2 - br * 0.85, i / (n - 1)), y: -up * (e ? 0.62 : 0.86 + 0.14 * rnd(seed * 3 + i)) + rr * 0.72, r: rr });
+      }
+      const A = (hex, al) => `rgba(${parseInt(hex.substr(1, 2), 16)},${parseInt(hex.substr(3, 2), 16)},${parseInt(hex.substr(5, 2), 16)},${al})`;
+      // the body of the puff, then its bumps (the outer ones first, the middle ones over them), each
+      // light on top with a soft crease of the bank's shade under its round edge
+      oval(q, 0, 0, w / 2, down, A(k.mid, 1));
+      const order = bumps.map((b, i) => [Math.abs(i - (n - 1) / 2), b]).sort((p0, p1) => p1[0] - p0[0]).map(p0 => p0[1]);
+      q.lineCap = 'round';
+      for (const b of order) {
+        const ry = b.r * 0.72;
+        oval(q, b.x, b.y, b.r, ry, vgrad(q, b.y - ry, b.y + ry * 0.7, '#FFFBFF', k.mid));
+        q.strokeStyle = A(k.bot, 0.55); q.lineWidth = Math.max(1.2, b.r * 0.09);
+        q.beginPath(); q.ellipse(b.x, b.y, b.r - q.lineWidth * 0.5, ry - q.lineWidth * 0.5, 0, Math.PI * 0.08, Math.PI * 0.92); q.stroke();
+        const lw = Math.max(1.5, b.r * 0.16); q.strokeStyle = 'rgba(255,255,255,0.9)'; q.lineWidth = lw;
+        q.beginPath(); q.ellipse(b.x - lw * 0.1, b.y + lw * 0.3, b.r - lw * 0.7, ry - lw * 0.7, 0, Math.PI * 1.12, Math.PI * 1.6); q.stroke();
+      }
+      // melting into the bank downwards: no edge, no shadow
+      q.globalCompositeOperation = 'destination-out';
+      const fade = q.createLinearGradient(0, -up * 0.05, 0, down);
+      fade.addColorStop(0, 'rgba(0,0,0,0)'); fade.addColorStop(0.55, 'rgba(0,0,0,0.6)'); fade.addColorStop(1, 'rgba(0,0,0,1)');
+      q.fillStyle = fade; q.fillRect(-w, -up * 0.05, w * 2, down + up + 4);
+      q.globalCompositeOperation = 'source-over';
+    });
+    c.drawImage(s.cv, x + s.x, y + s.y, s.w, s.h);
   }
 
   // The dream: an evening sky over everything and a floor of clouds
@@ -2357,7 +2464,7 @@ MODES.dream = class {
       const s = (16 + rnd(i + 3) * 12) * u, x = ((rnd(i + 5) * (W + 240 * u) + t * (5 + i * 2) * u) % (W + 240 * u)) - 120 * u;
       fluff(ctx, x, top + (0.3 + rnd(i + 8) * 0.45) * (fy - top), s, 'rgba(255,255,255,0.6)');
     }
-    const banks = this._banks().banks, y0 = Math.floor(Math.min(banks[0].base - banks[0].r * 1.6, hb.y + hb.h - hb.w * 0.45));
+    const banks = this._banks().banks, y0 = Math.floor(Math.min(banks[0].base - banks[0].r * 1.9, hb.y + hb.h - hb.w * 0.45));
     still(ctx, this, 'floor', key, g.dpr, 0, y0, W, H - y0, (c) => {
       for (const k of banks) this._bank(c, k);
       // the little cloud the home floats on
@@ -2391,20 +2498,19 @@ MODES.dream = class {
 
   items(items, ctx, t, grabbed, outfit) {
     const g = this.g, u = g.u, d = this.dog;
-    // A strip of cloud in front of everybody's feet: they stand in the cloud, sunk in a little
-    // (about an eighth of a hamster), not on a picture of the sky
+    // A puff of cloud under everybody's feet, just behind them: they stand in the cloud, not on a
+    // picture of the sky (a hamster is about 1.6 R tall: the puff rises 0.22 R behind its feet)
+    const pf = this.mounds || (this.mounds = new Map());
     for (const h of g.hamsters) {
       if (!this._wades(h)) continue;
       const R = h.radius, y = h.y + R * 0.68;
-      items.push({ y: y + 0.5, draw: () => this._sink(ctx, h.x, y + R * 0.08, R * 0.98, R * 0.3, t, h.id * 1.7) });
+      if (!pf.has(h.id)) pf.set(h.id, {});
+      items.push({ y: y - 0.01, draw: () => this._puff(ctx, pf.get(h.id), h.x, y, R * 2.8, R * 0.24, h.id + 1) });
     }
     items.push({ y: d.y + 1, draw: () => {
       const free = !d.rider && grabbed && !g.won;
-      // a soft lilac hollow in the cloud where he stands (instead of a grey shadow)
-      const dg = ctx.createRadialGradient(d.x, d.y + d.r * 0.2, d.r * 0.1, d.x, d.y + d.r * 0.2, d.r * 1.25);
-      dg.addColorStop(0, 'rgba(128,98,196,0.34)'); dg.addColorStop(1, 'rgba(128,98,196,0)');
-      ctx.save(); ctx.translate(d.x, d.y + d.r * 0.2); ctx.scale(1, 0.28); ctx.translate(-d.x, -(d.y + d.r * 0.2));
-      ctx.fillStyle = dg; ctx.beginPath(); ctx.arc(d.x, d.y + d.r * 0.2, d.r * 1.25, 0, TAU); ctx.fill(); ctx.restore();
+      // his puff of cloud, wider (he is long) and behind his paws; no shadow of any kind under him
+      this._puff(ctx, pf.has('dog') ? pf.get('dog') : (pf.set('dog', {}), pf.get('dog')), d.x - d.dir * d.r * 0.06, d.y + d.r * 0.28, d.r * 2.7, d.r * 0.3, 9);
       if (free) {
         // "Sem!": the spot on his back lights up while somebody is in the hand
         const b = this._back(), k = 0.5 + 0.5 * Math.sin(t * 7);
@@ -2415,7 +2521,6 @@ MODES.dream = class {
       const fill = ctx.fill; let first = true;
       ctx.fill = function (...a) { if (first) { first = false; return; } return fill.apply(this, a); };
       try { drawDog(ctx, d, u, t); } finally { delete ctx.fill; if (ctx.fill !== fill) ctx.fill = fill; }
-      this._sink(ctx, d.x, d.y + d.r * 0.24, d.r * 1.12, d.r * 0.26, t, 9);
       const bounce = this._bounce(t);
       nightcap(ctx, d.x + d.dir * d.r * 0.78, d.y - d.r * 0.86 - bounce, d.r * 0.48, d.dir, t, u);
       const h = d.rider;
