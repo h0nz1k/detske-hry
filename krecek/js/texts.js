@@ -25,6 +25,7 @@ export const TYPES = {
   kopac:    { name: 'Kopáč',          tip: 'Zavrtá se a vykoukne jinde. Chyť ho nahoře!', fact: 'Hledá poklad. Zatím vykopal knoflík, dvě piliny a vlastní ocásek.' },
   maminka:  { name: 'Maminka',        tip: 'Mláďátka jdou za ní. Chyť maminku a jdou s ní!', fact: 'Má oči i vzadu na hlavičce. Žádné mrně se jí ještě neztratilo.' },
   dvojce:   { name: 'Dvojčata',       tip: 'Chodí pořád ve dvojici. Dones obě domů!', fact: 'Nikdo neví, které je které. Ani ony samy, ale smějí se tomu.' },
+  lianar:   { name: 'Lianář', tip: 'Chyť ho v nejnižším bodě zhoupnutí!', fact: 'Nejdřív se houpal na stéble. Když vyrostlo semínko, pořídil si liánu.' },
   zlaty:    { name: 'Zlatý křeček',   tip: 'Třpytí se a rozdává extra semínka!',        fact: 'Všude, kudy běží, padají zlatá semínka. Prý má kapsy v kožíšku.' },
 };
 
@@ -35,6 +36,8 @@ export const LINES = {
     'Já nic, já křeček.', 'Lechtá to!', 'Jééé, letím!', 'Ještě jsem nedoběhal!', 'Máte tu semínka?',
     'A sakra.', 'Tak jo, vyhrálas.', 'Jsem jen velká myš. Ne, počkat…', 'Kdopak mě chytil?', 'Jé, to jsi ty!',
   ],
+  liana: ['Já se jen větrám!', 'Další zastávka: semínko!', 'Pozor, letí chlupatá šiška!', 'Kdo mi rozkýval džungli?',
+    'V kapse mám svačinu. Dole v kapse!', 'Křečku, drž se! Aha, to jsem já.', 'To je výhled! Vidím i vlastní tlapky.'],
   pet:        ['To lechtá!', 'Ještě podrbat!', 'Mňam, pohlazení!', 'Tady jsem!', 'Hihi, za ouškem!', 'Kdopak mě hladí?'],
   grabSpac:   ['Chrrr… pšššt…', 'Ještě pět minut!', 'Zzz… semínko… zzz…'],
   wake:       ['Co? Kde to jsem?', 'Já nespal! Jen jsem mrkal dlouho.', 'Už je ráno?'],

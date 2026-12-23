@@ -1,4 +1,4 @@
-import { drawJungle } from './worlds4.js';
+import { drawJungle, JUNGLE_ALBUM } from './worlds4.js';
 // Main entry — screen management, HUD, level select, album, test hook
 import { loadProgress, saveProgress } from './storage.js';
 import { getLevel, MAX_LEVELS, ROOMS, LEVELS_PER_ROOM, SECRET_LEVELS, PLANNED_ROOMS, FINALE_LEVEL, roomIndexOf, totalStars, isUnlocked, isSecretUnlocked, roomGate, nextLevel } from './levels.js';
@@ -343,9 +343,9 @@ const TYPE_LOOK = {
 
 function albumCards() {
   const cards = [];
-  Object.keys(TYPES).forEach((id, i) => cards.push({
+  Object.keys(TYPES).filter(id => id !== 'lianar').concat('lianar').forEach((id, i) => cards.push({
     id: 't_' + id, group: 'Povahy', name: TYPES[id].name, fact: TYPES[id].fact, hint: ALBUM_HINTS.type,
-    variant: id === 'zlaty' ? VARIANTS[3] : VARIANTS[i % 4], look: TYPE_LOOK[id] || ALBUM_LOOK3['t_' + id] || {}, tall: id === 'kouzelnik',
+    variant: id === 'zlaty' ? VARIANTS[3] : VARIANTS[i % 4], look: id === 'lianar' ? JUNGLE_ALBUM : TYPE_LOOK[id] || ALBUM_LOOK3['t_' + id] || {}, tall: id === 'kouzelnik',
   }));
   VARIANTS.forEach(v => cards.push({
     id: 'c_' + v.id, group: 'Barvy kožíšku', name: v.name, fact: COAT_FACTS[v.id], hint: ALBUM_HINTS.coat, variant: v, look: { side: true },

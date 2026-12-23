@@ -598,7 +598,7 @@ export class Game {
 
   // Speech bubble over a hamster. Rare by default; prio = always.
   say(h, key, prio = false) {
-    if (this.sim) return;
+    if (this.sim && !this.w4) return;
     const arr = LINES[key];
     if (!arr) return;
     if (!prio && (this.sayGap > 0 || h.sayCd > 0 || this.bubbles.length >= 2)) return;
@@ -611,6 +611,8 @@ export class Game {
     this.bubbles = this.bubbles.filter(b => b.h !== h);
     if (this.bubbles.length >= 3) this.bubbles.shift();
     const text = pick(arr);
+    this.w4?.remember(text);
+    if (this.sim) return;
     this.bubbles.push({ h, text, age: 0, dur: 1.5 + text.length * 0.05 });
     h.sayCd = 5; this.sayGap = 1.3;
   }
@@ -885,7 +887,10 @@ export class Game {
       g.drag(this.pointer.x + this.hold.ox, this.pointer.y + this.hold.oy);
       this.hold.vx *= 1 - Math.min(1, dt * 6); this.hold.vy *= 1 - Math.min(1, dt * 6);
     }
-    for (const h of this.hamsters) h.update(dt);
+    for (const h of this.hamsters) {
+      h.update(dt);
+      this.w4?.constrainFlight(h);
+    }
     if (!frozen) this._updateBelts(dt);
     this._spread(dt);
     if (this.w3 && !frozen) this.w3.clearCrabZone(dt);
@@ -1672,6 +1677,7 @@ export class Game {
     p.x = x; p.y = y; p.down = true; p.active = true; p.kind = kind;
     if (this.paused || this.won || this.failed || this.intro) return false;
     const u = this.u;
+    if (this.w4?.pointerDown(x, y)) return false;
 
     // Coins
     for (let i = this.coins.length - 1; i >= 0; i--) {
@@ -1732,6 +1738,7 @@ export class Game {
       const hx = best.x, hy = best.y - best.lift;
       this.grabbedHamster = best;
       best.grab(hx, hy);
+      this.w4?.onGrab(best);
       const tyOff = kind === 'touch' ? best.radius * 1.7 : best.radius * 0.2;
       this.hold = { ox: hx - x, oy: hy - y, ty: this.level.upsideDown ? tyOff : -tyOff, vx: 0, vy: 0, t0: this.time, x0: x, y0: y, moved: false };
       this.card = { h: best, t: 0, dur: 3.2 };
@@ -2015,8 +2022,11 @@ export class Game {
         // the king goes first: hop back out
         this.say(h, 'vip', true); this.sfx('no');
         this.fx.text(hm.x + hm.w / 2, hm.y - 14 * u, 'Nejdřív král!', { col: '#C2255C', size: 22 * u });
-        h.state = 'wander';
-        h.launch(hm.x - 20 * u - Math.random() * 70 * u, this.area.block.y1 + 20 * u + Math.random() * 40 * u, { T: 0.5, H: 60, next: 'wander' });
+        if (this.w4) h.drop();
+        else {
+          h.state = 'wander';
+          h.launch(hm.x - 20 * u - Math.random() * 70 * u, this.area.block.y1 + 20 * u + Math.random() * 40 * u, { T: 0.5, H: 60, next: 'wander' });
+        }
         this.combo = 0; this.comboT = 0;
         return;
       }
@@ -2070,6 +2080,7 @@ export class Game {
     const wet = this.w3 && this.w3.wave;
     if (!wet) for (const f of this.foods) drawFood(ctx, f, u);
     if (this.w3) this.w3.drawFloor(ctx, t);
+    this.w4?.drawFloor(ctx, t);
     if (wet) for (const f of this.foods) drawFood(ctx, f, u);
     const owl = this.owl;
     for (const m of this.moons) drawMoonPatch(ctx, m, u, t, owl ? owl.warn : 0, grabbed ? 1 : 0);
@@ -2101,7 +2112,7 @@ export class Game {
         items.push({ y: s.sortY, draw: () => this.w4 ? this.w4.drawHouse(ctx, s, occ, t, outfit) : drawHouse(ctx, s, u, occ, t, outfit) });
       } else if (s.type === 'wheel') {
         const runner = this.hamsters.find(h => h.state === 'in_wheel' && h.inWheel === s && h !== grabbed);
-        items.push({ y: s.sortY, draw: () => drawWheel(ctx, s, u, runner, outfit) });
+        items.push({ y: s.sortY, draw: () => this.w4 ? this.w4.drawWheel(ctx, s, runner, outfit) : drawWheel(ctx, s, u, runner, outfit) });
       } else if (s.type === 'bridge') {
         items.push({ y: s.sortY, draw: () => drawBridge(ctx, s, u) });
       } else if (s.draw) {

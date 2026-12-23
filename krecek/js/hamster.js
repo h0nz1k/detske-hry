@@ -323,6 +323,7 @@ export class Hamster {
     this.footPhase += dt * (fast ? 20 : 11);
     this.stateTimer -= dt;
 
+    if (this.state === 'liana') return;
     if (this.state === 'in_tube') { this._updateTube(dt); return; }
     if (this.state === 'burrow') { this._updateBurrow(dt); return; }
 
@@ -425,6 +426,8 @@ export class Hamster {
   _steer(dt, dvx, dvy) {
     const lv = this.g.level;
     const k = lv.slippery ? 1.7 : lv.space ? 3.4 : 16;
+    const pace = this.g.w4?.pace(this) ?? 1;
+    dvx *= pace; dvy *= pace;
     this.vx += (dvx - this.vx) * Math.min(1, dt * k);
     this.vy += (dvy - this.vy) * Math.min(1, dt * k);
     if (Math.abs(this.vx) + Math.abs(this.vy) < 0.5) return;
@@ -649,7 +652,7 @@ export class Hamster {
     for (const s of g.structures) {
       if (s.type === 'house') {
         const dx = this.x - s.doorX, dy = this.y - (s.py + r * 0.2);
-        const rr = s.w * 0.42;
+        const rr = this.g.w4 ? s.w * .42 + r * .75 : s.w * .42;
         // (newer worlds: one at a time, two heads in one door read as one blob)
         if ((g.level.num || g.levelNum) > 30 && g.hamsters.some(o => o.inHouse === s && o.state === 'hiding')) continue;
         if (s.away) continue;   // a toy cube knocked aside hides nobody
@@ -684,7 +687,7 @@ export class Hamster {
       }
       if (s.type === 'wheel' && this.state === 'wander' && !s.occupied) {
         const dx = this.x - s.px, dy = this.y - s.py;
-        const rr = s.R * 1.2;
+        const rr = s.R * 1.2 + (g.w4 ? r * .38 : 0);
         if (dx * dx + dy * dy < rr * rr && Math.random() < dt * 0.5) {
           this.state = 'in_wheel'; this.inWheel = s; s.occupied = true;
           this.x = s.px; this.y = s.cy + s.R * 0.84 - r * 0.70; this.lift = 0; this.vx = this.vy = 0;
@@ -976,7 +979,7 @@ export class Hamster {
     else if (this.asleep) g.say(this, 'grabSpac');
     else if (this.cheeks > 0.6) g.say(this, 'grabJedlik');
     else {
-      const key = { sprinter: 'grabSprinter', zvedavec: 'grabZvedavec', utekar: 'grabUtekar', kral: 'grabKral', prevlek: 'grabPrevlek', kouzelnik: 'grabKouzelnik', kopac: 'grabKopac', maminka: 'grabMaminka', dvojce: 'grabDvojce', zlaty: 'grabZlaty', kotrmelec: 'grabKotrmelec', tanecnik: 'grabTanecnik', surfar: 'grabSurfar' }[this.type];
+      const key = { sprinter: 'grabSprinter', zvedavec: 'grabZvedavec', utekar: 'grabUtekar', kral: 'grabKral', prevlek: 'grabPrevlek', kouzelnik: 'grabKouzelnik', kopac: 'grabKopac', maminka: 'grabMaminka', dvojce: 'grabDvojce', zlaty: 'grabZlaty', kotrmelec: 'grabKotrmelec', tanecnik: 'grabTanecnik', surfar: 'grabSurfar', lianar: 'liana' }[this.type];
       g.say(this, key && Math.random() < 0.6 ? key : 'grab');
     }
   }
@@ -1038,6 +1041,7 @@ export class Hamster {
   }
 
   isGrabbable() {
+    if (this.state === 'liana') return this.g.w4.canPluck();
     return this.isVisible() && this.state !== 'home' && this.state !== 'in_ball' && this.state !== 'fly' && this.state !== 'grabbed' && this.state !== 'carried';
   }
 
@@ -1145,9 +1149,9 @@ export class Hamster {
     // the magician fades into glitter at the end of the spell
     if (st === 'conjure') ctx.globalAlpha = clamp(this.stateTimer / 0.18, 0, 1);
 
-    if (st === 'grabbed' || st === 'carried') {
+    if (st === 'grabbed' || st === 'carried' || st === 'liana') {
       // dangling from the hand (or gently carried by the magpie), legs paddling
-      ctx.translate(0, -r * 0.9); ctx.rotate(this.swing); ctx.translate(0, r * 0.9);
+      ctx.translate(0, -r * 0.9); ctx.rotate(st === 'liana' ? this.rot : this.swing); ctx.translate(0, r * 0.9);
       ctx.scale(sx, sy);
       drawHamsterFront(ctx, this.variant, r * 0.98, this.t, { ...o, pose: 'held', phase: this.footPhase, fist: this.fist,
         eyes: this.asleep > 0 ? 'closed' : this.cheeks > 0.6 ? 'open' : 'wide', mouth: this.asleep > 0 ? 'smile' : 'o', shadow: false });

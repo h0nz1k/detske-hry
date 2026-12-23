@@ -14,7 +14,18 @@ const LEAVES = [
 export const JUNGLE_ROOM = { id: 'dzungle', name: 'Džungle', stars: 40, home: 'hollow', hide: 'leaves', hideName: 'listí' };
 export const JUNGLE_LEVELS = [
   { ham: ['obyc', 'zvedavec', 'spac'], speed: .94, structs: ['hide'], w4: { scene: 0 },
-    hint: 'Rozhrň listí. Kdo se tam schoval?', tip: 'Ťukni do listí, chvilku počkej a chyť křečka, až vykoukne.', times: [65, 16, 29] },
+    hint: 'Rozhrň listí. Kdo se tam schoval?', tip: 'Ťukni do listí, chvilku počkej a chyť křečka, až vykoukne.', times: [65, 13, 27] },
+  { ham: ['lianar', 'obyc', 'zvedavec', 'sprinter'], speed: 1.01, structs: ['hide'], w4: { scene: 1, vine: true },
+    hint: 'Ťukni na liánu. Křečka chyť dole v oblouku!', tip: 'Počkej, až bude Lianář uprostřed oblouku. Tam se nejlépe chytá.', times: [70, 18, 38] },
+  { ham: ['obyc', 'jedlik', 'zvedavec', 'spac'], speed: 1.02, structs: ['hide'], w4: { scene: 2, parrot: true },
+    hint: 'Papoušek opakuje po křečcích. Ťukni na něj a odletí!', tip: 'Když papoušek roztáhne křídla, ťukni na něj dřív, než zakřičí.', times: [70, 18, 32] },
+  { ham: ['lianar', 'zvedavec', 'sprinter', 'spac', 'obyc'], speed: 1.06, structs: ['hide'], w4: { scene: 3, vine: true, parrot: true },
+    hint: 'Liána houpe, papoušek brebentí. Koho chytíš první?', tip: 'Odežeň papouška a počkej uprostřed dráhy liány.', times: [80, 21, 37] },
+  { ham: ['obyc', 'zvedavec', 'sprinter', 'lianar', 'spac', 'jedlik'], speed: 1.05, structs: ['hide'], w4: { scene: 4, rain: true },
+    event: 'jungleRain', title: 'Tropický liják!', hint: 'V loužích křečci zpomalí. Pod listy je sucho!', tip: 'V louži mají pomalé tlapky. Zkus je chytit právě tam.', times: [95, 25, 45] },
+  { ham: ['kral', 'lianar', 'sprinter', 'spac', 'obyc', 'jedlik', 'zvedavec'], speed: 1.1, structs: ['hide', 'wheel'],
+    w4: { scene: 5, vine: true, parrot: true }, event: 'jungleKing', title: 'Král mýtiny!',
+    hint: 'Nejdřív dones domů krále s korunkou!', tip: 'Král musí domů první. Potom zkus liánu a kolečko.', times: [105, 29, 52] },
 ];
 
 function leaf(c, x, y, length, width, angle, palette, seed, detail = true) {
@@ -92,7 +103,12 @@ function trunk(c, x, top, base, size, bend, far, seed) {
 }
 
 const VIEWS = [
-  { falls: .31, left: -.05, right: 1.01, tint: ['#f6dda0', '#dbd99c', '#9dac78', '#718b68'], ground: ['#b6ad74', '#ddc69a', '#c4aa7e', '#a28c67'] },
+  { falls: .31, left: -.05, right: 1.01, bush: [.23, 116], tint: ['#f6dda0', '#dbd99c', '#9dac78', '#718b68'], ground: ['#b6ad74', '#ddc69a', '#c4aa7e', '#a28c67'] },
+  { falls: .76, left: .015, right: 1.13, bush: [.77, 182], mirror: true, tint: ['#eddfa7', '#d2d49a', '#92ad87', '#638a78'], ground: ['#b1aa77', '#d6c9a0', '#b9b08a', '#99916a'] },
+  { falls: .50, left: -.09, right: 1.02, bush: [.24, 132], tint: ['#f6e1aa', '#d7d79a', '#a9b382', '#71997a'], ground: ['#bfb379', '#dfc99e', '#c4a982', '#a48c6a'] },
+  { falls: .20, left: -.03, right: 1.11, bush: [.75, 182], tint: ['#f1d5a5', '#d9d59c', '#91ad86', '#73998e'], ground: ['#b5b083', '#d5c6a5', '#b8a98b', '#928c72'] },
+  { falls: .70, left: .01, right: 1.04, bush: [.78, 123], mirror: true, tint: ['#dcdcb0', '#bdcda3', '#89aa90', '#66877c'], ground: ['#a4a582', '#c7bc9a', '#b3a68a', '#8e8d75'] },
+  { falls: .41, left: -.04, right: 1.02, bush: [.76, 222], tint: ['#f8deb0', '#e3d59b', '#a6b27f', '#7a946e'], ground: ['#bcb17a', '#e1c89d', '#c8aa82', '#9f8c64'] },
 ];
 
 function waterfall(c, x, y, u) {
@@ -258,6 +274,18 @@ function sill(c, w, h) {
   c.restore();
 }
 
+function homePlaque(c, { w, h, fs }) {
+  c.beginPath();
+  c.roundRect(0, 0, w, h, h / 2);
+  c.fillStyle = light(c, 0, 0, w, h, ['#ffedbc', '#efcea1', '#dab68d']);
+  c.fill();
+  c.fillStyle = '#533b2d';
+  c.font = `800 ${fs}px ${FONT}`;
+  c.textAlign = 'center';
+  c.textBaseline = 'middle';
+  c.fillText('Domov', w / 2, h / 2 + 1);
+}
+
 function bush(c, w, h, front, seed) {
   const rand = materialRandom(seed);
   if (!front) {
@@ -273,20 +301,181 @@ function bush(c, w, h, front, seed) {
   }
 }
 
+function wheelBack(c, r, u) {
+  contactShadow(c, 0, r + 5 * u, r, 7 * u);
+  c.beginPath();
+  c.moveTo(-r * .94, r + 7 * u);
+  c.quadraticCurveTo(-r * .64, r * .78, -r * .64, r * .14);
+  c.lineTo(-r * .42, r * .14);
+  c.quadraticCurveTo(-r * .40, r * .86, r * .87, r + 7 * u);
+  c.quadraticCurveTo(0, r + 14 * u, -r * .94, r + 7 * u);
+  c.fillStyle = light(c, -r, 0, r, r, ['#c5aa72', '#967450', '#66503e']);
+  c.fill();
+  oval(c, 0, 0, r, r, light(c, -r, -r, r, r, ['#cbb382', '#9c794e', '#805938', '#664735']));
+  oval(c, 0, 0, r * .85, r * .85, light(c, -r * .6, -r * .65, r * .7, r * .65, ['#624332', '#88664b', '#a5815c', '#76533d']));
+  c.save();
+  c.beginPath();
+  c.arc(0, 0, r * .97, 0, TAU);
+  c.clip();
+  grain(c, -r, -r, r * 2, r * 2, 'bark', 622, 2.4);
+  c.restore();
+}
+
+function wheelRotor(c, r) {
+  const x = r, y = r;
+  c.beginPath();
+  c.arc(x, y, r * .94, 0, TAU);
+  c.arc(x, y, r * .79, 0, TAU, true);
+  c.fillStyle = light(c, r * .23, r * .14, r * 1.83, r * 1.83, ['#e1c98a', '#b7aa65', '#8e8558', '#696949']);
+  c.fill();
+  for (let i = 0; i < 13; i++) {
+    c.save();
+    c.translate(x, y);
+    c.rotate(i * TAU / 13);
+    c.beginPath();
+    c.roundRect(r * .74, -r * .045, r * .18, r * .09, r * .03);
+    c.fillStyle = light(c, 0, -r * .045, 0, r * .045, ['#e5c992', '#a48358', '#85704c']);
+    c.fill();
+    c.restore();
+  }
+}
+
+function birdPerch(c) {
+  contactShadow(c, 39, 43, 26, 4);
+  c.beginPath();
+  c.moveTo(20, 45);
+  c.bezierCurveTo(32, 34, 30, 20, 27, 9);
+  c.bezierCurveTo(36, 0, 45, 0, 54, 7);
+  c.bezierCurveTo(49, 18, 45, 35, 57, 45);
+  c.quadraticCurveTo(42, 48, 20, 45);
+  c.fillStyle = light(c, 27, 7, 52, 45, ['#c8af76', '#a18054', '#756045', '#64523e']);
+  c.fill();
+  c.save();
+  c.clip();
+  grain(c, 15, 0, 48, 49, 'bark', 383, 3.8);
+  c.restore();
+  oval(c, 40, 8, 15, 6, light(c, 26, 5, 54, 13, ['#d3bf85', '#b19b69', '#91764f']));
+  leaf(c, 35, 33, 24, 11, -2.72, LEAVES[2], 12);
+  leaf(c, 46, 37, 19, 10, -.23, LEAVES[3], 61);
+}
+
+function drawParrot(c, x, y, open) {
+  c.save();
+  c.translate(x, y);
+  // Overlapping quills use the same material shading as the leaves.
+  const teal = ['#b2cba0', '#6fa591', '#3d7879', '#36506a'];
+  const plum = ['#d3a9a5', '#a87180', '#815872', '#634660'];
+  for (let i = 0; i < 4; i++) leaf(c, 7 + i, 8, 33 + i * 2, 8, .83 + i * .12, i % 2 ? plum : teal, 618 + i);
+  oval(c, 0, 4, 19, 24, light(c, -13, -17, 15, 21, ['#ffe2a5', '#eda971', '#ce795d', '#a85855']));
+  c.save();
+  c.beginPath();
+  c.ellipse(0, 4, 19, 24, 0, 0, TAU);
+  c.clip();
+  grain(c, -19, -20, 38, 48, 'felt', 334, 4.5);
+  c.restore();
+  if (open) for (let i = 0; i < 5; i++) leaf(c, -1, 3, 37 + i * 1.6, 9, -2.64 + i * .19, i % 2 ? LEAVES[0] : teal, 701 + i);
+  for (let i = 0; i < 6; i++) leaf(c, 2, 6, 27 + i * 1.8, 8, (open ? -.62 : .62) + i * .14, i < 2 ? plum : teal, 110 + i);
+  oval(c, -7, -13, 17.5, 17, light(c, -19, -26, 8, -1, ['#ffe6ad', '#eab073', '#d48566', '#a95b61']));
+  for (let i = 0; i < 3; i++) leaf(c, -3, -23, 18 + i * 3, 5, -1.27 + i * .19, i % 2 ? teal : plum, 57 + i);
+  oval(c, -16, -12, 8, 8.5, light(c, -20, -17, -11, -7, ['#fbe7ba', '#eac598', '#c99883']));
+  oval(c, -16.9, -14, 3.8, 4.3, '#4b3442');
+  oval(c, -18.1, -15.5, 1.05, 1.3, '#ffefc9');
+  c.beginPath();
+  c.moveTo(-22, -9);
+  c.bezierCurveTo(-35, -11, -36, 1, -28, 4);
+  c.quadraticCurveTo(-28, -1, -21, -1);
+  c.fillStyle = light(c, -33, -9, -23, 5, ['#f4d293', '#d89c61', '#af7049']);
+  c.fill();
+  for (const px of [-6, 6]) oval(c, px, 26, 5, 2.4, light(c, px - 2, 24, px + 2, 28, ['#cf9d80', '#906f60']));
+  c.restore();
+}
+
+function drawPuddle(c, p) {
+  const { x, y, rx, ry } = p;
+  bloom(c, x + 3, y + 3, rx * 1.24, ry * 1.25, [[0, '#756b6166'], [.72, '#657d7065'], [1, '#647b6900']]);
+  c.save();
+  c.translate(x, y);
+  c.scale(rx, ry);
+  c.beginPath();
+  c.moveTo(-.99, .03);
+  c.bezierCurveTo(-.94, -.88, -.50, -.91, -.12, -.77);
+  c.bezierCurveTo(.31, -1.04, .69, -.91, .94, -.28);
+  c.bezierCurveTo(1.16, .86, .32, .91, -.11, .83);
+  c.bezierCurveTo(-.55, 1.03, -1.06, .83, -.99, .03);
+  c.fillStyle = light(c, -.54, -.68, .47, .77, ['#bdc9a9', '#94b4a1', '#86aa9c', '#6e9a90']);
+  c.fill();
+  c.clip();
+  bloom(c, -.29, -.25, .71, .61, [[0, '#e8e0b776'], [.5, '#d6d8b744'], [1, '#b8c2ac00']]);
+  for (let i = 0; i < 8; i++) {
+    c.beginPath();
+    c.ellipse(Math.sin(i * 5.12) * .63, Math.cos(i * 2.65) * .57, .08 + i * .027, .045 + i * .015, 0, 0, TAU);
+    c.fillStyle = i % 2 ? '#f5efc94e' : '#f5efc92c';
+    c.fill();
+  }
+  c.restore();
+}
+
+function umbrella(c, x, y, u, dir) {
+  c.save();
+  c.translate(x, y);
+  c.scale(u * dir, u);
+  contactShadow(c, -12, 22, 38, 6);
+  c.beginPath();
+  c.moveTo(-8, 23);
+  c.quadraticCurveTo(-2, -3, 14, -34);
+  c.lineWidth = 5;
+  c.strokeStyle = light(c, -6, -10, 10, -5, ['#b6b27a', '#657954', '#526650']);
+  c.stroke();
+  leaf(c, 20, -27, 75, 38, -3.09, LEAVES[2], 344);
+  leaf(c, -10, -31, 56, 27, -.12, LEAVES[1], 904);
+  c.restore();
+}
+
+function drawRain(c, w, h, u) {
+  const rnd = materialRandom(450);
+  c.lineWidth = 1;
+  for (let i = 0; i < w * h / 1600; i++) {
+    const x = rnd() * w, y = rnd() * h, len = (5 + rnd() * 15) * u;
+    c.strokeStyle = light(c, x, y, x - len * .24, y + len, ['#edf7e500', '#edf7e567', '#eef8e7ae']);
+    c.beginPath(); c.moveTo(x, y); c.lineTo(x - len * .24, y + len); c.stroke();
+  }
+}
+
+export const JUNGLE_ALBUM = {
+  pose: 'held', eyes: 'happy', mouth: 'grin',
+  extra(c, w, h, pass) {
+    if (pass !== 'under') return;
+    c.beginPath();
+    c.moveTo(w * .77, 0);
+    c.quadraticCurveTo(w * .71, h * .21, w * .53, h * .39);
+    c.strokeStyle = light(c, w * .53, 0, w * .78, h * .4, ['#c5ba7b', '#849456', '#595e46']);
+    c.lineWidth = 5;
+    c.stroke();
+    leaf(c, w * .70, h * .21, 28, 16, -2.52, LEAVES[1], 128);
+  },
+};
+
 export function jungleLayout(g, hud) {
   const { W, H, u, level } = g;
-  const low = H < 500;
+  const v = VIEWS[level.w4.scene], low = H < 500;
   g.floorY = hud + (low ? 88 : clamp((H - hud) * .25, 112, 220));
   g.hamR = (low ? 31 : 39) * u;
   const r = g.hamR, w = Math.min(W * .44, 178 * u), h = w * .7;
-  g.home = { x: W - w - 24 * u, y: Math.max(hud + 37 * u, g.floorY - h + 79 * u), w, h };
-  g.area = { minX: r * 1.22, maxX: W - r * 1.22, minY: g.floorY + r * .8, maxY: H - r * 1.14 };
+  const right = W - w - 24 * u;
+  g.home = { x: v.mirror && !low ? 24 * u : right, y: Math.max(hud + 37 * u, g.floorY - h + 79 * u), w, h };
+  g.area = { minX: r * 1.22, maxX: W - r * 1.22, minY: Math.max(g.floorY + r * .8, hud + 68 * u + r * 1.69 + 3 * u), maxY: H - r * 1.14 };
   const bW = 116 * u, bH = 76 * u;
-  const px = W * (low ? .18 : .23), py = g.floorY + (low ? 79 : 116) * u;
-  g.structures = level.structures.includes('house') ? [{
+  const px = W * (low ? (v.bush[0] > .5 ? .66 : .18) : v.bush[0]);
+  const py = g.floorY + (low ? 79 : v.bush[1]) * u;
+  g.structures = [{
     type: 'house', px, py, w: bW, h: bH, doorX: px, doorY: py - bH * .36,
     sortY: py, wob: 0, bbox: { x: px - bW / 2, y: py - bH, w: bW, h: bH },
-  }] : [];
+  }];
+  if (level.structures.includes('wheel')) {
+    const R = 54 * u, px = W * (low ? .17 : .22), py = g.floorY + (low ? 90 : 144) * u;
+    g.structures.push({ type: 'wheel', px, py, R, cy: py - R - 6 * u, sortY: py,
+      spin: 0, spinVel: 0, occupied: false, bbox: { x: px - R, y: py - 2 * R - 6 * u, w: R * 2, h: R * 2 + 6 * u } });
+  }
 }
 
 export function createJungle(g, hud) {
@@ -301,20 +490,77 @@ class Jungle {
   constructor(g, hud) {
     this.g = g;
     this.hud = hud;
-    this.relayout();
+    this.lastLine = '';
+    this.swings = 0;
+    this.warnings = 0;
+    this.echoes = 0;
+    this.distracted = 0;
+    this.wetSteps = 0;
+    this.relayout(hud);
   }
 
-  relayout() {
-    const { W, H, floorY, home, u, dpr, level } = this.g;
+  relayout(hud) {
+    this.hud = hud;
+    const g = this.g, { W, H, floorY, area, home, u, dpr, level } = g;
+    const config = level.w4, low = H < 500, scene = config.scene;
     this.homeBounds = { x: home.x - 6, y: home.y - 5, w: home.w + 12, h: home.h + 27 * u };
-    if (this.g.sim) return;
+    if (this.vine?.rider) this.releaseVine(this.vine.rider);
+    const vx = W * (low ? .41 : scene === 1 ? .70 : .45);
+    const bottom = Math.min(area.maxY - 5 * u, floorY + (low ? 163 : scene === 5 ? 342 : 268) * u);
+    const vy = bottom - (low ? 153 : 221) * u;
+    this.vine = config.vine ? { x: vx, y: vy, bottom, length: bottom - vy - (g.hamR || 39 * u) * .69, phase: 0, t: 0,
+      amp: low ? .69 : Math.min(.60, (W * (scene === 1 ? .23 : .29)) / (bottom - vy)), next: g.time + 1.3, rider: null } : null;
+    const bx = W * (low ? (scene === 2 ? .44 : .56) : scene === 2 ? .40 : scene === 5 ? .36 : .23);
+    const by = floorY + (low ? 41 : -8) * u;
+    this.bird = config.parrot ? { x: bx, y: by, phase: 'perched', since: g.time, next: g.time + 2.9,
+      box: { x: bx - 25 * u, y: by - 49 * u, w: 50 * u, h: 72 * u } } : null;
+    this.puddles = config.rain ? [
+      { x: W * (low ? .35 : .38), y: floorY + (low ? 120 : 227) * u, rx: 66 * u, ry: 23 * u },
+      { x: W * (low ? .65 : .69), y: floorY + (low ? 147 : 370) * u, rx: 58 * u, ry: 22 * u },
+    ] : [];
+    this.shelters = config.rain ? [
+      { x: W * (low ? .54 : .75), y: floorY + (low ? 102 : 287) * u, dir: 1 },
+      { x: W * (low ? .25 : .21), y: floorY + (low ? 155 : 367) * u, dir: -1 },
+    ] : [];
+    this.blocks = [this.homeBounds, ...this.keepOut()];
+    if (g.sim) return;
     this.background = layer(W, H, dpr, c => drawJungle(c, W, H, this.hud, floorY, u, level.w4.scene));
     this.hollow = layer(home.w + 38 * u, home.h + 23 * u, dpr, c => {
       c.translate(19 * u, 3 * u);
       hollow(c, home.w, home.h);
     });
     this.sill = layer(home.w, home.h * 1.05, dpr, c => sill(c, home.w, home.h));
-    for (const s of this.g.structures) {
+    const label = homeLabelBox(g.ctx, home, u);
+    this.label = { ...label, art: layer(label.w, label.h, dpr, c => homePlaque(c, label)) };
+    if (this.bird) {
+      this.perchArt = layer(78 * u, 55 * u, dpr, c => { c.scale(u, u); birdPerch(c); });
+      this.parrotArt = [false, true].map(open => layer(90 * u, 90 * u, dpr, c => {
+        c.scale(u, u);
+        drawParrot(c, 45, 37, open);
+      }));
+    }
+    if (this.vine) this.vineTip = layer(53 * u, 45 * u, dpr, c => {
+      c.scale(u, u);
+      leaf(c, 46, 26, 42, 30, -2.91, LEAVES[1], 840);
+      leaf(c, 32, 27, 24, 15, -.88, LEAVES[3], 998);
+    });
+    if (this.puddles.length) {
+      this.rainFloor = layer(W, H, dpr, c => {
+        for (const p of this.puddles) drawPuddle(c, p);
+        for (const s of this.shelters) umbrella(c, s.x, s.y, u, s.dir);
+      });
+      this.rainFilm = layer(W, H - hud, dpr, c => drawRain(c, W, H - hud, u));
+    }
+    for (const s of g.structures) {
+      if (s.type === 'wheel') {
+        s.visual = { x: s.px - s.R - 22 * u, y: s.cy - s.R - 6 * u, w: s.R * 2 + 44 * u, h: s.R * 2 + 28 * u };
+        s.back = layer(s.visual.w, s.visual.h, dpr, c => {
+          c.translate(s.px - s.visual.x, s.cy - s.visual.y);
+          wheelBack(c, s.R, u);
+        });
+        s.rotor = layer(s.R * 2, s.R * 2, dpr, c => wheelRotor(c, s.R));
+        continue;
+      }
       s.visual = { x: s.bbox.x - 12 * u, y: s.bbox.y, w: s.w + 24 * u, h: s.h + 12 * u };
       for (const front of [false, true]) {
         s[front ? 'front' : 'back'] = layer(s.visual.w, s.visual.h, dpr, c => {
@@ -332,20 +578,199 @@ class Jungle {
       Object.assign(h, p);
       h._pick(false);
     }
+    if (this.vine) {
+      const rider = hamsters.find(h => h.type === 'lianar');
+      const p = this.vinePoint(-this.vine.amp);
+      if (rider) {
+        Object.assign(rider, this.fit(p.x, p.y + hamR * .69, hamR));
+        rider._idle(1.6, 'stand');
+      }
+    }
+    if (this.puddles.length) {
+      const p = this.puddles[0];
+      Object.assign(hamsters[0], this.fit(p.x, p.y - hamR * .15, hamR));
+      hamsters[0]._idle(1.1, 'sniff');
+    }
+    const wheel = this.g.structures.find(s => s.type === 'wheel');
+    const sleeper = wheel && hamsters.find(h => h.type === 'spac');
+    if (sleeper) {
+      Object.assign(sleeper, { x: wheel.px, y: wheel.cy + wheel.R * .84 - hamR * .7,
+        inWheel: wheel, state: 'in_wheel', wheelMode: 'sleep', stateTimer: 4.7 });
+      wheel.occupied = true;
+    }
     const h = this.g.hamsters.at(-1), s = this.g.structures.find(s => s.type === 'house');
     if (h && s) {
       Object.assign(h, { state: 'hiding', inHouse: s, x: s.doorX, y: s.doorY, stateTimer: 8.5, bushPeekAt: this.g.time + 3.7 });
     }
   }
 
-  update(dt) {
-    for (const h of this.g.hamsters) {
+  update(dt, frozen) {
+    const g = this.g;
+    for (const h of g.hamsters) {
       if (h.state !== 'hiding') { h.bushPeekAt = null; continue; }
       if (!h.bushPeekAt) continue;
-      const t = h.bushPeekAt - this.g.time;
+      const t = h.bushPeekAt - g.time;
       if (t <= .4) h.inHouse.wob = Math.max(h.inHouse.wob, .28);
       if (t <= 0) { h.bushPeekAt = null; h.tapHouse(); }
     }
+    if (frozen) return;
+    if (this.vine) this.updateVine(dt);
+    if (this.bird) this.updateBird();
+  }
+
+  get raining() {
+    return this.puddles.length > 0 && this.g.levelTime >= .9;
+  }
+
+  pace(h) {
+    if (!this.raining) return 1;
+    const wet = this.puddles.some(p => ((h.x - p.x) / p.rx) ** 2 + ((h.y + h.radius * .33 - p.y) / (p.ry * 1.35)) ** 2 < 1);
+    if (wet) this.wetSteps++;
+    return wet ? .53 : 1;
+  }
+
+  vinePoint(angle) {
+    const v = this.vine;
+    return { x: v.x + Math.sin(angle) * v.length, y: v.y + Math.cos(angle) * v.length };
+  }
+
+  sway() {
+    const v = this.vine;
+    return v.t > 0 ? -v.amp * Math.cos(v.phase * TAU / 2.7) * Math.min(1, v.t * 2.4) : Math.sin(this.g.time * 2) * .032;
+  }
+
+  startVine(rider) {
+    const v = this.vine;
+    v.phase = 0;
+    v.t = rider ? 4.1 : 2.7;
+    if (!rider) return;
+    const p = this.vinePoint(-v.amp);
+    v.rider = rider;
+    v.mount = { x: rider.x, y: rider.y - rider.lift, lift: rider.lift };
+    rider.state = 'liana';
+    rider.vx = rider.vy = 0;
+    rider.lift = 0;
+    rider.facingRight = p.x >= rider.x;
+    this.swings++;
+    this.g.say(rider, 'liana', true);
+  }
+
+  constrainFlight(h) {
+    if (h.state !== 'fly') return;
+    const a = this.g.area, y = h.y - h.lift;
+    const p = this.fit(clamp(h.x, a.minX, a.maxX), clamp(y, a.minY, a.maxY), h.radius);
+    h.x = p.x;
+    h.y = p.y + h.lift;
+  }
+
+  onGrab(h) {
+    if (this.vine?.rider === h) this.releaseVine(h, true);
+  }
+
+  releaseVine(h, grabbed = false) {
+    const v = this.vine;
+    if (v.rider !== h) return;
+    v.rider = null;
+    v.mount = null;
+    v.mountT = 0;
+    v.next = this.g.time + 4.7;
+    if (grabbed) return;
+    h.lift = 0;
+    h.rot = 0;
+    h._clamp();
+    h._wander(1.4);
+  }
+
+  updateVine(dt) {
+    const v = this.vine, g = this.g;
+    if (!v.rider && g.time >= v.next) {
+      const end = this.vinePoint(-v.amp), limit = g.W * .56;
+      const candidates = g.hamsters.filter(h => h.free && (h.type === 'lianar' || Math.hypot(h.x - end.x, h.y - end.y) < limit));
+      const h = candidates.find(o => o.type === 'lianar') || candidates.sort((a, b) => Math.hypot(a.x - end.x, a.y - end.y) - Math.hypot(b.x - end.x, b.y - end.y))[0];
+      if (h) this.startVine(h);
+    }
+    if (v.t <= 0) return;
+    const h = v.rider, mounting = h && v.mount;
+    if (mounting) {
+      v.mountT = (v.mountT || 0) + dt;
+      const k = Math.min(1, v.mountT / .48), p = this.vinePoint(-v.amp);
+      h.x = mounting.x + (p.x - mounting.x) * k;
+      h.y = mounting.y + (p.y + h.radius * .69 - mounting.y) * k;
+      h.lift = Math.sin(k * Math.PI) * h.radius * .24;
+      if (k >= 1) { v.mount = null; v.mountT = 0; }
+      return;
+    }
+    v.t -= dt;
+    v.phase += dt;
+    if (!h) return;
+    const angle = this.sway(), p = this.vinePoint(angle);
+    const lift = Math.max(0, v.bottom - p.y - h.radius * .69);
+    Object.assign(h, { x: p.x, y: v.bottom, lift, rot: angle * .35 });
+    h.footPhase += dt * 13;
+    if (v.t <= 0) this.releaseVine(h);
+  }
+
+  canPluck() {
+    return !!this.vine && !this.vine.mount && Math.abs(this.sway()) < this.vine.amp * .63;
+  }
+
+  remember(text) {
+    this.lastLine = text;
+  }
+
+  updateBird() {
+    const b = this.bird, g = this.g;
+    const at = b.since;
+    if (b.phase === 'flight') {
+      if (g.time - at > 3.6) Object.assign(b, { phase: 'perched', since: g.time, next: g.time + 2.3 });
+      return;
+    }
+    if (b.phase === 'perched' && !this.lastLine && g.time >= 1.25) {
+      const h = g.hamsters.find(o => o.free);
+      if (h) g.say(h, 'idle', true);
+    }
+    if (b.phase === 'perched' && g.time >= b.next) {
+      Object.assign(b, { phase: 'warning', since: g.time });
+      this.warnings++;
+      return;
+    }
+    if (b.phase !== 'warning' || g.time - at < 1.15) return;
+    Object.assign(b, { phase: 'perched', since: g.time, next: g.time + 6.1 });
+    const text = this.lastLine || 'Kde je semínko?';
+    b.echo = `Krr-krr! ${text}`;
+    b.echoBubble = g.sayAt(b.x, b.y - 43 * g.u, b.echo);
+    this.echoes++;
+    for (const h of g.hamsters) {
+      if ((h.free || ['sleep', 'pant', 'eat'].includes(h.state)) &&
+          Math.hypot(h.x - b.x, h.y - b.y) < Math.max(g.W * .42, g.H * .56, 278 * g.u)) {
+        h.facingRight = b.x > h.x;
+        h.vx = h.vy = 0;
+        h.food = null;
+        h._idle(1.0, 'stand');
+        this.distracted++;
+      }
+    }
+    g.sfx('whee');
+  }
+
+  pointerDown(x, y) {
+    const b = this.bird, v = this.vine, u = this.g.u;
+    if (b && b.phase !== 'flight' && Math.hypot(x - b.x, y - (b.y - 24 * u)) <= Math.max(24, 29 * u)) {
+      Object.assign(b, { phase: 'flight', since: this.g.time });
+      if (b.echoBubble) b.echoBubble.age = b.echoBubble.dur;
+      this.g.sfx('tap');
+      return true;
+    }
+    if (v && !v.rider) {
+      const tip = this.vinePoint(this.sway()), anchor = { x: v.x, y: v.y + 26 * u };
+      const target = Math.max(24, 27 * u);
+      if (Math.hypot(x - tip.x, y - tip.y) <= target || Math.hypot(x - anchor.x, y - anchor.y) <= target) {
+        this.startVine(null);
+        this.g.sfx('whee');
+        return true;
+      }
+    }
+    return false;
   }
 
   tapBush(h) {
@@ -355,21 +780,27 @@ class Jungle {
   }
 
   keepOut() {
-    return this.g.structures.map(s => s.bbox);
+    const boxes = this.g.structures.map(s => s.bbox);
+    if (this.bird) boxes.push(this.bird.box);
+    if (this.vine) {
+      const { x, y } = this.vine, u = this.g.u;
+      boxes.push({ x: x - 24, y: y + 26 * u - 24, w: 48, h: 48 });
+    }
+    return boxes;
   }
 
   fit(x, y, r) {
     const a = this.g.area, u = this.g.u;
-    const blocks = [this.homeBounds, ...this.keepOut()];
+    const blocks = this.blocks;
     const clear = (px, py) => {
-      const body = { x: px - r * 1.12, y: py - r * 1.19 - 3 * u, w: r * 2.24, h: r * 1.98 + 3 * u };
+      const body = { x: px - r * 1.12, y: py - r * 1.69 - 3 * u, w: r * 2.24, h: r * 2.48 + 3 * u };
       return !blocks.some(b => overlaps(body, b));
     };
     if (clear(x, y)) return { x, y };
     const xs = [x, a.minX, a.maxX], ys = [y, a.minY, a.maxY];
     for (const b of blocks) {
       xs.push(b.x - r * 1.12 - 1, b.x + b.w + r * 1.12 + 1);
-      ys.push(b.y - r * .79 - 1, b.y + b.h + r * 1.19 + 3 * u + 1);
+      ys.push(b.y - r * .79 - 1, b.y + b.h + r * 1.69 + 3 * u + 1);
     }
     let best = Infinity, found = { x, y: a.maxY };
     for (const px of xs) for (const py of ys) {
@@ -385,13 +816,98 @@ class Jungle {
     stamp(c, this.background, 0, 0, W, H);
   }
 
+  drawFloor(c, t) {
+    const { W, H, u } = this.g;
+    if (this.raining) {
+      stamp(c, this.rainFloor, 0, 0, W, H);
+      const h = H - this.hud, shift = t * 238 % h;
+      c.save();
+      c.beginPath();
+      c.rect(0, this.hud, W, h);
+      for (const s of this.shelters) {
+        c.moveTo(s.x + 45 * u, s.y - 7 * u);
+        c.ellipse(s.x - s.dir * 8 * u, s.y - 7 * u, 47 * u, 42 * u, 0, 0, TAU);
+      }
+      c.clip('evenodd');
+      stamp(c, this.rainFilm, 0, this.hud + shift, W, h);
+      stamp(c, this.rainFilm, 0, this.hud + shift - h, W, h);
+      c.restore();
+      for (const [i, p] of this.puddles.entries()) {
+        const k = (t * 1.7 + i * .31) % 1;
+        c.strokeStyle = `rgba(239,246,209,${(1 - k) * .7})`;
+        c.lineWidth = .85;
+        c.beginPath();
+        c.ellipse(p.x + Math.sin(Math.floor(t * 1.7 + i)) * p.rx * .53, p.y, 3 + k * 13, 1 + k * 5, 0, 0, TAU);
+        c.stroke();
+      }
+    }
+    if (this.vine) this.drawVine(c, t);
+    if (this.bird) this.drawBird(c, t);
+  }
+
+  drawVine(c, t) {
+    const v = this.vine, tip = this.vinePoint(this.sway()), u = this.g.u;
+    // The full path belongs to the rider. The pale centre is the catch window.
+    for (const [lo, hi, color] of [[-1, 1, '#5c634e6b'], [-.50, .50, '#fff0bded']]) {
+      c.beginPath();
+      c.arc(v.x, v.y, v.length, Math.PI / 2 + lo * v.amp, Math.PI / 2 + hi * v.amp);
+      c.strokeStyle = color;
+      c.lineWidth = lo === -1 ? 1 : 2;
+      c.stroke();
+    }
+    c.beginPath();
+    c.moveTo(v.x - 12 * u, v.y - 56 * u);
+    c.bezierCurveTo(v.x - 28 * u, v.y - 27 * u, v.x + 12 * u, v.y - 29 * u, v.x, v.y);
+    c.quadraticCurveTo((v.x + tip.x) / 2 + Math.sin(t * 2) * 4 * u, (v.y + tip.y) / 2, tip.x, tip.y);
+    c.strokeStyle = light(c, v.x - 12 * u, v.y, v.x + 10 * u, v.y + 75 * u, ['#b8b178', '#839255', '#667448', '#515e43']);
+    c.lineWidth = 5 * u;
+    c.lineCap = 'round';
+    c.stroke();
+    stamp(c, this.vineTip, v.x - 25 * u, v.y + 3 * u, 53 * u, 45 * u);
+    stamp(c, this.vineTip, tip.x - 41 * u, tip.y - 26 * u, 46 * u, 39 * u);
+  }
+
+  drawBird(c, t) {
+    const b = this.bird, { W, u } = this.g;
+    const k = b.phase === 'flight' ? Math.min(1, (t - b.since) * .82) : 0;
+    stamp(c, this.perchArt, b.x - 39 * u, b.y - 9 * u, 78 * u, 55 * u);
+    if (k >= 1) return;
+    const x = b.x + (b.x > W * .5 ? 1 : -1) * W * k, y = b.y - 25 * u - 103 * u * k;
+    const warning = b.phase === 'warning';
+    if (warning) {
+      const r = (36 + Math.sin(t * 14) * 4) * u;
+      bloom(c, x, y, r * 1.35, r * 1.12, [[0, '#ffdda268'], [.57, '#ffcf8066'], [1, '#ffdc9b00']]);
+    }
+    stamp(c, this.parrotArt[warning || k && Math.sin(t * 29) > 0 ? 1 : 0], x - 45 * u, y - 37 * u, 90 * u, 90 * u);
+    if (warning) {
+      const tx = x + 24 * u, ty = y - 20 * u;
+      oval(c, tx, ty, 9.5 * u, 10.5 * u, light(c, tx - 4 * u, ty - 8 * u, tx + 7 * u, ty + 9 * u, ['#fff0bf', '#efc77a', '#dca263']));
+      c.fillStyle = '#643e35';
+      c.beginPath();
+      c.roundRect(tx - 1.2 * u, ty - 6 * u, 2.4 * u, 7 * u, 1.2 * u);
+      c.fill();
+      oval(c, tx, ty + 4 * u, 1.25 * u, 1.25 * u, '#643e35');
+    }
+  }
+
+  drawWheel(c, s, runner, outfit) {
+    const b = s.visual, r = s.R;
+    stamp(c, s.back, b.x, b.y, b.w, b.h);
+    c.save();
+    c.translate(s.px, s.cy);
+    c.rotate(s.spin);
+    stamp(c, s.rotor, -r, -r, r * 2, r * 2);
+    c.restore();
+    if (runner) runner.draw(c, outfit, .90);
+  }
+
   drawHomeBack(c) {
     const { home: h, u } = this.g;
     stamp(c, this.hollow, h.x - 19 * u, h.y - 3 * u, h.w + 38 * u, h.h + 23 * u);
   }
 
   drawHomeFront(c, glow) {
-    const { home: h, u } = this.g;
+    const { home: h } = this.g;
     if (glow) {
       c.save();
       c.globalAlpha = glow * .32;
@@ -400,15 +916,8 @@ class Jungle {
       c.restore();
     }
     stamp(c, this.sill, h.x, h.y, h.w, h.h * 1.05);
-    const b = homeLabelBox(c, h, u);
-    c.beginPath();
-    c.roundRect(b.x, b.y, b.w, b.h, b.h / 2);
-    c.fillStyle = light(c, b.x, b.y, b.x + b.w, b.y + b.h, ['#ffedbc', '#efcea1', '#dab68d']);
-    c.fill();
-    c.fillStyle = '#533b2d';
-    c.textAlign = 'center';
-    c.textBaseline = 'middle';
-    c.fillText('Domov', b.x + b.w / 2, b.y + b.h / 2 + 1);
+    const b = this.label;
+    stamp(c, b.art, b.x, b.y, b.w, b.h);
   }
 
   drawHouse(c, s, occupants, t, outfit) {
@@ -491,12 +1000,16 @@ class Jungle {
       ax, ay, u: this.g.u, W: this.g.W, minY, maxY, speaker: b.h,
       avoid: [...avoid, ...this.keepOut()], withTail: !!b.h,
     });
-    if (spot) return spot;
-    return null;
+    return spot;
   }
 
   state() {
     return { home: this.homeBounds, props: this.keepOut(), bodies: this.g.hamsters.map(h => hamsterRect(h, this.g.u)),
-      bubbles: this.g.bubbleBoxes || [], seeds: this.g.coins.map(({ x, y }) => ({ x, y })) };
+      bubbles: this.g.bubbleBoxes || [], seeds: this.g.coins.map(({ x, y }) => ({ x, y })),
+      vine: this.vine && { x: this.vine.x, y: this.vine.y, angle: this.sway(), rider: this.vine.rider?.id ?? null,
+        low: this.canPluck(), swings: this.swings, tip: this.vinePoint(this.sway()) },
+      parrot: this.bird && { x: this.bird.x, y: this.bird.y - 24 * this.g.u, phase: this.bird.phase, echo: this.bird.echo,
+        warnings: this.warnings, echoes: this.echoes, distracted: this.distracted },
+      rain: this.raining, puddles: this.puddles, shelters: this.shelters, wetSteps: this.wetSteps };
   }
 }
