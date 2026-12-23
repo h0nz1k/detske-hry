@@ -354,7 +354,7 @@ function duckOpening(ctx, F, m, r) {
   ctx.clip('evenodd');
 }
 // the scalloped hem of the onesie (body frame), filled above: low on the legs, so the whole tummy is dressed
-const HEM_SIDE = [0.47, 0.34, -1.24, 1.1, 0.13], HEM_FRONT = [0.87, 0.3, -1.2, 1.2, 0.11];
+const HEM_SIDE = [0.54, 0.34, -1.24, 1.1, 0.13], HEM_FRONT = [0.93, 0.3, -1.2, 1.2, 0.11];
 function duckHemPath(ctx, side) {
   const [y, w, x0, x1, d] = side ? HEM_SIDE : HEM_FRONT;
   ctx.moveTo(-2, -2); ctx.lineTo(2, -2); ctx.lineTo(2, y); ctx.lineTo(x1, y);
@@ -403,7 +403,7 @@ function duckSuit(ctx, F, m, r) {
   ctx.save();
   duckOpening(ctx, F, m, r);
   enter(ctx, F, m, r, 'body');
-  stamp(ctx, side ? 'suit-s' : 'suit-f', side ? [-1.7, -1.7, 1.7, 0.66] : [-1.7, -1.7, 1.7, 1.05], (g) => duckSuitArt(g, side));
+  stamp(ctx, side ? 'suit-s' : 'suit-f', side ? [-1.7, -1.7, 1.7, 0.74] : [-1.7, -1.7, 1.7, 1.1], (g) => duckSuitArt(g, side));
   ctx.restore();
   ctx.restore();
 }
@@ -460,12 +460,12 @@ function duckRim(ctx, F, m, r) {
   RIMS.set(k, e);
   ctx.drawImage(e.c, e.x0 * r, e.y0 * r, e.c.width / S * r, e.c.height / S * r);
 }
-const RIMS = new Map(), RIM_IDS = new WeakMap();
+const RIMS = new Map(), RIM_IDS = new WeakMap(), RIM_LOW = 0.12;
 let rimPixels = 0, rimSeq = 0;
 function duckRimArt(F, m, S) {
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   for (const [x, y] of m.outline) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
-  x0 -= 0.12; y0 -= 0.12; x1 += 0.12; y1 += 0.12;
+  x0 -= 0.15; y0 -= 0.15; x1 += 0.15; y1 += 0.15;
   const w = Math.ceil((x1 - x0) * S), h = Math.ceil((y1 - y0) * S);
   const c = typeof document !== 'undefined' ? Object.assign(document.createElement('canvas'), { width: w, height: h }) : new OffscreenCanvas(w, h);
   const ctx = c.getContext('2d');
@@ -480,7 +480,10 @@ function duckRimDraw(ctx, F, m, px) {
   const cs = Math.cos(rot), sn = Math.sin(rot);
   // outline units -> head frame
   ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); F.inHead(ctx, m, 1); const H = ctx.getTransform().inverse(); ctx.restore();
-  const hem = (side ? HEM_SIDE : HEM_FRONT)[0] + (side ? -(m.lift || 0) : m.bup || 0);
+  // when the hem reaches down to the bottom of the outline (sitting, walking), the rim goes on round
+  // the bottom too and hides the belly fur that sticks out under the onesie; on long standing legs it stops at the hem
+  let hem = (side ? HEM_SIDE : HEM_FRONT)[0] + (side ? -(m.lift || 0) : m.bup || 0);
+  if (Math.max(...pl.map((p) => p[1])) - hem < 0.1) hem += RIM_LOW;
   const covered = (x, y) => {
     if (y > hem) return false;
     const hx = H.a * x + H.c * y + H.e - fx, hy = H.b * x + H.d * y + H.f - fy;
@@ -491,23 +494,32 @@ function duckRimDraw(ctx, F, m, px) {
   // which way is out: the sign of the area
   let area = 0;
   for (let i = 0; i < n; i++) { const [ax, ay] = pl[i], [bx, by] = pl[(i + 1) % n]; area += ax * by - bx * ay; }
-  const out = area > 0 ? 1 : -1, d = 0.06;
-  const band = new Path2D(), seam = new Path2D();
+  // the seam sits further out along the bottom, where the belly fur sticks out most under the onesie
+  const out = area > 0 ? 1 : -1, dAt = (y) => 0.06 + 0.05 * Math.min(1, Math.max(0, (y - hem + 0.3) / 0.2));
+  const band = new Path2D(), seam = new Path2D(), fill = new Path2D();
   let start = 0;
   while (start < n && covered(...pl[start])) start++;   // begin the walk on a free point
   if (start === n) start = 0;
-  let open = false;
+  let run = null;
+  const close = () => {
+    // the strip between the outline and the seam, filled
+    if (run) { fill.moveTo(...run[0]); for (const p of run.slice(1)) fill.lineTo(...p); fill.closePath(); }
+    run = null;
+  };
   for (let k = 1; k <= n + 1; k++) {
     const i = (start + k) % n, [x, y] = pl[i];
-    if (!covered(x, y)) { open = false; continue; }
+    if (!covered(x, y)) { close(); continue; }
     const [ax, ay] = pl[(i + n - 1) % n], [bx, by] = pl[(i + 1) % n];
-    const tx = bx - ax, ty = by - ay, tl = Math.hypot(tx, ty) || 1;
+    const tx = bx - ax, ty = by - ay, tl = Math.hypot(tx, ty) || 1, d = dAt(y);
     const ox = x + out * ty / tl * d, oy = y - out * tx / tl * d;
-    if (open) { band.lineTo(x, y); seam.lineTo(ox, oy); }
-    else { band.moveTo(x, y); seam.moveTo(ox, oy); open = true; }
+    if (run) { band.lineTo(x, y); seam.lineTo(ox, oy); run.splice(run.length / 2, 0, [x, y], [ox, oy]); }
+    else { band.moveTo(x, y); seam.moveTo(ox, oy); run = [[x, y], [ox, oy]]; }
   }
+  close();
+  const shade = duckShade(ctx, side, 1, side ? -(m.lift || 0) : m.bup || 0);
+  ctx.fillStyle = shade; ctx.fill(fill);
   ctx.strokeStyle = DUCK_LINE; ctx.lineWidth = Math.max(px, 0.03); ctx.stroke(seam);
-  ctx.strokeStyle = duckShade(ctx, side, 1, side ? -(m.lift || 0) : m.bup || 0); ctx.lineWidth = 0.09; ctx.stroke(band);
+  ctx.strokeStyle = shade; ctx.lineWidth = 0.09; ctx.stroke(band);
 }
 // The hood over the head (c2Face: after the fur, so whiskers and stray hairs stay under it).
 function duckHoodTop(ctx, F, m, r) {
