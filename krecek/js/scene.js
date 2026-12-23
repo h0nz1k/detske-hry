@@ -395,8 +395,14 @@ export function drawBubble(ctx, x, y, text, u, k, W, minY, lift = 0, at = null) 
   const bx = at ? at.x : bx0, by = at ? at.y : by0 - lift, tail = tail0 + lift;
   ctx.save();
   ctx.font = `800 ${fs}px ${FONT}`;
-  ctx.globalAlpha = Math.min(1, k * 1.5);
-  if (!at) {
+  if (at) {
+    // worlds 11+: it pops out of its tail and is never see-through, not even for a frame
+    if (k <= 0.02) { ctx.restore(); return; }
+    const s = k < 1 ? 0.35 + 0.65 * (1 - (1 - k) ** 3) : 1;
+    const [ox, oy] = at.points ? at.points[1] : [bx + bw / 2, by + bh / 2];
+    ctx.translate(ox, oy); ctx.scale(s, s); ctx.translate(-ox, -oy);
+  } else {
+    ctx.globalAlpha = Math.min(1, k * 1.5);
     const s = k < 1 ? 0.6 + 0.4 * (1 - (1 - k) ** 3) : 1;
     const oy = by + bh + tail;
     ctx.translate(x, oy); ctx.scale(s, s); ctx.translate(-x, -oy);

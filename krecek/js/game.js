@@ -2159,6 +2159,7 @@ export class Game {
         // (the gate wants body/halo ≥ 1.55). A little more of the dark comes off that coat only.
         if (h !== grabbed && h.state !== 'home' && h.isVisible()) {
           const veil = h.variant && h.variant.id === 'classic' ? 0.86 : 0.44;
+          if (this.w3) { this.w3.hamsterHole(holes, h, veil); continue; }
           holes.push({ x: h.x, y: h.y - h.lift, rx: h.radius * 1.5, ry: h.radius * 1.32, k: veil, flat: 0.8 });
         }
       }

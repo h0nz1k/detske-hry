@@ -231,7 +231,7 @@ registerSkin('house', 'cube', (ctx, s, u, occ, t, outfit) => {
   const peek = occ[0];
   if (peek && k < 0.05) {
     const fr = side * 0.42, top = y - side - side * 0.21;
-    const rise = 0.42 + Math.sin(t * 2.6 + s.px) * 0.08;
+    const rise = (s.peekUp ? 0.86 : 0.42) + Math.sin(t * 2.6 + s.px) * 0.08;   // lights out: up to the eyes
     ctx.save();
     ctx.beginPath(); ctx.rect(x - side, top - side * 2, side * 2, side * 2 + side * 0.12); ctx.clip();
     ctx.translate(x + side * 0.05, top + fr * (0.95 - rise));
@@ -1216,6 +1216,7 @@ class World3 {
         }
       }
     }
+    if (this.lanterns.length) for (const s of g.structures) if (s.type === 'house') s.peekUp = true;
     for (const l of this.lanterns) l.k = clamp(l.k + (l.on ? dt * 3 : -dt * 3), 0, 1);
     if (this.lanterns.length) {
       if (!this._saidDark && g.levelTime > 1.4) {
@@ -1812,8 +1813,22 @@ class World3 {
     }
   }
 
+  // Lights out: the lost hamsters stay easy to find. The light follows the whole body, so the
+  // ears of a standing one are not left in the dark.
+  hamsterHole(holes, h, veil) {
+    const r = h.radius, top = h.topY, bottom = h.y - h.lift + r * 0.75, half = (bottom - top) / 2;
+    holes.push({ x: h.x, y: top + half, rx: r * 1.6, ry: half * 1.5, k: Math.max(veil, 0.68), flat: 0.8 });
+  }
+
   lightHoles(holes) {
     const u = this.g.u;
+    // whoever hides behind a cube: light on the ears and eyes above it, not only on its front
+    if (this.lanterns.length) for (const h of this.g.hamsters) {
+      const s = h.state === 'hiding' && h.inHouse;
+      if (!s || s.skin !== 'cube' || (s.rollK || 0) >= 0.05) continue;
+      const side = cubeSide(s);
+      holes.push({ x: s.px + side * 0.05, y: s.py - side * 1.28, rx: side * 0.76, ry: side * 0.6, k: 0.88, flat: 0.74 });
+    }
     for (const l of this.lanterns) {
       if (l.k > 0) holes.push({ x: l.x, y: l.y - 30 * u, rx: 130 * u * l.k, ry: 104 * u * l.k, k: 0.95 * l.k });
       else holes.push({ x: l.x, y: l.y - 40 * u, rx: 24 * u, ry: 26 * u, k: 0.45 });
