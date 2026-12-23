@@ -1113,7 +1113,7 @@ export class Hamster {
     }
 
     // Ground shadow (shrinks while up in the air)
-    if (st !== 'in_wheel' && st !== 'home' && st !== 'riding') {
+    if (st !== 'in_wheel' && st !== 'home' && st !== 'riding' && !this.noShadow) {
       const far = st === 'grabbed' ? r * 1.2 : this.lift;
       const k = clamp(1 - far / (r * 4), 0.45, 1);
       ctx.fillStyle = `rgba(90,60,30,${0.18 * k})`;

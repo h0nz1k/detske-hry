@@ -8,6 +8,7 @@
 import { HUD_H } from './game.js';   // (a cycle: only read while a level runs)
 import { SECRET_LEVELS } from './levels.js';
 import { FONT, homeBounds } from './render.js';
+import { pegboard } from './rooms.js';
 import { bubbleBox, drawBubble } from './scene.js';
 import { drawDarkness } from './worlds.js';
 import { drawDog } from './worlds2.js';
@@ -51,10 +52,61 @@ function starPath(c, x, y, r, inner = 0.48) {
   for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, q = i % 2 ? r * inner : r; c.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q); }
   c.closePath();
 }
+// A sickle moon: the disc (x, y, r) with a bite of radius r2 taken out at (ox, oy) from its middle
+function crescent(c, x, y, r, ox, oy, r2) {
+  const d = Math.hypot(ox, oy), f = Math.atan2(oy, ox), a = (d * d + r * r - r2 * r2) / (2 * d);
+  const al = Math.acos(clamp(a / r, -1, 1)), be = Math.acos(clamp((a - d) / r2, -1, 1));
+  c.beginPath(); c.arc(x, y, r, f + al, f - al + TAU); c.arc(x + ox, y + oy, r2, f - be + TAU, f + be, true); c.closePath();
+}
 function glow(c, x, y, r, rgb, a) {
   const g = c.createRadialGradient(x, y, r * 0.1, x, y, r);
   g.addColorStop(0, `rgba(${rgb},${a})`); g.addColorStop(1, `rgba(${rgb},0)`);
   c.fillStyle = g; c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill();
+}
+
+// A picture that stays the same from frame to frame (a sheet, a sky, a planet): drawn once into a
+// spare canvas of its own and stamped from there. It is drawn anew when `key` changes (another
+// screen size). (x, y, w, h): the part of the screen it covers, `res`: its pixels per screen pixel.
+function still(ctx, own, name, key, res, x, y, w, h, draw) {
+  let s = own[name];
+  if (!s || s.key !== key) {
+    const cv = s ? s.cv : document.createElement('canvas');
+    cv.width = Math.max(1, Math.ceil(w * res)); cv.height = Math.max(1, Math.ceil(h * res));
+    const c = cv.getContext('2d');
+    c.setTransform(res, 0, 0, res, -x * res, -y * res);
+    draw(c);
+    s = own[name] = { cv, key, x, y, w: cv.width / res, h: cv.height / res };
+  }
+  if (ctx) ctx.drawImage(s.cv, s.x, s.y, s.w, s.h);
+  return s;
+}
+
+// A still that is a frame round the screen with a clear middle (the glass of the snow globe): only
+// what lies left and right of the clear middle is stamped, band by band, so the clear part costs nothing.
+function stampFrame(ctx, s, res) {
+  const cv = s.cv, w = cv.width, h = cv.height;
+  if (!s.bands) {
+    const d = cv.getContext('2d').getImageData(0, 0, w, h).data, step = Math.max(8, Math.round(16 * res)), mid = w >> 1;
+    s.bands = [];
+    for (let y0 = 0; y0 < h; y0 += step) {
+      const y1 = Math.min(h, y0 + step);
+      let xl = 0, xr = w;   // the clear run through the middle that all rows of the band share
+      for (let y = y0; y < y1 && xr > xl; y++) {
+        const row = y * w * 4 + 3;
+        let a = mid, b = mid;
+        if (d[row + mid * 4]) { xr = xl; break; }
+        while (a > 0 && !d[row + (a - 1) * 4]) a--;
+        while (b < w - 1 && !d[row + (b + 1) * 4]) b++;
+        xl = Math.max(xl, a); xr = Math.min(xr, b + 1);
+      }
+      const band = xr - xl > step ? [y0, y1 - y0, xl, xr] : [y0, y1 - y0, w, w], last = s.bands[s.bands.length - 1];
+      // (bands with nearly the same clear middle go as one: every stamp costs a little by itself)
+      if (last && Math.abs(last[2] - band[2]) + Math.abs(last[3] - band[3]) <= step) { last[1] += band[1]; last[2] = Math.max(last[2], band[2]); last[3] = Math.min(last[3], band[3]); }
+      else s.bands.push(band);
+    }
+  }
+  const put = (sx, sy, sw, sh) => { if (sw > 0) ctx.drawImage(cv, sx, sy, sw, sh, s.x + sx / res, s.y + sy / res, sw / res, sh / res); };
+  for (const [y, bh, xl, xr] of s.bands) { put(0, y, xl, bh); put(xr, y, w - xr, bh); }
 }
 
 // ═════════════════════════ The finder ═════════════════════════
@@ -124,23 +176,23 @@ const WALL_THINGS = {
       disc(c, wx + wr * 0.16, wy - wr * 0.3, wr * 0.07, 'rgba(226,200,130,0.55)'); disc(c, wx + wr * 0.38, wy - wr * 0.08, wr * 0.05, 'rgba(226,200,130,0.55)');
     } }] };
   },
-  // the pegboard: hammer, saw, wrench (to be tapped in this order)
+  // the pegboard: hammer, saw, wrench (to be tapped in this order); the numbers are the scenery's own
   dilna(g, L) {
-    const bw = Math.min(124, L.avail - 16), bh = Math.min(74, -L.T - 44), bx = 14, by = L.T + (-L.T - 8 - bh) * 0.36;
+    const { bx, by, bh, sx, wx, wrench, cut } = pegboard(L);
     const parts = [
-      { key: 'hammer', cx: bx + 20, cy: by + bh * 0.5, r: 13, x0: -1e3, x1: bx + 35, draw(c) {
+      { key: 'hammer', cx: bx + 20, cy: by + bh * 0.5, r: 13, x0: -1e3, x1: cut[0], draw(c) {
         c.lineCap = 'round';
         line(c, bx + 20, by + 22, bx + 20, by + bh - 12, '#C98A4E', 4); box(c, bx + 9, by + 12, 22, 10, 2.5, '#9AA6B8', '#6E7B90');
       } },
-      { key: 'saw', cx: bx + 64, cy: by + 27, r: 16, x0: bx + 35, x1: bx + 95, draw(c) {
-        c.beginPath(); c.moveTo(bx + 42, by + 18); c.lineTo(bx + 92, by + 26); c.lineTo(bx + 92, by + 32); c.lineTo(bx + 42, by + 36); c.closePath(); paint(c, '#DCE3EC', '#8A96A8');
-        c.beginPath(); for (let x = bx + 46; x < bx + 92; x += 5) { c.moveTo(x, by + 35.6 - (x - bx - 42) * 0.076); c.lineTo(x + 2.5, by + 39 - (x - bx - 42) * 0.076); c.lineTo(x + 5, by + 35.2 - (x - bx - 42) * 0.076); } paint(c, null, '#8A96A8', 0.9);
-        box(c, bx + 32, by + 14, 14, 26, 5, '#E8743B', '#B5521F'); box(c, bx + 36, by + 20, 6, 13, 3, '#E7CFA2', '#B5521F', 0.9);
+      { key: 'saw', cx: sx + 64, cy: by + 27, r: 16, x0: cut[0], x1: cut[1], draw(c) {
+        c.beginPath(); c.moveTo(sx + 42, by + 18); c.lineTo(sx + 92, by + 26); c.lineTo(sx + 92, by + 32); c.lineTo(sx + 42, by + 36); c.closePath(); paint(c, '#DCE3EC', '#8A96A8');
+        c.beginPath(); for (let x = sx + 46; x < sx + 92; x += 5) { c.moveTo(x, by + 35.6 - (x - sx - 42) * 0.076); c.lineTo(x + 2.5, by + 39 - (x - sx - 42) * 0.076); c.lineTo(x + 5, by + 35.2 - (x - sx - 42) * 0.076); } paint(c, null, '#8A96A8', 0.9);
+        box(c, sx + 32, by + 14, 14, 26, 5, '#E8743B', '#B5521F'); box(c, sx + 36, by + 20, 6, 13, 3, '#E7CFA2', '#B5521F', 0.9);
       } },
     ];
-    if (bw > 110) parts.push({ key: 'wrench', cx: bx + 104, cy: by + bh * 0.5, r: 13, x0: bx + 95, x1: 1e3, draw(c) {
+    if (wrench) parts.push({ key: 'wrench', cx: wx + 104, cy: by + bh * 0.5, r: 13, x0: cut[1], x1: 1e3, draw(c) {
       c.lineCap = 'round';
-      line(c, bx + 104, by + 20, bx + 104, by + bh - 14, '#9AA6B8', 4.2); disc(c, bx + 104, by + 17, 6, '#9AA6B8', '#6E7B90'); disc(c, bx + 104, by + 14.5, 2.6, '#E7CFA2');
+      line(c, wx + 104, by + 20, wx + 104, by + bh - 14, '#9AA6B8', 4.2); disc(c, wx + 104, by + 17, 6, '#9AA6B8', '#6E7B90'); disc(c, wx + 104, by + 14.5, 2.6, '#E7CFA2');
     } });
     // (the whole board is the tap area, split into three columns)
     return { board: { y0: by - 6, y1: by + bh + 6 }, parts };
@@ -219,7 +271,8 @@ class Finder {
   _columns(th) {
     const g = this.g, d = th.L.d, pad = Math.max(0, (52 - (th.board.y1 - th.board.y0) * d) / 2);
     const first = th.parts[0], last = th.parts[th.parts.length - 1];
-    const left = Math.max(0, first.x - Math.max(30, 24 * d)), right = Math.min(g.W, last.x + Math.max(46, 30 * d));
+    // (the first column is 50 px at least: it starts at the screen edge where the hammer hangs close to it)
+    const left = Math.max(0, Math.min(first.x - Math.max(30, 24 * d), first.x1 * d - 50)), right = Math.min(g.W, last.x + Math.max(46, 30 * d));
     const y0 = g.floorY + th.board.y0 * d - pad, y1 = g.floorY + th.board.y1 * d + pad;
     return th.parts.map(p => ({ p, x0: Math.max(left, p.x0 * d), x1: Math.min(right, p.x1 * d), y0, y1 }));
   }
@@ -1019,6 +1072,18 @@ MODES.fireflies = class {
     return true;
   }
 
+  // The garden's sun goes down with the light: the sky is painted over it and its turning rays
+  // (the wall's own two colours), so that only the moon stands there at night.
+  drawFloor(ctx) {
+    const g = this.g, k = Math.min(1, this.dark * 3);
+    if (g.sim || k <= 0) return;
+    const L = wallLayout(g);
+    ctx.save(); ctx.globalAlpha = k;
+    ctx.beginPath(); ctx.arc(30 * L.d, g.floorY + (L.T + 28) * L.d, 25.5 * L.d, 0, TAU);
+    ctx.fillStyle = vgrad(ctx, HUD_H, g.floorY, '#A9DDF9', '#E6F7FF'); ctx.fill();
+    ctx.restore();
+  }
+
   drawOver(ctx, t) {
     const g = this.g, u = g.u, hm = g.home, R = this.R;
     const k = this.dark * (g.won || g.failed ? 0.35 : 1);
@@ -1035,12 +1100,12 @@ MODES.fireflies = class {
       for (const c of g.coins) holes.push({ x: c.x, y: c.y, rx: 26 * u, ry: 26 * u, k: 0.6 });
       for (const b of g.bonuses) holes.push({ x: b.x, y: b.y, rx: 34 * u, ry: 34 * u, k: 0.7 });
       drawDarkness(ctx, g.W, g.H, HUD_H - 8, 0.8 * k, holes);
-      // the moon where the sun was, and a few stars over the hedge
+      // a sickle moon where the sun was (see drawFloor), and a few stars over the hedge
       const L = wallLayout(g), mx = 30 * L.d, my = g.floorY + (L.T + 28) * L.d, mr = 13 * L.d;
       ctx.save(); ctx.globalAlpha = k;
-      glow(ctx, mx, my, mr * 2.6, '255,244,190', 0.35);
-      disc(ctx, mx, my, mr, '#FFF2B8', '#E5CF86', 1.4);
-      disc(ctx, mx - mr * 0.3, my - mr * 0.2, mr * 0.2, 'rgba(226,200,130,0.6)'); disc(ctx, mx + mr * 0.3, my + mr * 0.25, mr * 0.14, 'rgba(226,200,130,0.6)');
+      glow(ctx, mx, my, mr * 2.1, '205,222,255', 0.22);
+      ctx.lineJoin = 'round';
+      crescent(ctx, mx, my, mr, mr * 0.46, -mr * 0.16, mr * 0.84); paint(ctx, '#FFF7DA', '#D9CFA4', 1.2);
       const top = HUD_H + 8 * u, span = Math.max(10, g.floorY - 62 * L.d - top);
       for (let i = 0; i < 16; i++) {
         const x = (0.1 + rnd(i + 31) * 0.9) * g.W, y = top + rnd(i + 47) * span, tw = 0.5 + 0.5 * Math.sin(t * 2.2 + i * 1.9);
@@ -1067,52 +1132,94 @@ MODES.globe = class {
   constructor(g, cfg) {
     this.g = g; this.every = cfg.every || 11;
     this.phase = 'calm'; this.t = 1.1; this.dir = g.level.num % 2 ? 1 : -1; this.k = 0;
-    this.stats = { shakes: 0, warned: null, firstShake: null, slid: 0, meanDx: 0, whirl: 0 };
-    this.snow = [];
+    this.stats = { shakes: 0, warned: null, firstShake: null, slid: 0, meanDx: 0, whirl: 0, most: 0 };
+    this.snow = []; this.burst = []; this.big = [];
     this._fit();
   }
-  // the wooden base takes a strip at the bottom
+  // The glass is a dome: one arch over the whole width, as high as it can be (half a circle on an
+  // upright phone), sides that tuck in towards the wooden base, and the base takes a strip at the bottom.
   _fit() {
-    const g = this.g, a = g.area, u = g.u;
+    const g = this.g, a = g.area, u = g.u, W = g.W, top = HUD_H;
     this.base = 36 * u;
     a.maxY = Math.min(a.maxY, g.H - this.base - g.hamR * 0.8);
     a.block.y1 = Math.min(a.block.y1, a.maxY - g.hamR * 1.2);
-    // the glass is as round as the home in the corner allows
-    const hb = homeBounds(g.home), px = g.W - (hb.x + hb.w) - 6 * u, py = hb.y - 26 * u - HUD_H;
-    let rc = Math.min(g.W * 0.24, (g.H - HUD_H) * 0.24, 150 * u);
-    while (rc > 20 * u && px < rc && py < rc && (rc - px) ** 2 + (rc - py) ** 2 > (rc - 5 * u) ** 2) rc -= 4;
-    this.rc = rc;
+    const gb = g.H - this.base, m = this.m = 3 * u, ax = W / 2 - m, want = Math.min(ax, (gb - top) * 0.44);
+    // For the arch the home moves a little way out of the corner, into the globe: only as far as
+    // its lid needs to stay under the glass.
+    // (Not so far down that the hint card, which lies beside a home standing high on the wall,
+    // would move over the home instead: see _bannerRegion in game.js.)
+    const hb = homeBounds(g.home), over = hb.y - 6 * u - (top + 8 * u), down = over < 60 * u ? clamp(60 * u - over - 1, 0, 12 * u) : 12 * u;
+    let b = 0, dx = 0, dy = 0;
+    for (let s = 0; s < 1.05 && b < want; s += 0.1) {
+      dx = s * W * 0.1; dy = s * down;
+      const xn = (hb.x + hb.w + 7 * u - dx - W / 2) / (ax - 6 * u), room = hb.y - 29 * u + dy - top - m;
+      b = xn >= 1 ? 0 : Math.min(want, room / (1 - Math.sqrt(1 - xn * xn)));
+    }
+    this.arch = Math.max(b, 24 * u);
+    g.home.x -= dx; g.home.y += dy;
+    a.block.x0 -= dx; a.block.y1 = Math.min(a.block.y1 + dy, a.maxY - g.hamR * 1.2);
+    // (the sides lean in by `sag` at the base: nobody stands with a shoulder outside the glass)
+    this.sag = Math.min(W * 0.05, 20 * u);
+    a.minX += this.sag * 0.6; a.maxX -= this.sag * 0.6;
+  }
+  // the outline of the glass, `e` further in (sub: added to the path that is being drawn)
+  _glass(c, e = 0, sub = false) {
+    const g = this.g, u = g.u, W = g.W, m = this.m + e, gb = g.H - this.base, yS = HUD_H + this.m + this.arch, L = gb - yS;
+    const xl = m, xr = W - m, sag = this.sag, rb = 14 * u;
+    if (!sub) c.beginPath();
+    c.moveTo(xl, yS);
+    c.ellipse(W / 2, yS, W / 2 - m, this.arch - e, 0, Math.PI, TAU);
+    c.bezierCurveTo(xr, yS + L * 0.55, xr - sag * 0.25, gb - L * 0.18, xr - sag, gb - rb);
+    c.quadraticCurveTo(xr - sag - rb * 0.15, gb, xr - sag - rb, gb);
+    c.lineTo(xl + sag + rb, gb);
+    c.quadraticCurveTo(xl + sag + rb * 0.15, gb, xl + sag, gb - rb);
+    c.bezierCurveTo(xl + sag * 0.25, gb - L * 0.18, xl, yS + L * 0.55, xl, yS);
+    c.closePath();
+  }
+  _flake(i, big) {
+    const g = this.g, u = g.u;
+    return { x: rnd(i + 1) * g.W, y: HUD_H + rnd(i + 200) * (g.H - HUD_H), vx: 0, vy: 0, sw: 0, r: big ? (10 + rnd(i + 400) * 6) * u : (1.3 + rnd(i + 400) * 2.2) * u, ph: rnd(i + 600) * 6 };
   }
   start() {
     const g = this.g;
     if (g.sim) return;
     const n = Math.round(clamp(g.W * g.H / 5200, 50, 110));
-    this.snow = Array.from({ length: n }, (_, i) => ({ x: rnd(i + 1) * g.W, y: HUD_H + rnd(i + 200) * (g.H - HUD_H), vx: 0, vy: 0, r: (1.3 + rnd(i + 400) * 2.2) * g.u, ph: rnd(i + 600) * 6 }));
+    this.snow = Array.from({ length: n }, (_, i) => this._flake(i));
+    // three big soft flakes close to the eye
+    this.big = [0, 1, 2].map(i => this._flake(i * 37 + 900, true));
   }
-  relayout() { this._fit(); for (const f of this.snow) { f.x = Math.random() * this.g.W; f.y = HUD_H + Math.random() * (this.g.H - HUD_H); } }
+  relayout() { this._fit(); this.burst = []; for (const f of [...this.snow, ...this.big]) { f.x = Math.random() * this.g.W; f.y = HUD_H + Math.random() * (this.g.H - HUD_H); } }
 
   _shake() {
     const g = this.g, u = g.u, a = g.area, R = g.hamR, dir = this.dir;
     this.stats.shakes++;
     if (this.stats.firstShake === null) this.stats.firstShake = g.levelTime;
     g.sfx('sxShake'); g.fx.shake(10 * u, 0.9);
-    for (const f of this.snow) { f.vx += dir * (260 + Math.random() * 380) * u; f.vy += (Math.random() - 0.65) * 520 * u; }
-    let n = 0, sum = 0, said = false;
+    // the snow on the ground flies up as well: twice as many flakes for a while, and all of them
+    // whirl round the middle of the globe before they settle
+    const gb = g.H - this.base, n = this.snow.length;
+    this.burst = Array.from({ length: n }, (_, i) => ({ ...this._flake(i + 1300 + this.stats.shakes * 7), x: Math.random() * g.W, y: gb - Math.random() * Math.random() * (gb - HUD_H) * 0.7, life: 4.6 + Math.random() * 1.6 }));
+    for (const f of [...this.snow, ...this.burst, ...this.big]) {
+      const k = f.r > 6 * u ? 0.5 : 1;
+      f.vx += dir * (260 + Math.random() * 380) * u * k; f.vy += (Math.random() - 0.65) * 520 * u * k;
+      f.sw = dir * (2 + Math.random() * 2.4) * k;
+    }
+    let n2 = 0, sum = 0, said = false;
     for (const h of g.hamsters) {
       const st = h.state;
       if (h === g.grabbedHamster || st === 'home' || st === 'fly' || st === 'in_ball') continue;
       if (st === 'hiding' && h.inHouse) { const s = h.inHouse; h.inHouse = null; h.peekTimer = 0; h.x = s.px; h.y = clamp(s.py + R * 0.3, a.minY, a.maxY); h.escapedCooldown = 4; }
       else if (!(h.free || st === 'sleep' || st === 'eat' || st === 'pant' || st === 'dizzy')) continue;
       // to the wall on that side, a few abreast
-      const col = n % 2, tx = dir > 0 ? a.maxX - R * 0.4 - col * R * 2.1 - Math.random() * R * 0.6 : a.minX + R * 0.4 + col * R * 2.1 + Math.random() * R * 0.6;
+      const col = n2 % 2, tx = dir > 0 ? a.maxX - R * 0.4 - col * R * 2.1 - Math.random() * R * 0.6 : a.minX + R * 0.4 + col * R * 2.1 + Math.random() * R * 0.6;
       const ty = clamp(h.y + (Math.random() - 0.5) * 50 * u, a.minY, a.maxY);
       const x0 = h.x;
       h.food = null; h.state = 'wander';
       h.launch(tx, ty, { T: 0.7 + Math.random() * 0.15, H: 22, next: 'dizzy', nextT: 1.5, spin: dir });
-      sum += h.fly.x1 - x0; n++; this.stats.slid++;
+      sum += h.fly.x1 - x0; n2++; this.stats.slid++;
       if (!said && Math.random() < 0.6) { g.say(h, 'globe', true); said = true; }
     }
-    this.stats.meanDx = n ? sum / n : 0;
+    this.stats.meanDx = n2 ? sum / n2 : 0;
     for (const s of g.structures) if (s.type === 'house') s.wob = 0.5;
   }
 
@@ -1129,56 +1236,49 @@ MODES.globe = class {
       this.phase = 'calm'; this.t = this.every; this.dir = -this.dir;
     }
     this.k += ((this.phase === 'shake' ? 1 : 0) - this.k) * Math.min(1, dt * 5);
-    // snow: drifts down, whirls after a shake
+    // snow: drifts down; after a shake it is thrown aside and spirals round the middle of the glass
+    const cx = W / 2, cy = (HUD_H + H - this.base) / 2, rx = W / 2, ry = (H - this.base - HUD_H) / 2;
+    const damp = Math.pow(0.12, dt), calm = Math.pow(0.4, dt);
     let sp = 0;
-    for (const f of this.snow) {
+    for (const f of this.burst) f.life -= dt;
+    if (this.burst.length && this.burst.every(f => f.life <= 0)) this.burst = [];
+    for (const list of [this.snow, this.burst, this.big]) for (const f of list) {
       f.ph += dt;
-      const damp = Math.pow(0.12, dt);
       f.vx *= damp; f.vy *= damp;
-      f.x += (f.vx + Math.sin(f.ph * 1.3) * 12 * u) * dt; f.y += (f.vy + (16 + f.r * 7) * u) * dt;
-      sp += Math.hypot(f.vx, f.vy);
-      if (f.y > H + 4) { f.y = HUD_H - 4; f.x = Math.random() * W; }
-      if (f.y < HUD_H - 6) f.y = H;
-      if (f.x < -4) f.x += W + 8; if (f.x > W + 4) f.x -= W + 8;
+      f.x += (f.vx + Math.sin(f.ph * 1.3) * 12 * u) * dt; f.y += (f.vy + (16 + Math.min(f.r, 4 * u) * 7) * u) * dt;
+      if (Math.abs(f.sw) > 0.03) {
+        const q = f.sw * dt, c = Math.cos(q), s = Math.sin(q), pull = 1 - 0.1 * Math.abs(q);
+        const nx = (f.x - cx) / rx, ny = (f.y - cy) / ry;
+        f.x = cx + (nx * c - ny * s) * rx * pull; f.y = cy + (nx * s + ny * c) * ry * pull;
+        f.sw *= calm;
+      }
+      if (list === this.snow) sp += Math.hypot(f.vx, f.vy);
+      if (f.y > H + f.r + 4) { f.y = HUD_H - f.r - 4; f.x = Math.random() * W; }
+      if (f.y < HUD_H - f.r - 6) f.y = H + f.r;
+      if (f.x < -f.r - 4) f.x += W + f.r * 2 + 8; if (f.x > W + f.r + 4) f.x -= W + f.r * 2 + 8;
     }
     if (this.snow.length) this.stats.whirl = Math.max(this.stats.whirl, sp / this.snow.length / u);
+    this.stats.most = Math.max(this.stats.most, this.snow.length + this.burst.filter(f => f.life > 0).length);
   }
 
   drawOver(ctx, t) {
-    const g = this.g, u = g.u, W = g.W, H = g.H, top = HUD_H, rc = this.rc, bh = this.base;
+    const g = this.g, u = g.u, W = g.W, H = g.H, top = HUD_H, bh = this.base;
+    const gb = H - bh;   // where the glass meets the base
     ctx.save();
     ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-    // snow
-    ctx.fillStyle = 'rgba(255,255,255,0.9)'; ctx.beginPath();
-    for (const f of this.snow) { ctx.moveTo(f.x + f.r, f.y); ctx.arc(f.x, f.y, f.r, 0, TAU); }
-    ctx.fill();
-    // everything outside the glass: the night around the globe
-    const gb = H - bh;   // where the glass meets the base
-    ctx.beginPath();
-    ctx.rect(-20, top - 20, W + 40, H - top + 40);
-    ctx.moveTo(rc, top); ctx.arcTo(0, top, 0, top + rc, rc); ctx.lineTo(0, gb - rc * 0.45);
-    ctx.arcTo(0, gb, rc * 0.45, gb, rc * 0.45); ctx.lineTo(W - rc * 0.45, gb); ctx.arcTo(W, gb, W, gb - rc * 0.45, rc * 0.45);
-    ctx.lineTo(W, top + rc); ctx.arcTo(W, top, W - rc, top, rc); ctx.closePath();
-    ctx.fillStyle = '#2A3566'; ctx.fill('evenodd');
-    // the glass: its rim and two streaks of light
-    const glass = () => {
-      ctx.beginPath();
-      ctx.moveTo(rc, top + 2 * u); ctx.arcTo(2 * u, top + 2 * u, 2 * u, top + rc, rc - 2 * u); ctx.lineTo(2 * u, gb - rc * 0.45);
-      ctx.arcTo(2 * u, gb, rc * 0.45, gb, rc * 0.45 - 2 * u); ctx.lineTo(W - rc * 0.45, gb); ctx.arcTo(W - 2 * u, gb, W - 2 * u, gb - rc * 0.45, rc * 0.45 - 2 * u);
-      ctx.lineTo(W - 2 * u, top + rc); ctx.arcTo(W - 2 * u, top + 2 * u, W - rc, top + 2 * u, rc - 2 * u); ctx.closePath();
-    };
-    glass(); paint(ctx, null, 'rgba(190,225,255,0.16)', 26 * u);
-    glass(); paint(ctx, null, 'rgba(255,255,255,0.9)', 4 * u);
-    glass(); paint(ctx, null, 'rgba(160,205,240,0.6)', 1.5 * u);
-    ctx.strokeStyle = 'rgba(255,255,255,0.5)'; ctx.lineWidth = 6 * u;
-    ctx.beginPath(); ctx.arc(rc + 8 * u, top + rc + 8 * u, rc * 0.86, Math.PI * 1.04, Math.PI * 1.36); ctx.stroke();
-    ctx.lineWidth = 3.5 * u; ctx.beginPath(); ctx.arc(rc + 8 * u, top + rc + 8 * u, rc * 0.86, Math.PI * 1.4, Math.PI * 1.46); ctx.stroke();
-    // the wooden base with a little brass plate
-    ctx.beginPath(); ctx.moveTo(-4, gb + 3 * u); ctx.lineTo(W + 4, gb + 3 * u); ctx.lineTo(W + 4, H + 4); ctx.lineTo(-4, H + 4); ctx.closePath();
-    paint(ctx, vgrad(ctx, gb, H, '#C99668', '#A6764A'), null);
-    box(ctx, -4, gb - 2 * u, W + 8, 8 * u, 4 * u, '#DDB07E', '#8E6238', 1.6 * u);
-    ctx.strokeStyle = 'rgba(142,98,56,0.45)'; ctx.lineWidth = 1.2 * u;
-    for (let i = 0; i < 4; i++) { const x = (0.12 + i * 0.25) * W; ctx.beginPath(); ctx.moveTo(x, gb + 12 * u); ctx.quadraticCurveTo(x + 30 * u, gb + 16 * u, x + 60 * u, gb + 12 * u); ctx.stroke(); }
+    // snow (the flakes thrown up by a shake melt away one by one)
+    // (Eight-sided: at this size that is a round flake. Each one is filled by itself: one path of
+    // many small shapes all over the screen fills several times slower, measured.)
+    const flake = (x, y, r) => { const q = r * 0.414; ctx.beginPath(); ctx.moveTo(x + r, y - q); ctx.lineTo(x + r, y + q); ctx.lineTo(x + q, y + r); ctx.lineTo(x - q, y + r); ctx.lineTo(x - r, y + q); ctx.lineTo(x - r, y - q); ctx.lineTo(x - q, y - r); ctx.lineTo(x + q, y - r); ctx.fill(); };
+    ctx.fillStyle = 'rgba(255,255,255,0.9)';
+    for (const f of this.snow) flake(f.x, f.y, f.r);
+    for (const f of this.burst) if (f.life > 0) flake(f.x, f.y, f.r * Math.min(1, f.life));
+    for (const f of this.big) glow(ctx, f.x, f.y, f.r, '255,255,255', 0.68);
+    // (the glass, the night round it, the snow on the ground and the base never change: painted once, see still)
+    // (A margin all round: a shake moves the whole picture a few pixels. Only its frame is
+    // stamped: the middle is clear glass, see stampFrame.)
+    const mg = Math.ceil(14 * u), res = g.dpr;
+    stampFrame(ctx, still(null, this, 'globe', `${W}|${H}|${top}|${u}|${res}|${this.arch}`, res, -mg, top - mg, W + mg * 2, H - top + mg * 2, (c) => this._globe(c)), res);
     // The plate: a star while all is calm; the announcement and the way everybody will slide
     // otherwise (down here it never covers a hamster)
     const talk = this.phase !== 'calm', label = this.phase === 'shake' ? SX_TEXT.shakeNow : SX_TEXT.shakeSoon;
@@ -1202,9 +1302,59 @@ MODES.globe = class {
     ctx.restore();
   }
 
+  // The globe itself, over the room: the night outside, the snow lying along the base, the light
+  // on the glass, its rim, and the wooden base
+  _globe(ctx) {
+    const g = this.g, u = g.u, W = g.W, H = g.H, top = HUD_H, bh = this.base, gb = H - bh, m = this.m;
+    const ax = W / 2 - m, b = this.arch, yS = top + m + b, L = gb - yS;
+    ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    // inside the glass: a drift of snow along the base, deeper in the corners
+    ctx.save(); this._glass(ctx); ctx.clip();
+    // (the rim of the base hides its lowest 3 units: 5 units and more show everywhere)
+    const drift = (x) => gb - (12 + 2.5 * Math.sin(x * 0.023 / u + 1) + 1.5 * Math.sin(x * 0.061 / u) + 9 * Math.abs(x / W * 2 - 1) ** 3) * u;
+    ctx.beginPath(); ctx.moveTo(0, gb + 2);
+    for (let x = 0; x <= W; x += 6 * u) ctx.lineTo(x, drift(x));
+    ctx.lineTo(W, drift(W)); ctx.lineTo(W, gb + 2); ctx.closePath();
+    paint(ctx, vgrad(ctx, gb - 20 * u, gb, '#FFFFFF', '#DCE9F8'), 'rgba(150,185,225,0.55)', 1.2 * u);
+    ctx.fillStyle = 'rgba(175,205,238,0.6)';
+    for (let i = 0; i < 14; i++) { const x = (rnd(i + 80) * 0.9 + 0.05) * W; ctx.beginPath(); ctx.arc(x, drift(x) + (3 + rnd(i + 90) * 3) * u, 0.9 * u, 0, TAU); ctx.fill(); }
+    ctx.restore();
+    // light on the glass: a soft shine high on the left of the dome
+    ctx.save(); this._glass(ctx); ctx.clip();
+    glow(ctx, W / 2 - ax * 0.62, top + m + b * 0.56, Math.min(b * 0.3, ax * 0.34), '255,255,255', 0.34);
+    ctx.restore();
+    // everything outside the glass: the night around the globe, with a few stars
+    ctx.save();
+    ctx.beginPath(); ctx.rect(-30, top - 30, W + 60, H - top + 60); this._glass(ctx, 0, true);
+    ctx.fillStyle = vgrad(ctx, top, gb, '#2C3870', '#1E2752'); ctx.fill('evenodd'); ctx.clip('evenodd');
+    ctx.fillStyle = 'rgba(255,255,255,0.7)';
+    for (let i = 0; i < 28; i++) { const x = (i % 2 ? rnd(i + 3) * 0.16 : 1 - rnd(i + 3) * 0.16) * W, y = top + rnd(i + 9) * (gb - top); ctx.beginPath(); ctx.arc(x, y, (0.7 + rnd(i + 5) * 0.9) * u, 0, TAU); ctx.fill(); }
+    ctx.restore();
+    // the rim of the glass: a soft glow, a broad bright edge, a fine line each side
+    this._glass(ctx); paint(ctx, null, 'rgba(120,160,225,0.12)', 40 * u);
+    this._glass(ctx); paint(ctx, null, 'rgba(190,225,255,0.2)', 26 * u);
+    this._glass(ctx, -3 * u); paint(ctx, null, 'rgba(22,30,74,0.55)', 2 * u);
+    this._glass(ctx, 1 * u); paint(ctx, null, 'rgba(255,255,255,0.95)', 7 * u);
+    this._glass(ctx, 5 * u); paint(ctx, null, 'rgba(150,198,238,0.75)', 1.6 * u);
+    // reflections: a long one on the left shoulder of the dome, a short one after it, one low on the right
+    const far = 0.27 * Math.min(1, 1.6 * b / ax);
+    ctx.strokeStyle = 'rgba(255,255,255,0.62)'; ctx.lineWidth = 8 * u;
+    ctx.beginPath(); ctx.ellipse(W / 2, yS, ax - 14 * u, Math.max(4 * u, b - 14 * u), 0, Math.PI * 1.07, Math.PI * (1.07 + far)); ctx.stroke();
+    ctx.lineWidth = 6 * u;
+    ctx.beginPath(); ctx.ellipse(W / 2, yS, ax - 14 * u, Math.max(4 * u, b - 14 * u), 0, Math.PI * (1.1 + far), Math.PI * (1.1 + far * 1.2)); ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,255,255,0.4)'; ctx.lineWidth = 5 * u;
+    ctx.beginPath(); ctx.moveTo(W - m - 13 * u, gb - L * 0.42); ctx.quadraticCurveTo(W - m - 12 * u, gb - L * 0.25, W - m - this.sag * 0.5 - 14 * u, gb - L * 0.12); ctx.stroke();
+    // the wooden base with a little brass plate
+    ctx.beginPath(); ctx.moveTo(-30, gb + 3 * u); ctx.lineTo(W + 30, gb + 3 * u); ctx.lineTo(W + 30, H + 30); ctx.lineTo(-30, H + 30); ctx.closePath();
+    paint(ctx, vgrad(ctx, gb, H, '#C99668', '#A6764A'), null);
+    box(ctx, -30, gb - 2 * u, W + 60, 8 * u, 4 * u, '#DDB07E', '#8E6238', 1.6 * u);
+    ctx.strokeStyle = 'rgba(142,98,56,0.45)'; ctx.lineWidth = 1.2 * u;
+    for (let i = 0; i < 4; i++) { const x = (0.12 + i * 0.25) * W; ctx.beginPath(); ctx.moveTo(x, gb + 12 * u); ctx.quadraticCurveTo(x + 30 * u, gb + 16 * u, x + 60 * u, gb + 12 * u); ctx.stroke(); }
+  }
+
   // (the base with its plate: no bubble over it)
   keepOut() { const g = this.g; return [{ x: 0, y: g.H - this.base, w: g.W, h: this.base }]; }
-  state() { return { phase: this.phase, t: this.t, dir: this.dir, rc: this.rc, base: this.base, flakes: this.snow.length, stats: { ...this.stats } }; }
+  state() { return { phase: this.phase, t: this.t, dir: this.dir, arch: this.arch, sag: this.sag, base: this.base, flakes: this.snow.length, burst: this.burst.filter(f => f.life > 0).length, big: this.big.length, stats: { ...this.stats } }; }
 };
 addSfx('sxRattle', (ac, tone, noise) => { for (let i = 0; i < 6; i++) noise({ dur: 0.05, vol: 0.07, freq: 2400 + (i % 2) * 900, at: i * 0.22 }); });
 addSfx('sxShake', (ac, tone, noise) => { for (let i = 0; i < 5; i++) { noise({ dur: 0.1, vol: 0.14, freq: 1100 + i * 300, at: i * 0.14 }); tone({ f0: 240 - i * 20, f1: 150, dur: 0.1, vol: 0.08, type: 'triangle', at: i * 0.14 }); } tone({ f0: 1568, f1: 2093, dur: 0.5, vol: 0.05, type: 'triangle', at: 0.2 }); });
@@ -1262,19 +1412,25 @@ const SHADOW_PROPS = {
 const PROP_SFX = { teapot: 'sxWhistle', slipper: 'boing', cactus: 'sxPrick', wool: 'bonk' };
 
 // A hamster as a shadow: drawn as ever (by its own draw) into a spare canvas, filled there with
-// the colour of a shadow and put on the screen.
+// the colour of a shadow and put on the screen. `masks`: what is cut out of it (see _mask).
 let shadeCv = null;
-function asShadow(ctx, g, h, draw) {
-  // (the spare canvas is just big enough for the fur and the whiskers: filling it is what a shadow costs)
-  const pad = h.radius * 1.6, dpr = g.dpr, px = Math.ceil(pad * 2 * dpr);
+const shadeRes = (g) => (g.dpr > 1.5 ? g.dpr / 2 : g.dpr);
+function asShadow(ctx, g, h, draw, masks) {
+  // (The spare canvas is just big enough for the fur and the whiskers: filling it is what a shadow
+  // costs. On a dense screen it has half the screen's pixels each way, a shadow on a sheet is soft.)
+  const pad = h.radius * 1.6, res = shadeRes(g), px = Math.ceil(pad * 2 * res);
   if (!shadeCv) shadeCv = document.createElement('canvas');
   if (shadeCv.width < px || shadeCv.height < px) { shadeCv.width = shadeCv.height = px; }   // (a new canvas is 300 × 150: both sides count)
   const oc = shadeCv.getContext('2d'), x0 = h.x - pad, y0 = h.y - h.lift - pad;
-  oc.setTransform(1, 0, 0, 1, 0, 0); oc.globalCompositeOperation = 'source-over'; oc.globalAlpha = 1; oc.clearRect(0, 0, shadeCv.width, shadeCv.height);
-  oc.setTransform(dpr, 0, 0, dpr, -x0 * dpr, -y0 * dpr);
+  oc.setTransform(1, 0, 0, 1, 0, 0); oc.globalCompositeOperation = 'source-over'; oc.globalAlpha = 1; oc.clearRect(0, 0, px, px);
+  oc.setTransform(res, 0, 0, res, -x0 * res, -y0 * res);
   draw(oc);
   oc.setTransform(1, 0, 0, 1, 0, 0); oc.globalCompositeOperation = 'source-in'; oc.fillStyle = SHADE; oc.fillRect(0, 0, px, px);
-  ctx.drawImage(shadeCv, 0, 0, px, px, x0, y0, pad * 2, pad * 2);
+  if (masks) {
+    oc.setTransform(res, 0, 0, res, -x0 * res, -y0 * res); oc.globalCompositeOperation = 'destination-out';
+    for (const m of masks) if (m.x < x0 + pad * 2 && m.x + m.w > x0 && m.y < y0 + pad * 2 && m.y + m.h > y0) oc.drawImage(m.cv, m.x, m.y, m.w, m.h);
+  }
+  ctx.drawImage(shadeCv, 0, 0, px, px, x0, y0, px / res, px / res);
 }
 
 MODES.shadow = class {
@@ -1296,31 +1452,80 @@ MODES.shadow = class {
       g.structures.push(p);
       return p;
     });
+    this.masks = null;
   }
   relayout() { this._place(); }
 
+  // Two shadows in one blob cannot be told apart: a hamster's shadow ends a little way off every
+  // thing (GAP), so the lit sheet always shows between the two. The masks are the things grown
+  // by that gap all round; they are cut out of each hamster's shadow.
+  get GAP() { return Math.max(14, 14 * this.g.u); }
+  _masks() {
+    if (this.masks) return this.masks;
+    const g = this.g, res = shadeRes(g), gap = this.GAP;
+    this.masks = this.props.map((p) => {
+      const s = p.s, x = p.x - s * 1.5 - gap - 2, y = p.y - s * 2.05 - gap - 2, w = s * 3 + gap * 2 + 4, h = s * 2.3 + gap * 2 + 4;
+      const one = still(null, {}, 'a', 0, res, x, y, w, h, (c) => SHADOW_PROPS[p.kind](c, p.x, p.y, s, 0));
+      return still(null, {}, 'a', 0, res, x, y, w, h, (c) => {
+        // (stamped all round in rings close enough together for a knitting needle to grow as well)
+        c.drawImage(one.cv, x, y, one.w, one.h);
+        for (let ring = 1; ring <= 4; ring++) for (let i = 0, r = gap * ring / 4, n = ring * 12; i < n; i++) c.drawImage(one.cv, x + Math.cos(i * TAU / n) * r, y + Math.sin(i * TAU / n) * r, one.w, one.h);
+      });
+    });
+    return this.masks;
+  }
+
   start() {
     const g = this.g, mode = this;
+    for (let i = 0; i < 4; i++) this._apart(1);   // (nobody starts behind a thing)
     if (g.sim) return;
     for (const h of g.hamsters) {
       const draw = h.draw.bind(h);
       // behind the sheet only the outline shows
       h.draw = (ctx, outfit, scale = 1) => {
         if (h.state === 'grabbed' || h.state === 'home') return draw(ctx, outfit, scale);
-        asShadow(ctx, g, h, (oc) => draw(oc, outfit, scale));
+        asShadow(ctx, g, h, (oc) => draw(oc, outfit, scale), mode._masks());
         mode.stats.silhouettes++;
       };
       h.drawGlow = () => {};   // no golden halo: it would give the shadow away
+      h.noShadow = true;       // and no shadow on the floor: a shadow on the sheet throws none
     }
   }
 
   update(dt) {
     const g = this.g;
     for (const p of this.props) if (p.k > 0) p.k = Math.max(0, p.k - dt / 0.7);
+    this._apart(dt);
     if (!g.sim && (this.chat -= dt) <= 0) {
       this.chat = 6 + Math.random() * 5;
       const free = g.hamsters.filter(h => h.free);
       if (free.length) g.say(pick(free), 'shadow');
+    }
+  }
+  // Nobody stands right behind a thing (a shadow that another one hides for the most part is only
+  // a few odd slivers): whoever walks or is put there steps out to the nearest side, until the
+  // middle of its body is in the light again. Half behind it is fine, the lit rim between the two
+  // stays (see _masks).
+  _apart(dt) {
+    const g = this.g, u = g.u, R = g.hamR, D = this.GAP + R * 0.4, wide = { teapot: 1.3, slipper: 1.25, cactus: 0.9, wool: 1.0 };
+    for (const h of g.hamsters) {
+      const st = h.state;
+      if (h === g.grabbedHamster || st === 'grabbed' || st === 'home' || st === 'fly' || st === 'hiding' || st === 'carried' || !h.isVisible()) continue;
+      for (const p of this.props) {
+        const hw = p.s * wide[p.kind], x0 = p.x - hw, x1 = p.x + hw, y0 = p.y - p.bbox.h, y1 = p.y;
+        const hx = h.x, hy = h.y - R * 0.1, nx = clamp(hx, x0, x1), ny = clamp(hy, y0, y1);
+        let dx = hx - nx, dy = hy - ny, pen = D - Math.hypot(dx, dy);
+        if (pen <= 0) continue;
+        if (pen > D - 0.5) {
+          // right over the thing: out by the nearest side of its box
+          const side = [[hx - x0, -1, 0], [x1 - hx, 1, 0], [hy - y0, 0, -1], [y1 - hy, 0, 1]].sort((a, b) => a[0] - b[0])[0];
+          dx = side[1]; dy = side[2]; pen = side[0] + D;
+        } else { const l = Math.hypot(dx, dy); dx /= l; dy /= l; }
+        // (a walker is kept out at once, somebody put down there slides out in half a second)
+        const step = Math.min(pen, Math.max(pen * 10 * dt, 150 * u * dt));
+        const f = h._fit(h.x + dx * step, h.y + dy * step);
+        h.x = f.x; h.y = f.y;
+      }
     }
   }
   onGrab(h) { this._out(h); }
@@ -1347,6 +1552,13 @@ MODES.shadow = class {
 
   // The sheet: over the whole floor, hung on a line along the wall, lit from behind
   drawFloor(ctx, t) {
+    const g = this.g, u = g.u, W = g.W, H = g.H, top = g.floorY - 16 * u, y0 = Math.floor(top - 12 * u);
+    // (the drops of a hamster out of breath are shadows too, not blue dots on the sheet)
+    for (const q of g.fx.parts) if (q.kind === 'drop') q.col = SHADE;
+    // (nothing on it moves: painted once, see still)
+    still(ctx, this, 'sheet', `${W}|${H}|${g.floorY}|${u}|${g.dpr}`, g.dpr, -4, y0, W + 8, H - y0 + 4, (c) => this._sheet(c));
+  }
+  _sheet(ctx) {
     const g = this.g, u = g.u, W = g.W, H = g.H, top = g.floorY - 16 * u;
     ctx.save();
     ctx.lineJoin = 'round'; ctx.lineCap = 'round';
@@ -1722,35 +1934,42 @@ MODES.dream = class {
 
   // The dream: an evening sky over everything and a floor of clouds
   drawFloor(ctx, t) {
-    const g = this.g, u = g.u, W = g.W, H = g.H, fy = g.floorY, top = HUD_H;
+    const g = this.g, u = g.u, W = g.W, H = g.H, fy = g.floorY, top = HUD_H, hb = homeBounds(g.home);
+    const key = `${W}|${H}|${fy}|${u}|${g.dpr}|${hb.x}|${hb.y}|${hb.w}`;
+    const mx = W * 0.14 + 20 * u, my = top + Math.min(64 * u, (fy - top) * 0.42), mr = Math.min(24 * u, (fy - top) * 0.2);
     ctx.save();
-    ctx.fillStyle = vgrad(ctx, top, fy, '#B9A6EC', '#F6C6DC'); ctx.fillRect(0, top, W, fy - top + 2);
-    // stars and a sleepy moon
+    // (the sky, the sleepy moon and the cloud floor never change: each is painted once, see still;
+    // only the stars and the drifting clouds between them are drawn frame by frame)
+    still(ctx, this, 'sky', key, g.dpr, 0, top, W, fy - top + 2, (c) => { c.fillStyle = vgrad(c, top, fy, '#B9A6EC', '#F6C6DC'); c.fillRect(0, top, W, fy - top + 2); });
     for (let i = 0; i < 22; i++) {
       const x = rnd(i + 11) * W, y = top + 8 * u + rnd(i + 23) * (fy - top - 40 * u), tw = 0.5 + 0.5 * Math.sin(t * 2 + i * 1.7);
       ctx.globalAlpha = 0.4 + 0.6 * tw; starPath(ctx, x, y, (2 + rnd(i) * 2.6) * u, 0.42); paint(ctx, '#FFFBE0');
     }
     ctx.globalAlpha = 1;
-    const mx = W * 0.14 + 20 * u, my = top + Math.min(64 * u, (fy - top) * 0.42), mr = Math.min(24 * u, (fy - top) * 0.2);
-    glow(ctx, mx, my, mr * 2.4, '255,244,190', 0.5);
-    disc(ctx, mx, my, mr, '#FFF2B8', '#E5CF86', 1.4 * u);
-    ctx.save(); ctx.beginPath(); ctx.arc(mx, my, mr, 0, TAU); ctx.clip(); disc(ctx, mx + mr * 0.55, my - mr * 0.3, mr * 0.95, '#C9B5F0'); ctx.restore();
+    const m0 = Math.ceil(mr * 2.4) + 1;
+    still(ctx, this, 'moon', key, g.dpr, Math.floor(mx) - m0, Math.floor(my) - m0, m0 * 2 + 1, m0 * 2 + 1, (c) => {
+      glow(c, mx, my, mr * 2.4, '255,244,190', 0.5);
+      disc(c, mx, my, mr, '#FFF2B8', '#E5CF86', 1.4 * u);
+      c.save(); c.beginPath(); c.arc(mx, my, mr, 0, TAU); c.clip(); disc(c, mx + mr * 0.55, my - mr * 0.3, mr * 0.95, '#C9B5F0'); c.restore();
+    });
     // clouds drifting behind the cloud floor
     for (let i = 0; i < 4; i++) {
       const s = (16 + rnd(i + 3) * 12) * u, x = ((rnd(i + 5) * (W + 240 * u) + t * (5 + i * 2) * u) % (W + 240 * u)) - 120 * u;
       fluff(ctx, x, top + (0.3 + rnd(i + 8) * 0.45) * (fy - top), s, 'rgba(255,255,255,0.6)');
     }
-    // the cloud everybody walks on
-    // (a clear lavender: the white and the sandy coats stand out from it)
-    ctx.fillStyle = vgrad(ctx, fy, H, '#CFC0F2', '#B7A5E4'); ctx.fillRect(0, fy, W, H - fy);
-    for (let x = -10 * u, i = 0; x < W + 40 * u; x += 58 * u, i++) fluff(ctx, x + rnd(i) * 14 * u, fy + 4 * u, (21 + rnd(i + 4) * 8) * u, '#D6C9F5', null);
-    for (let i = 0; i < 16; i++) {
-      const x = rnd(i + 50) * W, y = fy + (0.14 + rnd(i + 60) * 0.84) * (H - fy), s = (15 + rnd(i + 70) * 13) * u;
-      fluff(ctx, x, y, s, 'rgba(222,210,248,0.8)', 'rgba(140,120,200,0.25)');
-    }
-    // the little cloud the home floats on
-    const hb = homeBounds(g.home);
-    fluff(ctx, hb.x + hb.w * 0.5, hb.y + hb.h + 2 * u, hb.w * 0.3, '#FFFFFF', 'rgba(150,130,200,0.35)');
+    const y0 = Math.floor(Math.min(fy - 44 * u, hb.y + hb.h - hb.w * 0.45));
+    still(ctx, this, 'floor', key, g.dpr, 0, y0, W, H - y0, (c) => {
+      // the cloud everybody walks on
+      // (a clear lavender: the white and the sandy coats stand out from it)
+      c.fillStyle = vgrad(c, fy, H, '#CFC0F2', '#B7A5E4'); c.fillRect(0, fy, W, H - fy);
+      for (let x = -10 * u, i = 0; x < W + 40 * u; x += 58 * u, i++) fluff(c, x + rnd(i) * 14 * u, fy + 4 * u, (21 + rnd(i + 4) * 8) * u, '#D6C9F5', null);
+      for (let i = 0; i < 16; i++) {
+        const x = rnd(i + 50) * W, y = fy + (0.14 + rnd(i + 60) * 0.84) * (H - fy), s = (15 + rnd(i + 70) * 13) * u;
+        fluff(c, x, y, s, 'rgba(222,210,248,0.8)', 'rgba(140,120,200,0.25)');
+      }
+      // the little cloud the home floats on
+      fluff(c, hb.x + hb.w * 0.5, hb.y + hb.h + 2 * u, hb.w * 0.3, '#FFFFFF', 'rgba(150,130,200,0.35)');
+    });
     ctx.restore();
   }
 
@@ -1918,16 +2137,27 @@ MODES.planet = class {
   // Space all the way down, and the planet
   drawFloor(ctx, t) {
     const g = this.g, u = g.u, W = g.W, H = g.H, fy = g.floorY, cx = this.cx, cy = this.cy, Rp = this.Rp;
+    const star = (i) => ({ x: rnd(i * 7 + 3) * W, y: fy - 40 * u + rnd(i * 7 + 4) * (H - fy + 36 * u) });
+    const clear = (p) => Math.hypot(p.x - cx, p.y - cy) >= Rp + this.r * 2.2;
     ctx.save();
-    ctx.fillStyle = vgrad(ctx, fy - 30 * u, H, '#393275', '#23265C'); ctx.fillRect(0, fy - 30 * u, W, H - fy + 30 * u);
-    const fade = ctx.createLinearGradient(0, fy - 70 * u, 0, fy - 30 * u);
-    fade.addColorStop(0, 'rgba(57,50,117,0)'); fade.addColorStop(1, '#393275');
-    ctx.fillStyle = fade; ctx.fillRect(0, fy - 70 * u, W, 40 * u);
-    for (let i = 0; i < 46; i++) {
-      const x = rnd(i * 7 + 3) * W, y = fy - 40 * u + rnd(i * 7 + 4) * (H - fy + 36 * u), tw = 0.5 + 0.5 * Math.sin(t * 2.4 + i * 1.3);
-      if (Math.hypot(x - cx, y - cy) < Rp + this.r * 2.2) continue;
-      ctx.globalAlpha = i % 5 ? 0.75 : 0.35 + 0.65 * tw;
-      if (i % 5) disc(ctx, x, y, (0.8 + rnd(i + 5) * 1.4) * u, i % 3 ? '#FFFFFF' : '#CFE2FF'); else { starPath(ctx, x, y, (2.4 + tw * 1.6) * u, 0.42); paint(ctx, '#FFF5C2'); }
+    // (the sky, its still stars and the planet are painted once, see still; what twinkles, floats
+    // or flies is drawn over them frame by frame)
+    const y0 = Math.floor(Math.min(fy - 70 * u, cy - Rp * 1.5));
+    still(ctx, this, 'space', `${W}|${H}|${fy}|${u}|${g.dpr}|${cx}|${cy}|${Rp}|${this.th0}`, g.dpr, 0, y0, W, H - y0, (c) => {
+      c.fillStyle = vgrad(c, fy - 30 * u, H, '#393275', '#23265C'); c.fillRect(0, fy - 30 * u, W, H - fy + 30 * u);
+      const fade = c.createLinearGradient(0, fy - 70 * u, 0, fy - 30 * u);
+      fade.addColorStop(0, 'rgba(57,50,117,0)'); fade.addColorStop(1, '#393275');
+      c.fillStyle = fade; c.fillRect(0, fy - 70 * u, W, 40 * u);
+      c.globalAlpha = 0.75;
+      for (let i = 0; i < 46; i++) { const p = star(i); if (i % 5 && clear(p)) disc(c, p.x, p.y, (0.8 + rnd(i + 5) * 1.4) * u, i % 3 ? '#FFFFFF' : '#CFE2FF'); }
+      c.globalAlpha = 1;
+      this._planet(c);
+    });
+    for (let i = 0; i < 46; i += 5) {
+      const p = star(i), tw = 0.5 + 0.5 * Math.sin(t * 2.4 + i * 1.3);
+      if (!clear(p)) continue;
+      ctx.globalAlpha = 0.35 + 0.65 * tw;
+      starPath(ctx, p.x, p.y, (2.4 + tw * 1.6) * u, 0.42); paint(ctx, '#FFF5C2');
     }
     ctx.globalAlpha = 1;
     // a comet crossing the empty sky now and then, two little moons hanging in it
@@ -1945,7 +2175,11 @@ MODES.planet = class {
       ctx.beginPath(); ctx.moveTo(kx, ky); ctx.lineTo(kx - 70 * u, ky - 24 * u); ctx.stroke();
       starPath(ctx, kx, ky, 6 * u, 0.45); paint(ctx, '#FFF5C2');
     }
-    // the planet: a soft halo, the ball, craters, a few tufts of grass on its rim
+    ctx.restore();
+  }
+  // the planet: a soft halo, the ball, craters, a few tufts of grass on its rim
+  _planet(ctx) {
+    const u = this.g.u, cx = this.cx, cy = this.cy, Rp = this.Rp;
     glow(ctx, cx, cy, Rp * 1.5, '170,235,215', 0.3);
     const body = ctx.createRadialGradient(cx - Rp * 0.35, cy - Rp * 0.4, Rp * 0.1, cx, cy, Rp);
     body.addColorStop(0, '#C9F2DF'); body.addColorStop(0.6, '#9BDCC2'); body.addColorStop(1, '#6FBDA6');
@@ -1967,7 +2201,6 @@ MODES.planet = class {
       const a = this.th0 + 0.2 + i * (TAU - 2 * this.th0 - 0.4) / 8 + rnd(i + 2) * 0.2, bx = cx + Math.sin(a) * Rp, by = cy - Math.cos(a) * Rp;
       for (const d of [-0.35, 0, 0.35]) { ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(bx + Math.sin(a + d) * 7 * u, by - Math.cos(a + d) * 7 * u); ctx.stroke(); }
     }
-    ctx.restore();
   }
 
   items(items, ctx, t, grabbed, outfit) {
@@ -2036,7 +2269,7 @@ function dominoTile(c, x, y, s, pal, dx, dy, k, u, star, t) {
 MODES.domino = class {
   constructor(g, cfg, inner) {
     this.g = g; this.inner = inner;
-    this.phase = 'ready'; this.t = 0; this.at = 0; this.chain = []; this.said = 0;
+    this.phase = 'ready'; this.t = 0; this.at = 0; this.chain = []; this.said = 0; this.line = Math.floor(Math.random() * 5);
     this.stats = { runs: 0, rebuilt: 0, fell: 0, knocked: 0, uncovered: 0, cubeTaps: 0, firstRun: null };
     this._build();
   }
@@ -2164,10 +2397,23 @@ MODES.domino = class {
     const g = this.g, s = c.s;
     this.stats.knocked++;
     const hid = g.hamsters.filter(h => h.state === 'hiding' && h.inHouse === s);
+    const n0 = g.fx.parts.length;
     if (this.inner) this.inner._knock(s); else { s.away = true; s.backT = 5.5; for (const h of hid) { h.inHouse = null; h._idle(1.6, 'stand'); } }
     s.backT = 1e9;   // (it stays aside until the track is set up again)
     this.stats.uncovered += hid.length;
-    if (hid.length && Math.random() < 0.7) g.say(hid[0], 'dominoOut', true);
+    // The dust of the rolling cube stays low, at the feet of whoever stood behind it (it used to
+    // drift over the face), and is gone sooner
+    for (const q of g.fx.parts.slice(n0)) if (q.kind === 'puff') { q.y = Math.max(q.y, s.py + g.hamR * 0.8); q.vy = Math.max(q.vy, -8 * g.u); q.life = Math.min(q.life, 0.4); q.grow *= 0.6; }
+    // one line each, and never the same line in two bubbles at once
+    for (const h of hid) g.bubbles = g.bubbles.filter(b => b.h !== h);
+    if (hid.length && !g.sim) {
+      const lines = LINES.dominoOut, shown = g.bubbles.map(b => b.text);
+      let text = lines[this.line++ % lines.length];
+      for (let i = 0; i < lines.length && shown.includes(text); i++) text = lines[this.line++ % lines.length];
+      if (g.bubbles.length >= 3) g.bubbles.shift();
+      g.bubbles.push({ h: hid[0], text, age: 0, dur: 1.5 + text.length * 0.05 });
+      hid[0].sayCd = 5; g.sayGap = 1.3;
+    }
     g.fx.shake(2.5 * g.u, 0.15);
   }
 
