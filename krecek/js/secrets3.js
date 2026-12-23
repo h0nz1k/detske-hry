@@ -1788,12 +1788,35 @@ MODES.shadow = class {
     }
     return { x, y, d: c0.d };
   }
+  // Nobody starts in another one's shadow (two silhouettes run into one dark blot, on a phone
+  // most often): whoever stands closer than 1.8 R to another is moved 1.9 R away from where he
+  // stands, the one with the higher id, the way that is clear of everybody and of every thing.
+  // (Only when the game begins: once they walk, they meet and part as they like.)
+  _spread() {
+    const g = this.g, hs = g.hamsters.filter(h => this._moving(h)), near = (a, x, y) => hs.some(o => o !== a && Math.hypot(o.x - x, o.y - y) < o.radius * 1.8);
+    for (let pass = 0; pass < 3; pass++) {
+      let moved = false;
+      for (const h of hs.slice().sort((a, b) => b.id - a.id)) {
+        if (!hs.some(o => o.id < h.id && Math.hypot(o.x - h.x, o.y - h.y) < h.radius * 1.8)) continue;
+        const R = h.radius, a0 = rnd(h.id * 41 + pass * 7 + (g.level.num || 0)) * TAU;
+        // (1.9 R first; on a crowded phone floor, where that ring is taken, a little further out)
+        ring: for (let d = 1.9; d < 6; d += 0.6) for (let i = 0; i < 24; i++) {
+          const a = a0 + i * TAU / 24, p = h._fit(h.x + Math.cos(a) * R * d, h.y + Math.sin(a) * R * d);
+          if (near(h, p.x, p.y) || this._clear(h, p.x, p.y).d < this.GAP) continue;
+          h.x = h.targetX = p.x; h.y = h.targetY = p.y; moved = true;
+          break ring;
+        }
+      }
+      if (!moved) break;
+    }
+  }
   _moving(h) { const st = h.state; return !(h === this.g.grabbedHamster || st === 'grabbed' || st === 'home' || st === 'fly' || st === 'hiding' || st === 'carried' || !h.isVisible()); }
 
   start() {
     const g = this.g, mode = this;
     // nobody starts touching a thing: everybody is put where the light shows round him
     for (const h of g.hamsters) if (this._moving(h)) { const p = this._free(h, h.x, h.y, this.GAP + 6 * g.u); h.x = p.x; h.y = p.y; }
+    this._spread();
     for (const h of g.hamsters) {
       const drag = h.drag.bind(h);
       h.drag = (x, y) => { h._nat = { x, y }; const o = h._aside; drag(x + (o ? o.dx : 0), y + (o ? o.dy : 0)); };
