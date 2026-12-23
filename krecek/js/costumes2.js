@@ -379,9 +379,10 @@ function duckHemLine(ctx, side) {
 // The rigid parts (hood, wing, foot) are drawn once per size into a bitmap and then stamped:
 // clipping and gradients for nine hamsters every frame cost too much.
 const STAMPS = new Map();
+const stampScale = (s) => 2 ** (Math.ceil(Math.log2(Math.min(400, Math.max(8, s))) * 5) / 5);
 function stamp(ctx, key, [x0, y0, x1, y1], draw) {
   // the scale goes up in steps of a fifth of an octave, so a breathing or turning head reuses its bitmap
-  const t = ctx.getTransform(), S = 2 ** (Math.ceil(Math.log2(Math.min(400, Math.max(8, Math.hypot(t.a, t.b)))) * 5) / 5);
+  const t = ctx.getTransform(), S = stampScale(Math.hypot(t.a, t.b));
   const k = key + '|' + S;
   let c = STAMPS.get(k);
   if (!c) {
@@ -408,9 +409,9 @@ function duckSuit(ctx, F, m, r) {
   ctx.restore();
   ctx.restore();
 }
-// light from above (body frame)
-function duckShade(ctx, side) {
-  const g = ctx.createLinearGradient(0, side ? -1.05 : -0.2, 0, side ? 0.5 : 0.95);
+// light from above (body frame; or scaled by k and moved down by dy body units)
+function duckShade(ctx, side, k = 1, dy = 0) {
+  const g = ctx.createLinearGradient(0, ((side ? -1.05 : -0.2) + dy) * k, 0, ((side ? 0.5 : 0.95) + dy) * k);
   g.addColorStop(0, DUCK_L); g.addColorStop(0.45, DUCK); g.addColorStop(1, DUCK_D);
   return g;
 }
@@ -437,23 +438,67 @@ function duckSuitArt(ctx, side) {
   }
   ctx.stroke();
 }
-// The fur sticks out past the outline that clips the onesie: a plush rim outside the outline
-// hides it, from the hood down to the hem (and leaves the face free).
+// The fur sticks out past the outline that clips the onesie: a plush rim along the outline hides it,
+// from the hood down to the hem, leaving the face free. No clips (they cost a mask per hamster):
+// only the runs of outline points that the onesie covers are stroked, the band on the outline and
+// the seam line on a copy pushed outwards.
 function duckRim(ctx, F, m, r) {
-  const side = m.view === 'side';
-  ctx.save();
-  duckOpening(ctx, F, m, r);
-  ctx.save(); F.inBody(ctx, m, r); ctx.scale(r, r); ctx.beginPath(); duckHemPath(ctx, side); ctx.restore();
-  ctx.clip();
-  // the seam line only outside the outline; the band also covers the soft edge of the clipped onesie
-  ctx.save();
-  trace(ctx, m.outline, r); ctx.rect(-3 * r, -3 * r, 6 * r, 6 * r); ctx.clip('evenodd');
-  trace(ctx, m.outline, r);
-  ctx.strokeStyle = DUCK_LINE; ctx.lineWidth = Math.max(1, 0.15 * r); ctx.stroke();
-  ctx.restore();
-  F.inBody(ctx, m, r); ctx.scale(r, r);
-  ctx.strokeStyle = duckShade(ctx, side); L(ctx, 0.09); ctx.stroke();
-  ctx.restore();
+  // it depends only on the sprite frame (meta) and the scale: drawn once into a bitmap. The most recently
+  // used ones stay, up to a pixel budget (a level shows about a hundred frames in half a minute, nine at a time).
+  const t = ctx.getTransform(), S = stampScale(Math.hypot(t.a, t.b) * r);
+  let e = RIMS.get(m);
+  if (e) { RIMS.delete(m); if (e.S !== S) { rimPixels -= e.c.width * e.c.height; e = null; } }
+  if (!e) {
+    e = duckRimArt(F, m, S); rimPixels += e.c.width * e.c.height;
+    for (const [k, old] of RIMS) { if (rimPixels < 4e6) break; RIMS.delete(k); rimPixels -= old.c.width * old.c.height; }
+  }
+  RIMS.set(m, e);
+  ctx.drawImage(e.c, e.x0 * r, e.y0 * r, e.c.width / S * r, e.c.height / S * r);
+}
+const RIMS = new Map();
+let rimPixels = 0;
+function duckRimArt(F, m, S) {
+  const side = m.view === 'side', pl = m.outline, n = pl.length;
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const [x, y] of pl) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
+  x0 -= 0.12; y0 -= 0.12; x1 += 0.12; y1 += 0.12;
+  const w = Math.ceil((x1 - x0) * S), h = Math.ceil((y1 - y0) * S);
+  const c = typeof document !== 'undefined' ? Object.assign(document.createElement('canvas'), { width: w, height: h }) : new OffscreenCanvas(w, h);
+  const ctx = c.getContext('2d');
+  ctx.scale(S, S); ctx.translate(-x0, -y0); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  const [fx, fy, frx, fry, rot] = F.anchors(m).face;
+  const cs = Math.cos(rot), sn = Math.sin(rot);
+  // outline units -> head frame
+  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); F.inHead(ctx, m, 1); const H = ctx.getTransform().inverse(); ctx.restore();
+  const hem = (side ? HEM_SIDE : HEM_FRONT)[0] + (side ? -(m.lift || 0) : m.bup || 0);
+  const covered = (x, y) => {
+    if (y > hem) return false;
+    const hx = H.a * x + H.c * y + H.e - fx, hy = H.b * x + H.d * y + H.f - fy;
+    const u = (hx * cs + hy * sn) / frx, v = (-hx * sn + hy * cs) / fry;
+    if (u * u + v * v < 1.15) return false;
+    return !(side && hx + fx > 0.84);
+  };
+  // which way is out: the sign of the area
+  let area = 0;
+  for (let i = 0; i < n; i++) { const [ax, ay] = pl[i], [bx, by] = pl[(i + 1) % n]; area += ax * by - bx * ay; }
+  const out = area > 0 ? 1 : -1, d = 0.06;
+  const band = new Path2D(), seam = new Path2D();
+  let start = 0;
+  while (start < n && covered(...pl[start])) start++;   // begin the walk on a free point
+  if (start === n) start = 0;
+  let open = false;
+  for (let k = 1; k <= n + 1; k++) {
+    const i = (start + k) % n, [x, y] = pl[i];
+    if (!covered(x, y)) { open = false; continue; }
+    const [ax, ay] = pl[(i + n - 1) % n], [bx, by] = pl[(i + 1) % n];
+    const tx = bx - ax, ty = by - ay, tl = Math.hypot(tx, ty) || 1;
+    const ox = x + out * ty / tl * d, oy = y - out * tx / tl * d;
+    if (open) { band.lineTo(x, y); seam.lineTo(ox, oy); }
+    else { band.moveTo(x, y); seam.moveTo(ox, oy); open = true; }
+  }
+  ctx.strokeStyle = DUCK_LINE; ctx.lineWidth = Math.max(1 / S, 0.03); ctx.stroke(seam);
+  ctx.strokeStyle = duckShade(ctx, side, 1, side ? -(m.lift || 0) : m.bup || 0); ctx.lineWidth = 0.09; ctx.stroke(band);
+  return { S, c, x0, y0 };
 }
 // The hood over the head (c2Face: after the fur, so whiskers and stray hairs stay under it).
 function duckHoodTop(ctx, F, m, r) {
