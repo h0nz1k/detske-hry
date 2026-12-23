@@ -378,15 +378,19 @@ function duckHemLine(ctx, side) {
 }
 // The rigid parts (hood, wing, foot) are drawn once per size into a bitmap and then stamped:
 // clipping and gradients for nine hamsters every frame cost too much.
-const STAMPS = new Map();
+// The most recently used bitmaps stay, up to a pixel budget: a level needs a few dozen at once
+// (nine hamsters, two views, a few scales) and evicting a hood or a suit that is still in use means
+// drawing it again in the very next frame. Big ones (the title mascot, the shop preview: up to
+// 1.5 million pixels each) have their own budget, so they never push out the small ones.
+const STAMPS = { small: new Map(), big: new Map(), smallPx: 0, bigPx: 0 };
 const stampScale = (s) => 2 ** (Math.ceil(Math.log2(Math.min(400, Math.max(8, s))) * 5) / 5);
 function stamp(ctx, key, [x0, y0, x1, y1], draw) {
   // the scale goes up in steps of a fifth of an octave, so a breathing or turning head reuses its bitmap
   const t = ctx.getTransform(), S = stampScale(Math.hypot(t.a, t.b));
-  const k = key + '|' + S;
-  let c = STAMPS.get(k);
-  if (!c) {
-    if (STAMPS.size >= 64) STAMPS.delete(STAMPS.keys().next().value);
+  const k = key + '|' + S, big = S > 160, cache = big ? STAMPS.big : STAMPS.small;
+  let c = cache.get(k);
+  if (c) cache.delete(k);
+  else {
     const w = Math.ceil((x1 - x0) * S), h = Math.ceil((y1 - y0) * S);
     c = typeof document !== 'undefined' ? Object.assign(document.createElement('canvas'), { width: w, height: h }) : new OffscreenCanvas(w, h);
     const g = c.getContext('2d');
@@ -394,8 +398,12 @@ function stamp(ctx, key, [x0, y0, x1, y1], draw) {
     const px = PX; PX = 1 / S;
     draw(g);
     PX = px;
-    STAMPS.set(k, c);
+    const budget = big ? 8e6 : 3e6;
+    let used = (big ? STAMPS.bigPx : STAMPS.smallPx) + w * h;
+    for (const [q, old] of cache) { if (used < budget) break; cache.delete(q); used -= old.width * old.height; }
+    if (big) STAMPS.bigPx = used; else STAMPS.smallPx = used;
   }
+  cache.set(k, c);
   ctx.drawImage(c, x0, y0, c.width / S, c.height / S);
 }
 // The onesie on the body: drawn inside the clip of the fur outline (c2Body).
