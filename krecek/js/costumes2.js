@@ -616,6 +616,7 @@ function duckWingPath(ctx) {
 }
 // the short tail: a plump drop of down pointing back and a little up; the root sits behind the rump,
 // both edges bulge out (widest a third of the way along) and the end is round, never a point.
+// The same saturated yellow as the suit so it reads as part of the onesie.
 const TAIL_TILT = 0.75;
 function duckTail(ctx) { stamp(ctx, 'tail', [-0.52, -0.46, 0.12, 0.28], duckTailArt); }
 function duckTailArt(ctx) {
@@ -630,16 +631,16 @@ function duckTailArt(ctx) {
     ctx.closePath();
   };
   ctx.save(); ctx.rotate(TAIL_TILT);
-  ctx.save(); ctx.translate(0.01, 0.035); path(); ctx.fillStyle = 'rgba(150,90,0,0.2)'; ctx.fill(); ctx.restore();
+  ctx.save(); ctx.translate(0.01, 0.035); path(); ctx.fillStyle = 'rgba(150,100,0,0.16)'; ctx.fill(); ctx.restore();
   path();
   const g = ctx.createRadialGradient(-0.2, -0.08, 0.02, -0.17, 0, 0.27);
-  g.addColorStop(0, '#FFD23E'); g.addColorStop(0.55, '#E09A10'); g.addColorStop(1, '#C07408');
+  g.addColorStop(0, '#FFE55A'); g.addColorStop(0.5, '#F5C020'); g.addColorStop(1, '#E5A020');
   ctx.fillStyle = g; ctx.fill();
-  ctx.strokeStyle = '#9A6400'; L(ctx, 0.032); ctx.stroke();
+  ctx.strokeStyle = 'rgba(160,110,0,0.9)'; L(ctx, 0.024); ctx.stroke();
   // a soft sheen along the upper curve and a crease of down at the root
-  ctx.strokeStyle = 'rgba(255,236,160,0.8)'; L(ctx, 0.04);
+  ctx.strokeStyle = 'rgba(255,240,170,0.85)'; L(ctx, 0.035);
   ctx.beginPath(); ctx.moveTo(-0.07, -0.15); ctx.quadraticCurveTo(-0.22, -0.19, -0.34, -0.1); ctx.stroke();
-  ctx.strokeStyle = 'rgba(140,85,0,0.5)'; L(ctx, 0.02);
+  ctx.strokeStyle = 'rgba(170,115,0,0.45)'; L(ctx, 0.02);
   ctx.beginPath(); ctx.moveTo(-0.03, 0.1); ctx.quadraticCurveTo(-0.16, 0.14, -0.27, 0.07); ctx.stroke();
   ctx.restore();
 }
