@@ -379,11 +379,12 @@ function duckHemLine(ctx, side) {
 // clipping and gradients for nine hamsters every frame cost too much.
 const STAMPS = new Map();
 function stamp(ctx, key, [x0, y0, x1, y1], draw) {
-  const t = ctx.getTransform(), S = Math.min(400, Math.max(8, Math.round(Math.hypot(t.a, t.b) * 2) / 2));
+  // the scale goes up in steps of a fifth of an octave, so a breathing or turning head reuses its bitmap
+  const t = ctx.getTransform(), S = 2 ** (Math.ceil(Math.log2(Math.min(400, Math.max(8, Math.hypot(t.a, t.b)))) * 5) / 5);
   const k = key + '|' + S;
   let c = STAMPS.get(k);
   if (!c) {
-    if (STAMPS.size > 48) STAMPS.clear();
+    if (STAMPS.size >= 64) STAMPS.delete(STAMPS.keys().next().value);
     const w = Math.ceil((x1 - x0) * S), h = Math.ceil((y1 - y0) * S);
     c = typeof document !== 'undefined' ? Object.assign(document.createElement('canvas'), { width: w, height: h }) : new OffscreenCanvas(w, h);
     const g = c.getContext('2d');
