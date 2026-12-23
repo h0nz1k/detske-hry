@@ -1136,71 +1136,144 @@ MODES.globe = class {
     this.snow = []; this.burst = []; this.big = [];
     this._fit();
   }
-  // The glass is a dome: one arch over the whole width, as high as it can be (half a circle on an
-  // upright phone), sides that tuck in towards the wooden base, and the base takes a strip at the bottom.
+  // The glass is a ball (a little flattened on a wide screen, an egg on an upright phone) that is
+  // widest about half way up and tucks in to a neck at the bottom; the neck sits in a brass collar
+  // on a wooden stand that is narrower than the glass and stands on snow. Everything the game
+  // needs (the home, the floor, the hiding place, coins and seeds) is moved inside the glass.
   _fit() {
-    const g = this.g, a = g.area, u = g.u, W = g.W, top = HUD_H;
-    this.base = 36 * u;
-    a.maxY = Math.min(a.maxY, g.H - this.base - g.hamR * 0.8);
-    a.block.y1 = Math.min(a.block.y1, a.maxY - g.hamR * 1.2);
-    const gb = g.H - this.base, m = this.m = 3 * u, ax = W / 2 - m, want = Math.min(ax, (gb - top) * 0.44);
-    // For the arch the home moves a little way out of the corner, into the globe: only as far as
-    // its lid needs to stay under the glass.
-    // (Not so far down that the hint card, which lies beside a home standing high on the wall,
-    // would move over the home instead: see _bannerRegion in game.js.)
-    const hb = homeBounds(g.home), over = hb.y - 6 * u - (top + 8 * u), down = over < 60 * u ? clamp(60 * u - over - 1, 0, 12 * u) : 12 * u;
-    let b = 0, dx = 0, dy = 0;
-    for (let s = 0; s < 1.05 && b < want; s += 0.1) {
-      dx = s * W * 0.1; dy = s * down;
-      const xn = (hb.x + hb.w + 7 * u - dx - W / 2) / (ax - 6 * u), room = hb.y - 29 * u + dy - top - m;
-      b = xn >= 1 ? 0 : Math.min(want, room / (1 - Math.sqrt(1 - xn * xn)));
+    const g = this.g, a = g.area, u = g.u, W = g.W, H = g.H, top = HUD_H, R = g.hamR;
+    const tall = H - top > W * 1.3, p = 2.15, nk = 0.6;
+    const kN = Math.pow(1 - Math.pow(nk, p), 1 / p);   // how far below the middle the neck lies (in ry)
+    const stand = (tall ? 96 : 64) * u;
+    const yNeck = H - stand;
+    let yTop = top + 6 * u, ry = (yNeck - yTop) / (1 + kN), rx = Math.min(W / 2 - 6 * u, ry * (tall ? 1 : 1.1));
+    if (ry > rx * 1.9) { ry = rx * 1.9; yTop = yNeck - ry * (1 + kN); }
+    this.gl = { cx: W / 2, cy: yTop + ry, rx, ry, p, yTop, yNeck, ins: 7 * u };
+    let r = this._rect();
+    // a low screen: the ball is flattened further until five hamsters have a floor to run on
+    while (!tall && r.w < R * 7.5 && rx < Math.min(W / 2 - 6 * u, ry * 2)) {
+      rx = this.gl.rx = Math.min(W / 2 - 6 * u, ry * 2, rx + 4 * u);
+      r = this._rect();
     }
-    this.arch = Math.max(b, 24 * u);
-    g.home.x -= dx; g.home.y += dy;
-    a.block.x0 -= dx; a.block.y1 = Math.min(a.block.y1 + dy, a.maxY - g.hamR * 1.2);
-    // (the sides lean in by `sag` at the base: nobody stands with a shoulder outside the glass)
-    this.sag = Math.min(W * 0.05, 20 * u);
-    a.minX += this.sag * 0.6; a.maxX -= this.sag * 0.6;
+    this.gl.nw = this._hw(yNeck, 0);
+    this.base = H - yNeck;
+    a.minX = r.x0; a.maxX = r.x1; a.maxY = r.y1;
+    // the home: in the glass on the right, as high as the hint card above it allows
+    const hm = g.home, lidUp = Math.max(22 * u, hm.w * 0.18), below = 24 * u;
+    const bTop = top + 8 * u, maxH0 = Math.min(Math.max(44 * u, g.floorY - R * 1.35 - bTop), 84 * u);
+    const cardOk = (y) => { const over = y - 6 * u - bTop, mh = Math.min(maxH0, over); return over >= 60 * u && bTop + mh / 2 + Math.min(mh, 64 * u) / 2 <= y - 22 * u; };
+    let y = Math.max(g.floorY + 18 * u - hm.h, yTop + lidUp + 4 * u), x = 0;
+    for (; y < r.y1; y += 2 * u) {
+      if (!cardOk(y)) continue;
+      const xr = this.gl.cx + Math.min(this._hw(y - lidUp, this.gl.ins), this._hw(y + hm.h + below, this.gl.ins)) - 4 * u;
+      x = xr - hm.w;
+      if (x >= this.gl.cx - rx * 0.2) break;
+    }
+    hm.x = x; hm.y = y;
+    const hb = homeBounds(hm);
+    a.block.x0 = hb.x - R - 10 * u; a.block.y1 = Math.min(hb.y + hb.h + 44 * u, a.maxY - R * 1.2);
+    // the hiding place (a gift box): inside the glass, away from the home
+    for (const s of g.structures) if (s.type === 'house') this._placeHide(s);
   }
-  // the outline of the glass, `e` further in (sub: added to the path that is being drawn)
-  _glass(c, e = 0, sub = false) {
-    const g = this.g, u = g.u, W = g.W, m = this.m + e, gb = g.H - this.base, yS = HUD_H + this.m + this.arch, L = gb - yS;
-    const xl = m, xr = W - m, sag = this.sag, rb = 14 * u;
-    if (!sub) c.beginPath();
-    c.moveTo(xl, yS);
-    c.ellipse(W / 2, yS, W / 2 - m, this.arch - e, 0, Math.PI, TAU);
-    c.bezierCurveTo(xr, yS + L * 0.55, xr - sag * 0.25, gb - L * 0.18, xr - sag, gb - rb);
-    c.quadraticCurveTo(xr - sag - rb * 0.15, gb, xr - sag - rb, gb);
-    c.lineTo(xl + sag + rb, gb);
-    c.quadraticCurveTo(xl + sag + rb * 0.15, gb, xl + sag, gb - rb);
-    c.bezierCurveTo(xl + sag * 0.25, gb - L * 0.18, xl, yS + L * 0.55, xl, yS);
-    c.closePath();
+  // half the width of the glass at height y, `e` further in (0 above and below it)
+  _hw(y, e = 0) {
+    const G = this.gl, rx = G.rx - e, ry = G.ry - e, d = Math.abs(y - G.cy) / ry;
+    if (d >= 1 || y > G.yNeck) return 0;
+    return rx * Math.pow(1 - Math.pow(d, G.p), 1 / G.p);
+  }
+  _in(x, y, e = 0) { return Math.abs(x - this.gl.cx) <= this._hw(y, e); }
+  // the top of the snow drift lying on the bottom of the glass (higher towards the walls)
+  _drift(x) {
+    const G = this.gl, u = this.g.u, k = clamp((Math.abs(x - G.cx) / G.rx - 0.3) / 0.7, 0, 1);
+    return G.yNeck - (21 + 5 * Math.sin(x * 0.029 / u + 1) + 2.6 * Math.sin(x * 0.077 / u + 2) + 50 * k * k) * u;
+  }
+  // the biggest floor (centres of the hamsters) whose every hamster, head to feet, is inside the glass and above the snow
+  _rect() {
+    const g = this.g, R = g.hamR, G = this.gl, minY = g.area.minY, e = G.ins + 2 * g.u;
+    let best = { x0: G.cx, x1: G.cx, y1: minY, w: 0, s: -1 };
+    for (let y1 = G.yNeck; y1 > minY + R; y1 -= 2 * g.u) {
+      const half = Math.min(this._hw(minY - R * 1.05, e), this._hw(y1 + R * 0.75, e)) - R;
+      if (half <= R) continue;
+      const fx = G.cx + half + R * 0.8;
+      if (y1 + R * 0.72 > this._drift(fx) - 2 * g.u) continue;
+      const s = half * 2 * (y1 - minY);
+      if (s > best.s) best = { x0: G.cx - half, x1: G.cx + half, y1, w: half * 2, s };
+    }
+    return best;
+  }
+  _placeHide(s) {
+    const g = this.g, a = g.area, u = g.u, b = a.block, hm = homeBounds(g.home), e = this.gl.ins + 3 * u;
+    let best = null, bs = -1e9;
+    for (let i = 0; i <= 12; i++) for (let j = 0; j <= 8; j++) {
+      const px = lerp(a.minX - g.hamR * 0.4, a.maxX + g.hamR * 0.4, i / 12), py = lerp(Math.max(a.minY + s.h * 0.6, b.y1 - s.h * 0.2), a.maxY + g.hamR * 0.5, j / 8);
+      const x0 = px - s.w / 2, x1 = px + s.w / 2, y0 = py - s.h;
+      if (![[x0, y0], [x1, y0], [x0, py], [x1, py]].every(([x, y]) => this._in(x, y, e)) || py > this._drift(x0) - 3 * u || py > this._drift(x1) - 3 * u) continue;
+      if (x1 > hm.x - 12 * u && y0 < hm.y + hm.h + 30 * u) continue;
+      const sc = Math.hypot(px - (hm.x + hm.w / 2), py - (hm.y + hm.h)) + (a.maxY - py) * -0.3;
+      if (sc > bs) { bs = sc; best = { px, py }; }
+    }
+    if (!best) return;
+    const dx = best.px - s.px, dy = best.py - s.py;
+    s.px += dx; s.py += dy; s.doorX += dx; s.doorY += dy; s.sortY += dy; s.bbox.x += dx; s.bbox.y += dy;
+  }
+  // a coin, a seed or a power-up dropped outside the glass is moved onto the floor inside it
+  _keepIn(o) {
+    const a = this.g.area, b = a.block;
+    if (o.x >= a.minX && o.x <= a.maxX && o.y >= a.minY && o.y <= a.maxY && !(o.x > b.x0 && o.y < b.y1)) return;
+    o.x = clamp(o.x, a.minX, a.maxX); o.y = clamp(o.y, a.minY, a.maxY);
+    if (o.x > b.x0 && o.y < b.y1) o.y = b.y1;
   }
   _flake(i, big) {
-    const g = this.g, u = g.u;
-    return { x: rnd(i + 1) * g.W, y: HUD_H + rnd(i + 200) * (g.H - HUD_H), vx: 0, vy: 0, sw: 0, r: big ? (10 + rnd(i + 400) * 6) * u : (1.3 + rnd(i + 400) * 2.2) * u, ph: rnd(i + 600) * 6 };
+    const g = this.g, u = g.u, G = this.gl, k = rnd(i + 400);
+    // three sizes: many small ones, some middling ones and (in `big`) a few large ones near the eye
+    const r = big ? (4.6 + k * 1.6) * u : rnd(i + 700) < 0.68 ? (1.1 + k * 0.9) * u : (2.3 + k * 1.1) * u;
+    return { x: G.cx + (rnd(i + 1) * 2 - 1) * G.rx, y: G.yTop + rnd(i + 200) * (G.yNeck - G.yTop), vx: 0, vy: 0, sw: 0, r, ph: rnd(i + 600) * 6 };
   }
   start() {
     const g = this.g;
+    this._spread();
     if (g.sim) return;
-    const n = Math.round(clamp(g.W * g.H / 5200, 50, 110));
+    const G = this.gl, n = Math.round(clamp(G.rx * 2 * (G.yNeck - G.yTop) / 4600, 50, 110));
     this.snow = Array.from({ length: n }, (_, i) => this._flake(i));
-    // three big soft flakes close to the eye
     this.big = [0, 1, 2].map(i => this._flake(i * 37 + 900, true));
   }
-  relayout() { this._fit(); this.burst = []; for (const f of [...this.snow, ...this.big]) { f.x = Math.random() * this.g.W; f.y = HUD_H + Math.random() * (this.g.H - HUD_H); } }
+  // everybody starts somewhere on the floor inside the glass, with elbow room
+  _spread() {
+    const g = this.g, a = g.area, b = a.block, R = g.hamR, placed = [];
+    const hides = g.structures.filter(s => s.type === 'house');
+    let s = g.level.num * 31 + 7;
+    const rand = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
+    for (const h of g.hamsters) {
+      if (h.state !== 'wander' && h.state !== 'sleep' && h.state !== 'sniff' && h.state !== 'idle') { placed.push(h); continue; }
+      let best = null, bd = -1;
+      for (let k = 0; k < 60; k++) {
+        const x = lerp(a.minX, a.maxX, rand()), y = lerp(a.minY, a.maxY, rand());
+        if (x > b.x0 && y < b.y1) continue;
+        if (hides.some(q => Math.abs(x - q.px) < q.w / 2 + R * 0.9 && y > q.py - q.h - R * 0.6 && y < q.py + R)) continue;
+        const d = Math.min(9999, ...placed.map(o => Math.hypot(o.x - x, (o.y - y) * 1.4)));
+        if (d > bd) { bd = d; best = { x, y }; }
+      }
+      if (best) { h.x = best.x; h.y = best.y; h._clamp(); }
+      placed.push(h);
+    }
+  }
+  relayout() {
+    this._fit(); this.burst = [];
+    const G = this.gl;
+    for (const f of [...this.snow, ...this.big]) { f.x = G.cx + (Math.random() * 2 - 1) * G.rx; f.y = G.yTop + Math.random() * (G.yNeck - G.yTop); }
+  }
 
   _shake() {
-    const g = this.g, u = g.u, a = g.area, R = g.hamR, dir = this.dir;
+    const g = this.g, u = g.u, a = g.area, R = g.hamR, dir = this.dir, G = this.gl;
     this.stats.shakes++;
     if (this.stats.firstShake === null) this.stats.firstShake = g.levelTime;
     g.sfx('sxShake'); g.fx.shake(10 * u, 0.9);
     // the snow on the ground flies up as well: twice as many flakes for a while, and all of them
     // whirl round the middle of the globe before they settle
-    const gb = g.H - this.base, n = this.snow.length;
-    this.burst = Array.from({ length: n }, (_, i) => ({ ...this._flake(i + 1300 + this.stats.shakes * 7), x: Math.random() * g.W, y: gb - Math.random() * Math.random() * (gb - HUD_H) * 0.7, life: 4.6 + Math.random() * 1.6 }));
+    const n = this.snow.length;
+    this.burst = Array.from({ length: n }, (_, i) => ({ ...this._flake(i + 1300 + this.stats.shakes * 7), x: G.cx + (Math.random() * 2 - 1) * G.nw * 1.3, y: G.yNeck - Math.random() * Math.random() * (G.yNeck - G.yTop) * 0.7, life: 4.6 + Math.random() * 1.6 }));
     for (const f of [...this.snow, ...this.burst, ...this.big]) {
-      const k = f.r > 6 * u ? 0.5 : 1;
+      const k = f.r > 4 * u ? 0.5 : 1;
       f.vx += dir * (260 + Math.random() * 380) * u * k; f.vy += (Math.random() - 0.65) * 520 * u * k;
       f.sw = dir * (2 + Math.random() * 2.4) * k;
     }
@@ -1224,7 +1297,8 @@ MODES.globe = class {
   }
 
   update(dt, frozen) {
-    const g = this.g, u = g.u, W = g.W, H = g.H;
+    const g = this.g, u = g.u, G = this.gl;
+    for (const list of [g.coins, g.foods, g.bonuses]) if (list) for (const o of list) this._keepIn(o);
     if (!frozen) this.t -= dt;
     if (this.phase === 'calm' && this.t <= 0) {
       this.phase = 'warn'; this.t = 1.6;
@@ -1237,7 +1311,7 @@ MODES.globe = class {
     }
     this.k += ((this.phase === 'shake' ? 1 : 0) - this.k) * Math.min(1, dt * 5);
     // snow: drifts down; after a shake it is thrown aside and spirals round the middle of the glass
-    const cx = W / 2, cy = (HUD_H + H - this.base) / 2, rx = W / 2, ry = (H - this.base - HUD_H) / 2;
+    const cx = G.cx, cy = G.cy, rx = G.rx, ry = G.ry, x0 = cx - rx, x1 = cx + rx;
     const damp = Math.pow(0.12, dt), calm = Math.pow(0.4, dt);
     let sp = 0;
     for (const f of this.burst) f.life -= dt;
@@ -1253,115 +1327,194 @@ MODES.globe = class {
         f.sw *= calm;
       }
       if (list === this.snow) sp += Math.hypot(f.vx, f.vy);
-      if (f.y > H + f.r + 4) { f.y = HUD_H - f.r - 4; f.x = Math.random() * W; }
-      if (f.y < HUD_H - f.r - 6) f.y = H + f.r;
-      if (f.x < -f.r - 4) f.x += W + f.r * 2 + 8; if (f.x > W + f.r + 4) f.x -= W + f.r * 2 + 8;
+      if (f.y > G.yNeck + f.r) { f.y = G.yTop - f.r; f.x = x0 + Math.random() * rx * 2; }
+      if (f.y < G.yTop - f.r - 6) f.y = G.yNeck + f.r;
+      if (f.x < x0 - f.r) f.x += rx * 2 + f.r * 2; if (f.x > x1 + f.r) f.x -= rx * 2 + f.r * 2;
     }
     if (this.snow.length) this.stats.whirl = Math.max(this.stats.whirl, sp / this.snow.length / u);
     this.stats.most = Math.max(this.stats.most, this.snow.length + this.burst.filter(f => f.life > 0).length);
   }
 
   drawOver(ctx, t) {
-    const g = this.g, u = g.u, W = g.W, H = g.H, top = HUD_H, bh = this.base;
-    const gb = H - bh;   // where the glass meets the base
+    const g = this.g, u = g.u, W = g.W, H = g.H, top = HUD_H;
     ctx.save();
     ctx.lineJoin = 'round'; ctx.lineCap = 'round';
     // snow (the flakes thrown up by a shake melt away one by one)
     // (Eight-sided: at this size that is a round flake. Each one is filled by itself: one path of
     // many small shapes all over the screen fills several times slower, measured.)
     const flake = (x, y, r) => { const q = r * 0.414; ctx.beginPath(); ctx.moveTo(x + r, y - q); ctx.lineTo(x + r, y + q); ctx.lineTo(x + q, y + r); ctx.lineTo(x - q, y + r); ctx.lineTo(x - r, y + q); ctx.lineTo(x - r, y - q); ctx.lineTo(x - q, y - r); ctx.lineTo(x + q, y - r); ctx.fill(); };
-    ctx.fillStyle = 'rgba(255,255,255,0.9)';
+    ctx.fillStyle = 'rgba(255,255,255,0.92)';
     for (const f of this.snow) flake(f.x, f.y, f.r);
     for (const f of this.burst) if (f.life > 0) flake(f.x, f.y, f.r * Math.min(1, f.life));
-    for (const f of this.big) glow(ctx, f.x, f.y, f.r, '255,255,255', 0.68);
-    // (the glass, the night round it, the snow on the ground and the base never change: painted once, see still)
+    // the large flakes close to the eye: crisp, with a pale blue edge so they show on the light floor too
+    ctx.strokeStyle = 'rgba(140,175,220,0.75)'; ctx.lineWidth = 1 * u; ctx.fillStyle = '#FFFFFF';
+    for (const f of this.big) { flake(f.x, f.y, f.r); ctx.stroke(); }
+    // (the glass, the night round it, the snow on the ground and the stand never change: painted once, see still)
     // (A margin all round: a shake moves the whole picture a few pixels. Only its frame is
     // stamped: the middle is clear glass, see stampFrame.)
-    const mg = Math.ceil(14 * u), res = g.dpr;
-    stampFrame(ctx, still(null, this, 'globe', `${W}|${H}|${top}|${u}|${res}|${this.arch}`, res, -mg, top - mg, W + mg * 2, H - top + mg * 2, (c) => this._globe(c)), res);
-    // The plate: a star while all is calm; the announcement and the way everybody will slide
-    // otherwise (down here it never covers a hamster)
-    const talk = this.phase !== 'calm', label = this.phase === 'shake' ? SX_TEXT.shakeNow : SX_TEXT.shakeSoon;
-    const fs = Math.round(15 * u), ph = talk ? 24 * u : 15 * u, py = gb + 8 * u + (bh - 8 * u - ph) / 2;
-    ctx.font = `900 ${fs}px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    const pw = talk ? ctx.measureText(label).width + 86 * u : 64 * u, pulse = talk ? 0.5 + 0.5 * Math.sin(t * 12) : 0;
-    box(ctx, W / 2 - pw / 2, py, pw, ph, 5 * u, talk ? `rgb(255,${Math.round(236 - 26 * pulse)},${Math.round(150 - 40 * pulse)})` : '#FFD76A', '#B8860B', 1.6 * u);
-    if (!talk) { starPath(ctx, W / 2, py + ph / 2, 5 * u); paint(ctx, '#FFF6D0', '#B8860B', 0.9 * u); }
-    else {
-      ctx.fillStyle = '#6B3A12'; ctx.fillText(label, W / 2, py + ph / 2 + 1);
-      const p = (t * 2.2) % 1;
-      ctx.strokeStyle = '#B8520B'; ctx.lineWidth = 3.6 * u;
-      for (const side of [-1, 1]) for (let i = 0; i < 2; i++) {
-        const x = W / 2 + side * (pw / 2 - 20 * u) + this.dir * ((i - 0.5) * 11 + p * 4) * u;
-        ctx.globalAlpha = 0.45 + 0.55 * ((i / 2 + p) % 1);
-        ctx.beginPath(); ctx.moveTo(x - this.dir * 4 * u, py + ph / 2 - 6 * u); ctx.lineTo(x + this.dir * 2.5 * u, py + ph / 2); ctx.lineTo(x - this.dir * 4 * u, py + ph / 2 + 6 * u); ctx.stroke();
-      }
+    const mg = Math.ceil(14 * u), res = g.dpr, G = this.gl;
+    stampFrame(ctx, still(null, this, 'globe', `${W}|${H}|${top}|${u}|${res}|${G.rx}|${G.ry}|${G.yNeck}`, res, -mg, top - mg, W + mg * 2, H - top + mg * 2, (c) => this._globe(c)), res);
+    // the plate: while a shake is announced and under way it glows and the arrow of that side blinks
+    if (this.phase !== 'calm' && this.plate) {
+      const P = this.plate, pulse = 0.5 + 0.5 * Math.sin(t * 12), strong = this.phase === 'shake' ? 1 : 0.7;
+      ctx.save();
+      ctx.shadowColor = `rgba(255,214,90,${0.9 * strong})`; ctx.shadowBlur = (8 + 8 * pulse) * u;
+      box(ctx, P.x, P.y, P.w, P.h, P.h * 0.3, `rgba(255,${Math.round(226 - 40 * pulse)},${Math.round(120 - 50 * pulse)},${0.55 * strong})`);
+      ctx.restore();
+      const side = this.dir, ax = side > 0 ? P.ar : P.al;
+      ctx.globalAlpha = 0.4 + 0.6 * pulse;
+      this._arrow(ctx, ax + side * pulse * 2 * u, P.y + P.h / 2, side, P.as, '#C4420C');
       ctx.globalAlpha = 1;
     }
-    disc(ctx, W / 2 - pw / 2 + 6 * u, py + ph / 2, 1.5 * u, '#B8860B'); disc(ctx, W / 2 + pw / 2 - 6 * u, py + ph / 2, 1.5 * u, '#B8860B');
     ctx.restore();
   }
+  _arrow(c, x, y, dir, s, col) {
+    c.beginPath();
+    c.moveTo(x - dir * s, y); c.lineTo(x + dir * s * 0.1, y);
+    c.moveTo(x - dir * s * 0.35, y - s * 0.5); c.lineTo(x + dir * s * 0.15, y); c.lineTo(x - dir * s * 0.35, y + s * 0.5);
+    c.strokeStyle = col; c.lineWidth = s * 0.3; c.stroke();
+  }
+  // the outline of the glass, `e` further in (sub: added to the path that is being drawn)
+  _glass(c, e = 0, sub = false) {
+    const G = this.gl, rx = G.rx - e, ry = G.ry - e, n = 160, pts = [];
+    const se = (v) => Math.sign(v) * Math.pow(Math.abs(v), 2 / G.p);
+    for (let i = 0; i <= n; i++) {
+      const th = Math.PI / 2 + (i / n) * TAU;
+      pts.push([G.cx + rx * se(Math.cos(th)), G.cy + ry * se(Math.sin(th))]);
+    }
+    // (cut at the neck: the collar covers the straight edge)
+    const out = [];
+    for (let i = 0; i < pts.length; i++) {
+      const [x, y] = pts[i], prev = pts[i - 1];
+      if (prev && (prev[1] > G.yNeck) !== (y > G.yNeck)) { const k = (G.yNeck - prev[1]) / (y - prev[1]); out.push([lerp(prev[0], x, k), G.yNeck]); }
+      if (y <= G.yNeck) out.push([x, y]);
+    }
+    if (!sub) c.beginPath();
+    c.moveTo(out[0][0], out[0][1]);
+    for (let i = 1; i < out.length; i++) c.lineTo(out[i][0], out[i][1]);
+    c.closePath();
+  }
+  // a point on the glass at angle `th` (0 = right, -π/2 = top), `e` further in
+  _at(th, e) {
+    const G = this.gl, se = (v) => Math.sign(v) * Math.pow(Math.abs(v), 2 / G.p);
+    return [G.cx + (G.rx - e) * se(Math.cos(th)), G.cy + (G.ry - e) * se(Math.sin(th))];
+  }
+  // a sickle of light along the glass from th0 to th1, `e` in from the rim, `w` wide in its middle
+  _sickle(c, th0, th1, e, w) {
+    const n = 28;
+    c.beginPath();
+    for (let i = 0; i <= n; i++) { const [x, y] = this._at(lerp(th0, th1, i / n), e); i ? c.lineTo(x, y) : c.moveTo(x, y); }
+    for (let i = n; i >= 0; i--) { const k = i / n, [x, y] = this._at(lerp(th0, th1, k), e + w * Math.pow(Math.sin(Math.PI * k), 0.8)); c.lineTo(x, y); }
+    c.closePath();
+  }
 
-  // The globe itself, over the room: the night outside, the snow lying along the base, the light
-  // on the glass, its rim, and the wooden base
+  // The globe itself, over the room: the night outside, the snow inside along the bottom, the light
+  // on the glass, its rim, and the stand with its plate
   _globe(ctx) {
-    const g = this.g, u = g.u, W = g.W, H = g.H, top = HUD_H, bh = this.base, gb = H - bh, m = this.m;
-    const ax = W / 2 - m, b = this.arch, yS = top + m + b, L = gb - yS;
+    const g = this.g, u = g.u, W = g.W, H = g.H, top = HUD_H, G = this.gl, R = g.hamR;
+    const { cx, rx, yNeck, nw } = G;
     ctx.lineJoin = 'round'; ctx.lineCap = 'round';
     // the glass is thick: a soft darker band just inside its rim (the snow below is painted over it)
     ctx.save(); this._glass(ctx); ctx.clip();
-    ctx.shadowColor = 'rgba(16,24,70,0.5)'; ctx.shadowBlur = 8 * u;
-    this._glass(ctx); paint(ctx, null, 'rgba(22,30,74,0.3)', 25 * u);
+    ctx.shadowColor = 'rgba(16,24,70,0.5)'; ctx.shadowBlur = 10 * u;
+    this._glass(ctx); paint(ctx, null, 'rgba(40,62,130,0.2)', 44 * u);
+    this._glass(ctx); paint(ctx, null, 'rgba(24,36,96,0.22)', 18 * u);
     ctx.restore();
-    // inside the glass: a drift of snow along the base, deeper in the corners
+    // inside the glass: a deep wavy drift of snow on the bottom, higher along the walls
     ctx.save(); this._glass(ctx); ctx.clip();
-    // (the rim of the base hides its lowest 3 units: 5 units and more show everywhere)
-    const drift = (x) => gb - (12 + 2.5 * Math.sin(x * 0.023 / u + 1) + 1.5 * Math.sin(x * 0.061 / u) + 9 * Math.abs(x / W * 2 - 1) ** 3) * u;
-    ctx.beginPath(); ctx.moveTo(0, gb + 2);
-    for (let x = 0; x <= W; x += 6 * u) ctx.lineTo(x, drift(x));
-    ctx.lineTo(W, drift(W)); ctx.lineTo(W, gb + 2); ctx.closePath();
-    paint(ctx, vgrad(ctx, gb - 20 * u, gb, '#FFFFFF', '#DCE9F8'), 'rgba(150,185,225,0.55)', 1.2 * u);
-    ctx.fillStyle = 'rgba(175,205,238,0.6)';
-    for (let i = 0; i < 14; i++) { const x = (rnd(i + 80) * 0.9 + 0.05) * W; ctx.beginPath(); ctx.arc(x, drift(x) + (3 + rnd(i + 90) * 3) * u, 0.9 * u, 0, TAU); ctx.fill(); }
+    const x0 = cx - rx - 4 * u, x1 = cx + rx + 4 * u;
+    const drift = (x) => this._drift(x);
+    ctx.beginPath(); ctx.moveTo(x0, yNeck + 4 * u);
+    for (let x = x0; x <= x1; x += 4 * u) ctx.lineTo(x, drift(x));
+    ctx.lineTo(x1, drift(x1)); ctx.lineTo(x1, yNeck + 4 * u); ctx.closePath();
+    paint(ctx, vgrad(ctx, yNeck - 60 * u, yNeck, '#FFFFFF', '#D6E4F6'), 'rgba(140,175,220,0.8)', 1.4 * u);
+    // a shadowed hollow and a bright lip along the top of the drift (light from the upper left)
+    ctx.beginPath();
+    for (let x = x0; x <= x1; x += 4 * u) ctx.lineTo(x, drift(x) + 5 * u);
+    paint(ctx, null, 'rgba(160,190,232,0.45)', 3 * u);
+    ctx.beginPath();
+    for (let x = x0; x <= x1; x += 4 * u) ctx.lineTo(x - 1 * u, drift(x) + 1.6 * u);
+    paint(ctx, null, 'rgba(255,255,255,0.9)', 1.6 * u);
+    ctx.fillStyle = 'rgba(170,200,238,0.7)';
+    for (let i = 0; i < 18; i++) { const x = lerp(cx - nw * 1.2, cx + nw * 1.2, rnd(i + 80)); ctx.beginPath(); ctx.arc(x, drift(x) + (5 + rnd(i + 90) * 7) * u, 0.9 * u, 0, TAU); ctx.fill(); }
     ctx.restore();
-    // light on the glass: a soft shine high on the left of the dome
-    ctx.save(); this._glass(ctx); ctx.clip();
-    glow(ctx, W / 2 - ax * 0.62, top + m + b * 0.56, Math.min(b * 0.3, ax * 0.34), '255,255,255', 0.34);
-    ctx.restore();
-    // everything outside the glass: the night around the globe, with a few stars
+    // everything outside the glass: the night around the globe, with stars and snow on the ground
+    const gy = H - 14 * u;
     ctx.save();
     ctx.beginPath(); ctx.rect(-30, top - 30, W + 60, H - top + 60); this._glass(ctx, 0, true);
-    ctx.fillStyle = vgrad(ctx, top, gb, '#2C3870', '#1E2752'); ctx.fill('evenodd'); ctx.clip('evenodd');
-    ctx.fillStyle = 'rgba(255,255,255,0.7)';
-    for (let i = 0; i < 28; i++) { const x = (i % 2 ? rnd(i + 3) * 0.16 : 1 - rnd(i + 3) * 0.16) * W, y = top + rnd(i + 9) * (gb - top); ctx.beginPath(); ctx.arc(x, y, (0.7 + rnd(i + 5) * 0.9) * u, 0, TAU); ctx.fill(); }
+    ctx.fillStyle = vgrad(ctx, top, H, '#2A356C', '#1B234C'); ctx.fill('evenodd'); ctx.clip('evenodd');
+    ctx.fillStyle = 'rgba(255,255,255,0.75)';
+    for (let i = 0; i < 40; i++) { const x = rnd(i + 3) * W, y = top + rnd(i + 9) * (gy - top - 20 * u); if (!this._in(x, y, -10 * u)) { ctx.beginPath(); ctx.arc(x, y, (0.7 + rnd(i + 5) * 1) * u, 0, TAU); ctx.fill(); } }
+    ctx.beginPath(); ctx.moveTo(-30, H + 30); ctx.lineTo(-30, gy);
+    for (let x = -30; x <= W + 30; x += 10 * u) ctx.lineTo(x, gy - (2 + 2 * Math.sin(x * 0.02 / u)) * u);
+    ctx.lineTo(W + 30, H + 30); ctx.closePath();
+    paint(ctx, vgrad(ctx, gy - 6 * u, H, '#E8F0FB', '#B7C8E6'), null);
     ctx.restore();
-    // the rim of the glass: a soft glow, a broad bright edge, a fine line each side
-    this._glass(ctx); paint(ctx, null, 'rgba(120,160,225,0.12)', 40 * u);
-    this._glass(ctx); paint(ctx, null, 'rgba(190,225,255,0.2)', 26 * u);
-    this._glass(ctx, -3 * u); paint(ctx, null, 'rgba(22,30,74,0.55)', 2 * u);
-    this._glass(ctx, 1 * u); paint(ctx, null, 'rgba(255,255,255,0.95)', 7 * u);
-    this._glass(ctx, 5 * u); paint(ctx, null, 'rgba(150,198,238,0.75)', 1.6 * u);
-    // reflections: a broad one over the upper left of the dome (a third of the way round it: that
-    // is what makes it a ball of glass), a short one after it, one low on the right
-    // (a little away from the rim: the dark band of the thick glass shows between the two)
-    const far = 1 / 3, rw = Math.max(14, 15 * u), rx = ax - 14 * u - rw / 2, ry = Math.max(4 * u, b - 14 * u - rw / 2);
-    ctx.strokeStyle = 'rgba(255,255,255,0.55)'; ctx.lineWidth = rw;
-    ctx.beginPath(); ctx.ellipse(W / 2, yS, rx, ry, 0, Math.PI * 1.06, Math.PI * (1.06 + far)); ctx.stroke();
-    ctx.lineWidth = rw * 0.6;
-    ctx.beginPath(); ctx.ellipse(W / 2, yS, rx, ry, 0, Math.PI * (1.12 + far), Math.PI * (1.17 + far)); ctx.stroke();
-    ctx.strokeStyle = 'rgba(255,255,255,0.4)'; ctx.lineWidth = 5 * u;
-    ctx.beginPath(); ctx.moveTo(W - m - 13 * u, gb - L * 0.42); ctx.quadraticCurveTo(W - m - 12 * u, gb - L * 0.25, W - m - this.sag * 0.5 - 14 * u, gb - L * 0.12); ctx.stroke();
-    // the wooden base with a little brass plate
-    ctx.beginPath(); ctx.moveTo(-30, gb + 3 * u); ctx.lineTo(W + 30, gb + 3 * u); ctx.lineTo(W + 30, H + 30); ctx.lineTo(-30, H + 30); ctx.closePath();
-    paint(ctx, vgrad(ctx, gb, H, '#C99668', '#A6764A'), null);
-    box(ctx, -30, gb - 2 * u, W + 60, 8 * u, 4 * u, '#DDB07E', '#8E6238', 1.6 * u);
-    ctx.strokeStyle = 'rgba(142,98,56,0.45)'; ctx.lineWidth = 1.2 * u;
-    for (let i = 0; i < 4; i++) { const x = (0.12 + i * 0.25) * W; ctx.beginPath(); ctx.moveTo(x, gb + 12 * u); ctx.quadraticCurveTo(x + 30 * u, gb + 16 * u, x + 60 * u, gb + 12 * u); ctx.stroke(); }
+    // the rim of the glass: a fine dark line outside, a bright edge, a fine blue line inside
+    this._glass(ctx, -2 * u); paint(ctx, null, 'rgba(14,20,56,0.7)', 2.4 * u);
+    this._glass(ctx, 1 * u); paint(ctx, null, 'rgba(235,245,255,0.95)', 4 * u);
+    this._glass(ctx, 5 * u); paint(ctx, null, 'rgba(150,198,238,0.7)', 1.4 * u);
+    // reflections: one bright sickle along the glass on the upper left (it stops below the hint card)
+    // and a thin counter-light low on the right
+    const bTop = top + 8 * u, card = bTop + Math.min(Math.max(44 * u, g.floorY - R * 1.35 - bTop), 84 * u) + 6 * u;
+    let th1 = -2.25;
+    while (th1 > -2.9 && this._at(th1, 9 * u)[1] < card) th1 -= 0.02;
+    const sw = clamp(rx * 0.085, 11 * u, 17 * u), si = 13 * u;
+    this._sickle(ctx, -3.14, th1 - 0.03, si - 5 * u, sw + 10 * u); paint(ctx, 'rgba(28,44,110,0.13)');
+    this._sickle(ctx, -3.06, th1 + 0.03, si, sw); paint(ctx, 'rgba(255,255,255,0.95)');
+    const [hx, hy] = this._at(th1 - 0.1, si + sw * 1.7);
+    oval(ctx, hx, hy, sw * 0.42, sw * 0.42, 'rgba(255,255,255,0.75)');
+    this._sickle(ctx, 0.1, 0.66, 7 * u, Math.max(3.5 * u, rx * 0.03)); paint(ctx, 'rgba(255,255,255,0.65)');
+    this._stand(ctx, gy);
+  }
+  // the brass collar, the wooden stand (narrower than the glass, wider at the foot), its shadow on the snow and the plate
+  _stand(ctx, gy) {
+    const g = this.g, u = g.u, G = this.gl, { cx, yNeck, nw, rx } = G;
+    const cw = nw * 1.12, cy0 = yNeck - 5 * u, cy1 = yNeck + 8 * u;
+    const y0 = cy1 - 1 * u, y1 = gy + 2 * u, tw = nw * 1.06, bw = Math.min(rx * 0.9, nw * 1.42), rr0 = 7 * u;
+    // the soft shadow on the snow
+    ctx.save(); ctx.filter = `blur(${Math.round(5 * u)}px)`;
+    oval(ctx, cx + 4 * u, y1 + 1 * u, bw * 1.08, 7 * u, 'rgba(20,26,60,0.45)');
+    ctx.restore();
+    // the wooden body: sides that flare out towards the foot, rounded corners
+    const body = () => {
+      ctx.beginPath();
+      ctx.moveTo(cx - tw + rr0, y0); ctx.lineTo(cx + tw - rr0, y0); ctx.quadraticCurveTo(cx + tw, y0, cx + tw + 1 * u, y0 + rr0);
+      ctx.bezierCurveTo(cx + tw + 2 * u, lerp(y0, y1, 0.55), cx + bw - 6 * u, y1 - 10 * u, cx + bw, y1 - rr0);
+      ctx.quadraticCurveTo(cx + bw + 1 * u, y1, cx + bw - rr0, y1); ctx.lineTo(cx - bw + rr0, y1);
+      ctx.quadraticCurveTo(cx - bw - 1 * u, y1, cx - bw, y1 - rr0);
+      ctx.bezierCurveTo(cx - bw + 6 * u, y1 - 10 * u, cx - tw - 2 * u, lerp(y0, y1, 0.55), cx - tw - 1 * u, y0 + rr0);
+      ctx.quadraticCurveTo(cx - tw, y0, cx - tw + rr0, y0); ctx.closePath();
+    };
+    const hg = ctx.createLinearGradient(cx - bw, 0, cx + bw, 0);
+    hg.addColorStop(0, '#B9845A'); hg.addColorStop(0.35, '#A06D45'); hg.addColorStop(1, '#6E4528');
+    body(); paint(ctx, hg, '#4E2F18', 1.8 * u);
+    ctx.save(); body(); ctx.clip();
+    // a lighter moulding along the foot and fine grain
+    oval(ctx, cx, y1 - 2 * u, bw * 1.02, 9 * u, null, 'rgba(255,220,170,0.35)', 2 * u);
+    ctx.strokeStyle = 'rgba(70,40,20,0.22)'; ctx.lineWidth = 1 * u;
+    for (let i = 0; i < 5; i++) { const x = cx - bw * 0.8 + i * bw * 0.4; ctx.beginPath(); ctx.moveTo(x, y0 + 4 * u); ctx.quadraticCurveTo(x + 8 * u, lerp(y0, y1, 0.5), x - 2 * u, y1 - 4 * u); ctx.stroke(); }
+    ctx.restore();
+    // the brass collar round the neck of the glass
+    box(ctx, cx - cw, cy0, cw * 2, cy1 - cy0, (cy1 - cy0) / 2, vgrad(ctx, cy0, cy1, '#F6D98A', '#B98A2E'), '#7A5418', 1.6 * u);
+    line(ctx, cx - cw + 6 * u, cy0 + 3.5 * u, cx + cw * 0.2, cy0 + 3.5 * u, 'rgba(255,250,220,0.8)', 1.6 * u);
+    // the brass plate: "Třes, třes!" with an arrow to each side
+    const fsz = Math.round(13 * u), label = SX_TEXT.shakeNow;
+    ctx.font = `900 ${fsz}px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    const as = 9 * u, ph = 22 * u, py = lerp(y0, y1, 0.5) - ph / 2 + 1 * u, mid = py + ph / 2, tw0 = ctx.measureText(label).width;
+    const pw = Math.min(tw0 + as * 2 * 2 + 30 * u, (tw + (bw - tw) * 0.5) * 2 - 14 * u), px = cx - pw / 2;
+    box(ctx, px, py, pw, ph, ph * 0.3, vgrad(ctx, py, py + ph, '#FBE3A0', '#D8A94A'), '#8A5E16', 1.4 * u);
+    box(ctx, px + 2.5 * u, py + 2.5 * u, pw - 5 * u, ph - 5 * u, ph * 0.22, null, 'rgba(138,94,22,0.45)', 0.9 * u);
+    ctx.fillStyle = '#5A3608'; ctx.fillText(label, cx, mid + 0.5 * u);
+    const al = px + 9 * u + as, ar = px + pw - 9 * u - as;
+    this._arrow(ctx, al - as * 0.2, mid, -1, as, '#7A4E12');
+    this._arrow(ctx, ar + as * 0.2, mid, 1, as, '#7A4E12');
+    this.plate = { x: px, y: py, w: pw, h: ph, al: al - as * 0.2, ar: ar + as * 0.2, as };
   }
 
-  // (the base with its plate: no bubble over it)
+  // (the stand with its plate: no bubble over it)
   keepOut() { const g = this.g; return [{ x: 0, y: g.H - this.base, w: g.W, h: this.base }]; }
-  state() { return { phase: this.phase, t: this.t, dir: this.dir, arch: this.arch, sag: this.sag, base: this.base, flakes: this.snow.length, burst: this.burst.filter(f => f.life > 0).length, big: this.big.length, stats: { ...this.stats } }; }
+  state() { const G = this.gl; return { phase: this.phase, t: this.t, dir: this.dir, glass: { cx: G.cx, cy: G.cy, rx: G.rx, ry: G.ry, p: G.p, yTop: G.yTop, yNeck: G.yNeck, nw: G.nw }, base: this.base, flakes: this.snow.length, burst: this.burst.filter(f => f.life > 0).length, big: this.big.length, stats: { ...this.stats } }; }
 };
 addSfx('sxRattle', (ac, tone, noise) => { for (let i = 0; i < 6; i++) noise({ dur: 0.05, vol: 0.07, freq: 2400 + (i % 2) * 900, at: i * 0.22 }); });
 addSfx('sxShake', (ac, tone, noise) => { for (let i = 0; i < 5; i++) { noise({ dur: 0.1, vol: 0.14, freq: 1100 + i * 300, at: i * 0.14 }); tone({ f0: 240 - i * 20, f1: 150, dur: 0.1, vol: 0.08, type: 'triangle', at: i * 0.14 }); } tone({ f0: 1568, f1: 2093, dur: 0.5, vol: 0.05, type: 'triangle', at: 0.2 }); });
