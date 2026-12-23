@@ -1083,9 +1083,11 @@ class Jungle {
   }
 
   placeBubble(b, box, ax, ay, home, avoid, minY, maxY) {
+    const u = this.g.u, d = 14 * u;
+    const seeds = this.g.coins.map(({ x, y }) => ({ x: x - d, y: y - d, w: 2 * d, h: 2 * d }));
     const spot = bubbleRect(box.bx, box.by, box.bw, box.bh, this.g.hamsters, home, {
-      ax, ay, u: this.g.u, W: this.g.W, minY, maxY, speaker: b.h,
-      avoid: [...avoid, ...this.keepOut()], withTail: !!b.h,
+      ax, ay, u, W: this.g.W, minY, maxY, speaker: b.h,
+      avoid: [...avoid, ...this.keepOut(), ...seeds], withTail: !!b.h,
     });
     return spot;
   }
