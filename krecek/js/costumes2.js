@@ -358,22 +358,23 @@ function duckOpening(ctx, F, m, r) {
     ctx.clip('evenodd');
   }
 }
-// the neckline runs from under the chin down past the forepaws (they follow the head only partly)
+// a small keyhole under the chin, just big enough for the forepaws and their seed
 function neckline(m) {
-  const up = m.up || 0, top = up + 0.06, bottom = 0.58 + up * 0.64;
-  return [(m.dx || 0) * 0.5, (top + bottom) / 2, 0.3, (bottom - top) / 2];
+  const up = m.up || 0;
+  return [(m.dx || 0) * 0.5, 0.36 + up * 0.8, 0.19, 0.12];
 }
-// the scalloped hem of the onesie (body frame), filled above
+// the scalloped hem of the onesie (body frame), filled above: low on the legs, so the whole tummy is dressed
+const HEM_SIDE = [0.47, 0.34, -1.24, 1.1, 0.13], HEM_FRONT = [0.87, 0.3, -1.2, 1.2, 0.11];
 function duckHemPath(ctx, side) {
-  const y = side ? 0.31 : 0.69, w = side ? 0.34 : 0.3, x0 = side ? -1.24 : -1.2, x1 = side ? 1.1 : 1.2;
+  const [y, w, x0, x1, d] = side ? HEM_SIDE : HEM_FRONT;
   ctx.moveTo(-2, -2); ctx.lineTo(2, -2); ctx.lineTo(2, y); ctx.lineTo(x1, y);
-  for (let x = x1; x > x0; x -= w) ctx.quadraticCurveTo(x - w / 2, y + 0.17, x - w, y);
+  for (let x = x1; x > x0; x -= w) ctx.quadraticCurveTo(x - w / 2, y + d, x - w, y);
   ctx.lineTo(-2, y); ctx.closePath();
 }
 function duckHemLine(ctx, side) {
-  const y = side ? 0.31 : 0.69, w = side ? 0.34 : 0.3, x0 = side ? -1.24 : -1.2, x1 = side ? 1.1 : 1.2;
+  const [y, w, x0, x1, d] = side ? HEM_SIDE : HEM_FRONT;
   ctx.beginPath(); ctx.moveTo(x1, y);
-  for (let x = x1; x > x0; x -= w) ctx.quadraticCurveTo(x - w / 2, y + 0.17, x - w, y);
+  for (let x = x1; x > x0; x -= w) ctx.quadraticCurveTo(x - w / 2, y + d, x - w, y);
 }
 // The rigid parts (hood, wing, foot) are drawn once per size into a bitmap and then stamped:
 // clipping and gradients for nine hamsters every frame cost too much.
@@ -403,18 +404,23 @@ function duckSuit(ctx, F, m, r) {
   ctx.save();
   duckOpening(ctx, F, m, r);
   enter(ctx, F, m, r, 'body');
-  stamp(ctx, side ? 'suit-s' : 'suit-f', side ? [-1.7, -1.7, 1.7, 0.62] : [-1.7, -1.7, 1.7, 1.0], (g) => duckSuitArt(g, side));
+  stamp(ctx, side ? 'suit-s' : 'suit-f', side ? [-1.7, -1.7, 1.7, 0.66] : [-1.7, -1.7, 1.7, 1.05], (g) => duckSuitArt(g, side));
   ctx.restore();
   ctx.restore();
+}
+// light from above (body frame)
+function duckShade(ctx, side) {
+  const g = ctx.createLinearGradient(0, side ? -1.05 : -0.2, 0, side ? 0.5 : 0.95);
+  g.addColorStop(0, DUCK_L); g.addColorStop(0.45, DUCK); g.addColorStop(1, DUCK_D);
+  return g;
 }
 // the onesie in the frame of the body: light from above, a cream tummy, the scalloped hem
 function duckSuitArt(ctx, side) {
   ctx.beginPath(); duckHemPath(ctx, side);
-  let g = ctx.createLinearGradient(0, side ? -1.05 : -0.2, 0, side ? 0.5 : 0.95);
-  g.addColorStop(0, DUCK_L); g.addColorStop(0.45, DUCK); g.addColorStop(1, DUCK_D);
+  let g = duckShade(ctx, side);
   ctx.fillStyle = g; ctx.fill();
   // (seen from the front the tummy fades to the darker flanks)
-  const [bx, by] = side ? [0.42, 0.28] : [0, 0.6];
+  const [bx, by] = side ? [0.42, 0.3] : [0, 0.58];
   g = ctx.createRadialGradient(bx, by, 0.05, bx, by, side ? 0.55 : 1.05);
   g.addColorStop(0, DUCK_CREAM);
   if (side) { g.addColorStop(0.55, 'rgba(255,246,210,0.75)'); g.addColorStop(1, 'rgba(255,246,210,0)'); }
@@ -425,15 +431,34 @@ function duckSuitArt(ctx, side) {
   ctx.strokeStyle = 'rgba(255,240,170,0.6)'; L(ctx, 0.02);
   ctx.beginPath();
   for (const x of side ? [-0.84, -0.16, 0.52] : [-0.6, 0.0, 0.6]) {
-    const y = (side ? 0.31 : 0.69) + 0.12;
+    const y = (side ? HEM_SIDE : HEM_FRONT)[0] + 0.03;
     ctx.moveTo(x - 0.05, y - 0.03); ctx.quadraticCurveTo(x - 0.03, y + 0.04, x + 0.01, y + 0.03);
     ctx.moveTo(x + 0.04, y - 0.02); ctx.quadraticCurveTo(x + 0.05, y + 0.03, x + 0.08, y + 0.02);
   }
   ctx.stroke();
 }
+// The fur sticks out past the outline that clips the onesie: a plush rim outside the outline
+// hides it, from the hood down to the hem (and leaves the face free).
+function duckRim(ctx, F, m, r) {
+  const side = m.view === 'side';
+  ctx.save();
+  duckOpening(ctx, F, m, r);
+  ctx.save(); F.inBody(ctx, m, r); ctx.scale(r, r); ctx.beginPath(); duckHemPath(ctx, side); ctx.restore();
+  ctx.clip();
+  // the seam line only outside the outline; the band also covers the soft edge of the clipped onesie
+  ctx.save();
+  trace(ctx, m.outline, r); ctx.rect(-3 * r, -3 * r, 6 * r, 6 * r); ctx.clip('evenodd');
+  trace(ctx, m.outline, r);
+  ctx.strokeStyle = DUCK_LINE; ctx.lineWidth = Math.max(1, 0.15 * r); ctx.stroke();
+  ctx.restore();
+  F.inBody(ctx, m, r); ctx.scale(r, r);
+  ctx.strokeStyle = duckShade(ctx, side); L(ctx, 0.09); ctx.stroke();
+  ctx.restore();
+}
 // The hood over the head (c2Face: after the fur, so whiskers and stray hairs stay under it).
 function duckHoodTop(ctx, F, m, r) {
   const side = m.view === 'side';
+  duckRim(ctx, F, m, r);
   enter(ctx, F, m, r, 'head');
   stamp(ctx, side ? 'hood-s' : 'hood-f', side ? [-0.45, -1.3, 1.15, 0.62] : [-1.2, -1.3, 1.2, 0.45], (g) => duckHoodArt(g, F.anchors(m).face, side));
   ctx.restore();
