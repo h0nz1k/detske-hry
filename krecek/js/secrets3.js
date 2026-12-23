@@ -1756,7 +1756,7 @@ MODES.shadow = class {
       if (Math.abs(nx - o.x) + Math.abs(ny - o.y) > 3 * u) {
         o.x = nx; o.y = ny;
         // (the side it hangs to stays the same while that is still clear)
-        const keep = (o.tx || o.ty) && this._clear(held, nx + o.tx, ny + o.ty).d >= gap + 2 * u && Math.hypot(o.tx, o.ty) < 160 * u;
+        const kp = held._fit(nx + o.tx, ny + o.ty), keep = (o.tx || o.ty) && Math.abs(kp.x - nx - o.tx) + Math.abs(kp.y - ny - o.ty) < 1 && this._clear(held, kp.x, kp.y).d >= gap + 2 * u && Math.hypot(o.tx, o.ty) < 160 * u;
         if (this._clear(held, nx, ny).d >= gap + 6 * u) o.tx = o.ty = 0;
         else if (!keep) { const q = this._free(held, nx, ny, gap + 6 * u); o.tx = q.x - nx; o.ty = q.y - ny; }
       }
@@ -1808,6 +1808,16 @@ MODES.shadow = class {
     }
   }
   onGrab(h) { this._out(h); }
+  // Let go over a thing: it is put down where it hangs aside (still in the hand, before the game drops it)
+  pointerUp() {
+    const g = this.g, h = g.grabbedHamster;
+    if (!h || h.state !== 'grabbed' || !h._nat) return;
+    // (where it will stand: the game puts it on the floor first)
+    const want = this.GAP + 2 * g.u, p = h._fit(h.x, h.y);
+    if (this._clear(h, p.x, p.y).d >= want) return;
+    const q = this._free(h, p.x, p.y, want + 4 * g.u);
+    h.x = q.x; h.y = q.y; this.stats.settled = (this.stats.settled || 0) + 1;
+  }
   _out(h) {
     const g = this.g;
     this.stats.revealed++;
