@@ -1595,7 +1595,7 @@ const PROP_SFX = { teapot: 'sxWhistle', slipper: 'boing', cactus: 'sxPrick', woo
 // of a shadow and put on the screen. Hamsters and things go the same way, so their edges are alike.
 let shadeCv = null;
 const shadeRes = (g) => (g.dpr > 1.5 ? g.dpr / 2 : g.dpr);
-function shadeBox(ctx, g, x0, y0, w, hh, draw) {
+function shadeBox(ctx, g, x0, y0, w, hh, draw, feet) {
   // (The spare canvas is just big enough: filling it is what a shadow costs. On a dense screen it
   // has half the screen's pixels each way, a shadow on a sheet is soft.)
   const res = shadeRes(g), pw = Math.ceil(w * res), ph = Math.ceil(hh * res);
@@ -1605,12 +1605,14 @@ function shadeBox(ctx, g, x0, y0, w, hh, draw) {
   oc.setTransform(1, 0, 0, 1, 0, 0); oc.globalCompositeOperation = 'source-over'; oc.globalAlpha = 1; oc.clearRect(0, 0, pw, ph);
   oc.setTransform(res, 0, 0, res, -x0 * res, -y0 * res);
   draw(oc);
+  // (below `feet` the picture's own soft contact shade is cut away: a shadow on the sheet throws none)
+  if (feet !== undefined) { const fy = Math.max(0, Math.floor((feet - y0) * res)); cutFaint(shadeCv, 0, fy, pw, ph - fy); }
   oc.setTransform(1, 0, 0, 1, 0, 0); oc.globalCompositeOperation = 'source-in'; oc.fillStyle = SHADE; oc.fillRect(0, 0, pw, ph);
   ctx.drawImage(shadeCv, 0, 0, pw, ph, x0, y0, pw / res, ph / res);
 }
 function asShadow(ctx, g, h, draw) {
   const pad = h.radius * 1.6;
-  shadeBox(ctx, g, h.x - pad, h.y - h.lift - pad, pad * 2, pad * 2, draw);
+  shadeBox(ctx, g, h.x - pad, h.y - h.lift - pad, pad * 2, pad * 2, draw, h.y - h.lift + h.radius * 0.5);
 }
 
 // How far a hamster's shadow reaches from the middle of its body (h.y − 0.2 R) every 10°, in R,
