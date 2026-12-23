@@ -841,22 +841,22 @@ export function c2Front(ctx, id, r, m, t, hasHat, F, cx) {
     if (side) {
       const { col, dark } = HOODS2.kacenka;
       body();
-      ctx.translate(-0.31, 0.18);
-      if (P.act > 0) ctx.rotate(0.13 + Math.sin(t * 30) * 0.37);
+      ctx.translate(-0.38, 0.12);
+      ctx.rotate(P.act > 0 ? 0.18 + Math.sin(t * 30) * 0.32 : -0.07);
       ctx.beginPath(); ctx.moveTo(0.015, -0.07);
-      ctx.bezierCurveTo(-0.15, -0.20, -0.53, -0.22, -0.70, -0.12);
-      ctx.bezierCurveTo(-0.81, -0.055, -0.75, 0.034, -0.62, 0.022);
-      ctx.bezierCurveTo(-0.71, 0.106, -0.61, 0.171, -0.50, 0.123);
-      ctx.bezierCurveTo(-0.55, 0.205, -0.39, 0.229, -0.27, 0.158);
-      ctx.bezierCurveTo(-0.16, 0.139, -0.04, 0.096, 0.027, 0.034);
+      ctx.bezierCurveTo(-0.10, -0.20, -0.32, -0.22, -0.43, -0.12);
+      ctx.bezierCurveTo(-0.50, -0.055, -0.47, 0.034, -0.37, 0.022);
+      ctx.bezierCurveTo(-0.43, 0.106, -0.38, 0.171, -0.30, 0.123);
+      ctx.bezierCurveTo(-0.33, 0.205, -0.23, 0.229, -0.16, 0.158);
+      ctx.bezierCurveTo(-0.10, 0.139, -0.024, 0.096, 0.027, 0.034);
       ctx.quadraticCurveTo(0.069, -0.016, 0.015, -0.07);
       ctx.closePath();
       paint(ctx, col, dark, 0.043);
       ctx.strokeStyle = dark; L(ctx, 0.027);
-      ctx.beginPath(); ctx.moveTo(-0.62, 0.022); ctx.quadraticCurveTo(-0.51, 0.028, -0.42, -0.015);
-      ctx.moveTo(-0.50, 0.123); ctx.quadraticCurveTo(-0.41, 0.114, -0.33, 0.059); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(-0.37, 0.022); ctx.quadraticCurveTo(-0.30, 0.028, -0.25, -0.015);
+      ctx.moveTo(-0.30, 0.123); ctx.quadraticCurveTo(-0.24, 0.114, -0.19, 0.059); ctx.stroke();
       ctx.strokeStyle = 'rgba(255,255,255,0.5)'; L(ctx, 0.035);
-      ctx.beginPath(); ctx.moveTo(-0.074, -0.08); ctx.quadraticCurveTo(-0.29, -0.177, -0.56, -0.119); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(-0.055, -0.08); ctx.quadraticCurveTo(-0.18, -0.177, -0.34, -0.119); ctx.stroke();
       ctx.restore();
     }
     ctx.save(); ctx.scale(r, r); shoes(ctx, m, 'boot'); ctx.restore();
