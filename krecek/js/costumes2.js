@@ -614,30 +614,34 @@ function duckWingPath(ctx) {
   ctx.bezierCurveTo(-0.22, 0.26, -0.04, 0.17, 0.05, 0.08);
   ctx.quadraticCurveTo(0.11, -0.01, 0.05, -0.1); ctx.closePath();
 }
-// the short tail: a plump barrel of down, wide at the root (behind the rump), that narrows to a
-// soft tip flipped up and back; a deeper yellow than the suit
-function duckTail(ctx) { stamp(ctx, 'tail', [-0.56, -0.52, 0.14, 0.3], duckTailArt); }
+// the short tail: a plump drop of down pointing back and a little up; the root sits behind the rump,
+// both edges bulge out (widest a third of the way along) and the end is round, never a point.
+const TAIL_TILT = 0.75;
+function duckTail(ctx) { stamp(ctx, 'tail', [-0.52, -0.46, 0.12, 0.28], duckTailArt); }
 function duckTailArt(ctx) {
+  // drawn along the tail's own axis: u from 0 (root) to -0.44 (end), half-width 0.18 at the root,
+  // 0.22 at u -0.18, then a blunt round end (radius of curvature about 0.1)
   const path = () => {
-    ctx.beginPath(); ctx.moveTo(0.06, -0.22);
-    ctx.bezierCurveTo(-0.08, -0.22, -0.18, -0.24, -0.25, -0.31);
-    ctx.bezierCurveTo(-0.3, -0.35, -0.34, -0.36, -0.34, -0.395);
-    ctx.arc(-0.385, -0.395, 0.045, 0, Math.PI, true);
-    ctx.bezierCurveTo(-0.44, -0.24, -0.48, 0.07, -0.28, 0.19);
-    ctx.bezierCurveTo(-0.16, 0.25, -0.02, 0.25, 0.06, 0.22);
+    ctx.beginPath(); ctx.moveTo(0, -0.18);
+    ctx.bezierCurveTo(-0.06, -0.205, -0.12, -0.22, -0.18, -0.22);
+    ctx.bezierCurveTo(-0.3, -0.22, -0.44, -0.09, -0.44, 0);
+    ctx.bezierCurveTo(-0.44, 0.09, -0.3, 0.22, -0.18, 0.22);
+    ctx.bezierCurveTo(-0.12, 0.22, -0.06, 0.205, 0, 0.18);
     ctx.closePath();
   };
-  ctx.save(); ctx.translate(0.015, 0.04); path(); ctx.fillStyle = 'rgba(150,90,0,0.2)'; ctx.fill(); ctx.restore();
+  ctx.save(); ctx.rotate(TAIL_TILT);
+  ctx.save(); ctx.translate(0.01, 0.035); path(); ctx.fillStyle = 'rgba(150,90,0,0.2)'; ctx.fill(); ctx.restore();
   path();
-  const g = ctx.createRadialGradient(-0.26, -0.14, 0.03, -0.2, -0.02, 0.48);
+  const g = ctx.createRadialGradient(-0.2, -0.08, 0.02, -0.17, 0, 0.27);
   g.addColorStop(0, '#FFD23E'); g.addColorStop(0.55, '#E09A10'); g.addColorStop(1, '#C07408');
   ctx.fillStyle = g; ctx.fill();
   ctx.strokeStyle = '#9A6400'; L(ctx, 0.032); ctx.stroke();
   // a soft sheen along the upper curve and a crease of down at the root
   ctx.strokeStyle = 'rgba(255,236,160,0.8)'; L(ctx, 0.04);
-  ctx.beginPath(); ctx.moveTo(-0.1, -0.15); ctx.quadraticCurveTo(-0.27, -0.2, -0.36, -0.38); ctx.stroke();
-  ctx.strokeStyle = 'rgba(140,85,0,0.5)'; L(ctx, 0.022);
-  ctx.beginPath(); ctx.moveTo(-0.1, 0.13); ctx.quadraticCurveTo(-0.3, 0.1, -0.36, -0.04); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(-0.07, -0.15); ctx.quadraticCurveTo(-0.22, -0.19, -0.34, -0.1); ctx.stroke();
+  ctx.strokeStyle = 'rgba(140,85,0,0.5)'; L(ctx, 0.02);
+  ctx.beginPath(); ctx.moveTo(-0.03, 0.1); ctx.quadraticCurveTo(-0.16, 0.14, -0.27, 0.07); ctx.stroke();
+  ctx.restore();
 }
 // orange webbed feet instead of boots
 function duckFeet(ctx, m) {
