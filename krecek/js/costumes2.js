@@ -307,14 +307,16 @@ function kacenkaBox(ctx, side) {
 }
 // The three lobes share one base at the crown.
 function kacenkaTuft(ctx) {
-  ctx.beginPath(); ctx.moveTo(-0.253, 0.006);
-  ctx.bezierCurveTo(-0.287, -0.036, -0.267, -0.148, -0.201, -0.151);
-  ctx.bezierCurveTo(-0.15, -0.158, -0.108, -0.115, -0.09, -0.066);
-  ctx.bezierCurveTo(-0.106, -0.124, -0.072, -0.222, -0.007, -0.226);
-  ctx.bezierCurveTo(0.06, -0.23, 0.105, -0.139, 0.088, -0.064);
-  ctx.bezierCurveTo(0.11, -0.115, 0.164, -0.161, 0.21, -0.152);
-  ctx.bezierCurveTo(0.274, -0.142, 0.282, -0.043, 0.249, 0.003);
-  ctx.quadraticCurveTo(0.005, 0.083, -0.253, 0.006); ctx.closePath();
+  ctx.beginPath(); ctx.moveTo(-0.331, 0.012);
+  ctx.bezierCurveTo(-0.39, -0.062, -0.339, -0.204, -0.252, -0.194);
+  ctx.bezierCurveTo(-0.184, -0.187, -0.161, -0.121, -0.148, -0.063);
+  ctx.quadraticCurveTo(-0.137, -0.025, -0.125, -0.063);
+  ctx.bezierCurveTo(-0.122, -0.157, -0.089, -0.272, -0.005, -0.269);
+  ctx.bezierCurveTo(0.079, -0.266, 0.118, -0.156, 0.127, -0.062);
+  ctx.quadraticCurveTo(0.136, -0.024, 0.149, -0.061);
+  ctx.bezierCurveTo(0.161, -0.12, 0.194, -0.188, 0.256, -0.187);
+  ctx.bezierCurveTo(0.343, -0.186, 0.383, -0.055, 0.332, 0.012);
+  ctx.quadraticCurveTo(0, 0.1, -0.331, 0.012); ctx.closePath();
   paint(ctx, '#FFEC6E', HOODS2.kacenka.dark, 0.035);
 }
 // The ear pockets blend into the bonnet, with three soft feathers on the crown.
@@ -334,7 +336,7 @@ function kacenkaTop(ctx, r, m, F, hasHat) {
   ctx.fill();
   if (!hasHat) {
     ctx.translate(side ? 0.31 : 0, side ? -1.024 : -1.075);
-    ctx.transform(side ? 0.91 : 1, 0, side ? 0.31 : 0.10, 1, 0, 0);
+    ctx.transform(side ? 0.64 : 1, 0, side ? 0.23 : 0.10, 1, 0, 0);
     kacenkaTuft(ctx);
   }
   ctx.restore();
