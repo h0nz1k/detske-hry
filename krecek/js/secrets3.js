@@ -1675,7 +1675,7 @@ MODES.shadow = class {
 
   // How close a hamster standing at (x, y) comes to the nearest thing, outline to outline (px),
   // and which way is out: the slope of the ground table at its closest point
-  get GAP() { return Math.max(9, 9 * this.g.u); }
+  get GAP() { return Math.max(11, 11 * this.g.u); }
   _clear(h, x, y) {
     const R = h.radius, cy = y - h.lift - R * 0.2;
     if (!this.fields) this.fields = this.props.map(p => distField(p, this.g.hamR));
@@ -1783,11 +1783,13 @@ MODES.shadow = class {
         this.stats.hops++;
         continue;
       }
-      let f;
+      let f = null;
       if (pen <= 12 * u) {
-        // out along the slope: a nudge of a few pixels
+        // out along the slope: a nudge of a few pixels (unless the edge of the floor is in the way)
         f = h._fit(h.x + c.nx * pen, h.y + c.ny * pen);
-      } else {
+        if (this._clear(h, f.x, f.y).d < gap - 2 * u) f = null;
+      }
+      if (!f) {
         // deep in (pushed there by somebody): a quick slide to the nearest clear spot
         const q = this._free(h, h.x, h.y, gap + 4 * u), dx = q.x - h.x, dy = q.y - h.y, l = Math.hypot(dx, dy), st = Math.min(l, 420 * u * dt);
         f = l > 0 ? h._fit(h.x + dx / l * st, h.y + dy / l * st) : { x: h.x, y: h.y };
