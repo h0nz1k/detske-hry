@@ -338,6 +338,47 @@ function groundTexture(c, W, H, floor, u, scene) {
     if (i % 2) twig(c, x, y, 50 * u, (rand() - .5) * .5, 5.5 * u, 70 + i + scene);
     else pebbles(c, x, y, 14 * u, 90 + i + scene);
   }
+  clearingMiddle(c, W, H, floor, u, scene);
+}
+
+function flatStone(c, x, y, rx, ry) {
+  contactShadow(c, x + rx * .1, y + ry * .45, rx * 1.1, ry * .5);
+  oval(c, x, y, rx, ry, light(c, x - rx, y - ry, x + rx * .7, y + ry, ['#efe2c2', '#cdbb94', '#a08a6a', '#776650']));
+  oval(c, x - rx * .25, y - ry * .35, rx * .5, ry * .3, '#fff7df70');
+  grain(c, x - rx, y - ry, rx * 2, ry * 2, 'felt', 512, 1.5);
+}
+
+function pawPrints(c, x, y, angle, n, u) {
+  // A little trail of hamster steps across the sand.
+  c.save();
+  c.translate(x, y);
+  c.rotate(angle);
+  for (let i = 0; i < n; i++) {
+    const px = i * 19 * u, py = (i % 2 ? 6 : -6) * u;
+    oval(c, px + .6 * u, py + .8 * u, 5.6 * u, 4.2 * u, '#fff1cf70');
+    oval(c, px, py, 5.4 * u, 4 * u, '#a1814c90');
+    for (const d of [-1, 0, 1]) oval(c, px + 6 * u, py + d * 3.6 * u, 1.7 * u, 1.4 * u, '#97784599');
+  }
+  c.restore();
+}
+
+function clearingMiddle(c, W, H, floor, u, scene) {
+  // The middle of the clearing gets small things to look at: moss with grass,
+  // flat stones, fallen leaves, a few mushrooms and a trail of paw prints.
+  const rand = materialRandom(4409 + scene * 53), m = (fx) => W * (scene % 2 ? 1 - fx : fx);
+  const y = (fy) => floor + (H - floor) * fy;
+  for (const [i, [fx, fy]] of [[.30, .30], [.70, .46], [.40, .60], [.82, .66]].entries()) {
+    const x = m(fx), py = y(fy), rx = (30 + rand() * 8) * u;
+    bloom(c, x, py, rx, rx * .36, [[0, '#6f8547d8'], [.6, '#7e9451b0'], [1, '#93a05e00']]);
+    bloom(c, x - rx * .2, py - rx * .1, rx * .5, rx * .16, [[0, '#d4d68f70'], [1, '#d4d68f00']]);
+    for (let j = 0; j < 4; j++) tuft(c, x + (j - 1.5) * rx * .36, py + (j % 2) * 3 * u, (12 + rand() * 6) * u, 1300 + scene * 9 + i * 4 + j, LEAVES[(i + j) % 4]);
+  }
+  flatStone(c, m(.60), y(.22), 19 * u, 11 * u);
+  flatStone(c, m(.20), y(.53), 15 * u, 9 * u);
+  leaf(c, m(.52), y(.40), 30 * u, 13 * u, scene % 2 ? 2.6 : .5, LEAVES[2], 1400 + scene);
+  leaf(c, m(.62), y(.62), 24 * u, 11 * u, scene % 2 ? .4 : 2.7, LEAVES[0], 1410 + scene);
+  mushrooms(c, m(.86), y(.30), 9 * u, 1420 + scene);
+  pawPrints(c, m(.12), y(.40), scene % 2 ? 2.75 : .4, 4, u);
 }
 
 function fern(c, x, y, len, angle, seed, palette = LEAVES[seed % 4]) {
@@ -600,6 +641,8 @@ function birdPerch(c) {
   leaf(c, 46, 37, 19, 10, -.23, LEAVES[3], 61);
 }
 
+const PARROT = 1.2;
+
 function drawParrot(c, x, y, open) {
   c.save();
   c.translate(x, y);
@@ -643,8 +686,14 @@ function drawPuddle(c, p) {
   c.bezierCurveTo(.31, -1.04, .69, -.91, .94, -.28);
   c.bezierCurveTo(1.16, .86, .32, .91, -.11, .83);
   c.bezierCurveTo(-.55, 1.03, -1.06, .83, -.99, .03);
-  c.fillStyle = light(c, -.54, -.68, .47, .77, ['#bdc9a9', '#94b4a1', '#86aa9c', '#6e9a90']);
+  c.fillStyle = light(c, -.54, -.68, .47, .77, ['#cfe2d6', '#9fc8cc', '#80b2bf', '#5e94a6']);
   c.fill();
+  c.save();
+  c.scale(1 / rx, 1 / ry);
+  c.lineWidth = 2.2;
+  c.strokeStyle = '#6d5a43a0';
+  c.stroke();
+  c.restore();
   c.clip();
   bloom(c, -.29, -.25, .71, .61, [[0, '#e8e0b776'], [.5, '#d6d8b744'], [1, '#b8c2ac00']]);
   for (let i = 0; i < 8; i++) {
@@ -653,6 +702,22 @@ function drawPuddle(c, p) {
     c.fillStyle = i % 2 ? '#f5efc94e' : '#f5efc92c';
     c.fill();
   }
+  // Rings on the water and a bright reflection near the top.
+  c.scale(1 / rx, 1 / ry);
+  for (const [k, a] of [[.22, .55], [.42, .42], [.64, .3]]) {
+    c.beginPath();
+    c.ellipse(rx * .12, ry * .12, rx * k, ry * k, 0, 0, TAU);
+    c.strokeStyle = `rgba(62,140,170,${a})`;
+    c.lineWidth = 1.4;
+    c.stroke();
+    c.beginPath();
+    c.ellipse(rx * .12, ry * .12 - 1.2, rx * k, ry * k, 0, Math.PI * 1.1, Math.PI * 1.9);
+    c.strokeStyle = `rgba(255,255,250,${a * .8})`;
+    c.lineWidth = 1;
+    c.stroke();
+  }
+  oval(c, -rx * .3, -ry * .45, 10, 3, 'rgba(255,255,255,.35)');
+  oval(c, -rx * .3 + 14, -ry * .5, 4, 1.6, 'rgba(255,255,255,.35)');
   c.restore();
 }
 
@@ -824,6 +889,75 @@ export function createJungle(g, hud) {
   return g.level.w4 ? new Jungle(g, hud) : null;
 }
 
+const GROUNDED = new Set(['wander', 'run', 'sniff', 'eat', 'sleep', 'pant', 'sneeze', 'liana', 'free', 'dizzy', 'idle']);
+let groundShadowMask;
+
+function groundShadow(c, x, y, rx, ry, lift) {
+  // A flattened dark contact shadow so the hamsters sit on the sand.
+  groundShadowMask ??= layer(128, 128, 1, ctx => bloom(ctx, 64, 64, 64, 64,
+    [[0, 'rgba(58,36,30,.36)'], [.5, 'rgba(62,40,32,.26)'], [1, 'rgba(70,46,36,0)']]));
+  const k = clamp(1 - lift * .35, .45, 1);
+  stamp(c, groundShadowMask, x - rx * k, y - ry * k, 2 * rx * k, 2 * ry * k);
+}
+
+// The king's crown in the painted look of the clearing: a warm gradient, a
+// brown outline and round beads instead of sharp points. The shared hat
+// drawer paints it; here its flat yellow fill is swapped for this shape.
+const CROWN_STOPS = ['#f5c842', '#d4972a', '#a86820'];
+const GEMS = { '#f2679b': '#d17a63', '#7cc4f0': '#fbe9b8' };
+
+function crownPath(c, r) {
+  c.beginPath();
+  c.moveTo(-.31 * r, .04 * r);
+  c.lineTo(-.34 * r, -.2 * r);
+  c.quadraticCurveTo(-.43 * r, -.33 * r, -.34 * r, -.39 * r);
+  c.quadraticCurveTo(-.24 * r, -.43 * r, -.24 * r, -.29 * r);
+  c.quadraticCurveTo(-.17 * r, -.19 * r, -.1 * r, -.3 * r);
+  c.quadraticCurveTo(-.11 * r, -.5 * r, 0, -.51 * r);
+  c.quadraticCurveTo(.11 * r, -.5 * r, .1 * r, -.3 * r);
+  c.quadraticCurveTo(.17 * r, -.19 * r, .24 * r, -.29 * r);
+  c.quadraticCurveTo(.24 * r, -.43 * r, .34 * r, -.39 * r);
+  c.quadraticCurveTo(.43 * r, -.33 * r, .34 * r, -.2 * r);
+  c.lineTo(.31 * r, .04 * r);
+  c.closePath();
+}
+
+function softCrown(c, g, draw) {
+  let move = null, crown = false;
+  const { moveTo, fill, stroke } = CanvasRenderingContext2D.prototype;
+  c.moveTo = (x, y) => { move = [x, y]; moveTo.call(c, x, y); };
+  c.fill = (...a) => {
+    const style = c.fillStyle;
+    if (style === '#ffc83d' && move && move[0] < 0) {
+      const r = -move[0] / .31;
+      crown = true;
+      crownPath(c, r);
+      c.fillStyle = light(c, 0, -.5 * r, 0, .04 * r, CROWN_STOPS);
+      fill.call(c);
+      oval(c, -.08 * r, -.42 * r, .035 * r, .03 * r, '#fff4c8b0');
+      crownPath(c, r);
+      return;
+    }
+    if (crown && GEMS[style]) c.fillStyle = GEMS[style];
+    fill.apply(c, a);
+  };
+  c.stroke = (...a) => {
+    if (crown && c.strokeStyle === '#d48a0c') {
+      const m = c.getTransform();
+      c.strokeStyle = '#7a4a0a';
+      c.lineWidth = 1.2 * g.u * (g.dpr || 1) / Math.hypot(m.a, m.b);
+    }
+    stroke.apply(c, a);
+  };
+  try {
+    draw();
+  } finally {
+    delete c.moveTo;
+    delete c.fill;
+    delete c.stroke;
+  }
+}
+
 function overlaps(a, b) {
   return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 }
@@ -856,7 +990,7 @@ class Jungle {
     const bx = W * (low ? (scene === 2 ? .44 : .56) : scene === 2 ? .40 : scene === 5 ? .36 : .23);
     const by = floorY + (low ? 41 : -8) * u;
     this.bird = config.parrot ? { x: bx, y: by, phase: 'perched', since: g.time, next: g.time + 2.9,
-      box: { x: bx - 25 * u, y: by - 49 * u, w: 50 * u, h: 72 * u } } : null;
+      box: { x: bx - 30 * u, y: by - 58 * u, w: 60 * u, h: 81 * u } } : null;
     this.puddles = config.rain ? [
       { x: W * (low ? .35 : .38), y: floorY + (low ? 120 : 227) * u, rx: 66 * u, ry: 23 * u },
       { x: W * (low ? .65 : .69), y: hud + (H - hud) * .85, rx: 58 * u, ry: 22 * u },
@@ -893,8 +1027,8 @@ class Jungle {
     this.label = { ...label, art: layer(label.w, label.h, dpr, c => homePlaque(c, label)) };
     if (this.bird) {
       this.perchArt = layer(78 * u, 55 * u, dpr, c => { c.scale(u, u); birdPerch(c); });
-      this.parrotArt = [false, true].map(open => layer(90 * u, 90 * u, dpr, c => {
-        c.scale(u, u);
+      this.parrotArt = [false, true].map(open => layer(PARROT * 90 * u, PARROT * 90 * u, dpr, c => {
+        c.scale(PARROT * u, PARROT * u);
         drawParrot(c, 45, 37, open);
       }));
     }
@@ -982,8 +1116,11 @@ class Jungle {
       h.draw = (c, outfit, scale = 1) => {
         const r = h.radius * scale;
         const riding = this.vine?.rider === h;
+        if (GROUNDED.has(h.state)) groundShadow(c, h.x, h.y + r * .7, r * .82, r * .2, riding ? h.lift / r : 0);
         furBloom(c, h.x, h.y - h.lift - r * (riding ? .06 : .25), r * .98, r * (riding || h.type === 'kral' ? 1.28 : 1.13));
-        draw.call(h, c, outfit, scale);
+        if (riding) this.drawSwingLines(c, h);
+        if (h.type === 'kral') softCrown(c, this.g, () => draw.call(h, c, outfit, scale));
+        else draw.call(h, c, outfit, scale);
         if (riding) this.drawGrip(c, this.gripPoint(h));
       };
     }
@@ -1190,6 +1327,7 @@ class Jungle {
       h.x = mounting.x + (p.x - mounting.x) * k;
       h.y = mounting.y + (p.y + h.radius * .69 - mounting.y) * k;
       h.lift = Math.sin(k * Math.PI) * h.radius * .24;
+      h.rot = -v.amp * .6 * k;
       if (k >= 1) { v.mount = null; v.mountT = 0; }
       return;
     }
@@ -1198,7 +1336,8 @@ class Jungle {
     if (!h) return;
     const angle = this.sway(), p = this.vinePoint(angle);
     const lift = Math.max(0, v.bottom - p.y - h.radius * .69);
-    Object.assign(h, { x: p.x, y: v.bottom, lift, rot: angle * .35 });
+    // The body leans with the rope and trails a little behind the swing.
+    Object.assign(h, { x: p.x, y: v.bottom, lift, rot: angle * .6 + .14 * Math.sin(v.phase * TAU / 2.7) });
     h.footPhase += dt * 13;
     if (v.t <= 0) this.releaseVine(h);
   }
@@ -1507,6 +1646,42 @@ class Jungle {
     c.strokeStyle = '#a9ad72b0';
     c.lineWidth = .9;
     c.stroke();
+    // A little pointer under the paw: this is where the hamster holds on.
+    c.rotate(-.3);
+    c.beginPath();
+    c.moveTo(-3.4, 5.2);
+    c.lineTo(3.4, 5.2);
+    c.lineTo(0, 10.8);
+    c.closePath();
+    c.lineJoin = 'round';
+    c.fillStyle = 'rgba(255,255,255,.8)';
+    c.fill();
+    c.strokeStyle = '#6f7f48';
+    c.lineWidth = 1.2;
+    c.stroke();
+    c.restore();
+  }
+
+  drawSwingLines(c, h) {
+    // Short airy strokes on the side the hamster is swinging away from.
+    const v = this.vine, u = this.g.u, r = h.radius;
+    if (v.mount) return;
+    const vel = Math.sin(v.phase * TAU / 2.7), d = vel >= 0 ? -1 : 1, a = Math.min(1, Math.abs(vel) * 1.6 + .35);
+    const cx = h.x + d * r * 1.3, cy = h.y - h.lift - r * .05;
+    c.save();
+    c.lineCap = 'round';
+    for (let i = 0; i < 3; i++) {
+      const y = cy + (i - 1) * r * .38, len = r * (.55 - Math.abs(i - 1) * .15);
+      c.beginPath();
+      c.moveTo(cx, y);
+      c.quadraticCurveTo(cx + d * len * .5, y - 4 * u, cx + d * len, y + 2 * u);
+      c.strokeStyle = `rgba(255,252,236,${.75 * a})`;
+      c.lineWidth = 3 * u;
+      c.stroke();
+      c.strokeStyle = `rgba(111,127,72,${.45 * a})`;
+      c.lineWidth = 1 * u;
+      c.stroke();
+    }
     c.restore();
   }
 
@@ -1515,21 +1690,27 @@ class Jungle {
     const k = b.phase === 'flight' ? Math.min(1, (t - b.since) * .82) : 0;
     stamp(c, this.perchArt, b.x - 39 * u, b.y - 9 * u, 78 * u, 55 * u);
     if (k >= 1) return;
-    const x = b.x + (b.x > W * .5 ? 1 : -1) * W * k, y = b.y - 25 * u - 103 * u * k;
+    // The bigger parrot keeps its feet on the perch.
+    const x = b.x + (b.x > W * .5 ? 1 : -1) * W * k, y = b.y - (25 + 26 * (PARROT - 1)) * u - 103 * u * k;
     const warning = b.phase === 'warning';
     if (warning) {
-      const r = (36 + Math.sin(t * 14) * 4) * u;
+      const r = (36 + Math.sin(t * 14) * 4) * PARROT * u;
       bloom(c, x, y, r * 1.35, r * 1.12, [[0, '#ffdda268'], [.57, '#ffcf8066'], [1, '#ffdc9b00']]);
+    } else if (!k) {
+      // A slow warm pulse says the parrot can be tapped.
+      const a = .16 + .14 * (.5 + .5 * Math.sin(t * 3.2)), r = 30 * PARROT * 1.3 * u;
+      bloom(c, x, y + 2 * u, r, r * 1.05, [[0, `rgba(255,160,0,${a})`], [.65, `rgba(255,170,30,${a * .7})`], [1, 'rgba(255,160,0,0)']]);
     }
-    stamp(c, this.parrotArt[warning || k && Math.sin(t * 29) > 0 ? 1 : 0], x - 45 * u, y - 37 * u, 90 * u, 90 * u);
+    const s = 90 * PARROT * u;
+    stamp(c, this.parrotArt[warning || k && Math.sin(t * 29) > 0 ? 1 : 0], x - 45 * PARROT * u, y - 37 * PARROT * u, s, s);
     if (warning) {
-      const tx = x + 24 * u, ty = y - 20 * u;
-      oval(c, tx, ty, 9.5 * u, 10.5 * u, light(c, tx - 4 * u, ty - 8 * u, tx + 7 * u, ty + 9 * u, ['#fff0bf', '#efc77a', '#dca263']));
+      const tx = x + 28 * u, ty = y - 25 * u, q = 1.2 * u;
+      oval(c, tx, ty, 10.5 * q, 11.5 * q, light(c, tx - 4 * q, ty - 8 * q, tx + 7 * q, ty + 9 * q, ['#fff0bf', '#efc77a', '#dca263']));
       c.fillStyle = '#643e35';
       c.beginPath();
-      c.roundRect(tx - 1.2 * u, ty - 6 * u, 2.4 * u, 7 * u, 1.2 * u);
+      c.roundRect(tx - 1.4 * q, ty - 6.6 * q, 2.8 * q, 7.6 * q, 1.4 * q);
       c.fill();
-      oval(c, tx, ty + 4 * u, 1.25 * u, 1.25 * u, '#643e35');
+      oval(c, tx, ty + 4.4 * q, 1.5 * q, 1.5 * q, '#643e35');
     }
   }
 
