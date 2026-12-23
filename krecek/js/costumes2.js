@@ -842,21 +842,29 @@ export function c2Front(ctx, id, r, m, t, hasHat, F, cx) {
       const { col, dark } = HOODS2.kacenka;
       body();
       ctx.translate(-0.38, 0.12);
-      ctx.rotate(P.act > 0 ? 0.18 + Math.sin(t * 30) * 0.32 : -0.07);
-      ctx.beginPath(); ctx.moveTo(0.015, -0.07);
-      ctx.bezierCurveTo(-0.10, -0.20, -0.32, -0.22, -0.43, -0.12);
-      ctx.bezierCurveTo(-0.50, -0.055, -0.47, 0.034, -0.37, 0.022);
-      ctx.bezierCurveTo(-0.43, 0.106, -0.38, 0.171, -0.30, 0.123);
-      ctx.bezierCurveTo(-0.33, 0.205, -0.23, 0.229, -0.16, 0.158);
-      ctx.bezierCurveTo(-0.10, 0.139, -0.024, 0.096, 0.027, 0.034);
-      ctx.quadraticCurveTo(0.069, -0.016, 0.015, -0.07);
+      ctx.rotate(P.act > 0 ? 0.54 + Math.sin(t * 30) * 0.19 : -0.10);
+      ctx.beginPath(); ctx.moveTo(0.06, -0.08);
+      ctx.bezierCurveTo(-0.04, -0.199, -0.28, -0.194, -0.44, -0.13);
+      ctx.bezierCurveTo(-0.56, -0.082, -0.52, 0.044, -0.41, 0.019);
+      ctx.quadraticCurveTo(-0.35, 0.005, -0.29, -0.005);
+      ctx.bezierCurveTo(-0.34, 0.024, -0.48, 0.074, -0.45, 0.142);
+      ctx.bezierCurveTo(-0.417, 0.213, -0.30, 0.156, -0.207, 0.086);
+      ctx.bezierCurveTo(-0.24, 0.128, -0.355, 0.214, -0.312, 0.272);
+      ctx.bezierCurveTo(-0.25, 0.352, -0.07, 0.192, 0.02, 0.089);
+      ctx.quadraticCurveTo(0.121, -0.027, 0.06, -0.08);
       ctx.closePath();
       paint(ctx, col, dark, 0.043);
-      ctx.strokeStyle = dark; L(ctx, 0.027);
-      ctx.beginPath(); ctx.moveTo(-0.37, 0.022); ctx.quadraticCurveTo(-0.30, 0.028, -0.25, -0.015);
-      ctx.moveTo(-0.30, 0.123); ctx.quadraticCurveTo(-0.24, 0.114, -0.19, 0.059); ctx.stroke();
-      ctx.strokeStyle = 'rgba(255,255,255,0.5)'; L(ctx, 0.035);
-      ctx.beginPath(); ctx.moveTo(-0.055, -0.08); ctx.quadraticCurveTo(-0.18, -0.177, -0.34, -0.119); ctx.stroke();
+
+      ctx.beginPath();
+      ctx.moveTo(-0.046, -0.047); ctx.quadraticCurveTo(-0.165, -0.062, -0.275, -0.009);
+      ctx.moveTo(-0.025, 0.019); ctx.quadraticCurveTo(-0.111, 0.029, -0.194, 0.076);
+      ctx.strokeStyle = '#FFED9A'; L(ctx, 0.043); ctx.stroke();
+
+      ctx.beginPath();
+      ctx.moveTo(-0.075, -0.091); ctx.quadraticCurveTo(-0.237, -0.125, -0.438, -0.061);
+      ctx.moveTo(-0.16, 0.005); ctx.quadraticCurveTo(-0.273, 0.035, -0.376, 0.112);
+      ctx.moveTo(-0.11, 0.092); ctx.quadraticCurveTo(-0.186, 0.152, -0.254, 0.235);
+      ctx.strokeStyle = dark; L(ctx, 0.023); ctx.stroke();
       ctx.restore();
     }
     ctx.save(); ctx.scale(r, r); shoes(ctx, m, 'boot'); ctx.restore();
