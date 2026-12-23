@@ -1164,7 +1164,7 @@ MODES.globe = class {
     const g = this.g, a = g.area, u = g.u, W = g.W, H = g.H, top = HUD_H, R = g.hamR;
     const tall = H - top > W * 1.3, p = 2.15, nk = 0.6;
     const kN = Math.pow(1 - Math.pow(nk, p), 1 / p);   // how far below the middle the neck lies (in ry)
-    const stand = (tall ? 96 : 64) * u;
+    const stand = (tall ? 96 : 88) * u;
     const yNeck = H - stand;
     let yTop = top + 6 * u, ry = (yNeck - yTop) / (1 + kN), rx = Math.min(W / 2 - 6 * u, ry * (tall ? 1 : 1.1));
     if (ry > rx * 1.9) { ry = rx * 1.9; yTop = yNeck - ry * (1 + kN); }
@@ -1403,9 +1403,8 @@ MODES.globe = class {
       pts.push([G.cx + rx * se(Math.cos(th)), G.cy + ry * se(Math.sin(th))]);
     }
     // (a short smooth neck: over its last `T` the glass tucks in and runs straight down into the
-    // collar, it is not cut off by it; the collar covers the straight edge at the bottom)
-    const T = this._neckT(), y0 = G.yNeck - T, w0 = this._hw(y0, e), m0 = (this._hw(y0 + 0.5, e) - this._hw(y0 - 0.5, e)), w1 = G.nw * 0.95 - e;
-    const neck = (k) => { const k2 = k * k, k3 = k2 * k; return (2 * k3 - 3 * k2 + 1) * w0 + (k3 - 2 * k2 + k) * T * m0 + (-2 * k3 + 3 * k2) * w1; };
+    // collar, it is not cut off by it; it ends inside the collar's opening, see _stand)
+    const T = this._neckT(), y0 = G.yNeck - T, neck = (k) => this._neckW(k, e);
     const out = [];
     for (let k = 1; k >= 0; k -= 0.125) out.push([G.cx - neck(k), y0 + k * T]);
     for (const [x, y] of pts) if (y < y0) out.push([x, y]);
@@ -1415,8 +1414,14 @@ MODES.globe = class {
     for (let i = 1; i < out.length; i++) c.lineTo(out[i][0], out[i][1]);
     c.closePath();
   }
-  // how long the neck of the glass is: about 18 u (shorter on a small glass)
-  _neckT() { return Math.min(18 * this.g.u, this.gl.ry * 0.1); }
+  // the half width of the neck `k` of the way down it (0: where it starts, 1: its end), `e` further in
+  _neckW(k, e = 0) {
+    const G = this.gl, T = this._neckT(), y0 = G.yNeck - T, w0 = this._hw(y0, e), m0 = (this._hw(y0 + 0.5, e) - this._hw(y0 - 0.5, e)), w1 = G.nw * 0.9 - e;
+    const k2 = k * k, k3 = k2 * k;
+    return (2 * k3 - 3 * k2 + 1) * w0 + (k3 - 2 * k2 + k) * T * m0 + (-2 * k3 + 3 * k2) * w1;
+  }
+  // how long the neck of the glass is: about 18 u (shorter on a small glass, never under 14 u)
+  _neckT() { return Math.max(14 * this.g.u, Math.min(18 * this.g.u, this.gl.ry * 0.1)); }
   // a point on the glass at angle `th` (0 = right, -π/2 = top), `e` further in
   _at(th, e) {
     const G = this.gl, se = (v) => Math.sign(v) * Math.pow(Math.abs(v), 2 / G.p);
@@ -1504,7 +1509,12 @@ MODES.globe = class {
   // the brass collar, the wooden stand (narrower than the glass, wider at the foot), its shadow on the snow and the plate
   _stand(ctx, gy) {
     const g = this.g, u = g.u, G = this.gl, { cx, yNeck, nw, rx } = G;
-    const cw = nw * 1.12, cy0 = yNeck - 5 * u, cy1 = yNeck + 8 * u;
+    const cw = nw * 1.12, ev = cw * 0.13, nn = nw * 0.95, en = ev * nn / cw;
+    // (the back edge of the opening lies where the neck has become narrower than the opening: the
+    // glass goes down into the hole, it does not rest on the ring)
+    let kb = 0;
+    while (kb < 1 && this._neckW(kb) > nn - 1.5 * u) kb += 0.02;
+    const cy0 = Math.max(yNeck - 4 * u, yNeck - this._neckT() * (1 - kb) + en), cy1 = cy0 + 13 * u;
     const y0 = cy1 - 1 * u, y1 = gy + 2 * u, tw = nw * 1.06, bw = Math.min(rx * 0.9, nw * 1.42), rr0 = 7 * u;
     // the soft shadow on the snow
     ctx.save(); ctx.filter = `blur(${Math.round(5 * u)}px)`;
@@ -1529,23 +1539,45 @@ MODES.globe = class {
     ctx.strokeStyle = 'rgba(70,40,20,0.22)'; ctx.lineWidth = 1 * u;
     for (let i = 0; i < 5; i++) { const x = cx - bw * 0.8 + i * bw * 0.4; ctx.beginPath(); ctx.moveTo(x, y0 + 4 * u); ctx.quadraticCurveTo(x + 8 * u, lerp(y0, y1, 0.5), x - 2 * u, y1 - 4 * u); ctx.stroke(); }
     ctx.restore();
-    // the brass collar round the neck of the glass: a ring seen a little from above, so its edges
-    // are flat arcs (the front lower in the middle); its top face shows round the glass going in,
-    // with a fine soft shade on the glass just where it goes in
-    const ev = Math.min(cw * 0.1, 9 * u), nn = nw * 0.95, arc = (y, sag, from, to) => { for (let i = 0; i <= 24; i++) { const k = lerp(from, to, i / 24); ctx.lineTo(cx + cw * k, y + sag * Math.sqrt(Math.max(0, 1 - k * k))); } };
-    ctx.beginPath(); ctx.ellipse(cx, cy0, cw, ev, 0, 0, TAU); ctx.moveTo(cx + nn, cy0); ctx.ellipse(cx, cy0, nn, ev * nn / cw, 0, 0, TAU);
+    // the brass collar round the neck of the glass: a ring seen from above, so its edges are arcs
+    // (the front lower in the middle) and its opening is a real hole. The glass goes down into it:
+    // the ring's top face is hidden behind the glass, the neck runs on below its own end into the
+    // hole and disappears under the front lip; dark gaps of the hole on both sides of it, and a
+    // fine soft shade on the glass just above the lip
+    const w1 = nw * 0.9, arc = (y, sag, from, to) => { for (let i = 0; i <= 24; i++) { const k = lerp(from, to, i / 24); ctx.lineTo(cx + cw * k, y + sag * Math.sqrt(Math.max(0, 1 - k * k))); } };
+    const hole = () => { ctx.beginPath(); ctx.ellipse(cx, cy0, nn, en, 0, 0, TAU); };
+    const stub = (c) => c.rect(cx - w1, yNeck - 3 * u, w1 * 2, cy0 + en + 5 * u - yNeck);
+    ctx.save();
+    ctx.beginPath(); ctx.rect(cx - cw - 4 * u, cy0 - ev - 4 * u, (cw + 4 * u) * 2, ev * 2 + 8 * u); this._glass(ctx, 0, true); ctx.clip('evenodd');
+    ctx.beginPath(); ctx.ellipse(cx, cy0, cw, ev, 0, 0, TAU); ctx.moveTo(cx + nn, cy0); ctx.ellipse(cx, cy0, nn, en, 0, 0, TAU);
     ctx.fillStyle = vgrad(ctx, cy0 - ev, cy0 + ev, '#9C7128', '#E6C373'); ctx.fill('evenodd');
     ctx.beginPath(); ctx.ellipse(cx, cy0, cw, ev, 0, Math.PI, TAU); paint(ctx, null, '#7A5418', 1.2 * u);
-    ctx.save(); ctx.beginPath(); ctx.rect(cx - nn - 2 * u, cy0 - ev - 10 * u, (nn + 2 * u) * 2, ev * 2 + 10 * u); ctx.clip();
-    for (const [dy, lw, al] of [[-3.2, 6, 0.1], [-2, 3.5, 0.16], [-1, 1.6, 0.26]]) { ctx.beginPath(); ctx.ellipse(cx, cy0 + dy * u, nn, ev * nn / cw, 0, 0.05, Math.PI - 0.05); paint(ctx, null, `rgba(14,20,56,${al})`, lw * u); }
     ctx.restore();
+    // the glass's own dark outline where it stands in front of the ring
+    ctx.save(); ctx.beginPath(); ctx.rect(cx - cw, cy0 - ev - 4 * u, cw * 2, yNeck - cy0 + ev + 4 * u); ctx.clip();
+    this._glass(ctx, -2 * u); paint(ctx, null, 'rgba(14,20,56,0.7)', 2.4 * u);
+    ctx.restore();
+    // the hole: dark wherever the glass is not; the neck going on down into it, darker deeper in
+    // (from a little above its end: the glass's straight bottom edge never shows)
+    ctx.save(); hole(); ctx.clip();
+    ctx.beginPath(); ctx.rect(cx - cw, cy0 - ev, cw * 2, ev * 2); this._glass(ctx, 0, true); stub(ctx);
+    ctx.fillStyle = vgrad(ctx, cy0 - en, cy0 + en, '#2E1E08', '#5A3C12'); ctx.fill('evenodd');
+    ctx.beginPath(); stub(ctx); ctx.fillStyle = vgrad(ctx, yNeck - 3 * u, cy0 + en, '#D6E4F6', '#46557E'); ctx.fill();
+    for (const sd of [-1, 1]) { ctx.beginPath(); ctx.moveTo(cx + sd * (w1 - 1.2 * u), yNeck - 2 * u); ctx.lineTo(cx + sd * (w1 - 1.2 * u), cy0 + en + 2 * u); paint(ctx, null, 'rgba(235,245,255,0.8)', 2 * u); ctx.beginPath(); ctx.moveTo(cx + sd * w1, yNeck - 2 * u); ctx.lineTo(cx + sd * w1, cy0 + en + 2 * u); paint(ctx, null, 'rgba(14,20,56,0.7)', 1.4 * u); }
+    ctx.restore();
+    // the soft shade on the glass just above the front lip
+    ctx.save(); hole(); ctx.clip();
+    for (const [dy, lw, al] of [[-4.4, 6, 0.1], [-3.2, 3.5, 0.16], [-2, 1.6, 0.26]]) { ctx.beginPath(); ctx.ellipse(cx, cy0 + dy * u, nn, en, 0, 0.05, Math.PI - 0.05); paint(ctx, null, `rgba(14,20,56,${al})`, lw * u); }
+    ctx.restore();
+    ctx.beginPath(); ctx.ellipse(cx, cy0, nn, en, 0, 0, Math.PI); paint(ctx, null, 'rgba(90,60,16,0.8)', 1.2 * u);
     ctx.beginPath(); ctx.moveTo(cx - cw, cy0); arc(cy0, ev, -1, 1); ctx.lineTo(cx + cw, cy1); arc(cy1, ev, 1, -1); ctx.closePath();
     paint(ctx, vgrad(ctx, cy0, cy1 + ev, '#F6D98A', '#B98A2E'), '#7A5418', 1.6 * u);
     ctx.beginPath(); arc(cy0 + 3.5 * u, ev, -1 + 5 * u / cw, 0.25); paint(ctx, null, 'rgba(255,250,220,0.8)', 1.6 * u);
     // the brass plate: "Třes, třes!" with an arrow to each side
+    // (on the wood under the front of the collar)
     const fsz = Math.round(13 * u), label = SX_TEXT.shakeNow;
     ctx.font = `900 ${fsz}px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    const as = 9 * u, ph = 22 * u, py = lerp(y0, y1, 0.5) - ph / 2 + 1 * u, mid = py + ph / 2, tw0 = ctx.measureText(label).width;
+    const as = 9 * u, ph = 22 * u, py = Math.min(lerp(cy1 + ev, y1, 0.5) - ph / 2 + 1 * u, y1 - ph - 3 * u), mid = py + ph / 2, tw0 = ctx.measureText(label).width;
     const pw = Math.min(tw0 + as * 2 * 2 + 30 * u, (tw + (bw - tw) * 0.5) * 2 - 14 * u), px = cx - pw / 2;
     box(ctx, px, py, pw, ph, ph * 0.3, vgrad(ctx, py, py + ph, '#FBE3A0', '#D8A94A'), '#8A5E16', 1.4 * u);
     box(ctx, px + 2.5 * u, py + 2.5 * u, pw - 5 * u, ph - 5 * u, ph * 0.22, null, 'rgba(138,94,22,0.45)', 0.9 * u);
