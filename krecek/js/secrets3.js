@@ -7,7 +7,7 @@
 // or turned into a silhouette.
 import { HUD_H } from './game.js';   // (a cycle: only read while a level runs)
 import { SECRET_LEVELS } from './levels.js';
-import { FONT, homeBounds } from './render.js';
+import { FONT, drawHint, homeBounds } from './render.js';
 import { pegboard } from './rooms.js';
 import { bubbleBox, drawBubble } from './scene.js';
 import { drawDarkness } from './worlds.js';
@@ -2235,11 +2235,91 @@ MODES.dream = class {
     this.note = g.sayAt(x, y, text);
   }
 
+  // The cloud floor: six banks of cloud one in front of the other, the far ones small and pale, the
+  // near ones big; each with a bumpy top, a light top, a middle tone and a shaded underside (the moon
+  // lights them from the upper left). Worked out once per screen size, see _bank.
+  _banks() {
+    const g = this.g, u = g.u, W = g.W, H = g.H, fy = g.floorY, key = `${W}|${H}|${fy}|${u}`;
+    if (this.cloud && this.cloud.key === key) return this.cloud;
+    const F = [0, 0.12, 0.27, 0.44, 0.63, 0.83], n = F.length, banks = [];
+    const mix = (a, b, k) => '#' + [0, 2, 4].map(i => Math.round(lerp(parseInt(a.substr(1 + i, 2), 16), parseInt(b.substr(1 + i, 2), 16), k)).toString(16).padStart(2, '0')).join('');
+    for (let i = 0; i < n; i++) {
+      const base = fy - 10 * u + (H - fy + 10 * u) * F[i], r = (13 + i * 6.5) * u, pale = (1 - i / (n - 1)) * 0.3;
+      const bumps = [];
+      let x = -r * (0.4 + rnd(i * 31) * 0.8), j = 0;
+      while (x < W + r) {
+        const k = rnd(i * 97 + j * 13), rr = r * (0.75 + rnd(i * 53 + j * 7) * 0.5);
+        bumps.push({ x, y: base - rr * (0.18 + rnd(i * 11 + j * 3) * 0.22), r: rr, kind: Math.floor(k * 6), pink: rnd(i * 71 + j * 19) < 0.3 });
+        x += rr * (1.25 + rnd(i * 17 + j * 5) * 0.55); j++;
+      }
+      banks.push({ base, r, bumps, top: mix('#FFF8FF', '#F4ECFF', pale), mid: mix('#CEBFF1', '#DDD2F6', pale), bot: mix('#AE9BDA', '#C8BAEC', pale) });
+    }
+    for (let i = 0; i < n; i++) banks[i].next = i + 1 < n ? banks[i + 1].base : H + banks[i].r;
+    return (this.cloud = { key, banks });
+  }
+  // the outline of one bump: five shapes (a ball, a wide one, a pair, a small cap, a tall one, three little ones)
+  _bump(c, b) {
+    const { x, y, r } = b, put = (px, py, rx, ry) => { c.moveTo(px + rx, py); c.ellipse(px, py, rx, ry, 0, 0, TAU); };
+    if (b.kind === 0) put(x, y, r, r);
+    else if (b.kind === 1) put(x, y + r * 0.15, r * 1.45, r * 0.8);
+    else if (b.kind === 2) { put(x - r * 0.55, y + r * 0.1, r * 0.75, r * 0.75); put(x + r * 0.45, y - r * 0.12, r * 0.85, r * 0.85); }
+    else if (b.kind === 3) put(x, y + r * 0.3, r * 0.7, r * 0.62);
+    else if (b.kind === 4) put(x, y - r * 0.05, r * 0.95, r * 1.0);
+    else { put(x - r * 0.7, y + r * 0.2, r * 0.5, r * 0.5); put(x, y - r * 0.05, r * 0.66, r * 0.66); put(x + r * 0.7, y + r * 0.22, r * 0.48, r * 0.48); }
+  }
+  _bankPath(c, k) {
+    const g = this.g;
+    c.beginPath();
+    for (const b of k.bumps) this._bump(c, b);
+    c.moveTo(-10, k.base); c.rect(-10, k.base, g.W + 20, g.H - k.base + 10);
+  }
+  _bank(c, k) {
+    const u = this.g.u, R = k.r;
+    // a soft shade it throws on the bank behind it
+    c.save(); c.translate(3 * u, 5 * u); this._bankPath(c, k); c.fillStyle = 'rgba(120,96,184,0.16)'; c.fill(); c.restore();
+    this._bankPath(c, k);
+    const gr = c.createLinearGradient(0, k.base - R * 1.2, 0, Math.min(this.g.H, k.next + R * 0.3));
+    gr.addColorStop(0, k.top); gr.addColorStop(0.3, k.mid); gr.addColorStop(0.72, k.mid); gr.addColorStop(1, k.bot);
+    c.fillStyle = gr; c.fill();
+    // light on the upper left of every bump, a pink glint on some
+    c.save(); this._bankPath(c, k); c.clip();
+    c.lineCap = 'round';
+    for (const b of k.bumps) {
+      const lw = Math.max(2 * u, b.r * 0.15);
+      c.strokeStyle = k.top; c.lineWidth = lw; c.globalAlpha = 0.95;
+      c.beginPath(); c.arc(b.x - lw * 0.15, b.y + lw * 0.5, b.r - lw * 0.55, Math.PI * 1.08, Math.PI * 1.62); c.stroke();
+      if (b.pink) { c.strokeStyle = '#FFD6E8'; c.lineWidth = lw * 0.45; c.globalAlpha = 0.7; c.beginPath(); c.arc(b.x, b.y + lw * 0.4, b.r - lw * 0.5, Math.PI * 1.66, Math.PI * 1.9); c.stroke(); }
+    }
+    c.globalAlpha = 1; c.restore();
+  }
+  // the bank whose cloud is under the point (x, y): the front one that reaches up to there
+  _bankAt(y) {
+    const bs = this._banks().banks;
+    let k = bs[0];
+    for (const b of bs) if (b.base - b.r * 0.4 <= y) k = b;
+    return k;
+  }
+  // A strip of cloud in front of the feet: whoever stands on the cloud sinks into it a little
+  _sink(c, x, y, half, hgt, t, ph) {
+    const k = this._bankAt(y), r = hgt * 0.62, n = Math.max(3, Math.round(half * 2 / (r * 1.25))), sw = Math.sin(t * 1.6 + ph) * r * 0.08;
+    c.beginPath();
+    for (let i = 0; i <= n; i++) {
+      const px = x - half + (i / n) * half * 2, rr = r * (0.8 + 0.3 * rnd(ph * 7 + i)) * (i === 0 || i === n ? 0.75 : 1), py = y - hgt * 0.55 + (i % 2 ? sw : -sw) + (i === 0 || i === n ? hgt * 0.25 : 0);
+      c.moveTo(px + rr, py); c.ellipse(px, py, rr, rr * 0.9, 0, 0, TAU);
+    }
+    c.moveTo(x - half, y - hgt * 0.5); c.rect(x - half * 0.92, y - hgt * 0.5, half * 1.84, hgt * 0.75);
+    // (light on top, the bank's own middle tone below, melting into the bank at the bottom: no edge of its own)
+    const A = (hex, a) => `rgba(${parseInt(hex.substr(1, 2), 16)},${parseInt(hex.substr(3, 2), 16)},${parseInt(hex.substr(5, 2), 16)},${a})`;
+    const gr = c.createLinearGradient(0, y - hgt * 1.15, 0, y + hgt * 0.25);
+    gr.addColorStop(0, A(k.top, 1)); gr.addColorStop(0.45, A(k.mid, 1)); gr.addColorStop(0.75, A(k.mid, 0.9)); gr.addColorStop(1, A(k.mid, 0));
+    c.fillStyle = gr; c.fill();
+  }
+
   // The dream: an evening sky over everything and a floor of clouds
   drawFloor(ctx, t) {
     const g = this.g, u = g.u, W = g.W, H = g.H, fy = g.floorY, top = HUD_H, hb = homeBounds(g.home);
     const key = `${W}|${H}|${fy}|${u}|${g.dpr}|${hb.x}|${hb.y}|${hb.w}`;
-    const mx = W * 0.14 + 20 * u, my = top + Math.min(64 * u, (fy - top) * 0.42), mr = Math.min(24 * u, (fy - top) * 0.2);
+    const mn = this._moon(), mx = mn.x, my = mn.y, mr = mn.r;
     ctx.save();
     // (the sky, the sleepy moon and the cloud floor never change: each is painted once, see still;
     // only the stars and the drifting clouds between them are drawn frame by frame)
@@ -2250,7 +2330,7 @@ MODES.dream = class {
     }
     ctx.globalAlpha = 1;
     const m0 = Math.ceil(mr * 2.4) + 1;
-    still(ctx, this, 'moon', key, g.dpr, Math.floor(mx) - m0, Math.floor(my) - m0, m0 * 2 + 1, m0 * 2 + 1, (c) => {
+    still(ctx, this, 'moon', `${key}|${mx}|${my}`, g.dpr, Math.floor(mx) - m0, Math.floor(my) - m0, m0 * 2 + 1, m0 * 2 + 1, (c) => {
       glow(c, mx, my, mr * 2.4, '255,244,190', 0.5);
       disc(c, mx, my, mr, '#FFF2B8', '#E5CF86', 1.4 * u);
       c.save(); c.beginPath(); c.arc(mx, my, mr, 0, TAU); c.clip(); disc(c, mx + mr * 0.55, my - mr * 0.3, mr * 0.95, '#C9B5F0'); c.restore();
@@ -2260,47 +2340,65 @@ MODES.dream = class {
       const s = (16 + rnd(i + 3) * 12) * u, x = ((rnd(i + 5) * (W + 240 * u) + t * (5 + i * 2) * u) % (W + 240 * u)) - 120 * u;
       fluff(ctx, x, top + (0.3 + rnd(i + 8) * 0.45) * (fy - top), s, 'rgba(255,255,255,0.6)');
     }
-    const y0 = Math.floor(Math.min(fy - 44 * u, hb.y + hb.h - hb.w * 0.45));
+    const banks = this._banks().banks, y0 = Math.floor(Math.min(banks[0].base - banks[0].r * 1.6, hb.y + hb.h - hb.w * 0.45));
     still(ctx, this, 'floor', key, g.dpr, 0, y0, W, H - y0, (c) => {
-      // the cloud everybody walks on
-      // (a clear lavender: the white and the sandy coats stand out from it)
-      c.fillStyle = vgrad(c, fy, H, '#CFC0F2', '#B7A5E4'); c.fillRect(0, fy, W, H - fy);
-      for (let x = -10 * u, i = 0; x < W + 40 * u; x += 58 * u, i++) fluff(c, x + rnd(i) * 14 * u, fy + 4 * u, (21 + rnd(i + 4) * 8) * u, '#D6C9F5', null);
-      for (let i = 0; i < 16; i++) {
-        const x = rnd(i + 50) * W, y = fy + (0.14 + rnd(i + 60) * 0.84) * (H - fy), s = (15 + rnd(i + 70) * 13) * u;
-        fluff(c, x, y, s, 'rgba(222,210,248,0.8)', 'rgba(140,120,200,0.25)');
-      }
+      for (const k of banks) this._bank(c, k);
       // the little cloud the home floats on
-      fluff(c, hb.x + hb.w * 0.5, hb.y + hb.h + 2 * u, hb.w * 0.3, '#FFFFFF', 'rgba(150,130,200,0.35)');
+      fluff(c, hb.x + hb.w * 0.5, hb.y + hb.h + 2 * u, hb.w * 0.3, '#FFF8FF', 'rgba(150,130,200,0.35)');
     });
     // the puffs kicked up on the way: they swell, rise a little and melt
     for (const p of this.puffs) if (p.life > 0) { const k = 1 - p.life; tuft(ctx, p.x, p.y - k * 7 * u, p.s * (1 + k * 0.7), 0.42 * p.life); }
     ctx.restore();
   }
+  // where the moon hangs: high on the left, clear of the hint card and the home
+  _moon() {
+    const g = this.g, u = g.u, W = g.W, fy = g.floorY, top = HUD_H, hb = homeBounds(g.home);
+    const key = `${W}|${g.H}|${fy}|${u}|${hb.x}|${hb.y}`;
+    if (this.moonAt && this.moonAt.key === key) return this.moonAt;
+    const r = Math.max(13 * u, Math.min(24 * u, (fy - top) * 0.2));
+    let card = null;
+    if (g.level.hint && typeof document !== 'undefined' && g._bannerRegion) {
+      const cv = document.createElement('canvas'), c = cv.getContext('2d');
+      card = drawHint(c, g.level.hint, u, 1, g._bannerRegion(false));
+    }
+    const hit = (x, y, q, m) => q && x + m > q.x && x - m < q.x + q.w && y + m > q.y && y - m < q.y + q.h;
+    let best = null;
+    for (let y = top + r * 1.5; y <= fy - r * 1.2; y += 4 * u) for (let x = r * 1.6 + 6 * u; x <= W * 0.6; x += 6 * u) {
+      if (hit(x, y, card, r * 1.25) || hit(x, y, hb, r * 1.4)) continue;
+      const sc = -y - x * 0.7;
+      if (!best || sc > best.sc) best = { x, y, sc };
+    }
+    if (!best) best = { x: W * 0.14 + 20 * u, y: top + Math.min(64 * u, (fy - top) * 0.42) };
+    return (this.moonAt = { key, x: best.x, y: best.y, r });
+  }
 
   items(items, ctx, t, grabbed, outfit) {
     const g = this.g, u = g.u, d = this.dog;
-    // Tufts of cloud in front of everybody's feet: they stand in the cloud up to the ankles, not on
-    // a picture of the sky (each tuft breathes a little in its own time)
+    // A strip of cloud in front of everybody's feet: they stand in the cloud, sunk in a little
+    // (about an eighth of a hamster), not on a picture of the sky
     for (const h of g.hamsters) {
       if (!this._wades(h)) continue;
-      const R = h.radius, y = h.y + R * 0.68, k = 1 + 0.07 * Math.sin(t * 2.2 + h.id * 1.7);
-      items.push({ y: y + 0.5, draw: () => {
-        tuft(ctx, h.x - R * 0.6, y + R * 0.05, R * 0.28 * k, 0.5); tuft(ctx, h.x + R * 0.62, y + R * 0.03, R * 0.26 * (2 - k), 0.46);
-        tuft(ctx, h.x + R * 0.04, y + R * 0.14, R * 0.19, 0.4);
-      } });
+      const R = h.radius, y = h.y + R * 0.68;
+      items.push({ y: y + 0.5, draw: () => this._sink(ctx, h.x, y + R * 0.08, R * 0.98, R * 0.3, t, h.id * 1.7) });
     }
     items.push({ y: d.y + 1, draw: () => {
       const free = !d.rider && grabbed && !g.won;
+      // a soft lilac hollow in the cloud where he stands (instead of a grey shadow)
+      const dg = ctx.createRadialGradient(d.x, d.y + d.r * 0.2, d.r * 0.1, d.x, d.y + d.r * 0.2, d.r * 1.25);
+      dg.addColorStop(0, 'rgba(128,98,196,0.34)'); dg.addColorStop(1, 'rgba(128,98,196,0)');
+      ctx.save(); ctx.translate(d.x, d.y + d.r * 0.2); ctx.scale(1, 0.28); ctx.translate(-d.x, -(d.y + d.r * 0.2));
+      ctx.fillStyle = dg; ctx.beginPath(); ctx.arc(d.x, d.y + d.r * 0.2, d.r * 1.25, 0, TAU); ctx.fill(); ctx.restore();
       if (free) {
         // "Sem!": the spot on his back lights up while somebody is in the hand
         const b = this._back(), k = 0.5 + 0.5 * Math.sin(t * 7);
         ctx.strokeStyle = `rgba(255,205,70,${0.6 + 0.4 * k})`; ctx.lineWidth = 4 * u;
         ctx.beginPath(); ctx.ellipse(b.x, b.y, d.r * (0.62 + 0.08 * k), d.r * (0.3 + 0.04 * k), 0, 0, TAU); ctx.stroke();
       }
-      // (lightly asleep: whenever he stands, his eyes are happy little arcs)
-      drawDog(ctx, d, u, t);
-      for (const side of [-1, 1]) tuft(ctx, d.x + side * d.r * 0.47, d.y + d.r * 0.04, d.r * (0.19 + 0.012 * Math.sin(t * 2.2 + side)), 0.44);
+      // (lightly asleep: whenever he stands, his eyes are happy little arcs; his own grey floor shadow is left out)
+      const fill = ctx.fill; let first = true;
+      ctx.fill = function (...a) { if (first) { first = false; return; } return fill.apply(this, a); };
+      try { drawDog(ctx, d, u, t); } finally { delete ctx.fill; if (ctx.fill !== fill) ctx.fill = fill; }
+      this._sink(ctx, d.x, d.y + d.r * 0.24, d.r * 1.12, d.r * 0.26, t, 9);
       const bounce = this._bounce(t);
       nightcap(ctx, d.x + d.dir * d.r * 0.78, d.y - d.r * 0.86 - bounce, d.r * 0.48, d.dir, t, u);
       const h = d.rider;
