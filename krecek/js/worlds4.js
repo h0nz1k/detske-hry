@@ -466,19 +466,17 @@ function rainTimer() {
   style.id = 'jungle-rain-timer';
   style.textContent = `
     #hud:has(.jungle-rain-level) .stat-timer {
-      display: inline-grid; grid-template-columns: 1fr auto 1fr;
-      column-gap: 3px; padding: 1px 6px; border-radius: 16px;
+      display: inline-grid; grid-template-columns: 1fr auto 1fr; align-items: center;
+      column-gap: 3px; row-gap: 1px; padding: 1px 7px; border-radius: 16px;
     }
-    #hud:has(.jungle-rain-level) .stat-timer > b { grid-column: 2; font-size: 18px; line-height: 1; }
-    #hud:has(.jungle-rain-level) .stat-timer > .ic-wrap { display: flex; justify-self: end; }
+    #hud:has(.jungle-rain-level) .stat-timer > .ic-wrap { display: flex; grid-area: 1 / 1; justify-self: end; }
     #hud:has(.jungle-rain-level) .stat-timer > .ic-wrap .ic { width: 15px; height: 15px; }
+    #hud:has(.jungle-rain-level) .stat-timer > b { grid-area: 1 / 2; font-size: 18px; line-height: 1; }
+    #hud:has(.jungle-rain-level) .timer-stars { grid-area: 1 / 3; justify-self: start; margin: 0 0 0 2px; gap: 0; }
+    #hud:has(.jungle-rain-level) .timer-stars .ic { width: 15px; height: 15px; margin: 0; }
     #hud:has(.jungle-rain-level) .timer-next {
       grid-area: 2 / 1 / 3 / -1; margin: 0; font-size: 18px; line-height: 1; text-align: center;
     }
-    #hud:has(.jungle-rain-level) .timer-stars {
-      grid-area: 3 / 1 / 4 / -1; margin: 0; justify-content: center;
-    }
-    #hud:has(.jungle-rain-level) .timer-stars .ic { width: 15px; height: 15px; margin: 0; }
     @media (max-width: 430px) {
       #hud:has(.jungle-rain-level) .hud-stats {
         display: grid; grid-template-columns: auto auto; grid-template-rows: auto auto;
@@ -494,6 +492,10 @@ function rainTimer() {
     }
     @media (max-width: 360px) {
       #hud:has(.jungle-rain-level) .hud-buttons .icon-btn { width: 42px; height: 42px; }
+      #hud:has(.jungle-rain-level) .hud-level { min-width: 0; }
+      #hud:has(.jungle-rain-level) .stat-timer { column-gap: 1px; padding: 1px 3px; }
+      #hud:has(.jungle-rain-level) .timer-stars { margin-left: 1px; }
+      #hud:has(.jungle-rain-level) .timer-stars .ic { width: 12px; height: 12px; }
     }
   `;
   document.head.append(style);
