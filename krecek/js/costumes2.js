@@ -205,13 +205,13 @@ export function c2Behind(ctx, id, r, m, t, F, cx) {
     }
     ctx.restore();
   } else if (id === 'kacenka') {
-    // a short tail curling up from the rump; from the front only its tips peek out
-    enter(ctx, F, m, r, 'body');
-    const w = Math.sin(t * 5) * 0.04;
-    if (side) { ctx.translate(-0.84, -0.2); ctx.rotate(w); ctx.scale(1.35, 1.35); }
-    else { ctx.translate(0.72, 0.62); ctx.scale(-0.6, 0.6); ctx.rotate(0.5 + w); }
-    duckTail(ctx);
-    ctx.restore();
+    // a short tail curling up from the rump (from the front the body hides it)
+    if (side) {
+      enter(ctx, F, m, r, 'body');
+      ctx.translate(-0.84, -0.2); ctx.rotate(Math.sin(t * 5) * 0.04); ctx.scale(1.35, 1.35);
+      duckTail(ctx);
+      ctx.restore();
+    }
   } else if (id === 'kometa') {
     // the tail of the comet: a thin ribbon of light, white at the body and orange at the tip,
     // with star dust along it. Long on the run, a short glow at rest.
@@ -340,10 +340,23 @@ function duckHood(ctx, side) { smooth(ctx, side ? HOOD_SIDE : HOOD_FRONT); }
 // a round neckline under the chin, where the forepaws hold their seed.
 function duckOpening(ctx, F, m, r) {
   const [fx, fy, frx, fry, rot] = F.anchors(m).face;
-  const cut = (add) => { ctx.beginPath(); ctx.rect(-4 * r, -4 * r, 8 * r, 8 * r); ctx.save(); add(); ctx.restore(); ctx.clip('evenodd'); };
-  cut(() => { F.inHead(ctx, m, r); ctx.ellipse(fx * r, fy * r, frx * r, fry * r, rot, 0, TAU); });
-  if (m.view === 'side') cut(() => { F.inHead(ctx, m, r); ctx.scale(r, r); [[0.97, -2], [3, -2], [3, 1], [1.08, 1], [0.84, 0.3], [0.97, 0.25]].forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.closePath(); });
-  else cut(() => { const [x, y, rx, ry] = neckline(m); ctx.ellipse(x * r, y * r, rx * r, ry * r, 0, 0, TAU); });
+  ctx.beginPath(); ctx.rect(-1.7 * r, -1.7 * r, 3.4 * r, 3 * r);
+  ctx.save(); F.inHead(ctx, m, r); ctx.scale(r, r);
+  if (m.view === 'side') {
+    // the back of the face opening, then round the snout
+    const c = Math.cos(rot), s = Math.sin(rot), a0 = 1.31;
+    ctx.moveTo(fx + frx * Math.cos(a0) * c - fry * Math.sin(a0) * s, fy + frx * Math.cos(a0) * s + fry * Math.sin(a0) * c);
+    ctx.ellipse(fx, fy, frx, fry, rot, a0, 5.9);
+    for (const [x, y] of [[0.97, -2], [3, -2], [3, 1], [1.08, 1], [0.84, 0.3]]) ctx.lineTo(x, y);
+    ctx.closePath();
+  } else ctx.ellipse(fx, fy, frx, fry, rot, 0, TAU);
+  ctx.restore();
+  ctx.clip('evenodd');
+  if (m.view !== 'side') {
+    const [x, y, rx, ry] = neckline(m);
+    ctx.beginPath(); ctx.rect(-1.7 * r, -1.7 * r, 3.4 * r, 3 * r); ctx.ellipse(x * r, y * r, rx * r, ry * r, 0, 0, TAU);
+    ctx.clip('evenodd');
+  }
 }
 // the neckline runs from under the chin down past the forepaws (they follow the head only partly)
 function neckline(m) {
@@ -362,39 +375,50 @@ function duckHemLine(ctx, side) {
   ctx.beginPath(); ctx.moveTo(x1, y);
   for (let x = x1; x > x0; x -= w) ctx.quadraticCurveTo(x - w / 2, y + 0.17, x - w, y);
 }
+// The rigid parts (hood, wing, foot) are drawn once per size into a bitmap and then stamped:
+// clipping and gradients for nine hamsters every frame cost too much.
+const STAMPS = new Map();
+function stamp(ctx, key, [x0, y0, x1, y1], draw) {
+  const t = ctx.getTransform(), S = Math.min(400, Math.max(8, Math.round(Math.hypot(t.a, t.b) * 2) / 2));
+  const k = key + '|' + S;
+  let c = STAMPS.get(k);
+  if (!c) {
+    if (STAMPS.size > 48) STAMPS.clear();
+    const w = Math.ceil((x1 - x0) * S), h = Math.ceil((y1 - y0) * S);
+    c = typeof document !== 'undefined' ? Object.assign(document.createElement('canvas'), { width: w, height: h }) : new OffscreenCanvas(w, h);
+    const g = c.getContext('2d');
+    g.scale(S, S); g.translate(-x0, -y0); g.lineJoin = 'round'; g.lineCap = 'round';
+    const px = PX; PX = 1 / S;
+    draw(g);
+    PX = px;
+    STAMPS.set(k, c);
+  }
+  ctx.drawImage(c, x0, y0, c.width / S, c.height / S);
+}
 // The onesie on the body: drawn inside the clip of the fur outline (c2Body).
+// (Few clips: every clip with a curve costs a mask the size of the hamster.)
 function duckSuit(ctx, F, m, r) {
   const side = m.view === 'side';
   ctx.save();
   duckOpening(ctx, F, m, r);
   enter(ctx, F, m, r, 'body');
-  ctx.beginPath(); duckHemPath(ctx, side); ctx.clip();
-  // light from above, darker towards the belly and the flanks
+  stamp(ctx, side ? 'suit-s' : 'suit-f', side ? [-1.7, -1.7, 1.7, 0.62] : [-1.7, -1.7, 1.7, 1.0], (g) => duckSuitArt(g, side));
+  ctx.restore();
+  ctx.restore();
+}
+// the onesie in the frame of the body: light from above, a cream tummy, the scalloped hem
+function duckSuitArt(ctx, side) {
+  ctx.beginPath(); duckHemPath(ctx, side);
   let g = ctx.createLinearGradient(0, side ? -1.05 : -0.2, 0, side ? 0.5 : 0.95);
   g.addColorStop(0, DUCK_L); g.addColorStop(0.45, DUCK); g.addColorStop(1, DUCK_D);
-  ctx.fillStyle = g; ctx.fillRect(-2, -2, 4, 4);
-  // the cream tummy
+  ctx.fillStyle = g; ctx.fill();
+  // (seen from the front the tummy fades to the darker flanks)
   const [bx, by] = side ? [0.42, 0.28] : [0, 0.6];
-  g = ctx.createRadialGradient(bx, by, 0.05, bx, by, side ? 0.55 : 0.5);
-  g.addColorStop(0, DUCK_CREAM); g.addColorStop(0.55, 'rgba(255,246,210,0.75)'); g.addColorStop(1, 'rgba(255,246,210,0)');
-  ctx.fillStyle = g; ctx.fillRect(-2, -2, 4, 4);
-  if (!side) for (const d of [-1, 1]) {
-    g = ctx.createRadialGradient(d * 1.05, 0.55, 0.1, d * 1.05, 0.55, 0.6);
-    g.addColorStop(0, 'rgba(214,150,20,0.32)'); g.addColorStop(1, 'rgba(214,150,20,0)');
-    ctx.fillStyle = g; ctx.fillRect(-2, -2, 4, 4);
-  }
-  ctx.restore();
-  // the soft shadow the hood casts on the onesie and the neck
-  enter(ctx, F, m, r, 'head');
-  ctx.fillStyle = 'rgba(170,105,0,0.16)';
-  for (const k of [0.07, 0.035]) { ctx.save(); ctx.translate(0, k); duckHood(ctx, side); ctx.fill(); ctx.restore(); }
-  ctx.restore();
-  // a thin seam along the fur outline
-  ctx.save(); F.inBody(ctx, m, r); ctx.scale(r, r); ctx.beginPath(); duckHemPath(ctx, side); ctx.restore();
-  ctx.clip();
-  trace(ctx, m.outline, r); ctx.strokeStyle = DUCK_LINE; ctx.lineWidth = Math.max(1, 0.05 * r); ctx.stroke();
-  ctx.restore();
-  enter(ctx, F, m, r, 'body');
+  g = ctx.createRadialGradient(bx, by, 0.05, bx, by, side ? 0.55 : 1.05);
+  g.addColorStop(0, DUCK_CREAM);
+  if (side) { g.addColorStop(0.55, 'rgba(255,246,210,0.75)'); g.addColorStop(1, 'rgba(255,246,210,0)'); }
+  else { g.addColorStop(0.26, 'rgba(255,246,210,0.75)'); g.addColorStop(0.5, 'rgba(255,246,210,0)'); g.addColorStop(0.8, 'rgba(214,150,20,0)'); g.addColorStop(1, 'rgba(214,150,20,0.3)'); }
+  ctx.fillStyle = g; ctx.fill();
   duckHemLine(ctx, side); ctx.strokeStyle = DUCK_LINE; L(ctx, 0.03); ctx.stroke();
   // a few wisps of down over the hem
   ctx.strokeStyle = 'rgba(255,240,170,0.6)'; L(ctx, 0.02);
@@ -405,20 +429,29 @@ function duckSuit(ctx, F, m, r) {
     ctx.moveTo(x + 0.04, y - 0.02); ctx.quadraticCurveTo(x + 0.05, y + 0.03, x + 0.08, y + 0.02);
   }
   ctx.stroke();
-  ctx.restore();
 }
 // The hood over the head (c2Face: after the fur, so whiskers and stray hairs stay under it).
 function duckHoodTop(ctx, F, m, r) {
   const side = m.view === 'side';
-  const [fx, fy, frx, fry, rot] = F.anchors(m).face;
-  ctx.save();
-  duckOpening(ctx, F, m, r);
-  // the ears sit in pockets of the hood (outside the face)
-  if (m.ears) {
-    ctx.fillStyle = DUCK;
-    for (const [x, y, rx, ry, a] of m.ears) { oval(ctx, x * r, y * r, rx * r * 1.12 + 0.03 * r, ry * r * 1.12 + 0.03 * r, a); ctx.fill(); }
-  }
   enter(ctx, F, m, r, 'head');
+  stamp(ctx, side ? 'hood-s' : 'hood-f', side ? [-0.45, -1.3, 1.15, 0.62] : [-1.2, -1.3, 1.2, 0.45], (g) => duckHoodArt(g, F.anchors(m).face, side));
+  ctx.restore();
+  if (!side) {
+    // the rim of the neckline, below the face
+    const [nx, ny, nrx, nry] = neckline(m);
+    ctx.save(); ctx.scale(r, r);
+    ctx.beginPath(); ctx.ellipse(nx, ny + 0.012, nrx + 0.012, nry + 0.012, 0, -0.1, Math.PI + 0.1);
+    ctx.strokeStyle = DUCK_L; L(ctx, 0.05); ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(nx, ny, nrx, nry, 0, -0.1, Math.PI + 0.1);
+    ctx.strokeStyle = DUCK_LINE; L(ctx, 0.025); ctx.stroke();
+    ctx.restore();
+  }
+}
+// the hood in its own frame (head), with the face cut out
+function duckHoodArt(ctx, [fx, fy, frx, fry, rot], side) {
+  // the soft shadow the hood casts on the onesie
+  ctx.fillStyle = 'rgba(170,105,0,0.16)';
+  for (const k of [0.07, 0.035]) { ctx.save(); ctx.translate(0, k); duckHood(ctx, side); ctx.fill(); ctx.restore(); }
   const g = ctx.createRadialGradient(side ? 0.18 : -0.3, side ? -0.86 : -0.9, 0.05, side ? 0.3 : 0, side ? -0.5 : -0.45, side ? 0.95 : 1.25);
   g.addColorStop(0, DUCK_L); g.addColorStop(0.55, DUCK); g.addColorStop(1, DUCK_D);
   duckHood(ctx, side); ctx.fillStyle = g; ctx.fill();
@@ -431,27 +464,17 @@ function duckHoodTop(ctx, F, m, r) {
   // the plush rim round the face
   ctx.beginPath(); ctx.ellipse(fx, fy, frx + 0.035, fry + 0.035, rot, side ? 1.55 : 2.15, side ? 5.65 : TAU + 1.0);
   ctx.strokeStyle = DUCK_L; L(ctx, 0.07); ctx.stroke();
-  ctx.restore(); ctx.restore();
-  enter(ctx, F, m, r, 'head');
+  // the face (and in profile the snout) stay free
+  ctx.globalCompositeOperation = 'destination-out';
+  oval(ctx, fx, fy, frx, fry, rot); ctx.fill();
+  if (side) { poly(ctx, [[0.97, -2], [3, -2], [3, 1], [1.08, 1], [0.84, 0.3], [0.97, 0.25]]); ctx.fill(); }
+  ctx.globalCompositeOperation = 'source-over';
   ctx.beginPath(); ctx.ellipse(fx, fy, frx, fry, rot, side ? 1.55 : 2.15, side ? 5.65 : TAU + 1.0);
   ctx.strokeStyle = DUCK_LINE; L(ctx, 0.03); ctx.stroke();
-  ctx.restore();
-  if (!side) {
-    // the rim of the neckline, below the hood
-    ctx.save();
-    ctx.beginPath(); ctx.rect(-4 * r, -4 * r, 8 * r, 8 * r);
-    ctx.save(); F.inHead(ctx, m, r); ctx.ellipse(fx * r, fy * r, frx * r, fry * r, rot, 0, TAU); ctx.restore();
-    ctx.clip('evenodd');
-    ctx.scale(r, r);
-    const [nx, ny, nrx, nry] = neckline(m);
-    ctx.beginPath(); ctx.ellipse(nx, ny, nrx, nry, 0, 0, TAU);
-    ctx.strokeStyle = DUCK_L; L(ctx, 0.06); ctx.stroke();
-    ctx.strokeStyle = DUCK_LINE; L(ctx, 0.025); ctx.stroke();
-    ctx.restore();
-  }
 }
 // A wing of three round feathers, root at (0, 0), pointing to -x, its leading edge on top.
-function duckWing(ctx) {
+function duckWing(ctx) { stamp(ctx, 'wing', [-0.92, -0.27, 0.16, 0.42], duckWingArt); }
+function duckWingArt(ctx) {
   ctx.save(); ctx.translate(0.02, 0.07);
   duckWingPath(ctx); ctx.fillStyle = 'rgba(150,90,0,0.22)'; ctx.fill();
   ctx.restore();
@@ -496,33 +519,39 @@ function duckFeet(ctx, m) {
       if (!!isFar !== far) continue;
       const l = hind ? 1 : 0.85;
       ctx.save(); ctx.translate(x, y - 0.02); ctx.rotate(a); ctx.scale(l, l);
-      ctx.beginPath(); ctx.moveTo(-0.07, -0.05);
-      ctx.quadraticCurveTo(0.08, -0.08, 0.22, -0.09);
-      ctx.quadraticCurveTo(0.27, -0.06, 0.22, -0.03);
-      ctx.quadraticCurveTo(0.29, 0.0, 0.24, 0.035);
-      ctx.quadraticCurveTo(0.3, 0.07, 0.23, 0.09);
-      ctx.quadraticCurveTo(0.06, 0.1, -0.07, 0.06);
-      ctx.quadraticCurveTo(-0.11, 0.0, -0.07, -0.05); ctx.closePath();
-      paint(ctx, far ? shade(FOOT, -0.18) : FOOT, FOOT_D, 0.03);
-      ctx.strokeStyle = 'rgba(178,90,18,0.7)'; L(ctx, 0.02);
-      ctx.beginPath(); ctx.moveTo(0.02, 0.0); ctx.lineTo(0.19, -0.03); ctx.moveTo(0.02, 0.03); ctx.lineTo(0.2, 0.06); ctx.stroke();
+      stamp(ctx, far ? 'foot-s-far' : 'foot-s', [-0.14, -0.13, 0.32, 0.13], (g) => duckFootSide(g, far));
       ctx.restore();
     }
   } else if (m.view === 'front') {
     for (const [x, y, held] of m.feet) {
       const d = x < 0 ? -1 : 1;
       ctx.save(); ctx.translate(x, y + 0.02); ctx.rotate(held ? d * -0.25 : d * 0.12);
-      ctx.beginPath(); ctx.moveTo(-0.07, -0.07);
-      ctx.lineTo(-0.19, 0.04);
-      ctx.quadraticCurveTo(-0.2, 0.11, -0.13, 0.1); ctx.quadraticCurveTo(-0.07, 0.15, 0, 0.11);
-      ctx.quadraticCurveTo(0.07, 0.15, 0.13, 0.1); ctx.quadraticCurveTo(0.2, 0.11, 0.19, 0.04);
-      ctx.lineTo(0.07, -0.07); ctx.quadraticCurveTo(0, -0.1, -0.07, -0.07); ctx.closePath();
-      paint(ctx, FOOT, FOOT_D, 0.03);
-      ctx.strokeStyle = 'rgba(178,90,18,0.7)'; L(ctx, 0.02);
-      ctx.beginPath(); ctx.moveTo(-0.04, -0.02); ctx.lineTo(-0.08, 0.08); ctx.moveTo(0.04, -0.02); ctx.lineTo(0.08, 0.08); ctx.stroke();
+      stamp(ctx, 'foot-f', [-0.23, -0.13, 0.23, 0.18], duckFootFront);
       ctx.restore();
     }
   }
+}
+function duckFootSide(ctx, far) {
+  ctx.beginPath(); ctx.moveTo(-0.07, -0.05);
+  ctx.quadraticCurveTo(0.08, -0.08, 0.22, -0.09);
+  ctx.quadraticCurveTo(0.27, -0.06, 0.22, -0.03);
+  ctx.quadraticCurveTo(0.29, 0.0, 0.24, 0.035);
+  ctx.quadraticCurveTo(0.3, 0.07, 0.23, 0.09);
+  ctx.quadraticCurveTo(0.06, 0.1, -0.07, 0.06);
+  ctx.quadraticCurveTo(-0.11, 0.0, -0.07, -0.05); ctx.closePath();
+  paint(ctx, far ? shade(FOOT, -0.18) : FOOT, FOOT_D, 0.03);
+  ctx.strokeStyle = 'rgba(178,90,18,0.7)'; L(ctx, 0.02);
+  ctx.beginPath(); ctx.moveTo(0.02, 0.0); ctx.lineTo(0.19, -0.03); ctx.moveTo(0.02, 0.03); ctx.lineTo(0.2, 0.06); ctx.stroke();
+}
+function duckFootFront(ctx) {
+  ctx.beginPath(); ctx.moveTo(-0.07, -0.07);
+  ctx.lineTo(-0.19, 0.04);
+  ctx.quadraticCurveTo(-0.2, 0.11, -0.13, 0.1); ctx.quadraticCurveTo(-0.07, 0.15, 0, 0.11);
+  ctx.quadraticCurveTo(0.07, 0.15, 0.13, 0.1); ctx.quadraticCurveTo(0.2, 0.11, 0.19, 0.04);
+  ctx.lineTo(0.07, -0.07); ctx.quadraticCurveTo(0, -0.1, -0.07, -0.07); ctx.closePath();
+  paint(ctx, FOOT, FOOT_D, 0.03);
+  ctx.strokeStyle = 'rgba(178,90,18,0.7)'; L(ctx, 0.02);
+  ctx.beginPath(); ctx.moveTo(-0.04, -0.02); ctx.lineTo(-0.08, 0.08); ctx.moveTo(0.04, -0.02); ctx.lineTo(0.08, 0.08); ctx.stroke();
 }
 function stick(ctx, x0, y0, x1, y1) {
   ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1);
