@@ -1533,7 +1533,7 @@ const SHADOW_PROPS = {
     c.beginPath(); c.ellipse(x - s * 0.9, y - s * 0.66, s * 0.34, s * 0.4, 0, 0, TAU); paint(c, null, SHADE, s * 0.16);
     box(c, x - s * 0.5, y - s * 0.1, s, s * 0.1, s * 0.04, SHADE);
     oval(c, x, y - s * 1.22 - hop, s * 0.5, s * 0.13, SHADE); disc(c, x, y - s * 1.4 - hop, s * 0.13, SHADE);
-    if (k > 0) for (let i = 0; i < 3; i++) disc(c, x + s * 1.3 + i * s * 0.16, y - s * 1.4 - k * s * (0.5 + i * 0.25), s * (0.1 + i * 0.05) * (1 - k), 'rgba(255,255,255,0.85)');
+    if (k > 0) for (let i = 0; i < 3; i++) disc(c, x + s * 1.3 + i * s * 0.16, y - s * 1.4 - k * s * (0.5 + i * 0.25), s * (0.1 + i * 0.05) * (1 - k), 'rgba(62,47,88,0.42)');   // (steam: a paler shadow)
   },
   slipper(c, x, y, s, k) {
     c.save(); c.translate(x, y); c.rotate(-Math.sin(k * Math.PI) * 0.5); c.translate(0, -Math.sin(k * Math.PI) * s * 0.4);
@@ -1571,32 +1571,80 @@ const SHADOW_PROPS = {
 };
 const PROP_SFX = { teapot: 'sxWhistle', slipper: 'boing', cactus: 'sxPrick', wool: 'bonk' };
 
-// A hamster as a shadow: drawn as ever (by its own draw) into a spare canvas, filled there with
-// the colour of a shadow and put on the screen. `masks`: what is cut out of it (see _mask).
+// A shadow (a hamster or a thing): drawn as ever into a spare canvas, filled there with the colour
+// of a shadow and put on the screen. Hamsters and things go the same way, so their edges are alike.
 let shadeCv = null;
 const shadeRes = (g) => (g.dpr > 1.5 ? g.dpr / 2 : g.dpr);
-function asShadow(ctx, g, h, draw, masks) {
-  // (The spare canvas is just big enough for the fur and the whiskers: filling it is what a shadow
-  // costs. On a dense screen it has half the screen's pixels each way, a shadow on a sheet is soft.)
-  const pad = h.radius * 1.6, res = shadeRes(g), px = Math.ceil(pad * 2 * res);
+function shadeBox(ctx, g, x0, y0, w, hh, draw) {
+  // (The spare canvas is just big enough: filling it is what a shadow costs. On a dense screen it
+  // has half the screen's pixels each way, a shadow on a sheet is soft.)
+  const res = shadeRes(g), pw = Math.ceil(w * res), ph = Math.ceil(hh * res);
   if (!shadeCv) shadeCv = document.createElement('canvas');
-  if (shadeCv.width < px || shadeCv.height < px) { shadeCv.width = shadeCv.height = px; }   // (a new canvas is 300 × 150: both sides count)
-  const oc = shadeCv.getContext('2d'), x0 = h.x - pad, y0 = h.y - h.lift - pad;
-  oc.setTransform(1, 0, 0, 1, 0, 0); oc.globalCompositeOperation = 'source-over'; oc.globalAlpha = 1; oc.clearRect(0, 0, px, px);
+  if (shadeCv.width < pw || shadeCv.height < ph) { shadeCv.width = Math.max(shadeCv.width, pw); shadeCv.height = Math.max(shadeCv.height, ph); }   // (a new canvas is 300 × 150: both sides count)
+  const oc = shadeCv.getContext('2d');
+  oc.setTransform(1, 0, 0, 1, 0, 0); oc.globalCompositeOperation = 'source-over'; oc.globalAlpha = 1; oc.clearRect(0, 0, pw, ph);
   oc.setTransform(res, 0, 0, res, -x0 * res, -y0 * res);
   draw(oc);
-  oc.setTransform(1, 0, 0, 1, 0, 0); oc.globalCompositeOperation = 'source-in'; oc.fillStyle = SHADE; oc.fillRect(0, 0, px, px);
-  if (masks) {
-    oc.setTransform(res, 0, 0, res, -x0 * res, -y0 * res); oc.globalCompositeOperation = 'destination-out';
-    for (const m of masks) if (m.x < x0 + pad * 2 && m.x + m.w > x0 && m.y < y0 + pad * 2 && m.y + m.h > y0) oc.drawImage(m.cv, m.x, m.y, m.w, m.h);
-  }
-  ctx.drawImage(shadeCv, 0, 0, px, px, x0, y0, px / res, px / res);
+  oc.setTransform(1, 0, 0, 1, 0, 0); oc.globalCompositeOperation = 'source-in'; oc.fillStyle = SHADE; oc.fillRect(0, 0, pw, ph);
+  ctx.drawImage(shadeCv, 0, 0, pw, ph, x0, y0, pw / res, ph / res);
+}
+function asShadow(ctx, g, h, draw) {
+  const pad = h.radius * 1.6;
+  shadeBox(ctx, g, h.x - pad, h.y - h.lift - pad, pad * 2, pad * 2, draw);
+}
+
+// How far a hamster's shadow reaches from the middle of its body (h.y − 0.2 R) every 10°, in R,
+// measured over every pose of the level (r4.s7measure.js) and made the same both ways round
+const REACH = [1.18, 1.24, 1.59, 1.55, 1.44, 1.27, 1.13, 1.05, 1.02, 0.97, 1.02, 1.05, 1.13, 1.27, 1.44, 1.55, 1.59, 1.24, 1.18, 1.24, 1.24, 1.24, 1.25, 1.27, 1.39, 1.42, 1.28, 1.24, 1.28, 1.42, 1.39, 1.27, 1.25, 1.24, 1.24, 1.24];
+
+// The ground under a thing's shadow, as a table of distances: how far every spot round the thing
+// is from its outline (the spout, the handle, the needles and the yarn included), in pixels,
+// less than 0 inside it. One cell is two pixels.
+function distField(p, R) {
+  const s = p.s, M = R * 2.6, c = 2;
+  const x0 = p.x - s * 1.7 - M, y0 = p.y - s * 2.1 - M, w = s * 3.4 + M * 2, h = s * 2.4 + M * 2;
+  const nx = Math.ceil(w / c), ny = Math.ceil(h / c), cv = document.createElement('canvas');
+  cv.width = nx; cv.height = ny;
+  const cx = cv.getContext('2d', { willReadFrequently: true });
+  cx.setTransform(1 / c, 0, 0, 1 / c, -x0 / c, -y0 / c);
+  SHADOW_PROPS[p.kind](cx, p.x, p.y, s, 0);
+  const a = cx.getImageData(0, 0, nx, ny).data, inS = new Uint8Array(nx * ny);
+  for (let i = 0; i < nx * ny; i++) inS[i] = a[i * 4 + 3] > 40 ? 1 : 0;
+  // (squared Euclidean distances, Felzenszwalb & Huttenlocher, once to the thing and once to the light)
+  const edt = (on) => {
+    const INF = 1e9, f = new Float64Array(nx * ny);
+    for (let i = 0; i < nx * ny; i++) f[i] = on(i) ? 0 : INF;
+    const n = Math.max(nx, ny), v = new Int32Array(n), z = new Float64Array(n + 1), d = new Float64Array(n), q = new Float64Array(n);
+    const pass = (len, get, set) => {
+      for (let i = 0; i < len; i++) q[i] = get(i);
+      let k = 0; v[0] = 0; z[0] = -INF; z[1] = INF;
+      for (let i = 1; i < len; i++) {
+        let s2 = ((q[i] + i * i) - (q[v[k]] + v[k] * v[k])) / (2 * i - 2 * v[k]);
+        while (s2 <= z[k]) { k--; s2 = ((q[i] + i * i) - (q[v[k]] + v[k] * v[k])) / (2 * i - 2 * v[k]); }
+        k++; v[k] = i; z[k] = s2; z[k + 1] = INF;
+      }
+      k = 0;
+      for (let i = 0; i < len; i++) { while (z[k + 1] < i) k++; d[i] = (i - v[k]) * (i - v[k]) + q[v[k]]; }
+      for (let i = 0; i < len; i++) set(i, d[i]);
+    };
+    for (let x = 0; x < nx; x++) pass(ny, (y) => f[y * nx + x], (y, val) => { f[y * nx + x] = val; });
+    for (let y = 0; y < ny; y++) pass(nx, (x) => f[y * nx + x], (x, val) => { f[y * nx + x] = val; });
+    return f;
+  };
+  const out = edt((i) => inS[i]), inn = edt((i) => !inS[i]), D = new Float32Array(nx * ny);
+  for (let i = 0; i < nx * ny; i++) D[i] = inS[i] ? -(Math.sqrt(inn[i]) - 0.5) * c : (Math.sqrt(out[i]) - 0.5) * c;
+  const at = (x, y) => {
+    const i = Math.floor((x - x0) / c), j = Math.floor((y - y0) / c);
+    if (i < 0 || j < 0 || i >= nx || j >= ny) return M;
+    return D[j * nx + i];
+  };
+  return { at, x0, y0, x1: x0 + w, y1: y0 + h, M };
 }
 
 MODES.shadow = class {
   constructor(g) {
-    this.g = g; this.props = []; this.chat = 4;
-    this.stats = { propTaps: 0, revealed: 0, silhouettes: 0 };
+    this.g = g; this.props = []; this.chat = 4; this.fields = null; this.was = new Map();
+    this.stats = { propTaps: 0, revealed: 0, silhouettes: 0, nudged: 0, hops: 0, detours: 0 };
     this._place();
   }
   _place() {
@@ -1608,43 +1656,77 @@ MODES.shadow = class {
     this.props = kinds.map((kind, i) => {
       const x = sp[i].x, y = sp[i].y + s * 0.6, top = kind === 'cactus' ? 1.85 : kind === 'wool' ? 1.5 : 1.5;
       const p = { type: 'sxprop', kind, x, y, s, k: 0, said: old[i] ? old[i].said : 0, sortY: y, bbox: { x: x - s * 1.3, y: y - s * top, w: s * 2.6, h: s * top },
-        draw: (ctx) => { SHADOW_PROPS[kind](ctx, x, y, s, p.k > 0 ? 1 - p.k : 0); } };
+        draw: (ctx) => this._drawProp(ctx, p) };
       g.structures.push(p);
       return p;
     });
-    this.masks = null;
+    this.fields = null; this.pics = {};
   }
   relayout() { this._place(); }
-
-  // Two shadows in one blob cannot be told apart: a hamster's shadow ends a little way off every
-  // thing (GAP), so the lit sheet always shows between the two. The masks are the things grown
-  // by that gap all round; they are cut out of each hamster's shadow.
-  get GAP() { return Math.max(14, 14 * this.g.u); }
-  _masks() {
-    if (this.masks) return this.masks;
-    const g = this.g, res = shadeRes(g), gap = this.GAP;
-    this.masks = this.props.map((p) => {
-      const s = p.s, x = p.x - s * 1.5 - gap - 2, y = p.y - s * 2.05 - gap - 2, w = s * 3 + gap * 2 + 4, h = s * 2.3 + gap * 2 + 4;
-      const one = still(null, {}, 'a', 0, res, x, y, w, h, (c) => SHADOW_PROPS[p.kind](c, p.x, p.y, s, 0));
-      return still(null, {}, 'a', 0, res, x, y, w, h, (c) => {
-        // (stamped all round in rings close enough together for a knitting needle to grow as well)
-        c.drawImage(one.cv, x, y, one.w, one.h);
-        for (let ring = 1; ring <= 4; ring++) for (let i = 0, r = gap * ring / 4, n = ring * 12; i < n; i++) c.drawImage(one.cv, x + Math.cos(i * TAU / n) * r, y + Math.sin(i * TAU / n) * r, one.w, one.h);
-      });
-    });
-    return this.masks;
+  // a thing is a shadow made exactly as a hamster's is (the same soft edge): still, it is stamped from a picture of its own
+  _drawProp(ctx, p) {
+    const g = this.g, s = p.s, x0 = Math.floor(p.x - s * 1.8), y0 = Math.floor(p.y - s * 2.6), w = Math.ceil(s * 3.6) + 2, h = Math.ceil(s * 2.9) + 2;
+    const k = p.k > 0 ? 1 - p.k : 0;
+    if (k > 0 || g.sim) { if (!g.sim) shadeBox(ctx, g, x0, y0, w, h, (c) => SHADOW_PROPS[p.kind](c, p.x, p.y, s, k)); return; }
+    // (at rest it is one colour already: its picture is made at the hamsters' resolution and stamped)
+    const res = shadeRes(g);
+    still(ctx, this.pics, p.kind, `${x0}|${y0}|${res}`, res, x0, y0, w, h, (c) => SHADOW_PROPS[p.kind](c, p.x, p.y, s, 0));
   }
+
+  // How close a hamster standing at (x, y) comes to the nearest thing, outline to outline (px),
+  // and which way is out: the slope of the ground table at its closest point
+  get GAP() { return Math.max(9, 9 * this.g.u); }
+  _clear(h, x, y) {
+    const R = h.radius, cy = y - h.lift - R * 0.2;
+    if (!this.fields) this.fields = this.props.map(p => distField(p, this.g.hamR));
+    let best = 1e9, bx = 0, by = 0, bf = null;
+    for (const f of this.fields) {
+      if (x + R * 1.6 < f.x0 || x - R * 1.6 > f.x1 || cy + R * 1.4 < f.y0 || cy - R * 1.6 > f.y1) continue;
+      for (let i = 0; i < 36; i++) {
+        const a = i * Math.PI / 18, px = x + Math.cos(a) * REACH[i] * R, py = cy + Math.sin(a) * REACH[i] * R, d = f.at(px, py);
+        if (d < best) { best = d; bx = px; by = py; bf = f; }
+      }
+      // (the middle too: a hamster put down right on a thing has its outline round the thing)
+      const d = f.at(x, cy) - R * 0.6;
+      if (d < best) { best = d; bx = x; by = cy; bf = f; }
+    }
+    if (!bf) return { d: 1e9, nx: 0, ny: 0 };
+    const e = 3, gx = bf.at(bx + e, by) - bf.at(bx - e, by), gy = bf.at(bx, by + e) - bf.at(bx, by - e), l = Math.hypot(gx, gy);
+    return l > 1e-6 ? { d: best, nx: gx / l, ny: gy / l } : { d: best, nx: Math.sign(x - (bf.x0 + bf.x1) / 2) || 1, ny: 0 };
+  }
+  // the nearest spot from (x, y) where a hamster stands clear of every thing (rings of 16 tries, 4 units apart)
+  _free(h, x, y, want) {
+    const u = this.g.u, c0 = this._clear(h, x, y);
+    if (c0.d >= want) return { x, y, d: c0.d };
+    for (let r = 4 * u; r < 200 * u; r += 4 * u) {
+      let best = null;
+      for (let i = 0; i < 16; i++) {
+        const a = i * Math.PI / 8, p = h._fit(x + Math.cos(a) * r, y + Math.sin(a) * r);
+        if (Math.hypot(p.x - x, p.y - y) < r * 0.8) continue;   // (against the edge of the floor)
+        const c = this._clear(h, p.x, p.y);
+        if (c.d >= want && (!best || Math.hypot(p.x - x, p.y - y) < best.r)) best = { x: p.x, y: p.y, d: c.d, r: Math.hypot(p.x - x, p.y - y) };
+      }
+      if (best) return best;
+    }
+    return { x, y, d: c0.d };
+  }
+  _moving(h) { const st = h.state; return !(h === this.g.grabbedHamster || st === 'grabbed' || st === 'home' || st === 'fly' || st === 'hiding' || st === 'carried' || !h.isVisible()); }
 
   start() {
     const g = this.g, mode = this;
-    for (let i = 0; i < 4; i++) this._apart(1);   // (nobody starts behind a thing)
+    // nobody starts touching a thing: everybody is put where the light shows round him
+    for (const h of g.hamsters) if (this._moving(h)) { const p = this._free(h, h.x, h.y, this.GAP + 6 * g.u); h.x = p.x; h.y = p.y; }
+    for (const h of g.hamsters) {
+      const drag = h.drag.bind(h);
+      h.drag = (x, y) => { h._nat = { x, y }; const o = h._aside; drag(x + (o ? o.dx : 0), y + (o ? o.dy : 0)); };
+    }
     if (g.sim) return;
     for (const h of g.hamsters) {
       const draw = h.draw.bind(h);
       // behind the sheet only the outline shows
       h.draw = (ctx, outfit, scale = 1) => {
         if (h.state === 'grabbed' || h.state === 'home') return draw(ctx, outfit, scale);
-        asShadow(ctx, g, h, (oc) => draw(oc, outfit, scale), mode._masks());
+        asShadow(ctx, g, h, (oc) => draw(oc, outfit, scale));
         mode.stats.silhouettes++;
       };
       h.drawGlow = () => {};   // no golden halo: it would give the shadow away
@@ -1655,36 +1737,71 @@ MODES.shadow = class {
   update(dt) {
     const g = this.g;
     for (const p of this.props) if (p.k > 0) p.k = Math.max(0, p.k - dt / 0.7);
-    this._apart(dt);
+    this._steer(dt);
     if (!g.sim && (this.chat -= dt) <= 0) {
       this.chat = 6 + Math.random() * 5;
       const free = g.hamsters.filter(h => h.free);
       if (free.length) g.say(pick(free), 'shadow');
     }
   }
-  // Nobody stands right behind a thing (a shadow that another one hides for the most part is only
-  // a few odd slivers): whoever walks or is put there steps out to the nearest side, until the
-  // middle of its body is in the light again. Half behind it is fine, the lit rim between the two
-  // stays (see _masks).
-  _apart(dt) {
-    const g = this.g, u = g.u, R = g.hamR, D = this.GAP + R * 0.4, wide = { teapot: 1.3, slipper: 1.25, cactus: 0.9, wool: 1.0 };
+  // Two shadows in one blob cannot be told apart, and a shadow cut in two is no hamster: so every
+  // hamster keeps the lit sheet between itself and every thing. A walker heading into a thing goes
+  // round it, a hamster nudged against one slides along it, and one put down on a thing hops off.
+  _steer(dt) {
+    const g = this.g, u = g.u, gap = this.GAP, held = g.grabbedHamster;
+    // the hamster in the hand hangs a little aside while it is over a thing, so it is never put down on one
+    // (see the drag set up in start: the offset is added where the hand puts it)
+    if (held && held.state === 'grabbed' && held._nat) {
+      const o = held._aside || (held._aside = { dx: 0, dy: 0, x: -1e9, y: -1e9, tx: 0, ty: 0 }), nx = held._nat.x, ny = held._nat.y;
+      if (Math.abs(nx - o.x) + Math.abs(ny - o.y) > 3 * u) {
+        o.x = nx; o.y = ny;
+        // (the side it hangs to stays the same while that is still clear)
+        const keep = (o.tx || o.ty) && this._clear(held, nx + o.tx, ny + o.ty).d >= gap + 2 * u && Math.hypot(o.tx, o.ty) < 160 * u;
+        if (this._clear(held, nx, ny).d >= gap + 6 * u) o.tx = o.ty = 0;
+        else if (!keep) { const q = this._free(held, nx, ny, gap + 6 * u); o.tx = q.x - nx; o.ty = q.y - ny; }
+      }
+      const k = Math.min(1, dt * 12);
+      o.dx += (o.tx - o.dx) * k; o.dy += (o.ty - o.dy) * k;
+    } else for (const h of g.hamsters) if (h._aside) h._aside = null;
     for (const h of g.hamsters) {
-      const st = h.state;
-      if (h === g.grabbedHamster || st === 'grabbed' || st === 'home' || st === 'fly' || st === 'hiding' || st === 'carried' || !h.isVisible()) continue;
-      for (const p of this.props) {
-        const hw = p.s * wide[p.kind], x0 = p.x - hw, x1 = p.x + hw, y0 = p.y - p.bbox.h, y1 = p.y;
-        const hx = h.x, hy = h.y - R * 0.1, nx = clamp(hx, x0, x1), ny = clamp(hy, y0, y1);
-        let dx = hx - nx, dy = hy - ny, pen = D - Math.hypot(dx, dy);
-        if (pen <= 0) continue;
-        if (pen > D - 0.5) {
-          // right over the thing: out by the nearest side of its box
-          const side = [[hx - x0, -1, 0], [x1 - hx, 1, 0], [hy - y0, 0, -1], [y1 - hy, 0, 1]].sort((a, b) => a[0] - b[0])[0];
-          dx = side[1]; dy = side[2]; pen = side[0] + D;
-        } else { const l = Math.hypot(dx, dy); dx /= l; dy /= l; }
-        // (a walker is kept out at once, somebody put down there slides out in half a second)
-        const step = Math.min(pen, Math.max(pen * 10 * dt, 150 * u * dt));
-        const f = h._fit(h.x + dx * step, h.y + dy * step);
-        h.x = f.x; h.y = f.y;
+      const was = this.was.get(h);
+      this.was.set(h, h.state);
+      if (!this._moving(h)) continue;
+      // where it is going: never into a thing
+      if (h.targetX !== undefined && (h._tx !== h.targetX || h._ty !== h.targetY)) {
+        const c = this._clear(h, h.targetX, h.targetY);
+        if (c.d < gap + 4 * u) { const p = this._free(h, h.targetX, h.targetY, gap + 8 * u); h.targetX = p.x; h.targetY = p.y; }
+        h._tx = h.targetX; h._ty = h.targetY;
+      }
+      let c = this._clear(h, h.x, h.y);
+      if (c.d >= gap) continue;
+      const pen = gap - c.d;
+      if (was === 'grabbed' && pen > 6 * u) {
+        // just put down on a thing: a hop off it, to the nearest clear spot
+        const p = this._free(h, h.x, h.y, gap + 8 * u);
+        h.state = 'wander'; h.launch(p.x, p.y, { T: 0.28, H: 14, next: 'wander' });
+        this.stats.hops++;
+        continue;
+      }
+      let f;
+      if (pen <= 12 * u) {
+        // out along the slope: a nudge of a few pixels
+        f = h._fit(h.x + c.nx * pen, h.y + c.ny * pen);
+      } else {
+        // deep in (pushed there by somebody): a quick slide to the nearest clear spot
+        const q = this._free(h, h.x, h.y, gap + 4 * u), dx = q.x - h.x, dy = q.y - h.y, l = Math.hypot(dx, dy), st = Math.min(l, 420 * u * dt);
+        f = l > 0 ? h._fit(h.x + dx / l * st, h.y + dy / l * st) : { x: h.x, y: h.y };
+      }
+      h.x = f.x; h.y = f.y; this.stats.nudged++;
+      // head-on into it: round it, on the side of the goal
+      const tx = h.targetX - h.x, ty = h.targetY - h.y, tl = Math.hypot(tx, ty);
+      if (tl > 8 && (tx * c.nx + ty * c.ny) / tl < -0.35) {
+        let sx = -c.ny, sy = c.nx;
+        if (sx * tx + sy * ty < 0) { sx = -sx; sy = -sy; }
+        const sp = Math.max(h.speed || 0, 60 * u) * dt;
+        f = h._fit(h.x + sx * sp, h.y + sy * sp);
+        c = this._clear(h, f.x, f.y);
+        if (c.d >= gap - 1) { h.x = f.x; h.y = f.y; this.stats.detours++; }
       }
     }
   }
