@@ -1402,22 +1402,39 @@ MODES.globe = class {
       const th = Math.PI / 2 + (i / n) * TAU;
       pts.push([G.cx + rx * se(Math.cos(th)), G.cy + ry * se(Math.sin(th))]);
     }
-    // (cut at the neck: the collar covers the straight edge)
+    // (a short smooth neck: over its last `T` the glass tucks in and runs straight down into the
+    // collar, it is not cut off by it; the collar covers the straight edge at the bottom)
+    const T = this._neckT(), y0 = G.yNeck - T, w0 = this._hw(y0, e), m0 = (this._hw(y0 + 0.5, e) - this._hw(y0 - 0.5, e)), w1 = G.nw * 0.95 - e;
+    const neck = (k) => { const k2 = k * k, k3 = k2 * k; return (2 * k3 - 3 * k2 + 1) * w0 + (k3 - 2 * k2 + k) * T * m0 + (-2 * k3 + 3 * k2) * w1; };
     const out = [];
-    for (let i = 0; i < pts.length; i++) {
-      const [x, y] = pts[i], prev = pts[i - 1];
-      if (prev && (prev[1] > G.yNeck) !== (y > G.yNeck)) { const k = (G.yNeck - prev[1]) / (y - prev[1]); out.push([lerp(prev[0], x, k), G.yNeck]); }
-      if (y <= G.yNeck) out.push([x, y]);
-    }
+    for (let k = 1; k >= 0; k -= 0.125) out.push([G.cx - neck(k), y0 + k * T]);
+    for (const [x, y] of pts) if (y < y0) out.push([x, y]);
+    for (let k = 0; k <= 1; k += 0.125) out.push([G.cx + neck(k), y0 + k * T]);
     if (!sub) c.beginPath();
     c.moveTo(out[0][0], out[0][1]);
     for (let i = 1; i < out.length; i++) c.lineTo(out[i][0], out[i][1]);
     c.closePath();
   }
+  // how long the neck of the glass is: about 18 u (shorter on a small glass)
+  _neckT() { return Math.min(18 * this.g.u, this.gl.ry * 0.1); }
   // a point on the glass at angle `th` (0 = right, -π/2 = top), `e` further in
   _at(th, e) {
     const G = this.gl, se = (v) => Math.sign(v) * Math.pow(Math.abs(v), 2 / G.p);
     return [G.cx + (G.rx - e) * se(Math.cos(th)), G.cy + (G.ry - e) * se(Math.sin(th))];
+  }
+  // A soft crescent of light along the glass from th0 to th1, its middle line `ec` in from the rim,
+  // `half` its half width: thin layers one over the other, each a little narrower and shorter, so
+  // it is brightest (`top`) along its middle and fades out to every side, with no edge
+  _glow(c, th0, th1, ec, half, top) {
+    const N = 10, a = 1 - Math.pow(1 - top, 1 / N), tc = (th0 + th1) / 2, hs = (th1 - th0) / 2, n = 30;
+    c.fillStyle = `rgba(255,255,255,${a.toFixed(4)})`;
+    for (let i = 0; i < N; i++) {
+      const k = 1 - i / N, ta = tc - hs * (0.4 + 0.6 * k), tb = tc + hs * (0.4 + 0.6 * k), hw = half * k;
+      c.beginPath();
+      for (let j = 0; j <= n; j++) { const q = Math.pow(Math.sin(Math.PI * j / n), 0.7), [x, y] = this._at(lerp(ta, tb, j / n), ec - hw * q); j ? c.lineTo(x, y) : c.moveTo(x, y); }
+      for (let j = n; j >= 0; j--) { const q = Math.pow(Math.sin(Math.PI * j / n), 0.7), [x, y] = this._at(lerp(ta, tb, j / n), ec + hw * q); c.lineTo(x, y); }
+      c.closePath(); c.fill();
+    }
   }
   // a sickle of light along the glass from th0 to th1, `e` in from the rim, `w` wide in its middle
   _sickle(c, th0, th1, e, w) {
@@ -1474,17 +1491,14 @@ MODES.globe = class {
     this._glass(ctx, -2 * u); paint(ctx, null, 'rgba(14,20,56,0.7)', 2.4 * u);
     this._glass(ctx, 1 * u); paint(ctx, null, 'rgba(235,245,255,0.95)', 4 * u);
     this._glass(ctx, 5 * u); paint(ctx, null, 'rgba(150,198,238,0.7)', 1.4 * u);
-    // reflections: one bright sickle along the glass on the upper left (it stops below the hint card)
-    // and a thin counter-light low on the right
+    // reflections: one soft crescent of light along the glass on the upper left (it stops below the
+    // hint card) and a faint counter-light low on the right
     const bTop = top + 8 * u, card = bTop + Math.min(Math.max(44 * u, g.floorY - R * 1.35 - bTop), 84 * u) + 6 * u;
     let th1 = -2.25;
-    while (th1 > -2.9 && this._at(th1, 9 * u)[1] < card) th1 -= 0.02;
-    const sw = clamp(rx * 0.085, 11 * u, 17 * u), si = 13 * u;
-    this._sickle(ctx, -3.14, th1 - 0.03, si - 5 * u, sw + 10 * u); paint(ctx, 'rgba(28,44,110,0.13)');
-    this._sickle(ctx, -3.06, th1 + 0.03, si, sw); paint(ctx, 'rgba(255,255,255,0.95)');
-    const [hx, hy] = this._at(th1 - 0.1, si + sw * 1.7);
-    oval(ctx, hx, hy, sw * 0.42, sw * 0.42, 'rgba(255,255,255,0.75)');
-    this._sickle(ctx, 0.1, 0.66, 7 * u, Math.max(3.5 * u, rx * 0.03)); paint(ctx, 'rgba(255,255,255,0.65)');
+    while (th1 > -2.9 && this._at(th1, 4 * u)[1] < card) th1 -= 0.02;
+    const sw = clamp(rx * 0.09, 12 * u, 18 * u), si = 12 * u;
+    this._glow(ctx, -3.12, th1, si + sw * 0.5, sw * 0.5, 0.6);
+    this._glow(ctx, 0.1, 0.66, 9 * u, Math.max(2.5 * u, rx * 0.02), 0.4);
     this._stand(ctx, gy);
   }
   // the brass collar, the wooden stand (narrower than the glass, wider at the foot), its shadow on the snow and the plate
@@ -1515,9 +1529,19 @@ MODES.globe = class {
     ctx.strokeStyle = 'rgba(70,40,20,0.22)'; ctx.lineWidth = 1 * u;
     for (let i = 0; i < 5; i++) { const x = cx - bw * 0.8 + i * bw * 0.4; ctx.beginPath(); ctx.moveTo(x, y0 + 4 * u); ctx.quadraticCurveTo(x + 8 * u, lerp(y0, y1, 0.5), x - 2 * u, y1 - 4 * u); ctx.stroke(); }
     ctx.restore();
-    // the brass collar round the neck of the glass
-    box(ctx, cx - cw, cy0, cw * 2, cy1 - cy0, (cy1 - cy0) / 2, vgrad(ctx, cy0, cy1, '#F6D98A', '#B98A2E'), '#7A5418', 1.6 * u);
-    line(ctx, cx - cw + 6 * u, cy0 + 3.5 * u, cx + cw * 0.2, cy0 + 3.5 * u, 'rgba(255,250,220,0.8)', 1.6 * u);
+    // the brass collar round the neck of the glass: a ring seen a little from above, so its edges
+    // are flat arcs (the front lower in the middle); its top face shows round the glass going in,
+    // with a fine soft shade on the glass just where it goes in
+    const ev = Math.min(cw * 0.1, 9 * u), nn = nw * 0.95, arc = (y, sag, from, to) => { for (let i = 0; i <= 24; i++) { const k = lerp(from, to, i / 24); ctx.lineTo(cx + cw * k, y + sag * Math.sqrt(Math.max(0, 1 - k * k))); } };
+    ctx.beginPath(); ctx.ellipse(cx, cy0, cw, ev, 0, 0, TAU); ctx.moveTo(cx + nn, cy0); ctx.ellipse(cx, cy0, nn, ev * nn / cw, 0, 0, TAU);
+    ctx.fillStyle = vgrad(ctx, cy0 - ev, cy0 + ev, '#9C7128', '#E6C373'); ctx.fill('evenodd');
+    ctx.beginPath(); ctx.ellipse(cx, cy0, cw, ev, 0, Math.PI, TAU); paint(ctx, null, '#7A5418', 1.2 * u);
+    ctx.save(); ctx.beginPath(); ctx.rect(cx - nn - 2 * u, cy0 - ev - 10 * u, (nn + 2 * u) * 2, ev * 2 + 10 * u); ctx.clip();
+    for (const [dy, lw, al] of [[-3.2, 6, 0.1], [-2, 3.5, 0.16], [-1, 1.6, 0.26]]) { ctx.beginPath(); ctx.ellipse(cx, cy0 + dy * u, nn, ev * nn / cw, 0, 0.05, Math.PI - 0.05); paint(ctx, null, `rgba(14,20,56,${al})`, lw * u); }
+    ctx.restore();
+    ctx.beginPath(); ctx.moveTo(cx - cw, cy0); arc(cy0, ev, -1, 1); ctx.lineTo(cx + cw, cy1); arc(cy1, ev, 1, -1); ctx.closePath();
+    paint(ctx, vgrad(ctx, cy0, cy1 + ev, '#F6D98A', '#B98A2E'), '#7A5418', 1.6 * u);
+    ctx.beginPath(); arc(cy0 + 3.5 * u, ev, -1 + 5 * u / cw, 0.25); paint(ctx, null, 'rgba(255,250,220,0.8)', 1.6 * u);
     // the brass plate: "Třes, třes!" with an arrow to each side
     const fsz = Math.round(13 * u), label = SX_TEXT.shakeNow;
     ctx.font = `900 ${fsz}px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
