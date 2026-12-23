@@ -990,7 +990,7 @@ class Jungle {
     const bx = W * (low ? (scene === 2 ? .44 : .56) : scene === 2 ? .40 : scene === 5 ? .36 : .23);
     const by = floorY + (low ? 41 : -8) * u;
     this.bird = config.parrot ? { x: bx, y: by, phase: 'perched', since: g.time, next: g.time + 2.9,
-      box: { x: bx - 30 * u, y: by - 58 * u, w: 60 * u, h: 81 * u } } : null;
+      box: { x: bx - 28 * u, y: by - 49 * u, w: 56 * u, h: 72 * u } } : null;
     this.puddles = config.rain ? [
       { x: W * (low ? .35 : .38), y: floorY + (low ? 120 : 227) * u, rx: 66 * u, ry: 23 * u },
       { x: W * (low ? .65 : .69), y: hud + (H - hud) * .85, rx: 58 * u, ry: 22 * u },
