@@ -1308,6 +1308,11 @@ MODES.globe = class {
     const g = this.g, u = g.u, W = g.W, H = g.H, top = HUD_H, bh = this.base, gb = H - bh, m = this.m;
     const ax = W / 2 - m, b = this.arch, yS = top + m + b, L = gb - yS;
     ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    // the glass is thick: a soft darker band just inside its rim (the snow below is painted over it)
+    ctx.save(); this._glass(ctx); ctx.clip();
+    ctx.shadowColor = 'rgba(16,24,70,0.5)'; ctx.shadowBlur = 8 * u;
+    this._glass(ctx); paint(ctx, null, 'rgba(22,30,74,0.3)', 25 * u);
+    ctx.restore();
     // inside the glass: a drift of snow along the base, deeper in the corners
     ctx.save(); this._glass(ctx); ctx.clip();
     // (the rim of the base hides its lowest 3 units: 5 units and more show everywhere)
@@ -1336,12 +1341,14 @@ MODES.globe = class {
     this._glass(ctx, -3 * u); paint(ctx, null, 'rgba(22,30,74,0.55)', 2 * u);
     this._glass(ctx, 1 * u); paint(ctx, null, 'rgba(255,255,255,0.95)', 7 * u);
     this._glass(ctx, 5 * u); paint(ctx, null, 'rgba(150,198,238,0.75)', 1.6 * u);
-    // reflections: a long one on the left shoulder of the dome, a short one after it, one low on the right
-    const far = 0.27 * Math.min(1, 1.6 * b / ax);
-    ctx.strokeStyle = 'rgba(255,255,255,0.62)'; ctx.lineWidth = 8 * u;
-    ctx.beginPath(); ctx.ellipse(W / 2, yS, ax - 14 * u, Math.max(4 * u, b - 14 * u), 0, Math.PI * 1.07, Math.PI * (1.07 + far)); ctx.stroke();
-    ctx.lineWidth = 6 * u;
-    ctx.beginPath(); ctx.ellipse(W / 2, yS, ax - 14 * u, Math.max(4 * u, b - 14 * u), 0, Math.PI * (1.1 + far), Math.PI * (1.1 + far * 1.2)); ctx.stroke();
+    // reflections: a broad one over the upper left of the dome (a third of the way round it: that
+    // is what makes it a ball of glass), a short one after it, one low on the right
+    // (a little away from the rim: the dark band of the thick glass shows between the two)
+    const far = 1 / 3, rw = Math.max(14, 15 * u), rx = ax - 14 * u - rw / 2, ry = Math.max(4 * u, b - 14 * u - rw / 2);
+    ctx.strokeStyle = 'rgba(255,255,255,0.55)'; ctx.lineWidth = rw;
+    ctx.beginPath(); ctx.ellipse(W / 2, yS, rx, ry, 0, Math.PI * 1.06, Math.PI * (1.06 + far)); ctx.stroke();
+    ctx.lineWidth = rw * 0.6;
+    ctx.beginPath(); ctx.ellipse(W / 2, yS, rx, ry, 0, Math.PI * (1.12 + far), Math.PI * (1.17 + far)); ctx.stroke();
     ctx.strokeStyle = 'rgba(255,255,255,0.4)'; ctx.lineWidth = 5 * u;
     ctx.beginPath(); ctx.moveTo(W - m - 13 * u, gb - L * 0.42); ctx.quadraticCurveTo(W - m - 12 * u, gb - L * 0.25, W - m - this.sag * 0.5 - 14 * u, gb - L * 0.12); ctx.stroke();
     // the wooden base with a little brass plate
@@ -1572,11 +1579,11 @@ MODES.shadow = class {
     lit.addColorStop(0, '#FFFBEA'); lit.addColorStop(0.55, '#FBEFCB'); lit.addColorStop(1, '#E9D3A2');
     ctx.fillStyle = lit; ctx.fill();
     ctx.save(); ctx.clip();
-    // soft folds
+    // soft folds (faint: a darker one read as a shadow under somebody's feet)
     for (let i = 0; i < n * 2; i++) {
       const x = (i + 0.5) * seg / 2 + Math.sin(i * 2.3) * 8 * u, w = (10 + rnd(i + 20) * 12) * u;
       const fg = ctx.createLinearGradient(x - w, 0, x + w, 0);
-      fg.addColorStop(0, 'rgba(190,150,90,0)'); fg.addColorStop(0.5, `rgba(190,150,90,${0.10 + rnd(i + 4) * 0.08})`); fg.addColorStop(1, 'rgba(190,150,90,0)');
+      fg.addColorStop(0, 'rgba(190,150,90,0)'); fg.addColorStop(0.5, `rgba(190,150,90,${0.05 + rnd(i + 4) * 0.04})`); fg.addColorStop(1, 'rgba(190,150,90,0)');
       ctx.fillStyle = fg; ctx.fillRect(x - w, top, w * 2, H - top);
     }
     // the hem
@@ -1790,6 +1797,12 @@ function fluff(c, x, y, s, fill, shade) {
   for (const [bx, by, br] of b) { c.moveTo(x + bx * s + br * s, y + by * s); c.arc(x + bx * s, y + by * s, br * s, 0, TAU); }
   c.rect(x - s * 1.55, y, s * 3.2, s * 0.55); c.fill();
 }
+// A tuft of cloud, about 3 s wide: three soft balls and nothing else
+function tuft(c, x, y, s, a) {
+  c.fillStyle = `rgba(255,255,255,${a})`; c.beginPath();
+  for (const [bx, by, br] of [[-0.9, 0.06, 0.6], [0, -0.24, 0.8], [0.9, 0.1, 0.55]]) { c.moveTo(x + (bx + br) * s, y + by * s); c.arc(x + bx * s, y + by * s, br * s, 0, TAU); }
+  c.fill();
+}
 // Bobík's nightcap; (x, y): middle of his head, hr: its radius, dir: where he looks
 function nightcap(c, x, y, hr, dir, t, u) {
   c.save(); c.translate(x, y); c.scale(dir, 1); c.lineJoin = 'round'; c.lineCap = 'round';
@@ -1809,7 +1822,7 @@ function nightcap(c, x, y, hr, dir, t, u) {
 
 MODES.dream = class {
   constructor(g) {
-    this.g = g; this.chat = 4; this.zz = 1;
+    this.g = g; this.chat = 4; this.zz = 1; this.puffs = []; this.last = new Map();
     this.stats = { rides: 0, delivered: 0, refused: 0, busy: 0, petted: 0, came: 0 };
     const u = g.u, a = g.area;
     this.dog = { x: a.minX + 90 * u, y: (a.minY + a.maxY) / 2 + 40 * u, r: 66 * u, dir: 1, state: 'happy', pet: 0, ball: false, hat: false, rider: null, job: 'idle', sayCd: 0 };
@@ -1820,9 +1833,28 @@ MODES.dream = class {
     // a fainter golden halo: on the lavender cloud every coat stands out better without it
     for (const h of g.hamsters) h.drawGlow = (ctx) => { ctx.save(); ctx.translate(h.x, h.y - h.lift); drawCatchGlow(ctx, h.radius, h.t + h.id * 1.9, 0.45); ctx.restore(); };
   }
-  relayout() { const g = this.g, d = this.dog, a = g.area; d.r = 66 * g.u; d.x = clamp(d.x, a.minX, a.maxX); d.y = clamp(d.y, a.minY + d.r, a.maxY); if (d.rider && d.rider.state !== 'home') take(d.rider); }
+  relayout() { const g = this.g, d = this.dog, a = g.area; this.puffs = []; this.last.clear(); d.r = 66 * g.u; d.x = clamp(d.x, a.minX, a.maxX); d.y = clamp(d.y, a.minY + d.r, a.maxY); if (d.rider && d.rider.state !== 'home') take(d.rider); }
 
   _back() { const d = this.dog; return { x: d.x - d.dir * d.r * 0.12, y: d.y - d.r * 0.96 }; }
+  // who stands in the cloud with his own feet
+  _wades(h) { const st = h.state; return h !== this.g.grabbedHamster && !(h.lift > 2) && h.isVisible() && !['home', 'hiding', 'carried', 'grabbed', 'fly', 'in_ball', 'in_tube', 'in_wheel', 'riding', 'burrow'].includes(st); }
+  // Whoever walks kicks up little puffs of cloud: one every few steps, left behind at the feet
+  _kick(dt) {
+    const g = this.g, u = g.u, d = this.dog, seen = this.last;
+    for (const p of this.puffs) p.life -= dt;
+    if (this.puffs.length && this.puffs[0].life <= 0) this.puffs = this.puffs.filter(p => p.life > 0);
+    const step = (id, x, y, s, far) => {
+      const l = seen.get(id);
+      if (!l) { seen.set(id, { x, y }); return; }
+      const dd = Math.hypot(x - l.x, y - l.y);
+      if (dd < far) return;
+      // (a jump of the whole body, say back out of the home, kicks up nothing)
+      if (dd < far * 4 && this.puffs.length < 40) this.puffs.push({ x: l.x + (Math.random() - 0.5) * s, y: l.y, s: s * (0.8 + Math.random() * 0.4), life: 1 });
+      l.x = x; l.y = y;
+    };
+    for (const h of g.hamsters) { if (this._wades(h)) step(h.id, h.x, h.y + h.radius * 0.68, h.radius * 0.26, 24 * u); else seen.delete(h.id); }
+    step('dog', d.x, d.y, d.r * 0.2, 30 * u);
+  }
   _bounce(t) { const d = this.dog; return d.state === 'run' ? Math.abs(Math.sin(t * 14)) * d.r * 0.16 : d.state === 'happy' || d.pet > 0 ? Math.abs(Math.sin(t * 10)) * d.r * 0.08 : 0; }
   // where Bobík hands his passenger over: on the floor right under the home
   // (far enough down for his passenger's head to stay clear of the home's label)
@@ -1847,6 +1879,7 @@ MODES.dream = class {
   update(dt, frozen) {
     const g = this.g, u = g.u, d = this.dog, a = g.area, R = g.hamR, gr = g.grabbedHamster;
     if (d.pet > 0) d.pet -= dt; if (d.sayCd > 0) d.sayCd -= dt;
+    if (!g.sim) this._kick(dt);
     const rd = d.rider;
     if (rd && rd.state !== 'carried') { d.rider = null; d.job = 'idle'; }   // taken off his back again
     if (frozen) return;
@@ -1970,11 +2003,23 @@ MODES.dream = class {
       // the little cloud the home floats on
       fluff(c, hb.x + hb.w * 0.5, hb.y + hb.h + 2 * u, hb.w * 0.3, '#FFFFFF', 'rgba(150,130,200,0.35)');
     });
+    // the puffs kicked up on the way: they swell, rise a little and melt
+    for (const p of this.puffs) if (p.life > 0) { const k = 1 - p.life; tuft(ctx, p.x, p.y - k * 7 * u, p.s * (1 + k * 0.7), 0.42 * p.life); }
     ctx.restore();
   }
 
   items(items, ctx, t, grabbed, outfit) {
     const g = this.g, u = g.u, d = this.dog;
+    // Tufts of cloud in front of everybody's feet: they stand in the cloud up to the ankles, not on
+    // a picture of the sky (each tuft breathes a little in its own time)
+    for (const h of g.hamsters) {
+      if (!this._wades(h)) continue;
+      const R = h.radius, y = h.y + R * 0.68, k = 1 + 0.07 * Math.sin(t * 2.2 + h.id * 1.7);
+      items.push({ y: y + 0.5, draw: () => {
+        tuft(ctx, h.x - R * 0.6, y + R * 0.05, R * 0.28 * k, 0.5); tuft(ctx, h.x + R * 0.62, y + R * 0.03, R * 0.26 * (2 - k), 0.46);
+        tuft(ctx, h.x + R * 0.04, y + R * 0.14, R * 0.19, 0.4);
+      } });
+    }
     items.push({ y: d.y + 1, draw: () => {
       const free = !d.rider && grabbed && !g.won;
       if (free) {
@@ -1985,6 +2030,7 @@ MODES.dream = class {
       }
       // (lightly asleep: whenever he stands, his eyes are happy little arcs)
       drawDog(ctx, d, u, t);
+      for (const side of [-1, 1]) tuft(ctx, d.x + side * d.r * 0.47, d.y + d.r * 0.04, d.r * (0.19 + 0.012 * Math.sin(t * 2.2 + side)), 0.44);
       const bounce = this._bounce(t);
       nightcap(ctx, d.x + d.dir * d.r * 0.78, d.y - d.r * 0.86 - bounce, d.r * 0.48, d.dir, t, u);
       const h = d.rider;
@@ -2465,6 +2511,11 @@ MODES.domino = class {
   drawFloor(ctx, t) {
     // the first domino calls for a tap: a ring on the mat under it
     const g = this.g, u = g.u, f = this._first();
+    // The mat is a shade deeper and warmer here than in the ordinary levels of this room: its blue
+    // and lilac patches are as light and as grey as the grey-brown coat, which got lost on them
+    // (measured over many games: every lighter or cooler tint made the pale coats worse)
+    ctx.save(); ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = '#EBC8A0';
+    ctx.fillRect(-40, g.floorY, g.W + 80, g.H - g.floorY + 40); ctx.restore();
     if (this.phase !== 'ready' && this.phase !== 'down') return;
     const k = 0.5 + 0.5 * Math.sin(t * 5);
     ctx.save();
