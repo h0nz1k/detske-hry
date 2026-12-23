@@ -615,21 +615,23 @@ const TAIL_TILT = 1.1;
 function duckTail(ctx) { stamp(ctx, 'tail', [-0.46, -0.62, 0.24, 0.2], duckTailArt); }
 function duckTailArt(ctx) {
   // drawn along the tail's own axis: u from 0 (root) to -0.63 (top point), half-width 0.18 at the root,
-  // about 0.21 at u -0.2; the points reach u -0.63, -0.6 and -0.565, each one a little shorter
+  // about 0.21 at u -0.2; the points reach u -0.63, -0.6 and -0.5, fanned out from the middle of the tail, with deep
+  // notches between them (to u -0.47) so the end reads as separate feathers and not as a mitten
   const path = () => {
     ctx.beginPath(); ctx.moveTo(0, -0.18);
     ctx.bezierCurveTo(-0.06, -0.21, -0.14, -0.22, -0.2, -0.2);
-    ctx.bezierCurveTo(-0.3, -0.18, -0.41, -0.14, -0.5, -0.115);
-    // each point ends in a small round tip, so it reads as soft down and not as a flame
-    ctx.quadraticCurveTo(-0.58, -0.1, -0.612, -0.097);
-    ctx.quadraticCurveTo(-0.64, -0.09, -0.612, -0.078);
-    ctx.quadraticCurveTo(-0.565, -0.055, -0.51, -0.045);
-    ctx.quadraticCurveTo(-0.555, -0.03, -0.582, -0.014);
-    ctx.quadraticCurveTo(-0.61, -0.003, -0.582, 0.006);
-    ctx.quadraticCurveTo(-0.535, 0.025, -0.49, 0.03);
-    ctx.quadraticCurveTo(-0.525, 0.05, -0.548, 0.068);
-    ctx.quadraticCurveTo(-0.575, 0.085, -0.545, 0.09);
-    ctx.bezierCurveTo(-0.46, 0.125, -0.33, 0.21, -0.2, 0.21);
+    ctx.bezierCurveTo(-0.3, -0.18, -0.42, -0.15, -0.52, -0.13);
+    // each feather: a convex upper edge, a small round tip and a slightly hollow lower edge,
+    // so it reads as a lifted feather and not as a finger
+    ctx.quadraticCurveTo(-0.575, -0.125, -0.602, -0.122);
+    ctx.bezierCurveTo(-0.636, -0.117, -0.638, -0.08, -0.606, -0.072);
+    ctx.quadraticCurveTo(-0.54, -0.055, -0.46, -0.01);
+    ctx.quadraticCurveTo(-0.535, 0.0, -0.568, 0.035);
+    ctx.bezierCurveTo(-0.6, 0.04, -0.604, 0.08, -0.572, 0.088);
+    ctx.quadraticCurveTo(-0.51, 0.072, -0.44, 0.095);
+    ctx.quadraticCurveTo(-0.47, 0.13, -0.478, 0.165);
+    ctx.bezierCurveTo(-0.502, 0.178, -0.5, 0.222, -0.466, 0.217);
+    ctx.bezierCurveTo(-0.41, 0.23, -0.31, 0.23, -0.2, 0.215);
     ctx.bezierCurveTo(-0.14, 0.215, -0.06, 0.205, 0, 0.18);
     ctx.closePath();
   };
@@ -646,8 +648,8 @@ function duckTailArt(ctx) {
   // feather lines running in from the notches between the points, and one more further in
   ctx.strokeStyle = 'rgba(160,110,0,0.9)'; L(ctx, 0.022);
   ctx.beginPath();
-  ctx.moveTo(-0.505, -0.045); ctx.quadraticCurveTo(-0.45, -0.045, -0.41, -0.025);
-  ctx.moveTo(-0.485, 0.03); ctx.quadraticCurveTo(-0.43, 0.04, -0.39, 0.07);
+  ctx.moveTo(-0.455, -0.01); ctx.quadraticCurveTo(-0.4, 0.0, -0.36, 0.025);
+  ctx.moveTo(-0.435, 0.095); ctx.quadraticCurveTo(-0.39, 0.1, -0.355, 0.12);
   ctx.moveTo(-0.37, -0.075); ctx.quadraticCurveTo(-0.33, -0.07, -0.3, -0.045);
   ctx.stroke();
   ctx.restore();
