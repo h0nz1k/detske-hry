@@ -1,4 +1,4 @@
-import { bloom, contactShadow, grain, layer, light, materialRandom, oval, stamp } from './material.js';
+import { bloom, contactShadow, furBloom, grain, layer, light, materialRandom, oval, stamp } from './material.js';
 import { hamsterRect, bubbleRect } from './scene.js';
 import { FONT, homeLabelBox } from './render.js';
 
@@ -14,7 +14,7 @@ const LEAVES = [
 export const JUNGLE_ROOM = { id: 'dzungle', name: 'Džungle', stars: 40, home: 'hollow', hide: 'leaves', hideName: 'listí' };
 export const JUNGLE_LEVELS = [
   { ham: ['obyc', 'zvedavec', 'spac'], speed: .94, structs: ['hide'], w4: { scene: 0 },
-    hint: 'Rozhrň listí. Kdo se tam schoval?', tip: 'Ťukni do listí, chvilku počkej a chyť křečka, až vykoukne.', times: [65, 13, 27] },
+    hint: 'Posbírej křečky na mýtině a dones je domů!', tip: 'Ťukni do listí, chvilku počkej a chyť křečka, až vykoukne.', times: [65, 13, 27] },
   { ham: ['lianar', 'obyc', 'zvedavec', 'sprinter'], speed: 1.01, structs: ['hide'], w4: { scene: 1, vine: true },
     hint: 'Ťukni na liánu. Křečka chyť dole v oblouku!', tip: 'Počkej, až bude Lianář uprostřed oblouku. Tam se nejlépe chytá.', times: [70, 18, 38] },
   { ham: ['obyc', 'jedlik', 'zvedavec', 'spac'], speed: 1.02, structs: ['hide'], w4: { scene: 2, parrot: true },
@@ -221,7 +221,6 @@ function opening(c, w, h) {
 }
 
 function hollow(c, w, h) {
-  contactShadow(c, w * .51, h * .96, w * .49, h * .069);
   c.save();
   c.beginPath();
   c.moveTo(0, h * .93);
@@ -290,7 +289,6 @@ function homePlaque(c, { w, h, fs }) {
 function bush(c, w, h, front, seed) {
   const rand = materialRandom(seed);
   if (!front) {
-    contactShadow(c, w * .5, h * .89, w * .43, h * .078);
     oval(c, w * .5, h * .66, w * .36, h * .22, light(c, w * .2, h * .45, w * .78, h * .86, ['#82915b', '#526d47', '#425943']));
   }
   const ends = front ? [[.03,.56],[.19,.47],[.35,.61],[.64,.52],[.81,.49],[.99,.64],[.25,.78],[.80,.73],[.54,.59]]
@@ -303,7 +301,6 @@ function bush(c, w, h, front, seed) {
 }
 
 function wheelBack(c, r, u) {
-  contactShadow(c, 0, r + 5 * u, r, 7 * u);
   c.beginPath();
   c.moveTo(-r * .94, r + 7 * u);
   c.quadraticCurveTo(-r * .64, r * .78, -r * .64, r * .14);
@@ -344,7 +341,6 @@ function wheelRotor(c, r) {
 }
 
 function birdPerch(c) {
-  contactShadow(c, 39, 43, 26, 4);
   c.beginPath();
   c.moveTo(20, 45);
   c.bezierCurveTo(32, 34, 30, 20, 27, 9);
@@ -434,6 +430,75 @@ function umbrella(c, x, y, u, dir) {
   c.restore();
 }
 
+function clearingFlowers(c, x, y, u, scene) {
+  c.save();
+  c.translate(x, y);
+  c.scale(u * (scene % 2 ? -1 : 1), u);
+  contactShadow(c, 0, 0, 23, 3.5);
+  for (const [px, py, size] of [[-23, -18, 5], [-8, -31, 7], [10, -23, 6], [22, -13, 4.5]]) {
+    c.beginPath();
+    c.moveTo(px * .38, 0);
+    c.quadraticCurveTo(px * .79, py * .46, px, py);
+    c.lineWidth = 1.8;
+    c.strokeStyle = '#68794c';
+    c.stroke();
+    leaf(c, px * .66, py * .52, 16, 8, px < 0 ? -2.85 : -.43, LEAVES[scene % 4], px + 40);
+    for (let i = 0; i < 5; i++) {
+      const a = i * TAU / 5;
+      oval(c, px + Math.cos(a) * size * .72, py + Math.sin(a) * size * .63, size * .67, size * .55,
+        i < 2 ? '#f5cb92' : '#ffe5ae');
+    }
+    oval(c, px, py, size * .42, size * .37, '#9d6243');
+  }
+  c.restore();
+}
+
+function rainTimer() {
+  const level = document.getElementById('hud-level');
+  if (!level || level.querySelector('.jungle-rain-level')) return;
+  const marker = document.createElement('span');
+  marker.className = 'jungle-rain-level';
+  marker.textContent = level.textContent;
+  level.replaceChildren(marker);
+  // The HUD replaces the level text when the next game starts.
+  if (document.getElementById('jungle-rain-timer')) return;
+  const style = document.createElement('style');
+  style.id = 'jungle-rain-timer';
+  style.textContent = `
+    #hud:has(.jungle-rain-level) .stat-timer {
+      display: inline-grid; grid-template-columns: 1fr auto 1fr;
+      column-gap: 3px; padding: 1px 6px; border-radius: 16px;
+    }
+    #hud:has(.jungle-rain-level) .stat-timer > b { grid-column: 2; font-size: 18px; line-height: 1; }
+    #hud:has(.jungle-rain-level) .stat-timer > .ic-wrap { display: flex; justify-self: end; }
+    #hud:has(.jungle-rain-level) .stat-timer > .ic-wrap .ic { width: 15px; height: 15px; }
+    #hud:has(.jungle-rain-level) .timer-next {
+      grid-area: 2 / 1 / 3 / -1; margin: 0; font-size: 18px; line-height: 1; text-align: center;
+    }
+    #hud:has(.jungle-rain-level) .timer-stars {
+      grid-area: 3 / 1 / 4 / -1; margin: 0; justify-content: center;
+    }
+    #hud:has(.jungle-rain-level) .timer-stars .ic { width: 15px; height: 15px; margin: 0; }
+    @media (max-width: 430px) {
+      #hud:has(.jungle-rain-level) .hud-stats {
+        display: grid; grid-template-columns: auto auto; grid-template-rows: auto auto;
+        gap: 2px 6px; align-content: center;
+      }
+      #hud:has(.jungle-rain-level) .stat-timer { grid-area: 1 / 2 / 3 / 3; }
+      #hud:has(.jungle-rain-level) .stat-hamsters,
+      #hud:has(.jungle-rain-level) .stat-coins {
+        grid-column: 1; padding: 1px 5px; line-height: 1; justify-content: center;
+      }
+      #hud:has(.jungle-rain-level) .stat-hamsters .ic,
+      #hud:has(.jungle-rain-level) .stat-coins .ic { width: 18px; height: 18px; }
+    }
+    @media (max-width: 360px) {
+      #hud:has(.jungle-rain-level) .hud-buttons .icon-btn { width: 42px; height: 42px; }
+    }
+  `;
+  document.head.append(style);
+}
+
 function drawRain(c, w, h, u) {
   const rnd = materialRandom(450);
   c.lineWidth = 1;
@@ -493,6 +558,7 @@ class Jungle {
   constructor(g, hud) {
     this.g = g;
     this.hud = hud;
+    this.spreadOpening = [1, 2, 3, 5].includes(g.level.w4.scene);
     this.lastLine = '';
     this.swings = 0;
     this.warnings = 0;
@@ -519,7 +585,7 @@ class Jungle {
       box: { x: bx - 25 * u, y: by - 49 * u, w: 50 * u, h: 72 * u } } : null;
     this.puddles = config.rain ? [
       { x: W * (low ? .35 : .38), y: floorY + (low ? 120 : 227) * u, rx: 66 * u, ry: 23 * u },
-      { x: W * (low ? .65 : .69), y: floorY + (low ? 147 : 370) * u, rx: 58 * u, ry: 22 * u },
+      { x: W * (low ? .65 : .69), y: hud + (H - hud) * .85, rx: 58 * u, ry: 22 * u },
     ] : [];
     this.shelters = config.rain ? [
       { x: W * (low ? .54 : .75), y: floorY + (low ? 102 : 287) * u, dir: 1 },
@@ -527,9 +593,17 @@ class Jungle {
     ] : [];
     this.blocks = [this.homeBounds, ...this.keepOut()];
     if (g.sim) return;
+    if (config.rain) rainTimer();
     this.notices = new Map();
     this.background = layer(W, H, dpr, c => {
-      drawJungle(c, W, H, this.hud, floorY, u, level.w4.scene);
+      drawJungle(c, W, H, this.hud, floorY, u, scene);
+      if (!config.rain) clearingFlowers(c, W * (scene % 2 ? .22 : .76), hud + (H - hud) * .92, u, scene);
+      contactShadow(c, home.x + home.w * .51, home.y + home.h * .96, home.w * .49, home.h * .069);
+      for (const s of g.structures) {
+        if (s.type === 'wheel') contactShadow(c, s.px, s.cy + s.R + 5 * u, s.R, 7 * u);
+        else contactShadow(c, s.px, s.bbox.y + s.h * .89, s.w * .43, s.h * .078);
+      }
+      if (this.bird) contactShadow(c, this.bird.x, this.bird.y + 34 * u, 26 * u, 4 * u);
       if (this.vine) this.vineAnchor(c);
     });
     this.hollow = layer(home.w + 38 * u, home.h + 23 * u, dpr, c => {
@@ -614,7 +688,74 @@ class Jungle {
     if (h && s) {
       Object.assign(h, { state: 'hiding', inHouse: s, x: s.doorX, y: s.doorY, stateTimer: 8.5, bushPeekAt: this.g.time + 3.7 });
     }
-    this.spaceStarts(lead);
+    if (this.spreadOpening) this.spreadStarts(lead);
+    else this.spaceStarts(lead);
+    if (!this.g.sim) for (const h of hamsters) {
+      const draw = h.draw;
+      h.draw = (c, outfit, scale = 1) => {
+        const r = h.radius * scale;
+        const riding = this.vine?.rider === h;
+        furBloom(c, h.x, h.y - h.lift - r * (riding ? .06 : .25), r * .98, r * (riding || h.type === 'kral' ? 1.28 : 1.13));
+        draw.call(h, c, outfit, scale);
+        if (riding) this.drawGrip(c, this.gripPoint(h));
+      };
+    }
+  }
+
+  spreadStarts(lead) {
+    const { hamsters, area, u } = this.g;
+    const free = hamsters.filter(h => h.free && h !== lead);
+    const bodies = hamsters.filter(h => !h.free || h === lead).map(h => hamsterRect(h, u)).filter(Boolean);
+    const grid = [];
+    for (let row = 0; row <= 12; row++) for (let col = 0; col <= 12; col++) {
+      grid.push({ x: area.minX + (area.maxX - area.minX) * col / 12,
+        y: area.minY + (area.maxY - area.minY) * row / 12 });
+    }
+    const options = free.map(h => {
+      const body = hamsterRect(h, u), seen = new Set();
+      const candidates = [h, ...grid.map(p => this.fit(p.x, p.y, h.radius))];
+      return candidates.filter(({ x, y }) => {
+        const key = x + ',' + y;
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      }).map(({ x, y }) => ({
+        x, y, body: { ...body, x: body.x + x - h.x, y: body.y + y - h.y },
+        distance: (x - h.x) ** 2 + ((y - h.y) * 1.25) ** 2,
+      })).sort((a, b) => a.distance - b.distance);
+    });
+    const positions = [];
+    // Keep a body-width of air within each row. Try staggered rows before
+    // relaxing that margin on the smallest playfields.
+    const place = (i, margin, budget) => {
+      if (i === free.length) return true;
+      if (--budget.left <= 0) return false;
+      for (const p of options[i]) {
+        const b = p.body;
+        if (bodies.some(a => {
+          const dx = Math.max(a.x - b.x - b.w, b.x - a.x - a.w);
+          const dy = Math.max(a.y - b.y - b.h, b.y - a.y - a.h);
+          return dx < b.w * margin && dy < 10 * u * margin;
+        })) continue;
+        positions.push(p);
+        bodies.push(b);
+        if (place(i + 1, margin, budget)) return true;
+        bodies.pop();
+        positions.pop();
+        if (budget.left <= 0) break;
+      }
+      return false;
+    };
+    if (!place(0, 1, { left: 700 }) && !place(0, .04, { left: 700 })) {
+      this.spaceStarts(lead);
+      return;
+    }
+    for (const [i, h] of free.entries()) {
+      const { x, y } = positions[i];
+      if (x === h.x && y === h.y) continue;
+      Object.assign(h, { x, y });
+      h._pick(false);
+    }
   }
 
   spaceStarts(lead) {
@@ -645,10 +786,17 @@ class Jungle {
   }
 
   seedSpot() {
-    const g = this.g;
+    const g = this.g, margin = 34 * g.u;
+    const foreground = g.level.w4.scene === 3 && g.levelTime < g.level.coinInterval;
+    const { minY, maxY } = g.area;
+    const lower = clamp(this.hud + (g.H - this.hud) * .78, minY, maxY);
     let best, far = -Infinity;
     for (let i = 0; i < 12; i++) {
-      const p = g._freeSpot(34 * g.u);
+      let p = g._freeSpot(margin);
+      if (foreground) {
+        const depth = (p.y - minY) / (maxY - minY || 1);
+        p = this.fit(p.x, lower + (maxY - lower) * depth, margin);
+      }
       const gap = Math.min(...g.hamsters.filter(h => h.isVisible()).map(h => Math.hypot(p.x - h.x, p.y - h.y + h.lift)));
       if (gap > far) { best = p; far = gap; }
       if (gap > g.hamR * 1.8) break;
@@ -700,6 +848,7 @@ class Jungle {
     v.rider = rider;
     v.mount = { x: rider.x, y: rider.y - rider.lift, lift: rider.lift };
     rider.state = 'liana';
+    rider.fist = true;
     rider.vx = rider.vy = 0;
     rider.lift = 0;
     rider.facingRight = p.x >= rider.x;
@@ -727,6 +876,7 @@ class Jungle {
     v.mountT = 0;
     v.next = this.g.time + 4.7;
     if (grabbed) return;
+    h.fist = false;
     h.lift = 0;
     h.rot = 0;
     h._clamp();
@@ -763,17 +913,64 @@ class Jungle {
   }
 
   clearSwingLane(dt) {
+    this.makeSwingRoom(dt);
+    if (this.spreadOpening && this.g.W <= 430 && this.g.levelTime < 4.7) this.keepOpeningSpace();
+  }
+
+  makeSwingRoom(dt) {
     const rider = this.vine?.rider;
     if (!rider || this.vine.mount) return;
-    const min = rider.radius * 2.4, y = rider.y - rider.lift;
+    const r = rider.radius, min = r * 3.25, y = rider.y - rider.lift + r * .24;
+    const { minX, maxX } = this.g.area;
     for (const h of this.g.hamsters) {
-      if (!h.free && h.state !== 'sleep' && h.state !== 'pant') continue;
-      const dx = h.x - rider.x || .01, dy = (h.y - y) * 1.18, d = Math.hypot(dx, dy);
+      if (!h.free && !['sleep', 'pant', 'eat'].includes(h.state)) continue;
+      const dx = h.x - rider.x - r * .10 || .01, dy = h.y - y, d = Math.hypot(dx, dy);
       if (d >= min) continue;
-      const k = Math.min(rider.radius * 8, (min - d) * 9) * dt / d;
-      const p = h._fit(h.x + dx * k, h.y + dy * k);
+      const k = Math.min(r * 11, (min - d) * 19) * dt / d;
+      const stepX = dx * k, stepY = dy * k;
+      const nextX = clamp(h.x + stepX, minX, maxX);
+      const blocked = Math.abs(h.x + stepX - nextX);
+      const p = h._fit(nextX, h.y + stepY + Math.sign(dy || 1) * blocked);
       h.x = p.x;
       h.y = p.y;
+    }
+  }
+
+  keepOpeningSpace() {
+    const { hamsters, u } = this.g, gap = 6 * u;
+    const rider = this.vine?.rider;
+    const group = hamsters.filter(h => h === rider || h.free || ['sleep', 'pant', 'eat'].includes(h.state));
+    const roomBetween = (a, b) => ({
+      x: a.x < b.x ? b.x - a.x - a.w : a.x - b.x - b.w,
+      y: a.y < b.y ? b.y - a.y - a.h : a.y - b.y - b.h,
+    });
+    const boxes = group.map(h => hamsterRect(h, u));
+    for (let i = 0; i < group.length; i++) for (let j = i + 1; j < group.length; j++) {
+      const a = boxes[i], b = boxes[j];
+      if (!a || !b) continue;
+      const between = roomBetween(a, b);
+      if (between.x >= gap || between.y >= gap) continue;
+      let move;
+      // Try both sides of the pair. At the edge the inner hamster can
+      // step sideways, or one can yield along the depth of the clearing.
+      for (const [k, other] of [[i, j], [j, i]]) {
+        const h = group[k], from = boxes[k], to = boxes[other];
+        if (h === rider || h.state === 'eat') continue;
+        for (const axis of ['x', 'y']) {
+          const before = from[axis] < to[axis] || (from[axis] === to[axis] && k === i);
+          const d = (gap - between[axis] + .1) * (before ? -1 : 1);
+          const p = h._fit(h.x + (axis === 'x' ? d : 0), h.y + (axis === 'y' ? d : 0));
+          const rect = { ...from, x: from.x + p.x - h.x, y: from.y + p.y - h.y };
+          const clearance = roomBetween(rect, to);
+          const distance = Math.hypot(p.x - h.x, p.y - h.y);
+          if ((clearance.x < gap && clearance.y < gap) || (move && distance >= move.distance)) continue;
+          move = { k, p, rect, distance };
+        }
+      }
+      if (move) {
+        Object.assign(group[move.k], move.p);
+        boxes[move.k] = move.rect;
+      }
     }
   }
 
@@ -935,7 +1132,9 @@ class Jungle {
   }
 
   drawVine(c, t) {
-    const v = this.vine, tip = this.vinePoint(this.sway()), u = this.g.u;
+    const v = this.vine, u = this.g.u;
+    const tip = v.rider ? this.gripPoint(v.rider) : this.vinePoint(this.sway());
+    const bendX = (v.x + tip.x) / 2 + Math.sin(t * 2) * 4 * u;
     // The full path belongs to the rider. The pale centre is the catch window.
     for (const [lo, hi, color] of [[-1, 1, '#5c634e6b'], [-.50, .50, '#fff0bded']]) {
       c.beginPath();
@@ -946,13 +1145,51 @@ class Jungle {
     }
     c.beginPath();
     c.moveTo(v.x, v.y);
-    c.quadraticCurveTo((v.x + tip.x) / 2 + Math.sin(t * 2) * 4 * u, (v.y + tip.y) / 2, tip.x, tip.y);
+    if (v.rider) c.bezierCurveTo(bendX, (v.y + tip.y) / 2, tip.x + 14 * u, tip.y - 36 * u, tip.x, tip.y);
+    else c.quadraticCurveTo(bendX, (v.y + tip.y) / 2, tip.x, tip.y);
     c.strokeStyle = light(c, v.x - 12 * u, v.y, v.x + 10 * u, v.y + 75 * u, ['#b8b178', '#839255', '#667448', '#515e43']);
     c.lineWidth = 5 * u;
     c.lineCap = 'round';
     c.stroke();
     stamp(c, this.vineTip, v.x - 25 * u, v.y + 3 * u, 53 * u, 45 * u);
-    stamp(c, this.vineTip, tip.x - 41 * u, tip.y - 26 * u, 46 * u, 39 * u);
+    if (!v.rider) stamp(c, this.vineTip, tip.x - 41 * u, tip.y - 26 * u, 46 * u, 39 * u);
+  }
+
+  gripPoint(h) {
+    // The raised right paw in the held pose, with the same pivot, squeeze
+    // and catchable breathing as the hamster sprite.
+    const r = h.radius;
+    const pulse = h.catchable ? 1.04 + .04 * Math.sin((h.t + h.id * 1.9) * 3.4) : 1;
+    const phase = Math.floor(h.footPhase * 6 / TAU) * TAU / 6;
+    const cheeks = h.cheeks > .6 ? 1 : h.cheeks > .1 ? .5 : 0;
+    const x = r * .98 * (1.048 + cheeks * .135) * (1 - h.sq * .5);
+    const y = r * (.9 + .98 * (-.384 + Math.sin(phase * 2) * .105) * (1 + h.sq * .5));
+    const sin = Math.sin(h.rot), cos = Math.cos(h.rot);
+    return { x: h.x + pulse * (x * cos - y * sin),
+      y: h.y - h.lift + r * .68 + pulse * (x * sin + y * cos - r * 1.58) };
+  }
+
+  drawGrip(c, { x, y }) {
+    const u = this.g.u;
+    c.save();
+    c.translate(x, y);
+    c.scale(u, u);
+    c.rotate(.3);
+    c.lineCap = 'round';
+    c.beginPath();
+    c.moveTo(-2.6, -3.1);
+    c.quadraticCurveTo(4.5, -2.7, 3.4, .4);
+    c.quadraticCurveTo(2.7, 3.1, -2.6, 2.3);
+    c.lineWidth = 3.7;
+    c.strokeStyle = '#584335';
+    c.stroke();
+    c.beginPath();
+    c.moveTo(-2.1, -3.5);
+    c.quadraticCurveTo(2.2, -3.2, 3.1, -1.2);
+    c.lineWidth = 1.3;
+    c.strokeStyle = '#deb69a';
+    c.stroke();
+    c.restore();
   }
 
   drawBird(c, t) {
@@ -1015,6 +1252,7 @@ class Jungle {
     for (const h of occupants) if (h.peekTimer > 0) {
       c.save();
       c.translate(s.px, s.py - s.h * .55);
+      furBloom(c, 0, -h.radius * .15, h.radius * .62, h.radius * .56);
       h.drawPeek(c, outfit, h.radius * .68, t);
       c.restore();
     }
@@ -1100,10 +1338,10 @@ class Jungle {
   vineBubbleRects() {
     const v = this.vine;
     if (!v) return [];
-    const u = this.g.u, tip = this.vinePoint(this.sway());
+    const u = this.g.u, tip = v.rider ? this.gripPoint(v.rider) : this.vinePoint(this.sway());
     return [
       { x: v.x - 42 * u, y: this.hud, w: 84 * u, h: v.y - this.hud + 4 * u },
-      { x: Math.min(v.x, tip.x) - 7 * u, y: v.y, w: Math.abs(v.x - tip.x) + 14 * u, h: tip.y - v.y + 4 * u },
+      { x: Math.min(v.x, tip.x) - 7 * u, y: v.y, w: Math.abs(v.x - tip.x) + 28 * u, h: tip.y - v.y + 4 * u },
       { x: tip.x - 40 * u, y: tip.y - 22 * u, w: 44 * u, h: 33 * u },
     ];
   }

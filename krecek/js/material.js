@@ -52,6 +52,15 @@ export function contactShadow(c, x, y, rx, ry, lift = 0) {
   c.restore();
 }
 
+let furBloomMask;
+
+export function furBloom(c, x, y, rx, ry) {
+  const falloff = 14;
+  furBloomMask ??= layer(128, 128, 1, ctx => bloom(ctx, 64, 64, 64, 64,
+    [[0, '#fff3ce40'], [.57, '#fff3ce40'], [.8, '#fff3ce24'], [1, '#fff3ce00']]));
+  stamp(c, furBloomMask, x - rx - falloff, y - ry - falloff, 2 * (rx + falloff), 2 * (ry + falloff));
+}
+
 const GRAIN = {
   bark: [1.4, 17, .14],
   moss: [2.4, 1.8, .15],
