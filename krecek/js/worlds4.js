@@ -104,11 +104,11 @@ function trunk(c, x, top, base, size, bend, far, seed) {
 
 const VIEWS = [
   { falls: .31, left: -.05, right: 1.01, bush: [.23, 116], tint: ['#f6dda0', '#dbd99c', '#9dac78', '#718b68'], ground: ['#b6ad74', '#ddc69a', '#c4aa7e', '#a28c67'] },
-  { falls: .76, left: .015, right: 1.13, bush: [.77, 182], mirror: true, tint: ['#eddfa7', '#d2d49a', '#92ad87', '#638a78'], ground: ['#b1aa77', '#d6c9a0', '#b9b08a', '#99916a'] },
-  { falls: .50, left: -.09, right: 1.02, bush: [.24, 132], tint: ['#f6e1aa', '#d7d79a', '#a9b382', '#71997a'], ground: ['#bfb379', '#dfc99e', '#c4a982', '#a48c6a'] },
-  { falls: .20, left: -.03, right: 1.11, bush: [.75, 182], tint: ['#f1d5a5', '#d9d59c', '#91ad86', '#73998e'], ground: ['#b5b083', '#d5c6a5', '#b8a98b', '#928c72'] },
+  { falls: .76, left: .015, right: 1.13, bush: [.22, 296], mirror: true, tint: ['#eddfa7', '#d2d49a', '#92ad87', '#638a78'], ground: ['#b1aa77', '#d6c9a0', '#b9b08a', '#99916a'] },
+  { falls: .50, shaft: true, left: -.09, right: 1.02, bush: [.24, 132], tint: ['#f6e1aa', '#d7d79a', '#a9b382', '#71997a'], ground: ['#bfb379', '#dfc99e', '#c4a982', '#a48c6a'] },
+  { falls: .20, shaft: true, left: -.03, right: 1.11, bush: [.75, 182], tint: ['#f1d5a5', '#d9d59c', '#91ad86', '#73998e'], ground: ['#b5b083', '#d5c6a5', '#b8a98b', '#928c72'] },
   { falls: .70, left: .01, right: 1.04, bush: [.78, 123], mirror: true, tint: ['#dcdcb0', '#bdcda3', '#89aa90', '#66877c'], ground: ['#a4a582', '#c7bc9a', '#b3a68a', '#8e8d75'] },
-  { falls: .41, left: -.04, right: 1.02, bush: [.76, 222], tint: ['#f8deb0', '#e3d59b', '#a6b27f', '#7a946e'], ground: ['#bcb17a', '#e1c89d', '#c8aa82', '#9f8c64'] },
+  { falls: .41, shaft: true, left: -.04, right: 1.02, bush: [.76, 222], tint: ['#f8deb0', '#e3d59b', '#a6b27f', '#7a946e'], ground: ['#bcb17a', '#e1c89d', '#c8aa82', '#9f8c64'] },
 ];
 
 function waterfall(c, x, y, u) {
@@ -154,7 +154,9 @@ export function drawJungle(c, W, H, top, floor, u, scene = 0) {
       ['#e0db9d', '#bdc493', '#9aaf89', '#809a7d'], i, false);
   }
   c.filter = `blur(${Math.max(.7, 1.2 * scale)}px)`;
-  waterfall(c, ax, floor - 39 * scale, scale);
+  // Where the parrot perches the falls would read as a hard light block.
+  if (v.shaft) lightShaft(c, ax, top, floor, scale);
+  else waterfall(c, ax, floor - 39 * scale, scale);
   c.restore();
 
   // The clearing is a continuous slope. Distant banks stay behind its contour.
@@ -179,6 +181,7 @@ export function drawJungle(c, W, H, top, floor, u, scene = 0) {
     }
   }
   grain(c, 0, floor, W, H - floor, 'felt', 5619 + scene, .56);
+  groundTexture(c, W, H, floor, u, scene);
   c.restore();
 
   const edges = [Math.max(W * v.left, -22 * scale), Math.min(W * v.right, W + 22 * scale)];
@@ -203,11 +206,193 @@ export function drawJungle(c, W, H, top, floor, u, scene = 0) {
     c.restore();
   }
   c.restore();
+  undergrowth(c, W, H, top, u, scene);
   // Low foreground leaves are cropped by the lower corners of the lens.
   for (let i = 0; i < 11; i++) {
     const side = i % 2, width = W * .045, x = side ? W + width * .13 : -width * .13;
     const y = H - rand() * 22 * u;
     leaf(c, x, y, (13 + rand() * 16) * u, (5 + rand() * 8) * u, side ? 3.35 + rand() * .75 : -.2 - rand() * .8, LEAVES[i % 4], i + 291);
+  }
+}
+
+function lightShaft(c, x, top, floor, scale) {
+  // A soft sun cone with no hard edge: only radial falloff.
+  c.save();
+  c.globalCompositeOperation = 'screen';
+  c.translate(x, top + (floor - top) * .45);
+  c.rotate(-.18);
+  bloom(c, 0, 0, 34 * scale, (floor - top) * .62, [[0, '#fff1c64a'], [.45, '#fbe7b524'], [1, '#fbe7b500']]);
+  bloom(c, 0, (floor - top) * .36, 58 * scale, 19 * scale, [[0, '#fff2cc38'], [.6, '#f6e6bb17'], [1, '#f6e6bb00']]);
+  c.restore();
+}
+
+function pebbles(c, x, y, size, seed) {
+  const rand = materialRandom(seed);
+  contactShadow(c, x, y + size * .2, size * 1.25, size * .3);
+  for (let i = 0; i < 4; i++) {
+    const px = x + (rand() - .5) * size * 1.9, py = y + (rand() - .5) * size * .45, r = size * (.32 + rand() * .3);
+    oval(c, px + r * .12, py + r * .32, r * 1.05, r * .55, 'rgba(83,63,52,.22)');
+    oval(c, px, py, r, r * .72, light(c, px - r, py - r, px + r * .6, py + r * .7, ['#f1e5c8', '#c8b795', '#94836b', '#6e6253']));
+    oval(c, px - r * .32, py - r * .3, r * .3, r * .16, '#fff8e380');
+  }
+}
+
+function mushrooms(c, x, y, size, seed) {
+  const rand = materialRandom(seed);
+  contactShadow(c, x, y, size * 1.3, size * .28);
+  for (const [dx, k] of [[-.62, .72], [.18, 1], [.85, .58]]) {
+    const s = size * k, px = x + dx * size, lean = (rand() - .5) * .3;
+    c.save();
+    c.translate(px, y);
+    c.rotate(lean);
+    c.beginPath();
+    c.moveTo(-s * .17, 0);
+    c.quadraticCurveTo(-s * .2, -s * .55, -s * .12, -s * .95);
+    c.lineTo(s * .12, -s * .95);
+    c.quadraticCurveTo(s * .21, -s * .5, s * .17, 0);
+    c.closePath();
+    c.fillStyle = light(c, -s * .2, 0, s * .2, 0, ['#fbf0d6', '#e6d3b0', '#bca684']);
+    c.fill();
+    c.beginPath();
+    c.moveTo(-s * .62, -s * .86);
+    c.bezierCurveTo(-s * .6, -s * 1.55, s * .6, -s * 1.55, s * .62, -s * .86);
+    c.quadraticCurveTo(0, -s * .74, -s * .62, -s * .86);
+    c.fillStyle = light(c, -s * .4, -s * 1.4, s * .5, -s * .8, ['#f5bf86', '#d77d4c', '#a8533a', '#7d3f33']);
+    c.fill();
+    for (const [ox, oy, r] of [[-.26, -1.16, .09], [.13, -1.3, .07], [.34, -1.04, .06]]) oval(c, ox * s, oy * s, r * s, r * s * .8, '#fff3dccc');
+    c.restore();
+  }
+}
+
+function tuft(c, x, y, size, seed, palette = LEAVES[1]) {
+  const rand = materialRandom(seed), n = 7;
+  for (let i = 0; i < n; i++) {
+    const a = (i / (n - 1) - .5) * 1.5 + (rand() - .5) * .25, len = size * (.6 + rand() * .55);
+    const tx = x + Math.sin(a) * len, ty = y - Math.cos(a) * len;
+    c.beginPath();
+    c.moveTo(x - size * .07 + i * size * .02, y);
+    c.quadraticCurveTo(x + Math.sin(a) * len * .35, y - len * .55, tx, ty);
+    c.quadraticCurveTo(x + Math.sin(a) * len * .45, y - len * .4, x + size * .05 + i * size * .02, y);
+    c.fillStyle = light(c, x, y, tx, ty, [palette[3], palette[2], palette[1], palette[0]]);
+    c.fill();
+  }
+}
+
+function twig(c, x, y, len, angle, size, seed) {
+  c.save();
+  c.translate(x, y);
+  c.rotate(angle);
+  oval(c, 0, size * .5, len * .55, size * .32, 'rgba(83,58,50,.2)');
+  c.lineCap = 'round';
+  c.strokeStyle = light(c, 0, -size, 0, size, ['#c8a575', '#8c6845', '#5d4535']);
+  c.lineWidth = size * .55;
+  c.beginPath();
+  c.moveTo(-len * .5, 0);
+  c.quadraticCurveTo(0, -size * .5, len * .5, size * .15);
+  c.moveTo(len * .05, -size * .2);
+  c.quadraticCurveTo(len * .2, -size * 1.1, len * .32, -size * 1.6);
+  c.stroke();
+  c.lineWidth = size * .14;
+  c.strokeStyle = '#f2d8a666';
+  c.beginPath();
+  c.moveTo(-len * .45, -size * .12);
+  c.quadraticCurveTo(0, -size * .6, len * .4, 0);
+  c.stroke();
+  leaf(c, len * .32, -size * 1.6, size * 3.4, size * 1.6, -.6, LEAVES[seed % 4], seed);
+  c.restore();
+}
+
+function groundTexture(c, W, H, floor, u, scene) {
+  // Small stones and dry blades give the sand a surface instead of a flat band.
+  const rand = materialRandom(8807 + scene * 37);
+  // Low ripples: a shaded hollow under a lit crest.
+  for (let i = 0; i < 9; i++) {
+    const t = .12 + i / 10, x = W * (.1 + rand() * .8), y = floor + (H - floor) * t, rx = (60 + rand() * 70) * u, ry = (7 + t * 9) * u;
+    bloom(c, x, y + ry * .55, rx, ry, [[0, '#8a6f5244'], [.6, '#8a6f5220'], [1, '#8a6f5200']]);
+    bloom(c, x - rx * .08, y - ry * .35, rx * .85, ry * .7, [[0, '#fff3d044'], [.6, '#fff3d01c'], [1, '#fff3d000']]);
+  }
+  // Moss patches, so the hamsters stand on ground rather than paper.
+  for (let i = 0; i < 5; i++) {
+    const t = .18 + i * .15, x = W * (i % 2 ? .18 + rand() * .2 : .62 + rand() * .2), y = floor + (H - floor) * t;
+    const rx = (36 + rand() * 20) * u, ry = rx * .3;
+    bloom(c, x, y, rx, ry, [[0, '#6f8547d8'], [.5, '#7e9451b0'], [.8, '#8b9c5a50'], [1, '#93a05e00']]);
+    bloom(c, x - rx * .2, y - ry * .3, rx * .55, ry * .45, [[0, '#d4d68f70'], [1, '#d4d68f00']]);
+    grain(c, x - rx * .7, y - ry * .6, rx * 1.4, ry * 1.2, 'moss', 950 + i + scene, 2.4);
+    for (let j = 0; j < 5; j++) tuft(c, x + (j - 2) * rx * .3, y + (j % 2 - .3) * ry * .5, (9 + rand() * 6) * u, 970 + i * 5 + j, LEAVES[(i + j) % 4]);
+  }
+  for (let i = 0; i < 150; i++) {
+    const t = rand(), x = rand() * W, y = floor + 14 * u + (H - floor) * t;
+    const r = (.9 + rand() * 1.7) * (.6 + t) * u;
+    oval(c, x + r * .3, y + r * .35, r, r * .55, 'rgba(96,72,52,.2)');
+    oval(c, x, y, r, r * .68, i % 3 ? '#dccba4c0' : '#a8977cb0');
+  }
+  for (let i = 0; i < 34; i++) {
+    const t = rand(), x = rand() * W, y = floor + 24 * u + (H - floor) * t * .9;
+    tuft(c, x, y, (4 + rand() * 4) * (.7 + t) * u, 40 + i, ['#d6d39a', '#aab06e', '#7d8a56', '#5f6c48']);
+  }
+  // Stones and twigs where the bank turns into the clearing.
+  const back = [[.08, 118], [.47, 132], [.36, 172], [.90, 150], [.66, 214]];
+  for (const [i, [fx, dy]] of back.entries()) {
+    const x = W * (scene % 2 ? 1 - fx : fx), y = floor + dy * u;
+    if (i % 2) twig(c, x, y, 50 * u, (rand() - .5) * .5, 5.5 * u, 70 + i + scene);
+    else pebbles(c, x, y, 14 * u, 90 + i + scene);
+  }
+}
+
+function undergrowth(c, W, H, top, u, scene) {
+  // Moss along the lower edge and small props in the last quarter of the clearing.
+  const at = (fx, fy) => [W * (scene % 2 ? 1 - fx : fx), top + (H - top) * fy];
+  const items = scene === 4
+    ? [['mush', .09, .88], ['stones', .42, .96], ['twig', .27, .79], ['tuft', .93, .83], ['mush', .86, .95]]
+    : [['mush', .09, .88], ['stones', .43, .955], ['twig', .30, .80], ['tuft', .57, .84], ['tuft', .94, .91]];
+  for (const [i, [kind, fx, fy]] of items.entries()) {
+    const [x, y] = at(fx, fy);
+    if (kind === 'mush') mushrooms(c, x, y, 25 * u, 300 + i);
+    else if (kind === 'stones') pebbles(c, x, y, 22 * u, 310 + i);
+    else if (kind === 'twig') twig(c, x, y, 84 * u, scene % 2 ? .25 : -.25, 8 * u, 320 + i + scene);
+    else tuft(c, x, y, 34 * u, 330 + i, LEAVES[(scene + i) % 4]);
+  }
+  const rand = materialRandom(4120 + scene);
+  c.beginPath();
+  c.moveTo(0, H);
+  c.lineTo(0, H - 20 * u);
+  for (let x = 0; x <= W; x += 18 * u) {
+    c.quadraticCurveTo(x + 9 * u, H - (25 + rand() * 10) * u, x + 18 * u, H - (16 + rand() * 7) * u);
+  }
+  c.lineTo(W, H);
+  c.closePath();
+  c.fillStyle = light(c, 0, H - 34 * u, 0, H, ['#b2b576', '#80904f', '#5c6e41', '#43553a']);
+  c.fill();
+  c.save();
+  c.clip();
+  grain(c, 0, H - 36 * u, W, 36 * u, 'moss', 4170 + scene, 2.4);
+  c.restore();
+  for (let x = 6 * u; x < W; x += 21 * u) tuft(c, x + rand() * 8 * u, H - 16 * u, (14 + rand() * 12) * u, 360 + x, LEAVES[(x / 21 | 0) % 4]);
+}
+
+function seedPlate(c, n, u) {
+  // Jedlík's seed pile: a leaf plate with whole, readable sunflower seeds.
+  contactShadow(c, 0, 5 * u, 19 * u, 4 * u);
+  leaf(c, -29 * u, 3 * u, 58 * u, 34 * u, -.06, LEAVES[2], 512);
+  for (const [i, [x, y, a]] of [[-7, -1, -.5], [6, 1, .45], [-1, -7, .05]].entries()) {
+    if (i >= n) break;
+    c.save();
+    c.translate(x * u, y * u);
+    c.rotate(a);
+    c.scale(.5 * u, .5 * u);
+    c.beginPath();
+    c.moveTo(0, -14);
+    c.bezierCurveTo(-16, -6, -12, 12, 0, 13);
+    c.bezierCurveTo(13, 12, 15, -4, 0, -14);
+    c.fillStyle = light(c, -9, -11, 10, 12, ['#b27843', '#73432d', '#533329', '#3e2826']);
+    c.fill();
+    c.beginPath();
+    c.moveTo(0, -10);
+    c.quadraticCurveTo(-6, 0, -2, 9);
+    c.strokeStyle = '#fadd95';
+    c.lineWidth = 2.4;
+    c.stroke();
+    c.restore();
   }
 }
 
@@ -533,7 +718,9 @@ export function jungleLayout(g, hud) {
   const r = g.hamR, w = Math.min(W * .44, 178 * u), h = w * .7;
   const right = W - w - 24 * u;
   g.home = { x: v.mirror && !low ? 24 * u : right, y: Math.max(hud + 37 * u, g.floorY - h + 79 * u), w, h };
-  g.area = { minX: r * 1.22, maxX: W - r * 1.22, minY: Math.max(g.floorY + r * .8, hud + 68 * u + r * 1.69 + 3 * u), maxY: H - r * 1.14 };
+  // A wider side margin leaves room for whiskers at the screen edge.
+  const side = r * 1.22 + 30 * u;
+  g.area = { minX: side, maxX: W - side, minY: Math.max(g.floorY + r * .8, hud + 68 * u + r * 1.69 + 3 * u), maxY: H - r * 1.14 };
   const bW = 116 * u, bH = 76 * u;
   const px = W * (low ? (v.bush[0] > .5 ? .66 : .18) : v.bush[0]);
   const py = g.floorY + (low ? 79 : v.bush[1]) * u;
@@ -560,7 +747,7 @@ class Jungle {
   constructor(g, hud) {
     this.g = g;
     this.hud = hud;
-    this.spreadOpening = [1, 2, 3, 5].includes(g.level.w4.scene);
+    this.spreadOpening = [1, 2, 3, 4, 5].includes(g.level.w4.scene);
     this.lastLine = '';
     this.swings = 0;
     this.warnings = 0;
@@ -590,7 +777,7 @@ class Jungle {
       { x: W * (low ? .65 : .69), y: hud + (H - hud) * .85, rx: 58 * u, ry: 22 * u },
     ] : [];
     this.shelters = config.rain ? [
-      { x: W * (low ? .54 : .75), y: floorY + (low ? 102 : 287) * u, dir: 1 },
+      { x: W * (low ? .54 : .86), y: floorY + (low ? 102 : 330) * u, dir: 1 },
       { x: W * (low ? .25 : .21), y: floorY + (low ? 155 : 367) * u, dir: -1 },
     ] : [];
     this.blocks = [this.homeBounds, ...this.keepOut()];
@@ -612,6 +799,10 @@ class Jungle {
       c.translate(19 * u, 3 * u);
       hollow(c, home.w, home.h);
     });
+    this.seedPlates = [1, 2, 3].map(n => layer(64 * u, 44 * u, dpr, c => {
+      c.translate(32 * u, 22 * u);
+      seedPlate(c, n, u);
+    }));
     this.sill = layer(home.w, home.h * 1.05, dpr, c => sill(c, home.w, home.h));
     const label = homeLabelBox(g.ctx, home, u);
     this.label = { ...label, art: layer(label.w, label.h, dpr, c => homePlaque(c, label)) };
@@ -690,6 +881,15 @@ class Jungle {
     if (h && s) {
       Object.assign(h, { state: 'hiding', inHouse: s, x: s.doorX, y: s.doorY, stateTimer: 8.5, bushPeekAt: this.g.time + 3.7 });
     }
+    if (this.vine) {
+      // Seed piles lie outside the swing, so nothing dark hangs beside the paw.
+      const { x, y, bottom, amp, length } = this.vine, u = this.g.u, reach = Math.sin(amp) * length + 50 * u;
+      const swing = { x: x - reach, y, w: reach * 2, h: bottom - y + 30 * u };
+      for (const f of this.g.foods) for (let i = 0; i < 24; i++) {
+        if (!overlaps(swing, { x: f.x - 32 * u, y: f.y - 22 * u, w: 64 * u, h: 44 * u })) break;
+        Object.assign(f, this.g._freeSpot(30 * u));
+      }
+    }
     if (this.spreadOpening) this.spreadStarts(lead);
     else this.spaceStarts(lead);
     if (!this.g.sim) for (const h of hamsters) {
@@ -708,6 +908,9 @@ class Jungle {
     const { hamsters, area, u } = this.g;
     const free = hamsters.filter(h => h.free && h !== lead);
     const bodies = hamsters.filter(h => !h.free || h === lead).map(h => hamsterRect(h, u)).filter(Boolean);
+    // The giant leaves stay readable as props, not as a third ear between two hamsters.
+    for (const s of this.shelters) bodies.push({ x: s.x - 70 * u, y: s.y - 52 * u, w: 96 * u, h: 76 * u });
+    const { minX, maxX } = area;
     const grid = [];
     for (let row = 0; row <= 12; row++) for (let col = 0; col <= 12; col++) {
       grid.push({ x: area.minX + (area.maxX - area.minX) * col / 12,
@@ -715,7 +918,8 @@ class Jungle {
     }
     const options = free.map(h => {
       const body = hamsterRect(h, u), seen = new Set();
-      const candidates = [h, ...grid.map(p => this.fit(p.x, p.y, h.radius))];
+      const candidates = [h, ...grid.map(p => this.fit(clamp(p.x, minX, maxX), p.y, h.radius))]
+        .filter(p => p.x >= minX - .5 && p.x <= maxX + .5);
       return candidates.filter(({ x, y }) => {
         const key = x + ',' + y;
         if (seen.has(key)) return false;
@@ -958,9 +1162,9 @@ class Jungle {
       for (const [k, other] of [[i, j], [j, i]]) {
         const h = group[k], from = boxes[k], to = boxes[other];
         if (h === rider || h.state === 'eat') continue;
-        for (const axis of ['x', 'y']) {
-          const before = from[axis] < to[axis] || (from[axis] === to[axis] && k === i);
-          const d = (gap - between[axis] + .1) * (before ? -1 : 1);
+        for (const [axis, size] of [['x', 'w'], ['y', 'h']]) for (const side of [-1, 1]) {
+          // Either side of the other body, so an edge never pins the pair.
+          const d = side < 0 ? to[axis] - gap - .1 - from[axis] - from[size] : to[axis] + to[size] + gap + .1 - from[axis];
           const p = h._fit(h.x + (axis === 'x' ? d : 0), h.y + (axis === 'y' ? d : 0));
           const rect = { ...from, x: from.x + p.x - h.x, y: from.y + p.y - h.y };
           const clearance = roomBetween(rect, to);
@@ -1119,6 +1323,10 @@ class Jungle {
         c.stroke();
       }
     }
+    for (const f of this.g.foods) {
+      if (f.amount <= 0 || f.kind !== 'seed') continue;
+      stamp(c, this.seedPlates[Math.min(3, f.amount) - 1], f.x - 32 * u, f.y - 22 * u, 64 * u, 44 * u);
+    }
     if (this.vine) this.drawVine(c, t);
     if (this.bird) this.drawBird(c, t);
   }
@@ -1137,14 +1345,6 @@ class Jungle {
     const v = this.vine, u = this.g.u;
     const tip = v.rider ? this.gripPoint(v.rider) : this.vinePoint(this.sway());
     const bendX = (v.x + tip.x) / 2 + Math.sin(t * 2) * 4 * u;
-    // The full path belongs to the rider. The pale centre is the catch window.
-    for (const [lo, hi, color] of [[-1, 1, '#5c634e6b'], [-.50, .50, '#fff0bded']]) {
-      c.beginPath();
-      c.arc(v.x, v.y, v.length, Math.PI / 2 + lo * v.amp, Math.PI / 2 + hi * v.amp);
-      c.strokeStyle = color;
-      c.lineWidth = lo === -1 ? 1 : 2;
-      c.stroke();
-    }
     c.beginPath();
     c.moveTo(v.x, v.y);
     if (v.rider) c.bezierCurveTo(bendX, (v.y + tip.y) / 2, tip.x + 14 * u, tip.y - 36 * u, tip.x, tip.y);
