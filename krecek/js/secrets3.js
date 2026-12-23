@@ -2646,10 +2646,14 @@ MODES.dream = class {
       // (the paws end about 0.62 R under the centre: the front bump rises some 0.14 R over them)
       items.push({ y: y + 0.01, draw: () => this._puffFront(ctx, pf.get(h.id), h.x, y, R, R * 0.2, h.id + 1) });
     }
+    // (his puff is cut the same way: mounds behind him, a cluster in front of his paws; they end
+    // about 0.2 r under his centre, some 0.6 r to each side of it: the cluster is spread wider)
+    const dogPuff = pf.has('dog') ? pf.get('dog') : (pf.set('dog', {}), pf.get('dog'));
+    items.push({ y: d.y + 1.01, draw: () => this._puffFront(ctx, dogPuff, d.x - d.dir * d.r * 0.06, d.y + d.r * 0.28, d.r * 1.4, d.r * 0.2, 9) });
     items.push({ y: d.y + 1, draw: () => {
       const free = !d.rider && grabbed && !g.won;
       // his puff of cloud, wider (he is long) and behind his paws; no shadow of any kind under him
-      this._puff(ctx, pf.has('dog') ? pf.get('dog') : (pf.set('dog', {}), pf.get('dog')), d.x - d.dir * d.r * 0.06, d.y + d.r * 0.28, d.r * 2.7, d.r * 0.3, 9);
+      this._puff(ctx, dogPuff, d.x - d.dir * d.r * 0.06, d.y + d.r * 0.3, d.r * 2.5, d.r * 0.38, 9);
       if (free) {
         // "Sem!": the spot on his back lights up while somebody is in the hand
         const b = this._back(), k = 0.5 + 0.5 * Math.sin(t * 7);
