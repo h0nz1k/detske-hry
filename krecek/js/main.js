@@ -286,7 +286,8 @@ function buildWorldJump(current) {
     if (!secret) {
       const c = btn.querySelector('canvas'), s = 40;
       const ctx = sizeCanvas(c, s, s);
-      drawRoomBackground(ctx, room.id, s * 2.2, s, 0, s * 0.62, 0.42, 3);
+      if (room.id === 'dzungle') drawJungle(ctx, s, s, 0, s * .62, .42);
+      else drawRoomBackground(ctx, room.id, s * 2.2, s, 0, s * 0.62, 0.42, 3);
     }
   });
 }
