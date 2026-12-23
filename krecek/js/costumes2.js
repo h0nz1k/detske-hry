@@ -543,15 +543,28 @@ function duckWingPath(ctx) {
   ctx.bezierCurveTo(-0.22, 0.26, -0.04, 0.17, 0.05, 0.08);
   ctx.quadraticCurveTo(0.11, -0.01, 0.05, -0.1); ctx.closePath();
 }
-// the short tail: three feathers curling up
-function duckTail(ctx) {
-  for (const [a, l, w] of [[-2.55, 0.3, 0.1], [-2.15, 0.36, 0.11], [-1.8, 0.28, 0.1]]) {
-    ctx.save(); ctx.rotate(a);
-    ctx.beginPath(); ctx.moveTo(0, -w); ctx.quadraticCurveTo(l * 0.7, -w * 1.1, l, -w * 0.2);
-    ctx.quadraticCurveTo(l * 1.08, w * 0.5, l * 0.8, w * 0.6); ctx.quadraticCurveTo(l * 0.4, w, 0, w); ctx.closePath();
-    paint(ctx, WING, WING_D, 0.03);
-    ctx.restore();
-  }
+// the short tail: one plump drop that sweeps back and flips up at the tip, a deeper yellow than the suit
+function duckTail(ctx) { stamp(ctx, 'tail', [-0.5, -0.5, 0.14, 0.24], duckTailArt); }
+function duckTailArt(ctx) {
+  const path = () => {
+    ctx.beginPath(); ctx.moveTo(0.06, -0.12);
+    ctx.bezierCurveTo(-0.08, -0.12, -0.18, -0.18, -0.24, -0.3);
+    ctx.bezierCurveTo(-0.27, -0.37, -0.35, -0.4, -0.37, -0.31);
+    ctx.bezierCurveTo(-0.43, -0.12, -0.37, 0.06, -0.2, 0.12);
+    ctx.bezierCurveTo(-0.08, 0.16, 0.02, 0.15, 0.06, 0.1);
+    ctx.closePath();
+  };
+  ctx.save(); ctx.translate(0.015, 0.04); path(); ctx.fillStyle = 'rgba(150,90,0,0.2)'; ctx.fill(); ctx.restore();
+  path();
+  const g = ctx.createRadialGradient(-0.3, -0.12, 0.03, -0.24, -0.06, 0.42);
+  g.addColorStop(0, '#FFD23E'); g.addColorStop(0.6, WING); g.addColorStop(1, '#E39E12');
+  ctx.fillStyle = g; ctx.fill();
+  ctx.strokeStyle = WING_D; L(ctx, 0.032); ctx.stroke();
+  // a soft sheen along the upper curve and a crease of down at the root
+  ctx.strokeStyle = 'rgba(255,240,180,0.8)'; L(ctx, 0.04);
+  ctx.beginPath(); ctx.moveTo(-0.1, -0.07); ctx.quadraticCurveTo(-0.24, -0.12, -0.31, -0.3); ctx.stroke();
+  ctx.strokeStyle = 'rgba(185,128,15,0.45)'; L(ctx, 0.022);
+  ctx.beginPath(); ctx.moveTo(-0.06, 0.07); ctx.quadraticCurveTo(-0.24, 0.06, -0.32, -0.08); ctx.stroke();
 }
 // orange webbed feet instead of boots
 function duckFeet(ctx, m) {
