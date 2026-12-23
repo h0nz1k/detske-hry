@@ -181,7 +181,8 @@ export function drawJungle(c, W, H, top, floor, u, scene = 0) {
   grain(c, 0, floor, W, H - floor, 'felt', 5619 + scene, .56);
   c.restore();
 
-  for (const [i, x] of [W * v.left, W * v.right].entries()) {
+  const edges = [Math.max(W * v.left, -22 * scale), Math.min(W * v.right, W + 22 * scale)];
+  for (const [i, x] of edges.entries()) {
     const dir = i ? -1 : 1;
     const base = floor + (i ? 36 : 58) * scale;
     trunk(c, x, top - 15, base, 67 * scale, -dir * 25 * scale, false, 83 + i);
@@ -428,7 +429,7 @@ function umbrella(c, x, y, u, dir) {
   c.lineWidth = 5;
   c.strokeStyle = light(c, -6, -10, 10, -5, ['#b6b27a', '#657954', '#526650']);
   c.stroke();
-  leaf(c, 20, -27, 75, 38, -3.09, LEAVES[2], 344);
+  leaf(c, 20, -27, 87, 42, -3.09, LEAVES[2], 344);
   leaf(c, -10, -31, 56, 27, -.12, LEAVES[1], 904);
   c.restore();
 }
@@ -583,7 +584,8 @@ class Jungle {
     if (this.g.level.w4.scene === 0) for (const [i, h] of hamsters.slice(0, 2).entries()) {
       const p = this.fit(W * (i ? .30 : .72), area.minY + (H - area.minY) * (i ? .67 : .43), hamR);
       Object.assign(h, p);
-      h._pick(false);
+      if (i === 0) h._idle(4.4, 'sniff');
+      else h._pick(false);
     }
     if (this.vine) {
       const rider = hamsters.find(h => h.type === 'lianar');
@@ -757,6 +759,21 @@ class Jungle {
     Object.assign(h, { x: p.x, y: v.bottom, lift, rot: angle * .35 });
     h.footPhase += dt * 13;
     if (v.t <= 0) this.releaseVine(h);
+  }
+
+  clearSwingLane(dt) {
+    const rider = this.vine?.rider;
+    if (!rider || this.vine.mount) return;
+    const min = rider.radius * 2.4, y = rider.y - rider.lift;
+    for (const h of this.g.hamsters) {
+      if (!h.free && h.state !== 'sleep' && h.state !== 'pant') continue;
+      const dx = h.x - rider.x || .01, dy = (h.y - y) * 1.18, d = Math.hypot(dx, dy);
+      if (d >= min) continue;
+      const k = Math.min(rider.radius * 8, (min - d) * 9) * dt / d;
+      const p = h._fit(h.x + dx * k, h.y + dy * k);
+      h.x = p.x;
+      h.y = p.y;
+    }
   }
 
   canPluck() {

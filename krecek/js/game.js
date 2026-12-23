@@ -893,6 +893,7 @@ export class Game {
     }
     if (!frozen) this._updateBelts(dt);
     this._spread(dt);
+    this.w4?.clearSwingLane(dt);
     if (this.w3 && !frozen) this.w3.clearCrabZone(dt);
 
     // ---- Idle chatter: now and then somebody says something silly ----
@@ -2150,7 +2151,7 @@ export class Game {
       else if (st === 'burrow') continue;
       else if (st !== 'home' && st !== 'hiding' && st !== 'in_tube' && st !== 'in_wheel' && st !== 'riding' && st !== 'carried') {
         // (the one in disguise is exactly as big as the toys around it)
-        items.push({ y: h.y + h.radius * 0.68 + (st === 'fly' ? 400 : 0), draw: () => h.draw(ctx, outfit, st === 'disguise' && this.toys ? this.toys.r / h.radius : 1) });
+        items.push({ y: h.y + h.radius * 0.68 + (st === 'fly' || st === 'liana' ? 400 : 0), draw: () => h.draw(ctx, outfit, st === 'disguise' && this.toys ? this.toys.r / h.radius : 1) });
       }
     }
     items.sort((a, b) => a.y - b.y);
