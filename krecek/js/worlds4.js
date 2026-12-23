@@ -321,16 +321,18 @@ function wheelBack(c, r, u) {
   c.restore();
 }
 
-function wheelRotor(c, r) {
-  const x = r, y = r;
+function wheelRim(c, r, x, y) {
   c.beginPath();
   c.arc(x, y, r * .94, 0, TAU);
   c.arc(x, y, r * .79, 0, TAU, true);
-  c.fillStyle = light(c, r * .23, r * .14, r * 1.83, r * 1.83, ['#e1c98a', '#b7aa65', '#8e8558', '#696949']);
+  c.fillStyle = light(c, x - r * .77, y - r * .86, x + r * .83, y + r * .83, ['#e1c98a', '#b7aa65', '#8e8558', '#696949']);
   c.fill();
+}
+
+function wheelRotor(c, r) {
   for (let i = 0; i < 13; i++) {
     c.save();
-    c.translate(x, y);
+    c.translate(r, r);
     c.rotate(i * TAU / 13);
     c.beginPath();
     c.roundRect(r * .74, -r * .045, r * .18, r * .09, r * .03);
@@ -524,7 +526,10 @@ class Jungle {
     ] : [];
     this.blocks = [this.homeBounds, ...this.keepOut()];
     if (g.sim) return;
-    this.background = layer(W, H, dpr, c => drawJungle(c, W, H, this.hud, floorY, u, level.w4.scene));
+    this.background = layer(W, H, dpr, c => {
+      drawJungle(c, W, H, this.hud, floorY, u, level.w4.scene);
+      if (this.vine) this.vineAnchor(c);
+    });
     this.hollow = layer(home.w + 38 * u, home.h + 23 * u, dpr, c => {
       c.translate(19 * u, 3 * u);
       hollow(c, home.w, home.h);
@@ -557,6 +562,7 @@ class Jungle {
         s.back = layer(s.visual.w, s.visual.h, dpr, c => {
           c.translate(s.px - s.visual.x, s.cy - s.visual.y);
           wheelBack(c, s.R, u);
+          wheelRim(c, s.R, 0, 0);
         });
         s.rotor = layer(s.R * 2, s.R * 2, dpr, c => wheelRotor(c, s.R));
         continue;
@@ -573,6 +579,7 @@ class Jungle {
 
   start() {
     const { W, H, area, hamR, hamsters } = this.g;
+    let lead;
     if (this.g.level.w4.scene === 0) for (const [i, h] of hamsters.slice(0, 2).entries()) {
       const p = this.fit(W * (i ? .30 : .72), area.minY + (H - area.minY) * (i ? .67 : .43), hamR);
       Object.assign(h, p);
@@ -580,6 +587,7 @@ class Jungle {
     }
     if (this.vine) {
       const rider = hamsters.find(h => h.type === 'lianar');
+      lead = rider;
       const p = this.vinePoint(-this.vine.amp);
       if (rider) {
         Object.assign(rider, this.fit(p.x, p.y + hamR * .69, hamR));
@@ -588,6 +596,7 @@ class Jungle {
     }
     if (this.puddles.length) {
       const p = this.puddles[0];
+      lead = hamsters[0];
       Object.assign(hamsters[0], this.fit(p.x, p.y - hamR * .15, hamR));
       hamsters[0]._idle(1.1, 'sniff');
     }
@@ -602,6 +611,46 @@ class Jungle {
     if (h && s) {
       Object.assign(h, { state: 'hiding', inHouse: s, x: s.doorX, y: s.doorY, stateTimer: 8.5, bushPeekAt: this.g.time + 3.7 });
     }
+    this.spaceStarts(lead);
+  }
+
+  spaceStarts(lead) {
+    const { hamsters, area, hamR: r, level } = this.g;
+    const settled = lead ? [lead] : [];
+    const rand = materialRandom(level.num * 841);
+    const gap = p => Math.min(Infinity, ...settled.map(s => Math.hypot(s.x - p.x, s.y - p.y)));
+    for (const h of hamsters) {
+      if (!h.free || h === lead) continue;
+      if (gap(h) < r * 1.9) {
+        let best = h, score = gap(h);
+        for (let i = 0; i < 64; i++) {
+          const p = this.fit(area.minX + rand() * (area.maxX - area.minX),
+            area.minY + rand() * (area.maxY - area.minY), r);
+          const d = gap(p);
+          if (d <= score) continue;
+          best = p;
+          score = d;
+          if (d > r * 2.45) break;
+        }
+        if (best !== h) {
+          Object.assign(h, best);
+          h._pick(false);
+        }
+      }
+      settled.push(h);
+    }
+  }
+
+  seedSpot() {
+    const g = this.g;
+    let best, far = -Infinity;
+    for (let i = 0; i < 12; i++) {
+      const p = g._freeSpot(34 * g.u);
+      const gap = Math.min(...g.hamsters.filter(h => h.isVisible()).map(h => Math.hypot(p.x - h.x, p.y - h.y + h.lift)));
+      if (gap > far) { best = p; far = gap; }
+      if (gap > g.hamR * 1.8) break;
+    }
+    return best;
   }
 
   update(dt, frozen) {
@@ -845,6 +894,16 @@ class Jungle {
     if (this.bird) this.drawBird(c, t);
   }
 
+  vineAnchor(c) {
+    const { x, y } = this.vine, u = this.g.u;
+    c.beginPath();
+    c.moveTo(x + 33 * u, this.hud - 3);
+    c.bezierCurveTo(x + 36 * u, this.hud + (y - this.hud) * .45, x - 38 * u, y - 53 * u, x, y);
+    c.strokeStyle = light(c, x - 17 * u, y - 41 * u, x + 24 * u, y + 3 * u, ['#b2ac76', '#839057', '#627146']);
+    c.lineWidth = 5 * u;
+    c.stroke();
+  }
+
   drawVine(c, t) {
     const v = this.vine, tip = this.vinePoint(this.sway()), u = this.g.u;
     // The full path belongs to the rider. The pale centre is the catch window.
@@ -856,8 +915,7 @@ class Jungle {
       c.stroke();
     }
     c.beginPath();
-    c.moveTo(v.x - 12 * u, v.y - 56 * u);
-    c.bezierCurveTo(v.x - 28 * u, v.y - 27 * u, v.x + 12 * u, v.y - 29 * u, v.x, v.y);
+    c.moveTo(v.x, v.y);
     c.quadraticCurveTo((v.x + tip.x) / 2 + Math.sin(t * 2) * 4 * u, (v.y + tip.y) / 2, tip.x, tip.y);
     c.strokeStyle = light(c, v.x - 12 * u, v.y, v.x + 10 * u, v.y + 75 * u, ['#b8b178', '#839255', '#667448', '#515e43']);
     c.lineWidth = 5 * u;

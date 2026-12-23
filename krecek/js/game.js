@@ -1597,7 +1597,7 @@ export class Game {
   }
 
   _spawnCoin() {
-    const p = this._freeSpot(34 * this.u);
+    const p = this.w4 ? this.w4.seedSpot() : this._freeSpot(34 * this.u);
     this.coins.push({ id: Math.random(), x: p.x, y: p.y, lifetime: 9 });
   }
 
