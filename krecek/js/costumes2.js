@@ -333,8 +333,8 @@ function smooth(ctx, pts) {
 // The hood (head frame) wraps the crown and the back of the head and ends round the cheeks.
 const HOOD_SIDE = [[0.9, -0.47], [0.86, -0.86], [0.62, -1.08], [0.22, -1.13], [-0.13, -0.97], [-0.30, -0.56],
   [-0.27, -0.16], [-0.08, 0.15], [0.24, 0.37], [0.5, 0.44], [0.72, 0.39], [0.84, 0.3]];
-const HOOD_FRONT = [[0, -1.15], [0.58, -1.08], [0.93, -0.80], [1.04, -0.38], [0.98, 0.03], [0.80, 0.25], [0.46, 0.27],
-  [-0.46, 0.27], [-0.80, 0.25], [-0.98, 0.03], [-1.04, -0.38], [-0.93, -0.80], [-0.58, -1.08]];
+const HOOD_FRONT = [[0, -1.15], [0.58, -1.08], [0.93, -0.80], [1.04, -0.38], [0.98, 0.03], [0.82, 0.29], [0.46, 0.33],
+  [-0.46, 0.33], [-0.82, 0.29], [-0.98, 0.03], [-1.04, -0.38], [-0.93, -0.80], [-0.58, -1.08]];
 function duckHood(ctx, side) { smooth(ctx, side ? HOOD_SIDE : HOOD_FRONT); }
 // Clip away what stays free: the face (and the snout in profile); seen from the front also
 // a round neckline under the chin, where the forepaws hold their seed.
@@ -361,7 +361,7 @@ function duckOpening(ctx, F, m, r) {
 // a small keyhole under the chin, just big enough for the forepaws and their seed
 function neckline(m) {
   const up = m.up || 0;
-  return [(m.dx || 0) * 0.5, 0.36 + up * 0.8, 0.19, 0.12];
+  return [(m.dx || 0) * 0.5, 0.37 + up * 0.8, 0.15, 0.11];
 }
 // the scalloped hem of the onesie (body frame), filled above: low on the legs, so the whole tummy is dressed
 const HEM_SIDE = [0.47, 0.34, -1.24, 1.1, 0.13], HEM_FRONT = [0.87, 0.3, -1.2, 1.2, 0.11];
@@ -530,6 +530,10 @@ function duckHoodTop(ctx, F, m, r) {
     // the rim of the neckline, below the face
     const [nx, ny, nrx, nry] = neckline(m);
     ctx.save(); ctx.scale(r, r);
+    // the hood's chin throws a soft warm shadow into it, so the fur inside reads as under the cloth
+    const sh = ctx.createLinearGradient(0, ny - nry, 0, ny + nry);
+    sh.addColorStop(0.2, 'rgba(150,95,0,0.6)'); sh.addColorStop(0.9, 'rgba(150,95,0,0.1)');
+    oval(ctx, nx, ny, nrx, nry); ctx.fillStyle = sh; ctx.fill();
     ctx.beginPath(); ctx.ellipse(nx, ny + 0.012, nrx + 0.012, nry + 0.012, 0, -0.1, Math.PI + 0.1);
     ctx.strokeStyle = DUCK_L; L(ctx, 0.05); ctx.stroke();
     ctx.beginPath(); ctx.ellipse(nx, ny, nrx, nry, 0, -0.1, Math.PI + 0.1);
@@ -552,16 +556,30 @@ function duckHoodArt(ctx, [fx, fy, frx, fry, rot], side) {
   if (side) ctx.ellipse(0.3, -0.5, 0.5, 0.5, 0, 3.6, 4.6); else ctx.ellipse(0, -0.42, 0.78, 0.56, 0, 3.75, 4.6);
   ctx.stroke();
   // the plush rim round the face
-  ctx.beginPath(); ctx.ellipse(fx, fy, frx + 0.035, fry + 0.035, rot, side ? 1.55 : 2.15, side ? 5.65 : TAU + 1.0);
-  ctx.strokeStyle = DUCK_L; L(ctx, 0.07); ctx.stroke();
-  // the face (and in profile the snout) stay free
+  faceArc(ctx, side, 0.035); ctx.strokeStyle = DUCK_L; L(ctx, 0.07); ctx.stroke();
+  // the face (and in profile the snout) stay free; from the front the hood comes up under the bill
+  // and covers the chin, so no pale strip of fur shows between the bill and the neckline
   ctx.globalCompositeOperation = 'destination-out';
-  oval(ctx, fx, fy, frx, fry, rot); ctx.fill();
-  if (side) { poly(ctx, [[0.97, -2], [3, -2], [3, 1], [1.08, 1], [0.84, 0.3], [0.97, 0.25]]); ctx.fill(); }
+  if (side) {
+    oval(ctx, fx, fy, frx, fry, rot); ctx.fill();
+    poly(ctx, [[0.97, -2], [3, -2], [3, 1], [1.08, 1], [0.84, 0.3], [0.97, 0.25]]); ctx.fill();
+  } else {
+    ctx.beginPath(); ctx.ellipse(fx, fy, frx, fry, rot, Math.PI, TAU); ctx.ellipse(fx, fy, frx, FACE_LOW, rot, 0, Math.PI); ctx.fill();
+  }
   ctx.globalCompositeOperation = 'source-over';
-  ctx.beginPath(); ctx.ellipse(fx, fy, frx, fry, rot, side ? 1.55 : 2.15, side ? 5.65 : TAU + 1.0);
-  ctx.strokeStyle = DUCK_LINE; L(ctx, 0.03); ctx.stroke();
+  faceArc(ctx, side, 0); ctx.strokeStyle = DUCK_LINE; L(ctx, 0.03); ctx.stroke();
+  // the edge of the open face: in profile round the back of the face; from the front over the top,
+  // down the cheeks and into the raised chin (the middle of it hides under the bill)
+  function faceArc(ctx, side, d) {
+    ctx.beginPath();
+    if (side) { ctx.ellipse(fx, fy, frx + d, fry + d, rot, 1.55, 5.65); return; }
+    ctx.ellipse(fx, fy, frx + d, FACE_LOW + d, rot, 2.15, Math.PI);
+    ctx.ellipse(fx, fy, frx + d, fry + d, rot, Math.PI, TAU);
+    ctx.ellipse(fx, fy, frx + d, FACE_LOW + d, rot, 0, 1.0);
+  }
 }
+// from the front the face opening ends just under the closed bill (head frame: its lower half radius)
+const FACE_LOW = 0.38;
 // The wing grows out of the shoulder: a soft darker socket under its root and a plush cap of the
 // onesie over it, both fixed on the body while the wing turns under them. The cap is the onesie
 // itself, a shade darker (it is a fold of cloth), with a seam only where the wing comes out of it.
