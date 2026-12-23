@@ -336,8 +336,8 @@ const HOOD_SIDE = [[0.9, -0.47], [0.86, -0.86], [0.62, -1.08], [0.22, -1.13], [-
 const HOOD_FRONT = [[0, -1.15], [0.58, -1.08], [0.93, -0.80], [1.04, -0.38], [0.98, 0.03], [0.82, 0.29], [0.46, 0.33],
   [-0.46, 0.33], [-0.82, 0.29], [-0.98, 0.03], [-1.04, -0.38], [-0.93, -0.80], [-0.58, -1.08]];
 function duckHood(ctx, side) { smooth(ctx, side ? HOOD_SIDE : HOOD_FRONT); }
-// Clip away what stays free: the face (and the snout in profile); seen from the front also
-// a round neckline under the chin, where the forepaws hold their seed.
+// Clip away what stays free: the face (and the snout in profile). From the front the onesie closes
+// right under the chin (an open neckline read as a stray brown spot under the bill).
 function duckOpening(ctx, F, m, r) {
   const [fx, fy, frx, fry, rot] = F.anchors(m).face;
   ctx.beginPath(); ctx.rect(-1.7 * r, -1.7 * r, 3.4 * r, 3 * r);
@@ -352,16 +352,6 @@ function duckOpening(ctx, F, m, r) {
   } else ctx.ellipse(fx, fy, frx, fry, rot, 0, TAU);
   ctx.restore();
   ctx.clip('evenodd');
-  if (m.view !== 'side') {
-    const [x, y, rx, ry] = neckline(m);
-    ctx.beginPath(); ctx.rect(-1.7 * r, -1.7 * r, 3.4 * r, 3 * r); ctx.ellipse(x * r, y * r, rx * r, ry * r, 0, 0, TAU);
-    ctx.clip('evenodd');
-  }
-}
-// a small keyhole under the chin, just big enough for the forepaws and their seed
-function neckline(m) {
-  const up = m.up || 0;
-  return [(m.dx || 0) * 0.5, 0.37 + up * 0.8, 0.15, 0.11];
 }
 // the scalloped hem of the onesie (body frame), filled above: low on the legs, so the whole tummy is dressed
 const HEM_SIDE = [0.47, 0.34, -1.24, 1.1, 0.13], HEM_FRONT = [0.87, 0.3, -1.2, 1.2, 0.11];
@@ -526,20 +516,6 @@ function duckHoodTop(ctx, F, m, r) {
   enter(ctx, F, m, r, 'head');
   stamp(ctx, side ? 'hood-s' : 'hood-f', side ? [-0.45, -1.3, 1.15, 0.62] : [-1.2, -1.3, 1.2, 0.45], (g) => duckHoodArt(g, F.anchors(m).face, side));
   ctx.restore();
-  if (!side) {
-    // the rim of the neckline, below the face
-    const [nx, ny, nrx, nry] = neckline(m);
-    ctx.save(); ctx.scale(r, r);
-    // the hood's chin throws a soft warm shadow into it, so the fur inside reads as under the cloth
-    const sh = ctx.createLinearGradient(0, ny - nry, 0, ny + nry);
-    sh.addColorStop(0.2, 'rgba(150,95,0,0.6)'); sh.addColorStop(0.9, 'rgba(150,95,0,0.1)');
-    oval(ctx, nx, ny, nrx, nry); ctx.fillStyle = sh; ctx.fill();
-    ctx.beginPath(); ctx.ellipse(nx, ny + 0.012, nrx + 0.012, nry + 0.012, 0, -0.1, Math.PI + 0.1);
-    ctx.strokeStyle = DUCK_L; L(ctx, 0.05); ctx.stroke();
-    ctx.beginPath(); ctx.ellipse(nx, ny, nrx, nry, 0, -0.1, Math.PI + 0.1);
-    ctx.strokeStyle = DUCK_LINE; L(ctx, 0.025); ctx.stroke();
-    ctx.restore();
-  }
 }
 // the hood in its own frame (head), with the face cut out
 function duckHoodArt(ctx, [fx, fy, frx, fry, rot], side) {
