@@ -343,19 +343,29 @@ function kacenkaFrontWings(ctx, flap) {
   const { col, dark } = HOODS2.kacenka;
   for (const dir of [-1, 1]) {
     ctx.save(); ctx.scale(dir, 1);
-    ctx.translate(0.70, 0.27); ctx.rotate(flap);
-    ctx.beginPath(); ctx.moveTo(-0.035, -0.035);
-    ctx.bezierCurveTo(0.058, -0.111, 0.197, -0.065, 0.282, 0.04);
-    ctx.bezierCurveTo(0.428, 0.217, 0.335, 0.277, 0.263, 0.217);
-    ctx.bezierCurveTo(0.306, 0.306, 0.218, 0.36, 0.173, 0.283);
-    ctx.bezierCurveTo(0.184, 0.378, 0.088, 0.381, 0.054, 0.296);
-    ctx.bezierCurveTo(-0.014, 0.186, -0.081, 0.061, -0.035, -0.035); ctx.closePath();
-    paint(ctx, col, dark, 0.039);
-    ctx.strokeStyle = dark; L(ctx, 0.026);
-    ctx.beginPath(); ctx.moveTo(0.263, 0.217); ctx.quadraticCurveTo(0.231, 0.186, 0.203, 0.134);
-    ctx.moveTo(0.173, 0.283); ctx.quadraticCurveTo(0.147, 0.246, 0.127, 0.199); ctx.stroke();
-    ctx.strokeStyle = 'rgba(255,255,255,0.5)'; L(ctx, 0.035);
-    ctx.beginPath(); ctx.moveTo(0.026, -0.023); ctx.quadraticCurveTo(0.127, -0.053, 0.227, 0.046); ctx.stroke();
+    ctx.translate(0.67, 0.29); ctx.rotate(flap);
+    ctx.beginPath(); ctx.moveTo(-0.065, 0.015);
+    ctx.bezierCurveTo(-0.07, -0.1, 0.19, -0.14, 0.454, -0.037);
+    ctx.bezierCurveTo(0.609, 0.024, 0.527, 0.134, 0.419, 0.103);
+    ctx.quadraticCurveTo(0.374, 0.089, 0.319, 0.081);
+    ctx.bezierCurveTo(0.36, 0.108, 0.488, 0.185, 0.465, 0.243);
+    ctx.bezierCurveTo(0.432, 0.327, 0.304, 0.229, 0.244, 0.177);
+    ctx.bezierCurveTo(0.266, 0.218, 0.354, 0.312, 0.31, 0.359);
+    ctx.bezierCurveTo(0.234, 0.44, 0.052, 0.238, -0.03, 0.117);
+    ctx.quadraticCurveTo(-0.067, 0.064, -0.065, 0.015); ctx.closePath();
+    paint(ctx, col, dark, 0.036);
+
+    // Cream shows between the feathers where they fan out from the shoulder.
+    ctx.beginPath();
+    ctx.moveTo(0.022, 0.015); ctx.quadraticCurveTo(0.139, 0.004, 0.291, 0.072);
+    ctx.moveTo(0.019, 0.054); ctx.quadraticCurveTo(0.112, 0.077, 0.219, 0.159);
+    ctx.strokeStyle = '#FFF1B0'; L(ctx, 0.047); ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(0.045, -0.036); ctx.quadraticCurveTo(0.229, -0.065, 0.446, 0.031);
+    ctx.moveTo(0.051, 0.042); ctx.quadraticCurveTo(0.194, 0.073, 0.379, 0.203);
+    ctx.moveTo(0.025, 0.092); ctx.quadraticCurveTo(0.091, 0.178, 0.243, 0.308);
+    ctx.strokeStyle = '#B48216'; L(ctx, 0.026); ctx.stroke();
     ctx.restore();
   }
 }
@@ -776,7 +786,7 @@ export function c2Front(ctx, id, r, m, t, hasHat, F, cx) {
     const bill = '#F28C28', bd = '#B45A10', open = P.act > 0 ? 0.07 : 0;
     if (!side) {
       body();
-      kacenkaFrontWings(ctx, open ? -0.27 - Math.sin(t * 30) * 0.39 : 0);
+      kacenkaFrontWings(ctx, open ? -0.93 - Math.sin(t * 30) * 0.33 : 0.38);
       ctx.restore();
     }
     kacenkaTop(ctx, r, m, F, hasHat);
