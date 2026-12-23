@@ -1562,8 +1562,9 @@ MODES.globe = class {
     ctx.save(); hole(); ctx.clip();
     ctx.beginPath(); ctx.rect(cx - cw, cy0 - ev, cw * 2, ev * 2); this._glass(ctx, 0, true); stub(ctx);
     ctx.fillStyle = vgrad(ctx, cy0 - en, cy0 + en, '#2E1E08', '#5A3C12'); ctx.fill('evenodd');
-    ctx.beginPath(); stub(ctx); ctx.fillStyle = vgrad(ctx, yNeck - 3 * u, cy0 + en, '#D6E4F6', '#46557E'); ctx.fill();
-    for (const sd of [-1, 1]) { ctx.beginPath(); ctx.moveTo(cx + sd * (w1 - 1.2 * u), yNeck - 2 * u); ctx.lineTo(cx + sd * (w1 - 1.2 * u), cy0 + en + 2 * u); paint(ctx, null, 'rgba(235,245,255,0.8)', 2 * u); ctx.beginPath(); ctx.moveTo(cx + sd * w1, yNeck - 2 * u); ctx.lineTo(cx + sd * w1, cy0 + en + 2 * u); paint(ctx, null, 'rgba(14,20,56,0.7)', 1.4 * u); }
+    // (the stub is in the dark of the hole too, only two warm glints on its walls show the glass goes in)
+    ctx.beginPath(); stub(ctx); ctx.fillStyle = vgrad(ctx, yNeck - 3 * u, cy0 + en, '#3B1E08', '#1A0A02'); ctx.fill();
+    for (const sd of [-1, 1]) { ctx.beginPath(); ctx.moveTo(cx + sd * (w1 - 2 * u), yNeck - 1 * u); ctx.lineTo(cx + sd * (w1 - 2 * u), cy0 + en); paint(ctx, null, 'rgba(220,195,140,0.55)', 1.4 * u); }
     ctx.restore();
     // the soft shade on the glass just above the front lip
     ctx.save(); hole(); ctx.clip();
