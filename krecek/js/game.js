@@ -2052,8 +2052,11 @@ export class Game {
     }
     if (this.footprints.length) drawFootprints(ctx, this.footprints, u);
     if (this.pepper) drawPepper(ctx, this.pepper, u, t);
-    for (const f of this.foods) drawFood(ctx, f, u);
+    // (the seeds stay visible through the water of a wave, which is opaque)
+    const wet = this.w3 && this.w3.wave;
+    if (!wet) for (const f of this.foods) drawFood(ctx, f, u);
     if (this.w3) this.w3.drawFloor(ctx, t);
+    if (wet) for (const f of this.foods) drawFood(ctx, f, u);
     const owl = this.owl;
     for (const m of this.moons) drawMoonPatch(ctx, m, u, t, owl ? owl.warn : 0, grabbed ? 1 : 0);
     for (const s of this.structures) if (s.type === 'belt') drawBelt(ctx, s, u, t);

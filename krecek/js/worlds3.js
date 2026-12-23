@@ -10,6 +10,7 @@ import { LINES } from './texts.js';
 import { W3_TEXT } from './texts3.js';
 import { bubbleRect, hamsterRect } from './scene.js';
 import { drawIcon } from './icons.js';
+import { HUD_H } from './game.js';   // (a live binding, read only while drawing)
 
 const TAU = Math.PI * 2;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -715,6 +716,10 @@ function wallPlaz(c, L) {
   if (avail > 380) parasol(c, avail * 0.92, 19, '#FFC857', '#FFF4E2');
 }
 
+// The water of the waves; `sea` is the colour the painted sea ends with at the shore
+const WATER = { sea: '#7FD6D6', deep: '#58BDD0', rim: '#9BE6E2' };
+const mixHex = (a, b, k) => '#' + [1, 3, 5].map(i => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - k) + parseInt(b.slice(i, i + 2), 16) * k).toString(16).padStart(2, '0')).join('');
+
 // Shimmer on the sea (animated layer)
 function animPlaz(c, L, t) {
   const { W, T } = L, sea = T * 0.42;
@@ -1262,7 +1267,7 @@ class World3 {
       }
     }
     const p = wv.phase === 'surge' ? 1 - wv.t / SURGE : 0;
-    // (how long the water has been coming in: it fades in over the first 0.35 s)
+    // (how long the water has been coming in: over the first 0.35 s the crest sinks into it)
     wv.fade = wv.phase === 'surge' ? clamp(p * SURGE / 0.35, 0, 1) : 0;
     wv.k = p <= 0 ? 0 : p < 0.3 ? ease(p / 0.3) : p < 0.6 ? 1 : 1 - ease((p - 0.6) / 0.4);
     wv.reach = wv.reachMax * wv.k;
@@ -1400,7 +1405,7 @@ class World3 {
     const free = r => r.x >= xMin && r.x + r.w <= xMax && r.y >= HUD_TOP(g) &&
       !keep.some(q => r.x < q.x + q.w + 4 * u && q.x < r.x + r.w + 4 * u && r.y < q.y + q.h + 4 * u && q.y < r.y + r.h + 4 * u);
     const box = (size, cx, cy) => {
-      // the largest it gets (the pop-in overshoots by a quarter), with the white outline and the star
+      // the largest it gets (the pop-in overshoots by a quarter), with the outline and the star
       const fs = size * 1.25, stroke = Math.max(4, fs * 0.28);
       ctx.save(); ctx.font = `900 ${Math.round(fs)}px ${FONT}`;
       const w = ctx.measureText(str).width + fs * 1.15 + stroke + 4, h = fs * 1.1 + stroke;
@@ -1432,7 +1437,8 @@ class World3 {
     ctx.globalAlpha = k > 0.75 ? 1 - (k - 0.75) / 0.25 : 1;
     ctx.font = `900 ${fs}px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     const tw = ctx.measureText(str).width + fs * 1.15, x = pos.x + pos.w / 2, y = pos.y + pos.h / 2;
-    ctx.lineJoin = 'round'; ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = stroke;
+    // (a dark plum outline: between white and yellow the letters melted together)
+    ctx.lineJoin = 'round'; ctx.strokeStyle = '#4A1238'; ctx.lineWidth = stroke;
     ctx.strokeText(str, x + fs * 0.55, y);
     ctx.fillStyle = '#FFD34D'; ctx.fillText(str, x + fs * 0.55, y);
     drawIcon(ctx, 'star', x - tw / 2 + fs * 0.5, y, fs * 1.05);
@@ -1647,13 +1653,19 @@ class World3 {
     ctx.stroke(); ctx.setLineDash([]);
     if (wv.phase === 'warn') {
       const k = 1 - wv.t / 1.5, hgt = (6 + k * 20) * u;
-      // the crest fades in over 0.3 s, it does not jump out of the sea
-      ctx.globalAlpha = clamp(k * 1.5 / 0.3, 0, 1);
-      ctx.beginPath(); ctx.moveTo(0, fy);
-      for (let x = 0; x <= W + 8 * u; x += 8 * u) ctx.lineTo(x, fy - hgt * (0.75 + 0.25 * Math.sin(x * 0.04 + t * 4)));
-      ctx.lineTo(W, fy); ctx.closePath();
-      ctx.fillStyle = 'rgba(95,200,215,0.92)'; ctx.fill();
+      // the crest swells out of the sea over 0.3 s, always in the full colour of the water
+      const up = clamp(k * 1.5 / 0.3, 0, 1);
+      const crest = (x) => fy - hgt * up * (0.75 + 0.25 * Math.sin(x * 0.04 + t * 4));
+      ctx.beginPath();
+      for (let x = 0; x <= W + 8 * u; x += 8 * u) ctx.lineTo(x, crest(x));
+      for (let x = W + 8 * u; x >= -8 * u; x -= 8 * u) ctx.lineTo(x, fy + Math.sin(x * 0.035 + t * 3) * 2 * u);
+      ctx.closePath(); ctx.fillStyle = WATER.sea; ctx.fill();
+      ctx.beginPath();
+      for (let x = 0; x <= W + 8 * u; x += 8 * u) ctx.lineTo(x, crest(x));
       ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 3 * u; ctx.stroke();
+      ctx.beginPath();
+      for (let x = 0; x <= W + 8 * u; x += 8 * u) ctx.lineTo(x, fy + Math.sin(x * 0.035 + t * 3) * 2 * u);
+      ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = 2.2 * u; ctx.stroke();
       // which way the water will carry
       const bx = 34 * u, by = fy - 36 * u, r = 15 * u;
       disc(ctx, bx, by, r, '#2E9DB8', '#FFFFFF', 2.4 * u);
@@ -1662,24 +1674,59 @@ class World3 {
       ctx.beginPath(); ctx.moveTo(bx - d * r * 0.5, by); ctx.lineTo(bx + d * r * 0.5, by); ctx.moveTo(bx + d * r * 0.1, by - r * 0.4); ctx.lineTo(bx + d * r * 0.5, by); ctx.lineTo(bx + d * r * 0.1, by + r * 0.4); ctx.stroke();
       ctx.globalAlpha = 1;
     }
-    if (wv.reach > 1) {
-      ctx.globalAlpha = wv.fade;
-      const edge = (x) => fy + wv.reach + Math.sin(x * 0.035 + t * 3) * 5 * u * wv.k;
-      ctx.beginPath(); ctx.moveTo(0, fy - 4 * u);
-      for (let x = 0; x <= W + 8 * u; x += 8 * u) ctx.lineTo(x, edge(x));
-      ctx.lineTo(W, fy - 4 * u); ctx.closePath();
-      const gr = ctx.createLinearGradient(0, fy, 0, fy + wv.reach);
-      // sea blue rgb(30,120,200) over the warm sand: thick enough (a thin 0.3 film of it would mix
-      // with the sand into grey-green), a little lighter and thinner towards the edge
-      gr.addColorStop(0, 'rgba(30,120,200,0.80)'); gr.addColorStop(1, 'rgba(40,140,215,0.70)');
-      ctx.fillStyle = gr; ctx.fill();
-      ctx.beginPath();
-      for (let x = 0; x <= W + 8 * u; x += 8 * u) ctx.lineTo(x, edge(x));
-      ctx.strokeStyle = 'rgba(255,255,255,0.9)'; ctx.lineWidth = 3.5 * u; ctx.stroke();
-      ctx.fillStyle = 'rgba(255,255,255,0.7)';
-      for (let i = 0; i < 18; i++) { const x = rnd(i + wv.n * 7) * W; ctx.beginPath(); ctx.arc(x, edge(x) - 5 * u - rnd(i + 3) * 8 * u, (1.2 + rnd(i) * 1.6) * u, 0, TAU); ctx.fill(); }
-    }
+    if (wv.reach > 1) this._drawWater(ctx, t);
     ctx.restore();
+  }
+
+  // The water runs out of the sea: the same turquoise, opaque (a see-through blue turns grey over the
+  // orange sand), so while it comes in it grows, it does not fade. It covers the dry strip under the
+  // sea too; the crest that announced it sinks into it, and at the end it all runs back to the sea.
+  _drawWater(ctx, t) {
+    const g = this.g, u = g.u, wv = this.wave, W = g.W, fy = g.floorY, st = 8 * u;
+    const strip = 9 * Math.min((fy - HUD_H) / 120, (W * 0.5) / 135, u * 1.6);   // (as wallPlaz paints it)
+    const sink = 26 * u * (1 - ease(wv.fade));                                    // what is left of the crest
+    const back = wv.fade < 1 ? 0 : strip * (1 - clamp(wv.k * 6, 0, 1));
+    const top = (x) => fy - Math.max(strip, sink * (0.75 + 0.25 * Math.sin(x * 0.04 + t * 4)));
+    const edge = (x, k = 1) => fy - back + wv.reach * k + Math.sin(x * 0.035 + t * 3 + (1 - k) * 5) * (2 + 3 * wv.k) * u;
+    const line = (f) => { ctx.beginPath(); for (let x = 0; x <= W + st; x += st) ctx.lineTo(x, f(x)); };
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    line(top); for (let x = W + st; x >= -st; x -= st) ctx.lineTo(x, edge(x));
+    ctx.closePath();
+    // one depth from the sea to the front: the shallows by the shore deepen as the water comes over
+    // them (over the sea it may be see-through, turquoise on turquoise), then it only gets lighter
+    const deep = mixHex(WATER.sea, WATER.deep, ease(clamp(wv.k * 1.5, 0, 1))), over = strip * 3.2;
+    const gr = ctx.createLinearGradient(0, fy - strip, 0, fy + wv.reach);
+    gr.addColorStop(0, deep); gr.addColorStop(0.35, deep); gr.addColorStop(1, WATER.rim);
+    ctx.fillStyle = gr; ctx.fill();
+    const g2 = ctx.createLinearGradient(0, fy - over, 0, fy - strip * 1.35);
+    g2.addColorStop(0, deep + '00'); g2.addColorStop(1, deep);
+    ctx.fillStyle = g2; ctx.fillRect(0, fy - over, W, over - strip + 1);
+    line(top); for (let x = W + st; x >= -st; x -= st) ctx.lineTo(x, edge(x));
+    ctx.closePath();
+    ctx.save(); ctx.clip();
+    // lines of foam and glints inside
+    ctx.strokeStyle = 'rgba(255,255,255,0.5)'; ctx.lineWidth = 2.4 * u;
+    for (const k of [0.36, 0.7]) { ctx.setLineDash([(46 + 30 * k) * u, 26 * u, 18 * u, 34 * u]); ctx.lineDashOffset = -wv.dir * t * 26 * u + k * 90 * u; line(x => edge(x, k)); ctx.stroke(); }
+    ctx.setLineDash([]);
+    ctx.strokeStyle = 'rgba(255,255,255,0.65)'; ctx.lineWidth = 1.8 * u; ctx.beginPath();
+    for (let i = 0; i < 16; i++) {
+      const x = ((rnd(i + 40) * W + wv.dir * t * 14 * u) % W + W) % W, y = fy + wv.reach * (0.08 + rnd(i + 60) * 0.76), w = (5 + rnd(i) * 7) * u;
+      ctx.moveTo(x - w, y); ctx.quadraticCurveTo(x, y - 3 * u, x + w, y);
+    }
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,255,255,0.55)'; ctx.lineWidth = 18 * u; line(x => edge(x)); ctx.stroke();
+    ctx.restore();
+    ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 5 * u; line(x => edge(x)); ctx.stroke();
+    ctx.fillStyle = '#FFFFFF';
+    for (let i = 0; i < 22; i++) { const x = rnd(i + wv.n * 7) * W; ctx.beginPath(); ctx.arc(x, edge(x) - (6 + rnd(i + 3) * 9) * u, (1.4 + rnd(i) * 1.8) * u, 0, TAU); ctx.fill(); }
+    // rings on the water around whoever stands in it
+    ctx.strokeStyle = 'rgba(255,255,255,0.75)'; ctx.lineWidth = 2 * u;
+    for (const h of g.hamsters) {
+      if (!(h._ride > 0) || h === g.grabbedHamster) continue;
+      if (h.y + h.radius * 0.68 > edge(h.x) - 3 * u) continue;   // (the water has already left it)
+      const y = h.y + h.radius * 0.68, q = 1.02 + 0.06 * Math.sin(t * 5 + h.x * 0.05);
+      ctx.beginPath(); ctx.ellipse(h.x, y, h.radius * q, h.radius * 0.3 * q, 0, 0, TAU); ctx.stroke();
+    }
   }
 
   // the visible beat: coloured light pools, a ring on the stage and a row of lamps on the wall
