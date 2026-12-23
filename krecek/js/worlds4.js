@@ -331,7 +331,8 @@ function groundTexture(c, W, H, floor, u, scene) {
     tuft(c, x, y, (4 + rand() * 4) * (.7 + t) * u, 40 + i, ['#d6d39a', '#aab06e', '#7d8a56', '#5f6c48']);
   }
   // Stones and twigs where the bank turns into the clearing.
-  const back = [[.08, 118], [.47, 132], [.36, 172], [.90, 150], [.66, 214]];
+  // The last stones lie at the side, never under a hamster's head in the middle.
+  const back = [[.08, 118], [.47, 132], [.36, 172], [.90, 150], [.95, 236]];
   for (const [i, [fx, dy]] of back.entries()) {
     const x = W * (scene % 2 ? 1 - fx : fx), y = floor + dy * u;
     if (i % 2) twig(c, x, y, 50 * u, (rand() - .5) * .5, 5.5 * u, 70 + i + scene);
@@ -339,12 +340,79 @@ function groundTexture(c, W, H, floor, u, scene) {
   }
 }
 
+function fern(c, x, y, len, angle, seed, palette = LEAVES[seed % 4]) {
+  // A curled frond: a bending stem with leaflets that shrink towards the tip.
+  const rand = materialRandom(seed), n = 9, bend = (rand() - .5) * .5 + (angle < 0 ? -.35 : .35);
+  c.save();
+  c.translate(x, y);
+  c.rotate(angle);
+  const at = k => [Math.sin(bend * k * k) * len * .5 * k, -len * k];
+  c.beginPath();
+  c.moveTo(0, 0);
+  for (let i = 1; i <= 12; i++) c.lineTo(...at(i / 12));
+  c.strokeStyle = palette[3];
+  c.lineWidth = len * .03;
+  c.lineCap = 'round';
+  c.stroke();
+  for (let i = 1; i <= n; i++) {
+    const k = i / (n + 1), [px, py] = at(k), size = len * .3 * (1 - k * .75);
+    for (const side of [-1, 1]) {
+      leaf(c, px, py, size, size * .5, -Math.PI / 2 + side * (1.05 - k * .3) + bend * k, palette, seed * 7 + i * 2 + side, false);
+    }
+  }
+  c.restore();
+}
+
 function undergrowth(c, W, H, top, u, scene) {
-  // Moss along the lower edge and small props in the last quarter of the clearing.
-  const at = (fx, fy) => [W * (scene % 2 ? 1 - fx : fx), top + (H - top) * fy];
+  // A deep mossy bank along the lower edge: an uneven top with mounds,
+  // ferns leaning up out of it and small props sitting in the moss.
+  const rand = materialRandom(4120 + scene);
+  const band = 70 * u, mounds = [];
+  for (let x = -20 * u; x <= W + 40 * u; x += (34 + rand() * 26) * u) {
+    mounds.push([x, H - band * (.55 + rand() * .45), (8 + rand() * 9) * u, (6 + rand() * 8) * u]);
+  }
+  // The same outline for the fill and the clip.
+  const bank = () => {
+    c.beginPath();
+    c.moveTo(-20 * u, H);
+    c.lineTo(mounds[0][0], mounds[0][1]);
+    for (let i = 1; i < mounds.length; i++) {
+      const [x0, y0] = mounds[i - 1], [x1, y1, rise0, rise1] = mounds[i];
+      c.bezierCurveTo(x0 + (x1 - x0) * .3, Math.min(y0, y1) - rise0, x0 + (x1 - x0) * .7, Math.min(y0, y1) - rise1, x1, y1);
+    }
+    c.lineTo(W + 40 * u, H);
+    c.closePath();
+  };
+  // Soft shade where the bank meets the sand, so it sits in the ground.
+  bloom(c, W / 2, H - band * .78, W * .75, 26 * u, [[0, '#5d553a40'], [.6, '#5d553a1c'], [1, '#5d553a00']]);
+  for (let i = 0; i < 4; i++) {
+    const fx = i % 2 ? .82 - i * .1 : .1 + i * .12, x = W * (scene % 2 ? 1 - fx : fx);
+    fern(c, x, H - band * .55, (70 + rand() * 24) * u, (i % 2 ? .5 : -.5) + (rand() - .5) * .3, 600 + i + scene * 5, LEAVES[i % 2 ? 1 : 3]);
+  }
+  bank();
+  c.fillStyle = light(c, 0, H - band * 1.15, 0, H, ['#a9b06e', '#7f914f', '#5b6d40', '#3f5136']);
+  c.fill();
+  c.save();
+  bank();
+  c.clip();
+  grain(c, 0, H - band * 1.2, W, band * 1.2, 'moss', 4170 + scene, 2.4);
+  // Lit crowns on the mounds and dark hollows between them.
+  for (const [i, [x, y]] of mounds.entries()) {
+    bloom(c, x, y + 10 * u, 30 * u, 14 * u, [[0, '#d9dc9a5c'], [1, '#d9dc9a00']]);
+    if (i) bloom(c, (x + mounds[i - 1][0]) / 2, H - band * .25, 26 * u, 18 * u, [[0, '#2f3d2a48'], [1, '#2f3d2a00']]);
+  }
+  c.restore();
+  // Broad leaves fan out of the bank between the props.
+  for (const [i, fx] of [.2, .5, .78].entries()) {
+    const x = W * (scene % 2 ? 1 - fx : fx) + (rand() - .5) * 20 * u, y = H - band * .3;
+    for (const a of [-2.05, -1.1]) {
+      leaf(c, x, y, (46 + rand() * 18) * u, (20 + rand() * 8) * u, a + (rand() - .5) * .3, LEAVES[(i + scene + (a < -1.5 ? 0 : 2)) % 4], 640 + i * 3 + scene);
+    }
+  }
   const items = scene === 4
     ? [['mush', .09, .88], ['stones', .42, .96], ['twig', .27, .79], ['tuft', .93, .83], ['mush', .86, .95]]
     : [['mush', .09, .88], ['stones', .43, .955], ['twig', .30, .80], ['tuft', .57, .84], ['tuft', .94, .91]];
+  const at = (fx, fy) => [W * (scene % 2 ? 1 - fx : fx), top + (H - top) * fy];
   for (const [i, [kind, fx, fy]] of items.entries()) {
     const [x, y] = at(fx, fy);
     if (kind === 'mush') mushrooms(c, x, y, 25 * u, 300 + i);
@@ -352,22 +420,11 @@ function undergrowth(c, W, H, top, u, scene) {
     else if (kind === 'twig') twig(c, x, y, 84 * u, scene % 2 ? .25 : -.25, 8 * u, 320 + i + scene);
     else tuft(c, x, y, 34 * u, 330 + i, LEAVES[(scene + i) % 4]);
   }
-  const rand = materialRandom(4120 + scene);
-  c.beginPath();
-  c.moveTo(0, H);
-  c.lineTo(0, H - 20 * u);
-  for (let x = 0; x <= W; x += 18 * u) {
-    c.quadraticCurveTo(x + 9 * u, H - (25 + rand() * 10) * u, x + 18 * u, H - (16 + rand() * 7) * u);
+  // Tufts on the crowns break the outline against the sand.
+  for (const [i, [x, y]] of mounds.entries()) {
+    tuft(c, x + (rand() - .5) * 12 * u, y + 7 * u, (16 + rand() * 14) * u, 360 + i + scene * 17, LEAVES[i % 4]);
   }
-  c.lineTo(W, H);
-  c.closePath();
-  c.fillStyle = light(c, 0, H - 34 * u, 0, H, ['#b2b576', '#80904f', '#5c6e41', '#43553a']);
-  c.fill();
-  c.save();
-  c.clip();
-  grain(c, 0, H - 36 * u, W, 36 * u, 'moss', 4170 + scene, 2.4);
-  c.restore();
-  for (let x = 6 * u; x < W; x += 21 * u) tuft(c, x + rand() * 8 * u, H - 16 * u, (14 + rand() * 12) * u, 360 + x, LEAVES[(x / 21 | 0) % 4]);
+  for (let x = 10 * u; x < W; x += 26 * u) tuft(c, x + rand() * 10 * u, H - (4 + rand() * 14) * u, (12 + rand() * 10) * u, 420 + x, LEAVES[(x / 26 | 0) % 4]);
 }
 
 function seedPlate(c, n, u) {
@@ -638,49 +695,77 @@ function clearingFlowers(c, x, y, u, scene) {
   c.restore();
 }
 
-function rainTimer() {
+function jungleHud(rain) {
+  // A marker in the level badge switches on the jungle HUD; the HUD
+  // replaces the level text (and the marker) when the next game starts.
   const level = document.getElementById('hud-level');
-  if (!level || level.querySelector('.jungle-rain-level')) return;
-  const marker = document.createElement('span');
-  marker.className = 'jungle-rain-level';
-  marker.textContent = level.textContent;
-  level.replaceChildren(marker);
-  // The HUD replaces the level text when the next game starts.
+  if (!level) return;
+  let marker = level.querySelector('.jungle-level');
+  if (!marker) {
+    marker = document.createElement('span');
+    marker.className = 'jungle-level';
+    marker.textContent = level.textContent;
+    level.replaceChildren(marker);
+  }
+  marker.classList.toggle('jungle-rain-level', rain);
+  compactTimer();
+  if (document.getElementById('jungle-hud-style')) return;
+  // The countdown under the stars says what it counts down: a star in front.
+  const style = document.createElement('style');
+  style.id = 'jungle-hud-style';
+  style.textContent = `
+    #hud:has(.jungle-level) .timer-next:not(:empty) {
+      display: block;
+      font-size: 16px;
+      line-height: 1;
+      text-align: center;
+    }
+    #hud:has(.jungle-level) .timer-next::before {
+      content: "★ ";
+      color: #f0b000;
+      -webkit-text-stroke: .6px #5b3a29;
+    }
+  `;
+  document.head.append(style);
+}
+
+function compactTimer() {
+  // Time and stars on one row, the countdown under them, on every jungle level.
   if (document.getElementById('jungle-rain-timer')) return;
   const style = document.createElement('style');
   style.id = 'jungle-rain-timer';
   style.textContent = `
-    #hud:has(.jungle-rain-level) .stat-timer {
+    #hud:has(.jungle-level) .stat-timer {
       display: inline-grid; grid-template-columns: 1fr auto 1fr; align-items: center;
       column-gap: 3px; row-gap: 1px; padding: 1px 7px; border-radius: 16px;
     }
-    #hud:has(.jungle-rain-level) .stat-timer > .ic-wrap { display: flex; grid-area: 1 / 1; justify-self: end; }
-    #hud:has(.jungle-rain-level) .stat-timer > .ic-wrap .ic { width: 15px; height: 15px; }
-    #hud:has(.jungle-rain-level) .stat-timer > b { grid-area: 1 / 2; font-size: 18px; line-height: 1; }
-    #hud:has(.jungle-rain-level) .timer-stars { grid-area: 1 / 3; justify-self: start; margin: 0 0 0 2px; gap: 0; }
-    #hud:has(.jungle-rain-level) .timer-stars .ic { width: 15px; height: 15px; margin: 0; }
-    #hud:has(.jungle-rain-level) .timer-next {
+    #hud:has(.jungle-level) .stat-timer > .ic-wrap { display: flex; grid-area: 1 / 1; justify-self: end; }
+    #hud:has(.jungle-level) .stat-timer > .ic-wrap .ic { width: 15px; height: 15px; }
+    #hud:has(.jungle-level) .stat-timer > b { grid-area: 1 / 2; font-size: 18px; line-height: 1; }
+    #hud:has(.jungle-level) .timer-stars { grid-area: 1 / 3; justify-self: start; margin: 0 0 0 2px; gap: 0; }
+    #hud:has(.jungle-level) .timer-stars .ic { width: 15px; height: 15px; margin: 0; }
+    #hud:has(.jungle-level) .timer-next {
       grid-area: 2 / 1 / 3 / -1; margin: 0; font-size: 18px; line-height: 1; text-align: center;
     }
     @media (max-width: 430px) {
-      #hud:has(.jungle-rain-level) .hud-stats {
+      #hud:has(.jungle-level) .hud-stats {
         display: grid; grid-template-columns: auto auto; grid-template-rows: auto auto;
         gap: 2px 6px; align-content: center;
       }
-      #hud:has(.jungle-rain-level) .stat-timer { grid-area: 1 / 2 / 3 / 3; }
-      #hud:has(.jungle-rain-level) .stat-hamsters,
-      #hud:has(.jungle-rain-level) .stat-coins {
+      #hud:has(.jungle-level) .stat-timer { grid-area: 1 / 2 / 3 / 3; }
+      #hud:has(.jungle-level) .stat-hamsters,
+      #hud:has(.jungle-level) .stat-coins {
         grid-column: 1; padding: 1px 5px; line-height: 1; justify-content: center;
       }
-      #hud:has(.jungle-rain-level) .stat-hamsters .ic,
-      #hud:has(.jungle-rain-level) .stat-coins .ic { width: 18px; height: 18px; }
+      #hud:has(.jungle-level) .stat-hamsters .ic,
+      #hud:has(.jungle-level) .stat-coins .ic { width: 18px; height: 18px; }
     }
     @media (max-width: 360px) {
-      #hud:has(.jungle-rain-level) .hud-buttons .icon-btn { width: 42px; height: 42px; }
-      #hud:has(.jungle-rain-level) .hud-level { min-width: 0; }
-      #hud:has(.jungle-rain-level) .stat-timer { column-gap: 1px; padding: 1px 3px; }
-      #hud:has(.jungle-rain-level) .timer-stars { margin-left: 1px; }
-      #hud:has(.jungle-rain-level) .timer-stars .ic { width: 12px; height: 12px; }
+      #hud:has(.jungle-level) .hud-buttons .icon-btn { width: 42px; height: 42px; }
+      #hud:has(.jungle-level) .hud-level { min-width: 0; }
+      #hud:has(.jungle-level) .stat-timer { column-gap: 1px; padding: 1px 3px; }
+      #hud:has(.jungle-level) .timer-stars { margin-left: 1px; }
+      #hud:has(.jungle-level) .timer-stars .ic { width: 12px; height: 12px; }
     }
   `;
   document.head.append(style);
@@ -782,7 +867,7 @@ class Jungle {
     ] : [];
     this.blocks = [this.homeBounds, ...this.keepOut()];
     if (g.sim) return;
-    if (config.rain) rainTimer();
+    jungleHud(!!config.rain);
     this.notices = new Map();
     this.background = layer(W, H, dpr, c => {
       drawJungle(c, W, H, this.hud, floorY, u, scene);
@@ -1120,7 +1205,32 @@ class Jungle {
 
   clearSwingLane(dt) {
     this.makeSwingRoom(dt);
-    if (this.spreadOpening && this.g.W <= 430 && this.g.levelTime < 4.7) this.keepOpeningSpace();
+    if (this.spreadOpening && this.g.W <= 430 && this.g.levelTime < 4.7) {
+      this.keepOpeningSpace();
+      this.spreadOpeningApart(dt);
+    }
+  }
+
+  spreadOpeningApart(dt) {
+    // Wandering towards food pulls hamsters into a clump; during the opening
+    // they drift apart until their centres are a good step from each other.
+    const { hamsters, u, area } = this.g, min = 118 * u;
+    const rider = this.vine?.rider;
+    const group = hamsters.filter(h => h === rider || h.free || ['sleep', 'pant', 'eat'].includes(h.state));
+    for (let i = 0; i < group.length; i++) for (let j = i + 1; j < group.length; j++) {
+      const a = group[i], b = group[j];
+      const dx = b.x - a.x || .01, dy = b.y - a.y, d = Math.hypot(dx, dy);
+      if (d >= min) continue;
+      const step = Math.min(min - d, 120 * u * dt);
+      const fixed = [a === rider || a.state === 'eat', b === rider || b.state === 'eat'];
+      if (fixed[0] && fixed[1]) continue;
+      for (const [h, sign, share] of [[a, -1, fixed[1] ? 1 : fixed[0] ? 0 : .5], [b, 1, fixed[0] ? 1 : fixed[1] ? 0 : .5]]) {
+        if (!share) continue;
+        const p = h._fit(clamp(h.x + sign * dx / d * step * share, area.minX, area.maxX), h.y + sign * dy / d * step * share);
+        h.x = p.x;
+        h.y = p.y;
+      }
+    }
   }
 
   makeSwingRoom(dt) {
@@ -1336,8 +1446,19 @@ class Jungle {
     c.beginPath();
     c.moveTo(x + 33 * u, this.hud - 3);
     c.bezierCurveTo(x + 36 * u, this.hud + (y - this.hud) * .45, x - 38 * u, y - 53 * u, x, y);
-    c.strokeStyle = light(c, x - 17 * u, y - 41 * u, x + 24 * u, y + 3 * u, ['#b2ac76', '#839057', '#627146']);
+    this.vineStroke(c);
+  }
+
+  vineStroke(c) {
+    // One rope from the canopy to the paw: the same colour, width and
+    // highlight along the whole path, so the parts above and below the leaf match.
+    const u = this.g.u;
+    c.lineCap = 'round';
+    c.strokeStyle = '#6f7f48';
     c.lineWidth = 5 * u;
+    c.stroke();
+    c.strokeStyle = '#a9ad72b0';
+    c.lineWidth = 1.6 * u;
     c.stroke();
   }
 
@@ -1349,10 +1470,7 @@ class Jungle {
     c.moveTo(v.x, v.y);
     if (v.rider) c.bezierCurveTo(bendX, (v.y + tip.y) / 2, tip.x + 14 * u, tip.y - 36 * u, tip.x, tip.y);
     else c.quadraticCurveTo(bendX, (v.y + tip.y) / 2, tip.x, tip.y);
-    c.strokeStyle = light(c, v.x - 12 * u, v.y, v.x + 10 * u, v.y + 75 * u, ['#b8b178', '#839255', '#667448', '#515e43']);
-    c.lineWidth = 5 * u;
-    c.lineCap = 'round';
-    c.stroke();
+    this.vineStroke(c);
     stamp(c, this.vineTip, v.x - 25 * u, v.y + 3 * u, 53 * u, 45 * u);
     if (!v.rider) stamp(c, this.vineTip, tip.x - 41 * u, tip.y - 26 * u, 46 * u, 39 * u);
   }
@@ -1372,24 +1490,22 @@ class Jungle {
   }
 
   drawGrip(c, { x, y }) {
+    // The vine's own end wraps once around the paw: same green, no dark hook.
     const u = this.g.u;
     c.save();
-    c.translate(x, y);
+    c.translate(x, y + 1.5 * u);
     c.scale(u, u);
     c.rotate(.3);
     c.lineCap = 'round';
     c.beginPath();
-    c.moveTo(-2.6, -3.1);
-    c.quadraticCurveTo(4.5, -2.7, 3.4, .4);
-    c.quadraticCurveTo(2.7, 3.1, -2.6, 2.3);
-    c.lineWidth = 3.7;
-    c.strokeStyle = '#584335';
+    c.ellipse(0, 0, 4.6, 2.5, 0, .15 * Math.PI, 1.05 * Math.PI);
+    c.strokeStyle = '#6f7f48';
+    c.lineWidth = 2.6;
     c.stroke();
     c.beginPath();
-    c.moveTo(-2.1, -3.5);
-    c.quadraticCurveTo(2.2, -3.2, 3.1, -1.2);
-    c.lineWidth = 1.3;
-    c.strokeStyle = '#deb69a';
+    c.ellipse(0, -.4, 4.4, 2.2, 0, .3 * Math.PI, .8 * Math.PI);
+    c.strokeStyle = '#a9ad72b0';
+    c.lineWidth = .9;
     c.stroke();
     c.restore();
   }
@@ -1550,10 +1666,16 @@ class Jungle {
 
   placeBubble(b, box, ax, ay, home, avoid, minY, maxY) {
     const u = this.g.u, d = 14 * u;
+    if (b.h && b.h.state === 'liana') {
+      // The rider's bubble hangs left of the vine and its tail points at
+      // the side of the head the vine does not cross.
+      ax = b.h.x - b.h.radius * .45;
+      box = { ...box, bx: Math.max(6, ax + 18 * u - box.bw) };
+    }
     const seeds = this.g.coins.map(({ x, y }) => ({ x: x - d, y: y - d, w: 2 * d, h: 2 * d }));
     const spot = bubbleRect(box.bx, box.by, box.bw, box.bh, this.g.hamsters, [...home, this.homeBounds], {
       ax, ay, u, W: this.g.W, minY, maxY, speaker: b.h,
-      avoid: [...avoid, ...this.keepOut(), ...this.vineBubbleRects(), ...seeds], withTail: !!b.h && b.h.state !== 'liana',
+      avoid: [...avoid, ...this.keepOut(), ...this.vineBubbleRects(), ...seeds], withTail: !!b.h,
     });
     return spot;
   }
