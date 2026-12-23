@@ -445,27 +445,39 @@ function duckSuitArt(ctx, side) {
 function duckRim(ctx, F, m, r) {
   // it depends only on the sprite frame (meta) and the scale: drawn once into a bitmap. The most recently
   // used ones stay, up to a pixel budget (a level shows about a hundred frames in half a minute, nine at a time).
-  const t = ctx.getTransform(), S = stampScale(Math.hypot(t.a, t.b) * r);
-  let e = RIMS.get(m);
-  if (e) { RIMS.delete(m); if (e.S !== S) { rimPixels -= e.c.width * e.c.height; e = null; } }
-  if (!e) {
+  // A big mascot shares sprite frames with the small hamsters: it is drawn straight, its bitmaps would
+  // crowd out the small ones.
+  const t = ctx.getTransform(), s = Math.hypot(t.a, t.b) * r;
+  if (s > 160) { ctx.save(); ctx.scale(r, r); duckRimDraw(ctx, F, m, 1 / s); ctx.restore(); return; }
+  const S = stampScale(s);
+  let id = RIM_IDS.get(m);
+  if (id === undefined) RIM_IDS.set(m, id = ++rimSeq);
+  const k = id + '|' + S;
+  let e = RIMS.get(k);
+  if (e) RIMS.delete(k);
+  else {
     e = duckRimArt(F, m, S); rimPixels += e.c.width * e.c.height;
-    for (const [k, old] of RIMS) { if (rimPixels < 4e6) break; RIMS.delete(k); rimPixels -= old.c.width * old.c.height; }
+    for (const [q, old] of RIMS) { if (rimPixels < 4e6) break; RIMS.delete(q); rimPixels -= old.c.width * old.c.height; }
   }
-  RIMS.set(m, e);
+  RIMS.set(k, e);
   ctx.drawImage(e.c, e.x0 * r, e.y0 * r, e.c.width / S * r, e.c.height / S * r);
 }
-const RIMS = new Map();
-let rimPixels = 0;
+const RIMS = new Map(), RIM_IDS = new WeakMap();
+let rimPixels = 0, rimSeq = 0;
 function duckRimArt(F, m, S) {
-  const side = m.view === 'side', pl = m.outline, n = pl.length;
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-  for (const [x, y] of pl) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
+  for (const [x, y] of m.outline) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
   x0 -= 0.12; y0 -= 0.12; x1 += 0.12; y1 += 0.12;
   const w = Math.ceil((x1 - x0) * S), h = Math.ceil((y1 - y0) * S);
   const c = typeof document !== 'undefined' ? Object.assign(document.createElement('canvas'), { width: w, height: h }) : new OffscreenCanvas(w, h);
   const ctx = c.getContext('2d');
   ctx.scale(S, S); ctx.translate(-x0, -y0); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  duckRimDraw(ctx, F, m, 1 / S);
+  return { S, c, x0, y0 };
+}
+// the rim in outline units (px: one device pixel)
+function duckRimDraw(ctx, F, m, px) {
+  const side = m.view === 'side', pl = m.outline, n = pl.length;
   const [fx, fy, frx, fry, rot] = F.anchors(m).face;
   const cs = Math.cos(rot), sn = Math.sin(rot);
   // outline units -> head frame
@@ -496,9 +508,8 @@ function duckRimArt(F, m, S) {
     if (open) { band.lineTo(x, y); seam.lineTo(ox, oy); }
     else { band.moveTo(x, y); seam.moveTo(ox, oy); open = true; }
   }
-  ctx.strokeStyle = DUCK_LINE; ctx.lineWidth = Math.max(1 / S, 0.03); ctx.stroke(seam);
+  ctx.strokeStyle = DUCK_LINE; ctx.lineWidth = Math.max(px, 0.03); ctx.stroke(seam);
   ctx.strokeStyle = duckShade(ctx, side, 1, side ? -(m.lift || 0) : m.bup || 0); ctx.lineWidth = 0.09; ctx.stroke(band);
-  return { S, c, x0, y0 };
 }
 // The hood over the head (c2Face: after the fur, so whiskers and stray hairs stay under it).
 function duckHoodTop(ctx, F, m, r) {
