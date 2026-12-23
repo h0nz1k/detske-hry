@@ -1164,7 +1164,7 @@ MODES.globe = class {
     const g = this.g, a = g.area, u = g.u, W = g.W, H = g.H, top = HUD_H, R = g.hamR;
     const tall = H - top > W * 1.3, p = 2.15, nk = 0.6;
     const kN = Math.pow(1 - Math.pow(nk, p), 1 / p);   // how far below the middle the neck lies (in ry)
-    const stand = (tall ? 96 : 88) * u;
+    const stand = (tall ? 96 : 76) * u;
     const yNeck = H - stand;
     let yTop = top + 6 * u, ry = (yNeck - yTop) / (1 + kN), rx = Math.min(W / 2 - 6 * u, ry * (tall ? 1 : 1.1));
     if (ry > rx * 1.9) { ry = rx * 1.9; yTop = yNeck - ry * (1 + kN); }
@@ -1416,7 +1416,7 @@ MODES.globe = class {
   }
   // the half width of the neck `k` of the way down it (0: where it starts, 1: its end), `e` further in
   _neckW(k, e = 0) {
-    const G = this.gl, T = this._neckT(), y0 = G.yNeck - T, w0 = this._hw(y0, e), m0 = (this._hw(y0 + 0.5, e) - this._hw(y0 - 0.5, e)), w1 = G.nw * 0.9 - e;
+    const G = this.gl, T = this._neckT(), y0 = G.yNeck - T, w0 = this._hw(y0, e), m0 = (this._hw(y0 + 0.5, e) - this._hw(y0 - 0.5, e)), w1 = G.nw * 0.93 - e;
     const k2 = k * k, k3 = k2 * k;
     return (2 * k3 - 3 * k2 + 1) * w0 + (k3 - 2 * k2 + k) * T * m0 + (-2 * k3 + 3 * k2) * w1;
   }
@@ -1514,7 +1514,7 @@ MODES.globe = class {
     // glass goes down into the hole, it does not rest on the ring)
     let kb = 0;
     while (kb < 1 && this._neckW(kb) > nn - 1.5 * u) kb += 0.02;
-    const cy0 = Math.max(yNeck - 4 * u, yNeck - this._neckT() * (1 - kb) + en), cy1 = cy0 + 13 * u;
+    const cy0 = Math.max(yNeck - 4 * u, yNeck - this._neckT() * (1 - kb) + en), cy1 = cy0 + (g.H - HUD_H > g.W * 1.3 ? 13 : 8) * u;   // (a lower band on the low stand of a wide screen)
     const y0 = cy1 - 1 * u, y1 = gy + 2 * u, tw = nw * 1.06, bw = Math.min(rx * 0.9, nw * 1.42), rr0 = 7 * u;
     // the soft shadow on the snow
     ctx.save(); ctx.filter = `blur(${Math.round(5 * u)}px)`;
@@ -1544,7 +1544,7 @@ MODES.globe = class {
     // the ring's top face is hidden behind the glass, the neck runs on below its own end into the
     // hole and disappears under the front lip; dark gaps of the hole on both sides of it, and a
     // fine soft shade on the glass just above the lip
-    const w1 = nw * 0.9, arc = (y, sag, from, to) => { for (let i = 0; i <= 24; i++) { const k = lerp(from, to, i / 24); ctx.lineTo(cx + cw * k, y + sag * Math.sqrt(Math.max(0, 1 - k * k))); } };
+    const w1 = nw * 0.93, arc = (y, sag, from, to) => { for (let i = 0; i <= 24; i++) { const k = lerp(from, to, i / 24); ctx.lineTo(cx + cw * k, y + sag * Math.sqrt(Math.max(0, 1 - k * k))); } };
     const hole = () => { ctx.beginPath(); ctx.ellipse(cx, cy0, nn, en, 0, 0, TAU); };
     const stub = (c) => c.rect(cx - w1, yNeck - 3 * u, w1 * 2, cy0 + en + 5 * u - yNeck);
     ctx.save();
