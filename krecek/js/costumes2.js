@@ -208,7 +208,7 @@ export function c2Behind(ctx, id, r, m, t, F, cx) {
     // a short tail curling up from the rump (from the front the body hides it)
     if (side) {
       enter(ctx, F, m, r, 'body');
-      ctx.translate(-0.84, -0.2); ctx.rotate(Math.sin(t * 5) * 0.04); ctx.scale(1.35, 1.35);
+      ctx.translate(-0.86, -0.3); ctx.rotate(Math.sin(t * 5) * 0.04); ctx.scale(1.35, 1.35);
       duckTail(ctx);
       ctx.restore();
     }
@@ -614,20 +614,21 @@ function duckWingPath(ctx) {
   ctx.bezierCurveTo(-0.22, 0.26, -0.04, 0.17, 0.05, 0.08);
   ctx.quadraticCurveTo(0.11, -0.01, 0.05, -0.1); ctx.closePath();
 }
-// the short tail: a plump drop of down pointing back and a little up; the root sits behind the rump,
-// both edges bulge out (widest a third of the way along) and the end is round, never a point.
+// the short tail: a plump drop of down flicked up and back from the top of the rump,
+// widest a third of the way along, narrowing to a soft round end that turns up a little.
 // The same saturated yellow as the suit so it reads as part of the onesie.
-const TAIL_TILT = 0.75;
-function duckTail(ctx) { stamp(ctx, 'tail', [-0.52, -0.46, 0.12, 0.28], duckTailArt); }
+const TAIL_TILT = 1.1;
+function duckTail(ctx) { stamp(ctx, 'tail', [-0.46, -0.62, 0.24, 0.2], duckTailArt); }
 function duckTailArt(ctx) {
-  // drawn along the tail's own axis: u from 0 (root) to -0.44 (end), half-width 0.18 at the root,
-  // 0.22 at u -0.18, then a blunt round end (radius of curvature about 0.1)
+  // drawn along the tail's own axis: u from 0 (root) to -0.54 (end), half-width 0.18 at the root,
+  // about 0.21 at u -0.2, then a small round end (radius about 0.05) set a little to the upper side
   const path = () => {
     ctx.beginPath(); ctx.moveTo(0, -0.18);
-    ctx.bezierCurveTo(-0.06, -0.205, -0.12, -0.22, -0.18, -0.22);
-    ctx.bezierCurveTo(-0.3, -0.22, -0.44, -0.09, -0.44, 0);
-    ctx.bezierCurveTo(-0.44, 0.09, -0.3, 0.22, -0.18, 0.22);
-    ctx.bezierCurveTo(-0.12, 0.22, -0.06, 0.205, 0, 0.18);
+    ctx.bezierCurveTo(-0.06, -0.21, -0.14, -0.22, -0.2, -0.2);
+    ctx.bezierCurveTo(-0.29, -0.18, -0.4, -0.13, -0.49, -0.08);
+    ctx.quadraticCurveTo(-0.545, -0.04, -0.49, 0.01);
+    ctx.bezierCurveTo(-0.43, 0.08, -0.31, 0.2, -0.2, 0.21);
+    ctx.bezierCurveTo(-0.14, 0.215, -0.06, 0.205, 0, 0.18);
     ctx.closePath();
   };
   ctx.save(); ctx.rotate(TAIL_TILT);
@@ -640,8 +641,14 @@ function duckTailArt(ctx) {
   // a soft sheen along the upper curve and a crease of down at the root
   ctx.strokeStyle = 'rgba(255,240,170,0.85)'; L(ctx, 0.035);
   ctx.beginPath(); ctx.moveTo(-0.07, -0.15); ctx.quadraticCurveTo(-0.22, -0.19, -0.34, -0.1); ctx.stroke();
-  ctx.strokeStyle = 'rgba(170,115,0,0.45)'; L(ctx, 0.02);
+  ctx.strokeStyle = 'rgba(170,115,0,0.25)'; L(ctx, 0.02);
   ctx.beginPath(); ctx.moveTo(-0.03, 0.1); ctx.quadraticCurveTo(-0.16, 0.14, -0.27, 0.07); ctx.stroke();
+  // two short feather lines into the round end, so it reads as down and not as rubber
+  ctx.strokeStyle = 'rgba(160,110,0,0.9)'; L(ctx, 0.016);
+  ctx.beginPath();
+  ctx.moveTo(-0.48, -0.08); ctx.quadraticCurveTo(-0.43, -0.085, -0.4, -0.055);
+  ctx.moveTo(-0.475, 0.005); ctx.quadraticCurveTo(-0.43, 0.02, -0.4, 0.05);
+  ctx.stroke();
   ctx.restore();
 }
 // orange webbed feet instead of boots
