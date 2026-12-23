@@ -1556,11 +1556,12 @@ MODES.lever = class {
 
   keepOut() { const q = this.m.bbox; return [{ ...q }]; }
   state() {
-    const med = (a) => (a.length ? [...a].sort((p, q) => p - q)[a.length >> 1] : 0), F = this.vs.fast, S = this.vs.slow;
-    // slow against fast, like with like (runners with runners, strollers with strollers)
-    const rs = ['run', 'wander'].filter(k => F[k].length >= 8 && S[k].length >= 8).map(k => med(S[k]) / med(F[k]));
+    // top speeds (the fastest tenth) of everybody on the move, slow against fast: whoever is squeezed
+    // past the machine or just setting off does not blur the picture
+    const top = (a) => (a.length ? [...a].sort((p, q) => p - q)[Math.floor(a.length * 0.9)] : 0);
+    const F = [...this.vs.fast.run, ...this.vs.fast.wander], S = [...this.vs.slow.run, ...this.vs.slow.wander];
     return { phase: this.mode, k: this.k, slow: this.SLOW, charge: this.CHARGE, machine: { ...this.m.bbox },
-      stats: { ...this.stats, vFast: med([...F.run, ...F.wander]), vSlow: med([...S.run, ...S.wander]), ratio: rs.length ? Math.max(...rs) : null } };
+      stats: { ...this.stats, vFast: top(F), vSlow: top(S), ratio: F.length >= 20 && S.length >= 20 ? top(S) / top(F) : null } };
   }
 };
 addSfx('sxLever', (ac, tone, noise) => { noise({ dur: 0.06, vol: 0.2, freq: 900 }); tone({ f0: 900, f1: 180, dur: 0.6, vol: 0.12, type: 'sawtooth', at: 0.05 }); });
