@@ -1,3 +1,4 @@
+import { contactShadow } from './material.js';
 // Hamster entity: personalities, AI states, drawing in the scene
 import { drawHamster, drawHamsterFront, VARIANTS } from './hamsterart.js';
 export { VARIANTS, drawHamster, drawHamsterFront, mountMascot, mountTitleScene, warmJobs, spriteCount, frameBudget, takeUrgent, pumpSprites } from './hamsterart.js';
@@ -113,6 +114,7 @@ export class Hamster {
     const a = this.area;
     x = clamp(x, a.minX, a.maxX);
     y = clamp(y, a.minY, a.maxY);
+    if (this.g.w4) return this.g.w4.fit(x, y, this.radius);
     if (a.block && x > a.block.x0 && y < a.block.y1) {
       // out of the home corner by the shorter way
       if (a.block.y1 - y < x - a.block.x0) y = a.block.y1; else x = a.block.x0;
@@ -1113,7 +1115,10 @@ export class Hamster {
     }
 
     // Ground shadow (shrinks while up in the air)
-    if (st !== 'in_wheel' && st !== 'home' && st !== 'riding') {
+    if (g.w4) {
+      const lift = st === 'grabbed' ? r * .8 : this.lift;
+      contactShadow(ctx, 0, r * .68 + lift, r * .71, r * .14, lift);
+    } else if (st !== 'in_wheel' && st !== 'home' && st !== 'riding') {
       const far = st === 'grabbed' ? r * 1.2 : this.lift;
       const k = clamp(1 - far / (r * 4), 0.45, 1);
       ctx.fillStyle = `rgba(90,60,30,${0.18 * k})`;

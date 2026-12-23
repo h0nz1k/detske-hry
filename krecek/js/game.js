@@ -12,6 +12,7 @@ import { drawRoomBackground } from './rooms.js';
 import { drawDarkness, drawFlashlight, drawWarmGlow, drawMoonPatch, drawMoonBeam, drawOwl, drawOwlPerch, drawCar, drawBelt } from './worlds.js';
 import { drawFootprints, drawPartyDecor, drawMagpiePerch, drawMagpie, drawMagpieTarget, drawSnowman, drawCeiling, drawUfoBeam, drawDogBed, drawDog, drawToyBall, drawMoonCat, drawUfo } from './worlds2.js';
 import { createWorld3, W3_PROPS } from './worlds3.js';
+import { createJungle, jungleLayout } from './worlds4.js';
 import { Fx } from './fx.js';
 import { LINES, HAMSTER_NAMES, GREY_NAME, GREY_VARIANT, pick } from './texts.js';
 import { playSqueek, playCoin, playHome, playRelease, playWin, unlockAudio, sfx } from './audio.js';
@@ -68,6 +69,7 @@ export class Game {
     this.w3 = null;                            // worlds 11+: see worlds3.js
     this._layout();
     this.w3 = createWorld3(this);
+    this.w4 = createJungle(this, HUD_H);
     // the attic at night: the flashlight shines where the finger (the mouse) is
     this.light = this.level.dark ? { x: this.W * 0.42, y: (this.floorY + this.H) / 2, R: 150 * this.u * this.level.dark } : null;
     this.darkK = 0;
@@ -128,6 +130,7 @@ export class Game {
     const W = this.W, H = this.H;
     const u = this.u = clamp(Math.min(W, H) / 400, 0.9, 1.5);
     HUD_H = 64 + safeTop();
+    if (this.level.w4) { jungleLayout(this, HUD_H); return; }
     const playH = H - HUD_H;
     const wallH = clamp(playH * 0.26, 96, 215);
     const floorY = this.floorY = HUD_H + wallH;
@@ -477,6 +480,7 @@ export class Game {
     this.foodMax = wantFood;
     for (let i = 0; i < wantFood; i++) this._spawnFood();
     if (this.w3) this.w3.start();
+    this.w4?.start();
   }
 
   // Called after the window size changes
@@ -484,6 +488,7 @@ export class Game {
     const u0 = this.u;
     this._resize();
     this._layout();
+    this.w4?.relayout(HUD_H);
     for (const h of this.hamsters) {
       h.speed *= this.u / u0;
       h.radius = this.hamR;
@@ -847,6 +852,7 @@ export class Game {
     this._updateLid(dt);
     if (!frozen) { this._updateCat(dt); this._updateVacuum(dt); this._updateOwl(dt); this._updateMagpie(dt); this._updateDog(dt); this._updateSpace(dt); }
     if (this.w3) this.w3.update(dt, frozen);
+    this.w4?.update(dt, frozen);
     if (this.snowman) {
       const s = this.snowman;
       if (s.wob > 0) s.wob = Math.max(0, s.wob - dt);
@@ -1569,6 +1575,10 @@ export class Game {
 
   _freeSpot(margin) {
     const a = this.area, b = a.block;
+    if (this.w4) {
+      const x = Math.max(a.minX, margin), y = Math.max(a.minY, this.floorY + margin);
+      return this.w4.fit(x + Math.random() * Math.max(0, this.W - x * 2), y + Math.random() * Math.max(0, Math.min(this.H - margin, a.maxY) - y), margin);
+    }
     for (let i = 0; i < 12; i++) {
       const x = margin + Math.random() * (this.W - margin * 2);
       let y = this.floorY + margin + Math.random() * (this.H - this.floorY - margin * 2);
@@ -1862,7 +1872,10 @@ export class Game {
       if (x > b.x - 8 && x < b.x + b.w + 8 && y > b.y - 8 && y < b.y + b.h + 8) {
         s.wob = 0.4; this.sfx('tap');
         let any = false;
-        for (const h of this.hamsters) { if (h.inHouse === s && h.tapHouse()) any = true; }
+        for (const h of this.hamsters) { if (h.inHouse === s) {
+          if (this.w4) { this.w4.tapBush(h); any = true; }
+          else if (h.tapHouse()) any = true;
+        } }
         if (s.skin === 'foam') this.fx.bubbles(s.px, s.py - s.h * 0.5, any ? 8 : 4, u);
         else if (!any) this.fx.dust(s.px, s.py, 3, u);
         return false;
@@ -2038,7 +2051,8 @@ export class Game {
       ctx.beginPath(); ctx.rect(0, HUD_H, W, H - HUD_H); ctx.clip();
       ctx.translate(0, HUD_H + H); ctx.scale(1, -1);
     }
-    drawRoomBackground(ctx, lv.room.id, W, H, HUD_H, this.floorY, u, t, up);
+    if (this.w4) this.w4.drawBackground(ctx);
+    else drawRoomBackground(ctx, lv.room.id, W, H, HUD_H, this.floorY, u, t, up);
     if (lv.dog === 2) drawPartyDecor(ctx, W, HUD_H, this.floorY, this.home, u, t);
     if (up) drawCeiling(ctx, W, HUD_H, this.floorY, this.home, u, t, this._bannerRegion());
     const sh = this.fx.offset();
@@ -2064,13 +2078,15 @@ export class Game {
     if (this.snowman) drawSnowman(ctx, this.snowman, u, t);
 
     // Home with the hamsters living inside
-    drawHomeBack(ctx, this.home, lv.homeType, u);
+    if (this.w4) this.w4.drawHomeBack(ctx);
+    else drawHomeBack(ctx, this.home, lv.homeType, u);
     const atHome = this.hamsters.filter(h => h.state === 'home').sort((a, b) => a.y - b.y);
     for (const h of atHome) h.draw(ctx, outfit, h.giant ? HOME_SCALE * 0.65 : HOME_SCALE);
     const glow = grabbed ? 0.5 + 0.5 * Math.sin(t * 6)
       : (lv.tutorial && this.levelTime < 10 ? 0.15 : 0);
     const rattle = this.picker ? Math.sin(t * 40) * 0.5 + 0.5 : 0;
-    drawHomeFront(ctx, this.home, lv.homeType, this.hasLid ? this.lidAngle + rattle * 0.12 : null, u, glow, up);
+    if (this.w4) this.w4.drawHomeFront(ctx, glow, this.lidAngle);
+    else drawHomeFront(ctx, this.home, lv.homeType, this.hasLid ? this.lidAngle + rattle * 0.12 : null, u, glow, up);
 
     if (this.ufo) drawUfoBeam(ctx, this.ufo, u, t);
 
@@ -2082,7 +2098,7 @@ export class Game {
         items.push({ y: s.sortY, draw: () => drawTube(ctx, s, u, inside, outfit) });
       } else if (s.type === 'house') {
         const occ = this.hamsters.filter(h => h.state === 'hiding' && h.inHouse === s);
-        items.push({ y: s.sortY, draw: () => drawHouse(ctx, s, u, occ, t, outfit) });
+        items.push({ y: s.sortY, draw: () => this.w4 ? this.w4.drawHouse(ctx, s, occ, t, outfit) : drawHouse(ctx, s, u, occ, t, outfit) });
       } else if (s.type === 'wheel') {
         const runner = this.hamsters.find(h => h.state === 'in_wheel' && h.inWheel === s && h !== grabbed);
         items.push({ y: s.sortY, draw: () => drawWheel(ctx, s, u, runner, outfit) });
@@ -2127,10 +2143,10 @@ export class Game {
     // "Catch me!" auras first, so none of them lies over a neighbour's fur
     for (const h of this.hamsters) {
       const st = h.state;
-      if (h !== grabbed && st !== 'hiding' && st !== 'in_tube' && st !== 'riding' && st !== 'carried' && h.catchable) h.drawGlow(ctx);
+      if (!this.w4 && h !== grabbed && st !== 'hiding' && st !== 'in_tube' && st !== 'riding' && st !== 'carried' && h.catchable) h.drawGlow(ctx);
     }
     // coins lie on the floor: a hamster walking over one covers it, never the other way round
-    for (const c of this.coins) drawCoin(ctx, c, u);
+    for (const c of this.coins) this.w4 ? this.w4.seed(ctx, c, t) : drawCoin(ctx, c, u);
     for (const it of items) it.draw();
     if (this.magpie && this.magpie.state === 'warn' && this.magpie.target) {
       const mt = this.magpie.target;
@@ -2211,7 +2227,7 @@ export class Game {
     const walls = [this.bannerBox, this.hintBox].filter(Boolean).map(r => ({ bx: r.x, by: r.y, bw: r.w, bh: r.h }));
     const placed = [];
     // worlds 11+: every bubble keeps clear of all the hamsters, the home and the world's own things (see placeBubble)
-    const w3 = this.w3 && !up ? this.w3 : null;
+    const w3 = up ? null : this.w3 || this.w4;
     const homeRects = w3 && this._homeRects(ctx);
     const boards = w3 && [this.bannerBox, this.hintBox, this.cardBox].filter(Boolean);
     for (const b of this.bubbles) {
@@ -2258,7 +2274,8 @@ export class Game {
     // Hint: on the wall after the banner; it makes room for the hamster's card
     if (lv.hint && !this.intro && !this.card) {
       const t0 = lv.title || this.banner ? 2.7 : 0;
-      this.hintBox = drawHint(ctx, lv.hint, u, clamp(Math.min((this.levelTime - t0) * 3, t0 + 7.5 - this.levelTime), 0, 1), this._bannerRegion(up));
+      const alpha = clamp(Math.min((this.levelTime - t0) * 3, t0 + 7.5 - this.levelTime), 0, 1);
+      this.hintBox = this.w4 ? this.w4.notice(ctx, lv.hint, alpha) : drawHint(ctx, lv.hint, u, alpha, this._bannerRegion(up));
     } else this.hintBox = null;
 
     if (this.card) {
@@ -2309,13 +2326,16 @@ export class Game {
 
     const hb = homeBounds(this.home);
     drawCombo(ctx, this.combo, this.comboT / COMBO_TIME, W - 10 * u, up ? HUD_H + 14 * u : hb.y + hb.h + 54 * u, u, t - (this.comboPop || -9));
-    this.bannerBox = this.banner ? drawBanner(ctx, this.banner, u, this.bannerT / 2.6, this._bannerRegion(up)) : null;
+    this.bannerBox = !this.banner ? null : this.w4
+      ? this.w4.notice(ctx, this.banner, clamp(Math.min(this.bannerT * 6, (2.6 - this.bannerT) * 4), 0, 1), true)
+      : drawBanner(ctx, this.banner, u, this.bannerT / 2.6, this._bannerRegion(up));
 
     ctx.restore();
   }
 
   // The banner lives on the wall strip, clear of the floor (hamsters) and the home
   _bannerRegion(up = false) {
+    if (this.w4) return this.w4.bannerRegion();
     const u = this.u, top = HUD_H + 8 * u, bottom = this.floorY - this.hamR * 1.35;
     const x0 = 8 * u;
     let x1 = this.W - 8 * u, maxH = Math.min(Math.max(44 * u, bottom - top), 84 * u);
@@ -2350,6 +2370,7 @@ export class Game {
       won: this.won, failed: this.failed,
       structures: [...this.structures.map(s => ({ type: s.type, ...s.bbox })), ...extra],
       ...(this.w3 ? { w3: this.w3.state() } : {}),
+      ...(this.w4 ? { w4: this.w4.state() } : {}),
     };
   }
 }

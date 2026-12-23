@@ -1,3 +1,4 @@
+import { drawJungle } from './worlds4.js';
 // Main entry — screen management, HUD, level select, album, test hook
 import { loadProgress, saveProgress } from './storage.js';
 import { getLevel, MAX_LEVELS, ROOMS, LEVELS_PER_ROOM, SECRET_LEVELS, PLANNED_ROOMS, FINALE_LEVEL, roomIndexOf, totalStars, isUnlocked, isSecretUnlocked, roomGate, nextLevel } from './levels.js';
@@ -209,7 +210,8 @@ function buildLevelSelect(keepScroll = null) {
     const c = sec.querySelector('canvas');
     const w = c.clientWidth || 340, h = c.clientHeight || 84;
     const ctx = sizeCanvas(c, w, h);
-    drawRoomBackground(ctx, room.id, w, h, 0, h * 0.66, 0.55, 3);
+    if (room.id === 'dzungle') drawJungle(ctx, w, h, 0, h * .66, .55);
+    else drawRoomBackground(ctx, room.id, w, h, 0, h * 0.66, 0.55, 3);
   });
 
   // Two sparkly secret bonus levels at the bottom of the list

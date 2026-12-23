@@ -1,3 +1,5 @@
+import { JUNGLE_ROOM, JUNGLE_LEVELS } from './worlds4.js';
+
 // Level definitions: worlds (rooms) × 6 levels, an event level every 5 levels.
 // Structures are listed by type only; the game lays them out on the floor
 // so they fit any screen (see Game._layout).
@@ -22,13 +24,13 @@ export const ROOMS = [
   { id: 'kostky',   name: 'Kostičkový svět', stars: 40, home: 'terrarium', hide: 'cube', hideName: 'kostku', tube: 'cubewall' },
   { id: 'podium',   name: 'Pódium',          stars: 40, home: 'aquarium',  hide: 'speaker', hideName: 'reproduktor' },
   { id: 'plaz',     name: 'Pláž',            stars: 40, home: 'terrarium', hide: 'castle', hideName: 'hrad z písku', tube: 'log' },
+  JUNGLE_ROOM,
 ];
 export const LEVELS_PER_ROOM = 6;
 
 // Worlds still being built: never shown and never playable. A finished world moves
 // from here into ROOMS (with its six levels); the last one ends with the grand finale.
 export const PLANNED_ROOMS = [
-  { id: 'dzungle', name: 'Džungle' },
   { id: 'hrad',    name: 'Strašidelný hrad' },
   { id: 'cukrarna', name: 'Cukrárna' },
   { id: 'more',    name: 'Podmořský svět' },
@@ -172,6 +174,7 @@ const L = [
     event: 'tide', title: 'Velký příliv!', hint: 'Příliv! Vlny dojdou daleko a chodí často.', tip: 'Při přílivu chytej křečky dole, u kraje pláže.' },
   { ham: ['surfar', 'kral', 'dvojce', 'dvojce', 'utekar', 'jedlik', 'sprinter'], speed: 1.12, structs: ['hide', 'tube', 'wheel'], balls: 1, w3: { wave: 6.5, crab: 1 },
     tip: 'Král musí domů první. Krab hlídá, obejdi ho!' },
+  ...JUNGLE_LEVELS,
 ];
 
 // Time limit and star thresholds in seconds [limit, 3 stars, 2 stars] —
@@ -263,7 +266,7 @@ export function getLevel(n) {
   }
   n = Math.max(1, Math.min(MAX_LEVELS, n));
   if (_cache[n]) return _cache[n];
-  const d = L[n - 1], room = ROOMS[roomIndexOf(n)], [limit, s3, s2] = TIMES[n - 1];
+  const d = L[n - 1], room = ROOMS[roomIndexOf(n)], [limit, s3, s2] = d.times || TIMES[n - 1];
   // coins and bonuses get livelier up to level 30 and stay there (the first
   // thirty levels keep their pace no matter how many worlds follow)
   const t = Math.min(1, (n - 1) / 29);
@@ -282,7 +285,7 @@ export function getLevel(n) {
     hasLid: d.ham.includes('utekar'), homeType: room.home,
     coinInterval: 6 - 2.5 * t, bonusChance: n < 3 ? 0 : 0.25 + 0.3 * t,
     // worlds 11+: their own mechanics (see worlds3.js) and a tip for a failed try
-    ...(d.w3 ? { w3: d.w3 } : {}), ...(d.tip ? { tip: d.tip } : {}),
+    ...(d.w3 ? { w3: d.w3 } : {}), ...(d.w4 ? { w4: d.w4 } : {}), ...(d.tip ? { tip: d.tip } : {}),
   };
 }
 
@@ -307,6 +310,7 @@ export function totalStars(progress) {
 export function isUnlocked(n, progress) {
   if (typeof n === 'string') return isSecretUnlocked(n, progress);
   if (n === 1) return true;
+  if (n > MAX_LEVELS) return false;
   if (!progress.levelStars[n - 1]) return false;
   return totalStars(progress) >= ROOMS[roomIndexOf(n)].stars;
 }

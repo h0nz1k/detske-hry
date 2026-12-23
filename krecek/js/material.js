@@ -1,0 +1,86 @@
+// Canvas materials for worlds 14 onward. Coordinates use CSS pixels.
+const TAU = Math.PI * 2;
+
+export function materialRandom(seed) {
+  return () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+}
+
+export function light(c, x0, y0, x1, y1, colors) {
+  const g = c.createLinearGradient(x0, y0, x1, y1);
+  colors.forEach((color, i) => g.addColorStop(i / (colors.length - 1), color));
+  return g;
+}
+
+export function oval(c, x, y, rx, ry, fill) {
+  c.beginPath();
+  c.ellipse(x, y, rx, ry, 0, 0, TAU);
+  c.fillStyle = fill;
+  c.fill();
+}
+
+export function bloom(c, x, y, rx, ry, stops) {
+  c.save();
+  c.translate(x, y);
+  c.scale(rx, ry);
+  const g = c.createRadialGradient(0, 0, 0, 0, 0, 1);
+  stops.forEach(([at, col]) => g.addColorStop(at, col));
+  oval(c, 0, 0, 1, 1, g);
+  c.restore();
+}
+
+export function contactShadow(c, x, y, rx, ry, lift = 0) {
+  bloom(c, x + rx * 0.35 + lift * 0.25, y + ry * 0.7, rx * 1.65, ry * 2.45, [
+    [0, 'rgba(63,34,59,.29)'], [.48, 'rgba(75,41,61,.19)'], [1, 'rgba(91,51,65,0)'],
+  ]);
+  if (lift > rx * 0.6) return;
+  c.save();
+  c.globalAlpha *= Math.max(0, 1 - lift / (rx * 0.6));
+  bloom(c, x, y, rx, ry, [
+    [0, 'rgba(53,29,44,.53)'], [.48, 'rgba(56,30,44,.42)'], [1, 'rgba(65,36,49,0)'],
+  ]);
+  c.restore();
+}
+
+const GRAIN = {
+  bark: [1.4, 17, .14],
+  moss: [2.4, 1.8, .15],
+  leaf: [.85, 3.8, .12],
+  felt: [1.1, 1.3, .11],
+  straw: [10, 1.1, .17],
+};
+
+export function grain(c, x, y, w, h, kind, seed, density = 1) {
+  const [dx, dy, opacity] = GRAIN[kind];
+  const rand = materialRandom(seed);
+  c.save();
+  c.beginPath();
+  c.rect(x, y, w, h);
+  c.clip();
+  c.lineWidth = .65;
+  for (let i = 0, count = w * h * density / 35; i < count; i++) {
+    const px = x + w * rand(), py = y + h * rand(), k = .25 + rand();
+    c.strokeStyle = i % 2 ? `rgba(255,235,174,${opacity * k})` : `rgba(52,36,44,${opacity * k})`;
+    c.beginPath();
+    c.moveTo(px, py);
+    c.quadraticCurveTo(px + dx * .8, py + dy * .4, px + dx * k, py + dy * k);
+    c.stroke();
+  }
+  c.restore();
+}
+
+export function layer(w, h, dpr, draw) {
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.ceil(w * dpr);
+  canvas.height = Math.ceil(h * dpr);
+  const c = canvas.getContext('2d');
+  c.scale(canvas.width / w, canvas.height / h);
+  draw(c);
+  return canvas;
+}
+
+export function stamp(c, canvas, x, y, w, h) {
+  c.drawImage(canvas, x, y, w, h);
+}
