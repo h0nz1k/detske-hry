@@ -31,16 +31,24 @@ export function bloom(c, x, y, rx, ry, stops) {
   c.restore();
 }
 
+const SHADOW_SIZE = 96;
+let shadowMasks;
+
+function shadowMask(stops) {
+  const size = SHADOW_SIZE;
+  return layer(size, size, 1, c => bloom(c, size / 2, size / 2, size / 2, size / 2, stops));
+}
+
 export function contactShadow(c, x, y, rx, ry, lift = 0) {
-  bloom(c, x + rx * 0.35 + lift * 0.25, y + ry * 0.7, rx * 1.65, ry * 2.45, [
-    [0, 'rgba(63,34,59,.29)'], [.48, 'rgba(75,41,61,.19)'], [1, 'rgba(91,51,65,0)'],
-  ]);
-  if (lift > rx * 0.6) return;
+  shadowMasks ??= [
+    shadowMask([[0, 'rgba(63,34,59,.29)'], [.48, 'rgba(75,41,61,.19)'], [1, 'rgba(91,51,65,0)']]),
+    shadowMask([[0, 'rgba(53,29,44,.53)'], [.48, 'rgba(56,30,44,.42)'], [1, 'rgba(65,36,49,0)']]),
+  ];
+  stamp(c, shadowMasks[0], x - rx * 1.30 + lift * .25, y - ry * 1.75, rx * 3.30, ry * 4.9);
+  if (lift > rx * .6) return;
   c.save();
-  c.globalAlpha *= Math.max(0, 1 - lift / (rx * 0.6));
-  bloom(c, x, y, rx, ry, [
-    [0, 'rgba(53,29,44,.53)'], [.48, 'rgba(56,30,44,.42)'], [1, 'rgba(65,36,49,0)'],
-  ]);
+  c.globalAlpha *= Math.max(0, 1 - lift / (rx * .6));
+  stamp(c, shadowMasks[1], x - rx, y - ry, rx * 2, ry * 2);
   c.restore();
 }
 

@@ -527,6 +527,7 @@ class Jungle {
     ] : [];
     this.blocks = [this.homeBounds, ...this.keepOut()];
     if (g.sim) return;
+    this.notices = new Map();
     this.background = layer(W, H, dpr, c => {
       drawJungle(c, W, H, this.hud, floorY, u, level.w4.scene);
       if (this.vine) this.vineAnchor(c);
@@ -1043,8 +1044,19 @@ class Jungle {
 
   notice(c, text, opacity, display = false) {
     if (opacity <= 0) return null;
+    const key = (display ? 'banner:' : 'hint:') + text;
+    if (!this.notices.has(key)) this.notices.set(key, this.buildNotice(c, text, display));
+    const { art, aw, ah, box } = this.notices.get(key);
+    c.save();
+    c.globalAlpha = opacity;
+    stamp(c, art, box.x - (aw - box.w) / 2, box.y, aw, ah);
+    c.restore();
+    return box;
+  }
+
+  buildNotice(c, text, display) {
     const { cx, cy, maxW, maxH } = this.bannerRegion();
-    const { u } = this.g;
+    const { u, dpr } = this.g;
     c.save();
     let size = Math.round((display ? 26 : 17) * u);
     let lines;
@@ -1059,19 +1071,22 @@ class Jungle {
       if (lines.length * size * 1.2 + 16 * u <= maxH) break;
     }
     const w = Math.max(...lines.map(line => c.measureText(line).width)) + 36 * u;
-    const h = lines.length * size * 1.2 + 16 * u, x = cx - w / 2, y = cy - h / 2;
-    c.globalAlpha = opacity;
-    contactShadow(c, cx, y + h, w * .47, 2.6 * u);
-    c.beginPath();
-    c.roundRect(x, y, w, h, 14 * u);
-    c.fillStyle = light(c, x, y, x + w * .4, y + h, ['#fff0c9', '#f8e3b2', '#e9ca9e']);
-    c.fill();
-    c.fillStyle = '#533b2d';
-    c.textAlign = 'center';
-    c.textBaseline = 'middle';
-    lines.forEach((line, i) => c.fillText(line, cx, cy + (i - (lines.length - 1) / 2) * size * 1.2));
+    const h = lines.length * size * 1.2 + 16 * u;
     c.restore();
-    return { x, y, w, h };
+    const aw = w * 2, ah = h + 11 * u, x = (aw - w) / 2;
+    const art = layer(aw, ah, dpr, ctx => {
+      contactShadow(ctx, aw / 2, h, w * .47, 2.6 * u);
+      ctx.beginPath();
+      ctx.roundRect(x, 0, w, h, 14 * u);
+      ctx.fillStyle = light(ctx, x, 0, x + w * .4, h, ['#fff0c9', '#f8e3b2', '#e9ca9e']);
+      ctx.fill();
+      ctx.fillStyle = '#533b2d';
+      ctx.font = `800 ${size}px ${FONT}`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      lines.forEach((line, i) => ctx.fillText(line, aw / 2, h / 2 + (i - (lines.length - 1) / 2) * size * 1.2));
+    });
+    return { art, aw, ah, box: { x: cx - w / 2, y: cy - h / 2, w, h } };
   }
 
   bannerRegion() {
