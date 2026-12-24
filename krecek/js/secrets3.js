@@ -1409,10 +1409,24 @@ MODES.globe = class {
     for (let k = 1; k >= 0; k -= 0.125) out.push([G.cx - neck(k), y0 + k * T]);
     for (const [x, y] of pts) if (y < y0) out.push([x, y]);
     for (let k = 0; k <= 1; k += 0.125) out.push([G.cx + neck(k), y0 + k * T]);
+    // (its bottom is no straight cut: it sinks along the front half of the collar's opening, so the
+    // glass goes on down into the collar and its end hides under the front lip)
+    const { cy0, nn, en } = this._hole(), a = neck(1), b = en * a / nn;
+    for (let i = 1; i < 24; i++) { const t = Math.PI * i / 24; out.push([G.cx + a * Math.cos(t), Math.max(G.yNeck, cy0 + b * Math.sin(t))]); }
     if (!sub) c.beginPath();
     c.moveTo(out[0][0], out[0][1]);
     for (let i = 1; i < out.length; i++) c.lineTo(out[i][0], out[i][1]);
     c.closePath();
+  }
+  // the collar's ring and its opening: cw × ev the ring, nn × en the opening, both centred on cy0
+  _hole() {
+    const u = this.g.u, { yNeck, nw } = this.gl;
+    const cw = nw * 1.12, ev = cw * 0.13, nn = nw * 0.95, en = ev * nn / cw;
+    // (the back edge of the opening lies where the neck has become narrower than the opening: the
+    // glass goes down into the hole, it does not rest on the ring)
+    let kb = 0;
+    while (kb < 1 && this._neckW(kb) > nn - 1.5 * u) kb += 0.02;
+    return { cw, ev, nn, en, cy0: Math.max(yNeck - 4 * u, yNeck - this._neckT() * (1 - kb) + en) };
   }
   // the half width of the neck `k` of the way down it (0: where it starts, 1: its end), `e` further in
   _neckW(k, e = 0) {
@@ -1466,9 +1480,10 @@ MODES.globe = class {
     ctx.save(); this._glass(ctx); ctx.clip();
     const x0 = cx - rx - 4 * u, x1 = cx + rx + 4 * u;
     const drift = (x) => this._drift(x);
-    ctx.beginPath(); ctx.moveTo(x0, yNeck + 4 * u);
+    const hl = this._hole(), yB = hl.cy0 + hl.en + 4 * u;
+    ctx.beginPath(); ctx.moveTo(x0, yB);
     for (let x = x0; x <= x1; x += 4 * u) ctx.lineTo(x, drift(x));
-    ctx.lineTo(x1, drift(x1)); ctx.lineTo(x1, yNeck + 4 * u); ctx.closePath();
+    ctx.lineTo(x1, drift(x1)); ctx.lineTo(x1, yB); ctx.closePath();
     paint(ctx, vgrad(ctx, yNeck - 60 * u, yNeck, '#FFFFFF', '#D6E4F6'), 'rgba(140,175,220,0.8)', 1.4 * u);
     // a shadowed hollow and a bright lip along the top of the drift (light from the upper left)
     ctx.beginPath();
@@ -1509,12 +1524,7 @@ MODES.globe = class {
   // the brass collar, the wooden stand (narrower than the glass, wider at the foot), its shadow on the snow and the plate
   _stand(ctx, gy) {
     const g = this.g, u = g.u, G = this.gl, { cx, yNeck, nw, rx } = G;
-    const cw = nw * 1.12, ev = cw * 0.13, nn = nw * 0.95, en = ev * nn / cw;
-    // (the back edge of the opening lies where the neck has become narrower than the opening: the
-    // glass goes down into the hole, it does not rest on the ring)
-    let kb = 0;
-    while (kb < 1 && this._neckW(kb) > nn - 1.5 * u) kb += 0.02;
-    const cy0 = Math.max(yNeck - 4 * u, yNeck - this._neckT() * (1 - kb) + en), cy1 = cy0 + (g.H - HUD_H > g.W * 1.3 ? 13 : 8) * u;   // (a lower band on the low stand of a wide screen)
+    const { cw, ev, nn, en, cy0 } = this._hole(), cy1 = cy0 + (g.H - HUD_H > g.W * 1.3 ? 13 : 8) * u;   // (a lower band on the low stand of a wide screen)
     const y0 = cy1 - 1 * u, y1 = gy + 2 * u, tw = nw * 1.06, bw = Math.min(rx * 0.9, nw * 1.42), rr0 = 7 * u;
     // the soft shadow on the snow
     ctx.save(); ctx.filter = `blur(${Math.round(5 * u)}px)`;
@@ -1565,6 +1575,18 @@ MODES.globe = class {
     // (the stub: dark blue, glass in the shade, not an empty hole; a soft light band down its
     // middle where the round neck catches the light, two warm glints on its walls)
     ctx.beginPath(); stub(ctx); ctx.fillStyle = vgrad(ctx, yNeck - 3 * u, cy0 + en, '#2A4878', '#183060'); ctx.fill();
+    // (a pale icy haze over the whole stub: glass with light in it, not a dark empty hole)
+    {
+      const iceG = ctx.createRadialGradient(cx, cy0, 0, cx, cy0, nn);
+      iceG.addColorStop(0, 'rgba(180,220,255,0.35)');
+      iceG.addColorStop(0.6, 'rgba(140,190,240,0.18)');
+      iceG.addColorStop(1, 'rgba(100,160,220,0)');
+      ctx.save();
+      ctx.beginPath(); stub(ctx); ctx.clip();
+      ctx.fillStyle = iceG;
+      ctx.fillRect(cx - w1, cy0 - en, 2 * w1, 2 * en + 4 * u);
+      ctx.restore();
+    }
     const gxS = ctx.createLinearGradient(cx - w1, 0, cx + w1, 0);
     // (with a narrow crisp white core: a glint on glass, not a satin sheen)
     gxS.addColorStop(0, 'rgba(140,180,220,0)');
@@ -1585,6 +1607,17 @@ MODES.globe = class {
       ctx.beginPath(); stub(ctx); ctx.clip();
       ctx.fillStyle = rimG;
       ctx.fillRect(cx - w1, cy0 - en, 2 * w1, 6 * u);
+      ctx.restore();
+    }
+    // (and light along the stub's two sides, where the round glass turns away: it wraps round)
+    {
+      const rrG = ctx.createRadialGradient(cx, cy0, nn * 0.75, cx, cy0, nn * 1.05);
+      rrG.addColorStop(0, 'rgba(200,230,255,0)');
+      rrG.addColorStop(1, 'rgba(220,240,255,0.45)');
+      ctx.save();
+      ctx.beginPath(); stub(ctx); ctx.clip();
+      ctx.fillStyle = rrG;
+      ctx.fillRect(cx - w1 - 4 * u, cy0 - en, 2 * (w1 + 4 * u), 2 * en + 4 * u);
       ctx.restore();
     }
     // (the ice-blue neck glow painted directly into the hole ellipse — no stub clip —
