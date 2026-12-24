@@ -336,7 +336,10 @@ function groundTexture(c, W, H, floor, u, scene) {
   for (const [i, [fx, dy]] of back.entries()) {
     const x = W * (scene % 2 ? 1 - fx : fx), y = floor + dy * u;
     if (i % 2) twig(c, x, y, 50 * u, (rand() - .5) * .5, 5.5 * u, 70 + i + scene);
-    else pebbles(c, x, y, 14 * u, 90 + i + scene);
+    else {
+      dropShadow(c, x, y + 6 * u, 30 * u);
+      pebbles(c, x, y, 14 * u, 90 + i + scene);
+    }
   }
   clearingMiddle(c, W, H, floor, u, scene);
 }
@@ -362,6 +365,46 @@ function pawPrints(c, x, y, angle, n, u) {
   c.restore();
 }
 
+function dropShadow(c, x, y, r) {
+  // A darker drop under a prop so it sits on the sand instead of floating.
+  bloom(c, x, y, r * .8, r * .3, [[0, 'rgba(60,30,0,.22)'], [.6, 'rgba(60,30,0,.15)'], [1, 'rgba(60,30,0,0)']]);
+}
+
+function roots(c, x, y, u, dir) {
+  // A low arch of an old root half buried in the sand: dark where it leaves
+  // the ground, lighter on top, with moss along its lower edge.
+  c.save();
+  c.translate(x, y);
+  c.scale(dir * u, u);
+  for (const [bx, by, r] of [[-30, 9, 20], [30, 5, 20], [50, 12, 12], [-46, 13, 12]]) dropShadow(c, bx, by + 3, r);
+  c.lineCap = 'round';
+  const wood = c.createLinearGradient(0, -14, 0, 12);
+  wood.addColorStop(0, '#a98459');
+  wood.addColorStop(.55, '#8a6642');
+  wood.addColorStop(1, '#5e4128');
+  const line = (w, style, ...p) => {
+    c.beginPath();
+    c.moveTo(p[0], p[1]);
+    if (p.length === 6) c.quadraticCurveTo(p[2], p[3], p[4], p[5]);
+    else c.bezierCurveTo(p[2], p[3], p[4], p[5], p[6], p[7]);
+    c.lineWidth = w;
+    c.strokeStyle = style;
+    c.stroke();
+  };
+  const arch = [-30, 9, -20, -14, 14, -16, 30, 5];
+  // Moss first, a little lower, so it peeks out under the arch.
+  line(4.5, 'rgba(98,118,58,.5)', arch[0] + 1, arch[1] + 1, arch[2], arch[3] + 3, arch[4], arch[5] + 3, arch[6] - 1, arch[7] + 1);
+  line(3.5, wood, 30, 5, 40, 11, 52, 12);
+  line(3, wood, -30, 9, -39, 14, -48, 13);
+  line(5, wood, ...arch);
+  line(1.6, 'rgba(232,200,150,.45)', -22, 0, -14, -10, 8, -12, 22, -4);
+  // Sand drifts over the ends, so they grow out of the ground.
+  for (const [bx, by, r] of [[-30, 10, 9], [30, 6, 9], [52, 12, 6], [-48, 13, 6]]) {
+    bloom(c, bx, by, r, r * .45, [[0, 'rgba(222,196,146,.9)'], [.6, 'rgba(222,196,146,.55)'], [1, 'rgba(222,196,146,0)']]);
+  }
+  c.restore();
+}
+
 function clearingMiddle(c, W, H, floor, u, scene) {
   // The middle of the clearing gets small things to look at: moss with grass,
   // flat stones, fallen leaves, a few mushrooms and a trail of paw prints.
@@ -373,10 +416,22 @@ function clearingMiddle(c, W, H, floor, u, scene) {
     bloom(c, x - rx * .2, py - rx * .1, rx * .5, rx * .16, [[0, '#d4d68f70'], [1, '#d4d68f00']]);
     for (let j = 0; j < 4; j++) tuft(c, x + (j - 1.5) * rx * .36, py + (j % 2) * 3 * u, (12 + rand() * 6) * u, 1300 + scene * 9 + i * 4 + j, LEAVES[(i + j) % 4]);
   }
+  // Scenes with the vine get old roots at both sides of the empty middle.
+  if (scene === 1 || scene === 3) {
+    const ry = Math.min(H - 60 * u, floor + (H - floor) * .52);
+    for (const [fx, dir] of [[.18, 1], [.80, -1]]) {
+      roots(c, W * fx, ry, u, dir);
+    }
+  }
+  dropShadow(c, m(.60), y(.22) + 11 * u * .5, 19 * u);
   flatStone(c, m(.60), y(.22), 19 * u, 11 * u);
+  dropShadow(c, m(.20), y(.53) + 9 * u * .5, 15 * u);
   flatStone(c, m(.20), y(.53), 15 * u, 9 * u);
+  dropShadow(c, m(.52), y(.40) + 5 * u, 28 * u);
   leaf(c, m(.52), y(.40), 30 * u, 13 * u, scene % 2 ? 2.6 : .5, LEAVES[2], 1400 + scene);
+  dropShadow(c, m(.62), y(.62) + 5 * u, 22 * u);
   leaf(c, m(.62), y(.62), 24 * u, 11 * u, scene % 2 ? .4 : 2.7, LEAVES[0], 1410 + scene);
+  dropShadow(c, m(.86), y(.30) + 4 * u, 30 * u);
   mushrooms(c, m(.86), y(.30), 9 * u, 1420 + scene);
   pawPrints(c, m(.12), y(.40), scene % 2 ? 2.75 : .4, 4, u);
 }
@@ -642,6 +697,7 @@ function birdPerch(c) {
 }
 
 const PARROT = 1.2;
+const HOLLOW_TOP = 26;
 
 function drawParrot(c, x, y, open) {
   c.save();
@@ -676,7 +732,9 @@ function drawParrot(c, x, y, open) {
 
 function drawPuddle(c, p) {
   const { x, y, rx, ry } = p;
-  bloom(c, x + 3, y + 3, rx * 1.24, ry * 1.25, [[0, '#756b6166'], [.72, '#657d7065'], [1, '#647b6900']]);
+  // Wet sand darkens a little wider than the water and fades into the ground.
+  bloom(c, x + rx * .04, y + ry * .2, rx * 1.2, ry * 1.12, [[0, 'rgba(60,30,0,.2)'], [.75, 'rgba(60,30,0,.14)'], [1, 'rgba(60,30,0,0)']]);
+  bloom(c, x + 3, y + 3, rx * 1.3, ry * 1.32, [[0, '#756b6166'], [.72, '#657d7055'], [1, '#647b6900']]);
   c.save();
   c.translate(x, y);
   c.scale(rx, ry);
@@ -688,12 +746,6 @@ function drawPuddle(c, p) {
   c.bezierCurveTo(-.55, 1.03, -1.06, .83, -.99, .03);
   c.fillStyle = light(c, -.54, -.68, .47, .77, ['#cfe2d6', '#9fc8cc', '#80b2bf', '#5e94a6']);
   c.fill();
-  c.save();
-  c.scale(1 / rx, 1 / ry);
-  c.lineWidth = 2.2;
-  c.strokeStyle = '#6d5a43a0';
-  c.stroke();
-  c.restore();
   c.clip();
   bloom(c, -.29, -.25, .71, .61, [[0, '#e8e0b776'], [.5, '#d6d8b744'], [1, '#b8c2ac00']]);
   for (let i = 0; i < 8; i++) {
@@ -702,20 +754,18 @@ function drawPuddle(c, p) {
     c.fillStyle = i % 2 ? '#f5efc94e' : '#f5efc92c';
     c.fill();
   }
-  // Rings on the water and a bright reflection near the top.
+  // No hard rim: the water thins out to nothing at the edge (alpha .55 in the
+  // middle), so the sand shows through like a real shallow puddle.
+  const thin = c.createRadialGradient(0, 0, 0, 0, 0, 1.08);
+  thin.addColorStop(0, 'rgba(0,0,0,.45)');
+  thin.addColorStop(.55, 'rgba(0,0,0,.5)');
+  thin.addColorStop(1, 'rgba(0,0,0,1)');
+  c.globalCompositeOperation = 'destination-out';
+  c.fillStyle = thin;
+  c.fillRect(-1.2, -1.2, 2.4, 2.4);
+  c.globalCompositeOperation = 'source-over';
+  // A bright reflection near the top; the rings move in drawFloor.
   c.scale(1 / rx, 1 / ry);
-  for (const [k, a] of [[.22, .55], [.42, .42], [.64, .3]]) {
-    c.beginPath();
-    c.ellipse(rx * .12, ry * .12, rx * k, ry * k, 0, 0, TAU);
-    c.strokeStyle = `rgba(62,140,170,${a})`;
-    c.lineWidth = 1.4;
-    c.stroke();
-    c.beginPath();
-    c.ellipse(rx * .12, ry * .12 - 1.2, rx * k, ry * k, 0, Math.PI * 1.1, Math.PI * 1.9);
-    c.strokeStyle = `rgba(255,255,250,${a * .8})`;
-    c.lineWidth = 1;
-    c.stroke();
-  }
   oval(c, -rx * .3, -ry * .45, 10, 3, 'rgba(255,255,255,.35)');
   oval(c, -rx * .3 + 14, -ry * .5, 4, 1.6, 'rgba(255,255,255,.35)');
   c.restore();
@@ -867,7 +917,9 @@ export function jungleLayout(g, hud) {
   g.hamR = (low ? 31 : 39) * u;
   const r = g.hamR, w = Math.min(W * .44, 178 * u), h = w * .7;
   const right = W - w - 24 * u;
-  g.home = { x: v.mirror && !low ? 24 * u : right, y: Math.max(hud + 37 * u, g.floorY - h + 79 * u), w, h };
+  // In scenes 2 and 5 the stump sits lower, so the canopy never hides its rim.
+  const drop = (level.w4.scene === 2 || level.w4.scene === 5) && !low ? 18 * u : 0;
+  g.home = { x: v.mirror && !low ? 24 * u : right, y: Math.max(hud + 37 * u, g.floorY - h + 79 * u) + drop, w, h };
   // A wider side margin leaves room for whiskers at the screen edge.
   const side = r * 1.22 + 30 * u;
   g.area = { minX: side, maxX: W - side, minY: Math.max(g.floorY + r * .8, hud + 68 * u + r * 1.69 + 3 * u), maxY: H - r * 1.14 };
@@ -988,7 +1040,8 @@ class Jungle {
     this.vine = config.vine ? { x: vx, y: vy, bottom, length: bottom - vy - (g.hamR || 39 * u) * .69, phase: 0, t: 0,
       amp: low ? .69 : Math.min(.60, (W * (scene === 1 ? .23 : .29)) / (bottom - vy)), next: g.time + 1.3, rider: null } : null;
     const bx = W * (low ? (scene === 2 ? .44 : .56) : scene === 2 ? .40 : scene === 5 ? .36 : .23);
-    const by = floorY + (low ? 41 : -8) * u;
+    // Low enough that the crest stays clear of the hint card and the HUD.
+    const by = floorY + (low ? 41 : 14) * u;
     this.bird = config.parrot ? { x: bx, y: by, phase: 'perched', since: g.time, next: g.time + 2.9,
       box: { x: bx - 28 * u, y: by - 49 * u, w: 56 * u, h: 72 * u } } : null;
     this.puddles = config.rain ? [
@@ -1014,8 +1067,9 @@ class Jungle {
       if (this.bird) contactShadow(c, this.bird.x, this.bird.y + 34 * u, 26 * u, 4 * u);
       if (this.vine) this.vineAnchor(c);
     });
-    this.hollow = layer(home.w + 38 * u, home.h + 23 * u, dpr, c => {
-      c.translate(19 * u, 3 * u);
+    // Room above the stump: its top leaves stick out and must not be cut flat.
+    this.hollow = layer(home.w + 38 * u, home.h + (20 + HOLLOW_TOP) * u, dpr, c => {
+      c.translate(19 * u, HOLLOW_TOP * u);
       hollow(c, home.w, home.h);
     });
     this.seedPlates = [1, 2, 3].map(n => layer(64 * u, 44 * u, dpr, c => {
@@ -1564,6 +1618,20 @@ class Jungle {
       stamp(c, this.rainFilm, 0, this.hud + shift - h, W, h);
       c.restore();
       for (const [i, p] of this.puddles.entries()) {
+        // Four soft rings spread slowly from the middle, each in its own phase.
+        for (let j = 0; j < 4; j++) {
+          const q = (t * .32 + j / 4 + i * .13) % 1, a = Math.sin(q * Math.PI) * .32;
+          c.beginPath();
+          c.ellipse(p.x + p.rx * .08, p.y + p.ry * .1, p.rx * (.12 + q * .66), p.ry * (.12 + q * .62), 0, 0, TAU);
+          c.strokeStyle = `rgba(70,140,165,${a})`;
+          c.lineWidth = 1.3 * u;
+          c.stroke();
+          c.beginPath();
+          c.ellipse(p.x + p.rx * .08, p.y + p.ry * .1 - 1.2 * u, p.rx * (.12 + q * .66), p.ry * (.12 + q * .62), 0, Math.PI * 1.1, Math.PI * 1.9);
+          c.strokeStyle = `rgba(255,255,250,${a * .8})`;
+          c.lineWidth = 1 * u;
+          c.stroke();
+        }
         const k = (t * 1.7 + i * .31) % 1;
         c.strokeStyle = `rgba(239,246,209,${(1 - k) * .7})`;
         c.lineWidth = .85;
@@ -1584,16 +1652,22 @@ class Jungle {
     const { x, y } = this.vine, u = this.g.u;
     c.beginPath();
     c.moveTo(x + 33 * u, this.hud - 3);
-    c.bezierCurveTo(x + 36 * u, this.hud + (y - this.hud) * .45, x - 38 * u, y - 53 * u, x, y);
+    // It arrives straight down, as the hanging part leaves: no kink at the leaf.
+    c.bezierCurveTo(x + 36 * u, this.hud + (y - this.hud) * .45, x, y - 53 * u, x, y);
     this.vineStroke(c);
   }
 
   vineStroke(c) {
     // One rope from the canopy to the paw: the same colour, width and
     // highlight along the whole path, so the parts above and below the leaf match.
-    const u = this.g.u;
+    // One gradient fixed to the screen from the canopy to the lowest swing,
+    // so the anchored top and the hanging part meet in the same shade.
+    const u = this.g.u, top = this.hud, bottom = this.vine.bottom + 40 * u;
+    const rope = c.createLinearGradient(0, top, 0, bottom);
+    rope.addColorStop(0, '#76864c');
+    rope.addColorStop(1, '#66763f');
     c.lineCap = 'round';
-    c.strokeStyle = '#6f7f48';
+    c.strokeStyle = rope;
     c.lineWidth = 5 * u;
     c.stroke();
     c.strokeStyle = '#a9ad72b0';
@@ -1607,8 +1681,9 @@ class Jungle {
     const bendX = (v.x + tip.x) / 2 + Math.sin(t * 2) * 4 * u;
     c.beginPath();
     c.moveTo(v.x, v.y);
-    if (v.rider) c.bezierCurveTo(bendX, (v.y + tip.y) / 2, tip.x + 14 * u, tip.y - 36 * u, tip.x, tip.y);
-    else c.quadraticCurveTo(bendX, (v.y + tip.y) / 2, tip.x, tip.y);
+    const drop = tip.y - v.y;
+    if (v.rider) c.bezierCurveTo(v.x, v.y + drop * .3, tip.x + 14 * u, tip.y - 36 * u, tip.x, tip.y);
+    else c.bezierCurveTo(v.x, v.y + drop * .3, bendX, v.y + drop * .65, tip.x, tip.y);
     this.vineStroke(c);
     stamp(c, this.vineTip, v.x - 25 * u, v.y + 3 * u, 53 * u, 45 * u);
     if (!v.rider) stamp(c, this.vineTip, tip.x - 41 * u, tip.y - 26 * u, 46 * u, 39 * u);
@@ -1634,6 +1709,18 @@ class Jungle {
     c.save();
     c.translate(x, y + 1.5 * u);
     c.scale(u, u);
+    // A soft light clasp where paw and vine meet.
+    c.beginPath();
+    c.arc(0, -.5, 7, 0, TAU);
+    c.fillStyle = 'rgba(255,255,255,.85)';
+    c.fill();
+    c.strokeStyle = 'rgba(220,180,100,.7)';
+    c.lineWidth = 1.5;
+    c.stroke();
+    c.beginPath();
+    c.arc(0, -1, 2, 0, TAU);
+    c.fillStyle = 'rgba(255,255,255,.4)';
+    c.fill();
     c.rotate(.3);
     c.lineCap = 'round';
     c.beginPath();
@@ -1705,7 +1792,24 @@ class Jungle {
     stamp(c, this.parrotArt[warning || k && Math.sin(t * 29) > 0 ? 1 : 0], x - 45 * PARROT * u, y - 37 * PARROT * u, s, s);
     if (warning) {
       const tx = x + 28 * u, ty = y - 25 * u, q = 1.2 * u;
-      oval(c, tx, ty, 10.5 * q, 11.5 * q, light(c, tx - 4 * q, ty - 8 * q, tx + 7 * q, ty + 9 * q, ['#fff0bf', '#efc77a', '#dca263']));
+      // A long tail from the lower left of the bubble points at the parrot's
+      // head; it goes first, so the bubble's outline stays whole on top.
+      c.beginPath();
+      c.moveTo(tx - 4.4 * q, ty + 10.4 * q);
+      c.lineTo(tx - 17 * q, ty + 16 * q);
+      c.lineTo(tx - 10.3 * q, ty + 2 * q);
+      c.closePath();
+      c.lineJoin = 'round';
+      c.fillStyle = '#fff8dc';
+      c.fill();
+      c.strokeStyle = '#b08040';
+      c.lineWidth = 1.5 * u;
+      c.stroke();
+      c.beginPath();
+      c.ellipse(tx, ty, 10.5 * q, 11.5 * q, 0, 0, TAU);
+      c.fillStyle = '#fff8dc';
+      c.fill();
+      c.stroke();
       c.fillStyle = '#643e35';
       c.beginPath();
       c.roundRect(tx - 1.4 * q, ty - 6.6 * q, 2.8 * q, 7.6 * q, 1.4 * q);
@@ -1727,7 +1831,7 @@ class Jungle {
 
   drawHomeBack(c) {
     const { home: h, u } = this.g;
-    stamp(c, this.hollow, h.x - 19 * u, h.y - 3 * u, h.w + 38 * u, h.h + 23 * u);
+    stamp(c, this.hollow, h.x - 19 * u, h.y - HOLLOW_TOP * u, h.w + 38 * u, h.h + (20 + HOLLOW_TOP) * u);
   }
 
   drawHomeFront(c, glow) {
