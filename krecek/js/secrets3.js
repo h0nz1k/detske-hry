@@ -15,7 +15,7 @@ import { drawDog } from './worlds2.js';
 import { addSfx, playSqueek } from './audio.js';
 import { drawCatchGlow } from './hamster.js';
 import { LINES, MOMENTS, pick } from './texts.js';
-import { ALBUM_LOOK3 } from './worlds3.js';
+import { ALBUM_LOOK3, World3 } from './worlds3.js';
 import { FIND_TEXT, LINES_S, MOMENTS_S, SX_TEXT } from './texts-secrets.js';
 
 Object.assign(LINES, LINES_S);
@@ -517,7 +517,19 @@ class Secret3 {
   items(items, ctx, t, grabbed, outfit) { this._both('items', items, ctx, t, grabbed, outfit); }
   lightHoles(holes) { this._both('lightHoles', holes); }
   drawOver(ctx, t) { this._both('drawOver', ctx, t); }
-  keepOut() { return [...(this.inner ? this.inner.keepOut() : []), ...(this.mode.keepOut ? this.mode.keepOut() : [])]; }
+  _modeKeepOut() { return this.mode.keepOut ? this.mode.keepOut() : []; }
+  keepOut(skip = null) { return [...(this.inner ? this.inner.keepOut(skip) : []), ...this._modeKeepOut()]; }
+  clearCrabZone(dt) { if (this.inner) this.inner.clearCrabZone(dt); }
+  // Bubbles are placed like in worlds 11+, only clear of the things of the secret as well
+  placeBubble(b, box, ax, ay, homeRects, avoid, minY, maxY) {
+    if (this.inner) return this.inner.placeBubble(b, box, ax, ay, homeRects, [...avoid, ...this._modeKeepOut()], minY, maxY);
+    return World3.prototype.placeBubble.call(this, b, box, ax, ay, homeRects, avoid, minY, maxY);
+  }
+  // A secret in worlds 1-10 lights its hamsters in the dark like those worlds do
+  hamsterHole(holes, h, veil) {
+    if (this.inner) this.inner.hamsterHole(holes, h, veil);
+    else holes.push({ x: h.x, y: h.y - h.lift, rx: h.radius * 1.5, ry: h.radius * 1.32, k: veil, flat: 0.8 });
+  }
   state() { return { ...(this.inner ? this.inner.state() : {}), sx: { mode: this.cfg.mode, ...(this.mode.state ? this.mode.state() : {}) } }; }
 }
 
