@@ -1330,7 +1330,6 @@ class Jungle {
         const riding = this.vine?.rider === h;
         if (GROUNDED.has(h.state)) groundShadow(c, h.x, h.y + r * .7, r * .82, r * .2, riding ? h.lift / r : 0);
         furBloom(c, h.x, h.y - h.lift - r * (riding ? .06 : .25), r * .98, r * (riding || h.type === 'kral' ? 1.28 : 1.13));
-        if (riding) this.drawSwingLines(c, h);
         if (h.type === 'kral') softCrown(c, this.g, () => draw.call(h, c, outfit, scale));
         else draw.call(h, c, outfit, scale);
         if (riding) this.drawGrip(c, h);
@@ -1836,6 +1835,8 @@ class Jungle {
   drawVine(c, t) {
     const v = this.vine, u = this.g.u;
     const tip = v.rider ? this.gripPoint(v.rider) : this.vinePoint(this.sway());
+    // Motion strokes go first, so the rope, the paw and the fur stay on top.
+    if (v.rider) this.drawSwingLines(c, v.rider);
     const bendX = (v.x + tip.x) / 2 + Math.sin(t * 2) * 4 * u;
     c.beginPath();
     c.moveTo(v.x, v.y);
@@ -1938,7 +1939,8 @@ class Jungle {
     const v = this.vine, u = this.g.u, r = h.radius;
     if (v.mount) return;
     const vel = Math.sin(v.phase * TAU / 2.7), d = vel >= 0 ? -1 : 1, a = Math.min(1, Math.abs(vel) * 1.6 + .35);
-    const cx = h.x + d * r * 1.3, cy = h.y - h.lift - r * .05;
+    // On the right they start past the hanging end of the vine.
+    const cx = h.x + d * r * (d > 0 ? 1.62 : 1.3), cy = h.y - h.lift - r * .05;
     c.save();
     c.lineCap = 'round';
     for (let i = 0; i < 3; i++) {
@@ -1946,11 +1948,8 @@ class Jungle {
       c.beginPath();
       c.moveTo(cx, y);
       c.quadraticCurveTo(cx + d * len * .5, y - 4 * u, cx + d * len, y + 2 * u);
-      c.strokeStyle = `rgba(255,252,236,${.75 * a})`;
-      c.lineWidth = 3 * u;
-      c.stroke();
-      c.strokeStyle = `rgba(111,127,72,${.45 * a})`;
-      c.lineWidth = 1 * u;
+      c.strokeStyle = `rgba(255,252,236,${.55 * a})`;
+      c.lineWidth = 1.6 * u;
       c.stroke();
     }
     c.restore();
