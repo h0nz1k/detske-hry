@@ -1566,12 +1566,26 @@ MODES.globe = class {
     // middle where the round neck catches the light, two warm glints on its walls)
     ctx.beginPath(); stub(ctx); ctx.fillStyle = vgrad(ctx, yNeck - 3 * u, cy0 + en, '#2A4878', '#183060'); ctx.fill();
     const gxS = ctx.createLinearGradient(cx - w1, 0, cx + w1, 0);
+    // (with a narrow crisp white core: a glint on glass, not a satin sheen)
     gxS.addColorStop(0, 'rgba(140,180,220,0)');
     gxS.addColorStop(0.38, 'rgba(140,180,220,0.18)');
-    gxS.addColorStop(0.5, 'rgba(200,230,255,0.42)');
+    gxS.addColorStop(0.46, 'rgba(200,230,255,0.42)');
+    gxS.addColorStop(0.5, 'rgba(235,248,255,0.72)');
+    gxS.addColorStop(0.54, 'rgba(200,230,255,0.42)');
     gxS.addColorStop(0.62, 'rgba(140,180,220,0.18)');
     gxS.addColorStop(1, 'rgba(140,180,220,0)');
     ctx.beginPath(); stub(ctx); ctx.fillStyle = gxS; ctx.fill();
+    // (a rim of light where the glass globe goes on down into the neck: no hard edge of snow over the stub)
+    {
+      const rimG = ctx.createLinearGradient(cx, cy0 - en, cx, cy0 - en + 2.5 * u);
+      rimG.addColorStop(0, 'rgba(200,230,255,0.55)');
+      rimG.addColorStop(1, 'rgba(200,230,255,0)');
+      ctx.save();
+      ctx.beginPath(); stub(ctx); ctx.clip();
+      ctx.fillStyle = rimG;
+      ctx.fillRect(cx - w1, cy0 - en, 2 * w1, 2.5 * u);
+      ctx.restore();
+    }
     // (well inside the hole's ends, where the hole is still tall enough for them to show)
     for (const sd of [-1, 1]) { ctx.beginPath(); ctx.moveTo(cx + sd * w1 * 0.8, yNeck - 1 * u); ctx.lineTo(cx + sd * w1 * 0.8, cy0 + en); paint(ctx, null, 'rgba(228,180,65,0.80)', 2.5 * u); }
     // soft curved rim of the neck glass visible at the bottom of the hole (flattened like the hole,
@@ -2438,36 +2452,36 @@ MODES.dream = class {
     const F = [0, 0.12, 0.27, 0.44, 0.63, 0.83, 0.97], n = F.length, banks = [];
     const mix = (a, b, k) => '#' + [0, 2, 4].map(i => Math.round(lerp(parseInt(a.substr(1 + i, 2), 16), parseInt(b.substr(1 + i, 2), 16), k)).toString(16).padStart(2, '0')).join('');
     for (let i = 0; i < n; i++) {
-      const base = fy - 10 * u + (H - fy + 10 * u) * F[i], r = (13 + i * 6.5) * u, pale = (1 - Math.min(i, 5) / 5) * 0.3;
+      const r = (13 + i * 6.5) * u, pale = (1 - Math.min(i, 5) / 5) * 0.3;
+      // (the front bank a little higher: more of it rises round the feet of the hamsters at the bottom)
+      const base = fy - 10 * u + (H - fy + 10 * u) * F[i] - (i === n - 1 ? r * 0.08 : 0);
       const bumps = [];
       let x = -r * (0.4 + rnd(i * 31) * 0.8), j = 0;
       while (x < W + r) {
-        const k = rnd(i * 97 + j * 13), rr = r * (0.75 + rnd(i * 53 + j * 7) * 0.5);
-        bumps.push({ x, y: base - rr * (0.18 + rnd(i * 11 + j * 3) * 0.22), r: rr, kind: Math.floor(k * 6), pink: rnd(i * 71 + j * 19) < 0.3 });
+        const rr = r * (0.75 + rnd(i * 53 + j * 7) * 0.5), s0 = i * 131 + j * 29;
+        // every bump is a cluster of 4 or 5 round lobes, each its own size and height (the middle
+        // ones higher, each lifted or lowered by up to 0.15 of the bank's size): a cumulus, not a scallop
+        const nl = 4 + (rnd(s0 + 1) < 0.4 ? 1 : 0), span = rr * (0.75 + rnd(s0 + 2) * 0.45), y = base - rr * (0.18 + rnd(i * 11 + j * 3) * 0.22) + (rnd(s0 + 3) - 0.5) * 0.3 * r, lobes = [];
+        for (let l = 0; l < nl; l++) {
+          const f = l / (nl - 1), mid = 1 - Math.abs(f - 0.5) * 2, lr = rr * (0.4 + 0.32 * mid) * (0.85 + 0.3 * rnd(s0 + 5 + l));
+          lobes.push({ x: x + (f - 0.5) * span * 2 + (rnd(s0 + 11 + l) - 0.5) * lr * 0.3, y: y + rr * 0.38 * (1 - mid) + (rnd(s0 + 17 + l) - 0.5) * 0.3 * r, rx: lr * (1.05 + 0.15 * rnd(s0 + 23 + l)), ry: lr, pink: rnd(s0 + 29 + l) < 0.2 });
+        }
+        bumps.push({ x, y, r: rr, lobes });
         x += rr * (1.25 + rnd(i * 17 + j * 5) * 0.55); j++;
       }
       // a low round saddle between every two bumps: the body of the bank never shows a flat top
       // (between two bumps its straight edge read as a notch cut into the cloud)
       for (let m = bumps.length - 1; m > 0; m--) {
         const a = bumps[m - 1], b = bumps[m];
-        bumps.push({ x: (a.x + b.x) / 2, y: base + r * 0.06, r: (b.x - a.x) * 0.62, ry: r * 0.44, kind: 6 });
+        bumps.push({ x: (a.x + b.x) / 2, y: base + r * 0.06, saddle: true, lobes: [{ x: (a.x + b.x) / 2, y: base + r * 0.06, rx: (b.x - a.x) * 0.62, ry: r * 0.44 }] });
       }
       banks.push({ base, r, bumps, top: mix('#FFF8FF', '#F4ECFF', pale), mid: mix('#CEBFF1', '#DDD2F6', pale), bot: mix('#AE9BDA', '#C8BAEC', pale) });
     }
     for (let i = 0; i < n; i++) banks[i].next = i + 1 < n ? banks[i + 1].base : H + banks[i].r;
     return (this.cloud = { key, banks });
   }
-  // the outline of one bump: five shapes (a ball, a wide one, a pair, a small cap, a tall one, three little ones)
-  _bump(c, b) {
-    const { x, y, r } = b, put = (px, py, rx, ry) => { c.moveTo(px + rx, py); c.ellipse(px, py, rx, ry, 0, 0, TAU); };
-    if (b.kind === 0) put(x, y, r, r);
-    else if (b.kind === 1) put(x, y + r * 0.15, r * 1.45, r * 0.8);
-    else if (b.kind === 2) { put(x - r * 0.55, y + r * 0.1, r * 0.75, r * 0.75); put(x + r * 0.45, y - r * 0.12, r * 0.85, r * 0.85); }
-    else if (b.kind === 3) put(x, y + r * 0.3, r * 0.7, r * 0.62);
-    else if (b.kind === 4) put(x, y - r * 0.05, r * 0.95, r * 1.0);
-    else if (b.kind === 6) put(x, y, r, b.ry);
-    else { put(x - r * 0.7, y + r * 0.2, r * 0.5, r * 0.5); put(x, y - r * 0.05, r * 0.66, r * 0.66); put(x + r * 0.7, y + r * 0.22, r * 0.48, r * 0.48); }
-  }
+  // the outline of one bump: its lobes
+  _bump(c, b) { for (const l of b.lobes) { c.moveTo(l.x + l.rx, l.y); c.ellipse(l.x, l.y, l.rx, l.ry, 0, 0, TAU); } }
   _bankPath(c, k) {
     const g = this.g;
     c.beginPath();
@@ -2482,17 +2496,25 @@ MODES.dream = class {
     const gr = c.createLinearGradient(0, k.base - R * 1.2, 0, Math.min(this.g.H, k.next + R * 0.3));
     gr.addColorStop(0, k.top); gr.addColorStop(0.3, k.mid); gr.addColorStop(0.72, k.mid); gr.addColorStop(1, k.bot);
     c.fillStyle = gr; c.fill();
-    // light on the upper left of every bump, a pink glint on some
     c.save(); this._bankPath(c, k); c.clip();
-    c.lineCap = 'round';
+    // the light rim: only along the bank's own outline (the light top colour, then the body again
+    // over it moved a little down and to the right), so it follows every lobe and never hangs inside
+    // the cloud as a loose arc
+    const lw = Math.max(2 * u, R * 0.15), body = (f, al) => { c.save(); c.translate(lw * 0.22 * f, lw * 0.5 * f); this._bankPath(c, k); c.globalAlpha = al; c.fillStyle = gr; c.fill(); c.restore(); };
+    c.globalAlpha = 0.95; c.fillStyle = k.top; c.fillRect(-10, k.base - R * 3, this.g.W + 20, this.g.H - k.base + R * 3 + 10);
+    body(0.5, 0.55); body(1, 1);
+    // a soft glow on the upper left of every lobe (volume, no lines of its own), a pink blush on some
+    c.globalAlpha = 1;
     for (const b of k.bumps) {
-      if (b.kind === 6) continue;
-      const lw = Math.max(2 * u, b.r * 0.15);
-      c.strokeStyle = k.top; c.lineWidth = lw; c.globalAlpha = 0.95;
-      c.beginPath(); c.arc(b.x - lw * 0.15, b.y + lw * 0.5, b.r - lw * 0.55, Math.PI * 1.08, Math.PI * 1.62); c.stroke();
-      if (b.pink) { c.strokeStyle = '#FFD6E8'; c.lineWidth = lw * 0.45; c.globalAlpha = 0.7; c.beginPath(); c.arc(b.x, b.y + lw * 0.4, b.r - lw * 0.5, Math.PI * 1.66, Math.PI * 1.9); c.stroke(); }
+      if (b.saddle) continue;
+      for (const l of b.lobes) {
+        const gx = l.x - l.rx * 0.3, gy = l.y - l.ry * 0.35, gl = c.createRadialGradient(gx, gy, 0, gx, gy, l.ry * 0.95);
+        const tint = l.pink ? '255,214,232' : '255,250,255', al = l.pink ? 0.38 : 0.32;
+        gl.addColorStop(0, `rgba(${tint},${al})`); gl.addColorStop(1, `rgba(${tint},0)`);
+        c.fillStyle = gl; c.fillRect(gx - l.ry, gy - l.ry, l.ry * 2, l.ry * 2);
+      }
     }
-    c.globalAlpha = 1; c.restore();
+    c.restore();
   }
   // the bank whose cloud is under the point (x, y): the front one that reaches up to there
   _bankAt(y) {
