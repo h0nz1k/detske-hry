@@ -612,6 +612,8 @@ const FACE_LOW = 0.38;
 // the halves open a little round a hinge on the edge of the hood, both stay above the eyes.
 const BILL = '#F28C28', BILL_D = '#B45A10', BILL_IN = '#7A2A1C', BILL_TONGUE = '#F2798A';
 // in profile: the hinge of the bill on the edge of the hood, and the width of the contact shadow there
+// from the front: [the height the bill is scaled about, its scale]; the line between its halves
+const PEAK_FRONT = [-0.6, 1.2], BILL_LINE = '#7E3A08';
 const PEAK_HINGE = [0.9, -0.5], PEAK_SHADOW = 0.03, PEAK_BRIM = [0.885, -0.62, 0.075, 0.17, 0.05];
 function duckPeak(ctx, side, k) {
   if (side) {
@@ -678,6 +680,7 @@ function duckPeak(ctx, side, k) {
   }
   // from the front the hinge is the top edge of the bill, on the hood: it stays put, the lip lifts
   const lift = 0.065 * k, drop = 0.035 * k;
+  ctx.save(); ctx.translate(0, PEAK_FRONT[0]); ctx.scale(PEAK_FRONT[1], PEAK_FRONT[1]); ctx.translate(0, -PEAK_FRONT[0]);
   // its soft shadow on the forehead
   const g = ctx.createRadialGradient(0, 0, 0.02, 0, 0, 0.5);
   g.addColorStop(0, 'rgba(70,40,10,0.42)'); g.addColorStop(0.5, 'rgba(70,40,10,0.24)'); g.addColorStop(1, 'rgba(70,40,10,0)');
@@ -688,7 +691,9 @@ function duckPeak(ctx, side, k) {
     ctx.beginPath(); ctx.moveTo(-w, y0); ctx.lineTo(w, y0);
     ctx.bezierCurveTo(w + 0.03, y1 - 0.03, w * 0.5, y1, 0, y1); ctx.bezierCurveTo(-w * 0.5, y1, -w - 0.03, y1 - 0.03, -w, y0); ctx.closePath();
   };
-  lip(-0.68, -0.555 + drop, 0.34); paint(ctx, shade(BILL, -0.16), BILL_D, 0.04);
+  // the contact shadow under the bill: a thin dark sliver along its lower edge
+  ctx.save(); ctx.translate(0, PEAK_SHADOW); lip(-0.68, -0.545 + drop, 0.345); ctx.fillStyle = 'rgba(95,45,5,0.36)'; ctx.fill(); ctx.restore();
+  lip(-0.68, -0.545 + drop, 0.34); paint(ctx, shade(BILL, -0.16), BILL_D, 0.036);
   if (k) {
     lip(-0.7, -0.59 + drop, 0.28); ctx.fillStyle = BILL_IN; ctx.fill();
     oval(ctx, 0, -0.6 + drop, 0.1, 0.03); ctx.fillStyle = BILL_TONGUE; ctx.fill();
@@ -702,6 +707,10 @@ function duckPeak(ctx, side, k) {
   ctx.strokeStyle = 'rgba(255,255,255,0.6)'; L(ctx, 0.04);
   ctx.beginPath(); ctx.moveTo(-0.2, -0.19); ctx.quadraticCurveTo(0, -0.25, 0.2, -0.19); ctx.stroke();
   ctx.fillStyle = BILL_D; oval(ctx, -0.08, -0.06, 0.028, 0.024, -0.3); ctx.fill(); oval(ctx, 0.08, -0.06, 0.028, 0.024, 0.3); ctx.fill();
+  // the line between the halves, along the lip of the upper one
+  ctx.beginPath(); ctx.moveTo(-0.41, 0.045); ctx.bezierCurveTo(-0.2, 0.12, 0.2, 0.12, 0.41, 0.045);
+  ctx.strokeStyle = BILL_LINE; L(ctx, 0.03); ctx.stroke();
+  ctx.restore();
   ctx.restore();
 }
 // The wing grows out of the shoulder: a soft darker socket under its root and a plush cap of the
