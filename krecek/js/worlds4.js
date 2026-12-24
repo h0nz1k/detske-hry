@@ -1798,27 +1798,57 @@ class Jungle {
   }
 
   drawGrip(c, h) {
-    // Over the hamster's paw: a short piece of the same vine across the palm
-    // and three little fingers closed around it.
+    // Over the hamster's paw: the palm lies behind the vine, three short
+    // fingers and a thumb close around a piece of the same rope.
     const u = this.g.u, { x, y } = this.gripPoint(h), [dx, dy] = GRIP_DIR;
-    c.beginPath();
-    c.moveTo(x - dx * 6 * u, y - dy * 6 * u);
-    c.lineTo(x + dx * 6 * u, y + dy * 6 * u);
-    this.vineStroke(c);
-    c.save();
-    c.translate(x, y);
-    c.rotate(h.rot);
-    c.scale(u, u);
-    c.lineWidth = .7;
-    c.strokeStyle = '#b8756f';
-    for (const [fy, len] of [[-3.1, 3.1], [0, 3.5], [3.1, 3.2]]) {
+    const paw = draw => {
+      c.save();
+      c.translate(x, y);
+      c.rotate(h.rot);
+      c.scale(u, u);
+      // The sprite's own toes sit a little above the grip point; the hand covers them.
+      c.translate(-.3, -2.1);
+      draw();
+      c.restore();
+    };
+    const finger = (bx, by, angle, len, w) => {
+      c.save();
+      c.translate(bx, by);
+      c.rotate(angle);
       c.beginPath();
-      c.ellipse(-.4, fy, len, 1.55, -.12, 0, TAU);
-      c.fillStyle = light(c, 0, fy - 1.5, 0, fy + 1.5, ['#ffd9cf', '#f2aaa2', '#dc8f8b']);
+      c.moveTo(0, -w);
+      c.quadraticCurveTo(len * .55, -w * 1.08, len - w, -w * .82);
+      c.arc(len - w, 0, w * .82, -Math.PI / 2, Math.PI / 2);
+      c.quadraticCurveTo(len * .55, w * 1.08, 0, w);
+      // Open at the base: the finger grows out of the palm without a seam.
+      c.fillStyle = light(c, 0, 0, len, 0, ['#eaa59d', '#ffd9cf', '#f7bdb3', '#e69a94']);
       c.fill();
+      c.lineWidth = .55;
+      c.strokeStyle = light(c, 0, 0, len, 0, ['#b8756f00', '#b8756f', '#b8756f']);
       c.stroke();
-    }
-    c.restore();
+      c.restore();
+    };
+    paw(() => {
+      bloom(c, -1.6, .8, 6.2, 7.4, [[0, 'rgba(70,45,40,.2)'], [.6, 'rgba(70,45,40,.1)'], [1, 'rgba(70,45,40,0)']]);
+      // The pad fades into the wrist fur on the arm side.
+      const wrist = ['#e39a9300', '#e39a93', '#eaa59d'];
+      c.beginPath();
+      c.ellipse(-2, -.3, 3.6, 6, -.22, 0, TAU);
+      c.fillStyle = light(c, -6, 5.6, -1.2, -.6, wrist);
+      c.fill();
+      c.lineWidth = .55;
+      c.strokeStyle = light(c, -6, 5.6, -1.2, -.6, ['#b8756f00', '#b8756f66', '#b8756f']);
+      c.stroke();
+    });
+    c.beginPath();
+    c.moveTo(x - dx * 4.5 * u, y - dy * 4.5 * u);
+    c.lineTo(x + dx * 3 * u, y + dy * 3 * u);
+    this.vineStroke(c);
+    paw(() => {
+      bloom(c, .5, .8, 4.6, 5.2, [[0, 'rgba(45,55,25,.3)'], [.6, 'rgba(45,55,25,.16)'], [1, 'rgba(45,55,25,0)']]);
+      finger(-3.5, 3.5, .98, 4.3, 1.1);
+      for (const [by, angle, len] of [[-2.6, -.22, 6], [-.2, -.05, 6.5], [2.2, .13, 5.9]]) finger(-3.4, by, angle, len, 1.15);
+    });
   }
 
   drawSwingLines(c, h) {
