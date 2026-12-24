@@ -2567,10 +2567,10 @@ MODES.dream = class {
   }
   // the little bump of the same puff in front of the feet: it rises over them by `over`
   _puffFront(c, own, x, y, R, over, seed, dim = 0) {
-    const g = this.g, k = this._bankAt(y), pad = 2, rx = R * 0.55, ry = R * 0.28, hw = R * 1.15;
+    const g = this.g, k = this._bankAt(y), pad = 2, rx = R * 0.55, ry = R * 0.33, hw = R * 1.15;
     const key = `${this._banks().key}|${k.base}|${Math.round(R)}|${Math.round(over)}|${seed}|${dim}|${g.dpr}`;
     const s = still(null, own, 'puffF', key, g.dpr, -hw - pad, -over - pad, hw * 2 + pad * 2, over + ry * 2.2 + pad * 2, (q) => {
-      // a cluster of three, each its own size and height; the two outer ones stand in front of the
+      // a cluster of four, each its own size and height; the two outer ones stand in front of the
       // paws (front and back paw are some 0.4 R apart from the middle), big enough to hide the paws' lower
       // half, one of them reaches the highest
       const dx = (rnd(seed * 19) - 0.5) * R * 0.16, side = rnd(seed * 17) < 0.5 ? -1 : 1, bumps = [];
@@ -2580,6 +2580,9 @@ MODES.dream = class {
       }
       const m = 0.85 + 0.2 * rnd(seed * 37);
       bumps.push({ x: dx, y: -over * 0.45 + ry * m, r: rx * m, ry: ry * m, mid: 0 });
+      // extra central mound between the two side bumps, its crown uneven
+      const mc = 0.70 + 0.20 * rnd(seed * 41), tmc = -over * 0.55 + ry * mc;
+      bumps.push({ x: dx + (rnd(seed * 43) - 0.5) * R * 0.10, y: tmc, r: rx * mc * 0.70, ry: ry * mc * 0.80, mid: 1 });
       this._puffPaint(q, k, bumps, ry * 0.3, ry * 2.1, dim);
     });
     c.drawImage(s.cv, x + s.x, y + s.y, s.w, s.h);
@@ -2656,12 +2659,12 @@ MODES.dream = class {
       // front of a nearly white coat its lit top is dimmed halfway to the bank, white on white melts)
       const fur = h.variant.fur, light = [1, 3, 5].reduce((sum, i) => sum + parseInt(fur.substr(i, 2), 16), 0) / 765;
       const dim = light > 0.85 ? 0.5 : 0;
-      items.push({ y: y + 0.01, draw: () => this._puffFront(ctx, pf.get(h.id), h.x, y, R, R * 0.26, h.id + 1, dim) });
+      items.push({ y: y + 0.01, draw: () => this._puffFront(ctx, pf.get(h.id), h.x, y, R, R * 0.36, h.id + 1, dim) });
     }
     // (his puff is cut the same way: mounds behind him, a cluster in front of his paws; they end
     // about 0.2 r under his centre, some 0.6 r to each side of it: the cluster is spread wider)
     const dogPuff = pf.has('dog') ? pf.get('dog') : (pf.set('dog', {}), pf.get('dog'));
-    items.push({ y: d.y + 1.01, draw: () => this._puffFront(ctx, dogPuff, d.x - d.dir * d.r * 0.06, d.y + d.r * 0.28, d.r * 1.4, d.r * 0.26, 9) });
+    items.push({ y: d.y + 1.01, draw: () => this._puffFront(ctx, dogPuff, d.x - d.dir * d.r * 0.06, d.y + d.r * 0.28, d.r * 1.4, d.r * 0.36, 9) });
     items.push({ y: d.y + 1, draw: () => {
       const free = !d.rider && grabbed && !g.won;
       // his puff of cloud, wider (he is long) and behind his paws; no shadow of any kind under him
