@@ -2575,16 +2575,17 @@ MODES.dream = class {
   }
   // the little bump of the same puff in front of the feet: it rises over them by `over`
   _puffFront(c, own, x, y, R, over, seed, dim = 0) {
-    const g = this.g, k = this._bankAt(y), pad = 2, rx = R * 0.55, ry = R * 0.33, hw = R * 1.15;
+    const g = this.g, k = this._bankAt(y), pad = 2, rx = R * 0.55, ry = R * 0.33, hw = R * 1.30;
     const key = `${this._banks().key}|${k.base}|${Math.round(R)}|${Math.round(over)}|${seed}|${dim}|${g.dpr}`;
     const s = still(null, own, 'puffF', key, g.dpr, -hw - pad, -over - pad, hw * 2 + pad * 2, over + ry * 2.2 + pad * 2, (q) => {
       // a cluster of four, each its own size and height; the two outer ones stand in front of the
-      // paws (front and back paw are some 0.4 R apart from the middle), big enough to hide the paws' lower
+      // paws (front and back paw are some 0.4 R apart from the middle; the bumps sit a little further out,
+      // 0.52–0.6 R, so the outer paws do not peek past them), big enough to hide the paws' lower
       // half, one of them reaches the highest
       const dx = (rnd(seed * 19) - 0.5) * R * 0.16, side = rnd(seed * 17) < 0.5 ? -1 : 1, bumps = [];
       for (const sd of [-1, 1]) {
         const m = 0.88 + 0.12 * rnd(seed * 23 + sd), top = -over * (sd === side ? 1 : 0.62 + 0.2 * rnd(seed * 29 + sd));
-        bumps.push({ x: dx + sd * R * (0.4 + 0.08 * rnd(seed * 31 + sd)), y: top + ry * m, r: rx * m, ry: ry * m, mid: 1 });
+        bumps.push({ x: dx + sd * R * (0.52 + 0.08 * rnd(seed * 31 + sd)), y: top + ry * m, r: rx * m, ry: ry * m, mid: 1 });
       }
       const m = 0.85 + 0.2 * rnd(seed * 37);
       bumps.push({ x: dx, y: -over * 0.45 + ry * m, r: rx * m, ry: ry * m, mid: 0 });
