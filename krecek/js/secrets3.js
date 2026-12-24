@@ -1574,12 +1574,12 @@ MODES.globe = class {
     ctx.fillStyle = vgrad(ctx, cy0 - en, cy0 + en, '#2E1E08', '#5A3C12'); ctx.fill('evenodd');
     // (the stub: dark blue, glass in the shade, not an empty hole; a soft light band down its
     // middle where the round neck catches the light, two warm glints on its walls)
-    ctx.beginPath(); stub(ctx); ctx.fillStyle = vgrad(ctx, yNeck - 3 * u, cy0 + en, '#2A4878', '#183060'); ctx.fill();
+    ctx.beginPath(); stub(ctx); ctx.fillStyle = vgrad(ctx, yNeck - 3 * u, cy0 + en, '#6AAAE0', '#4A88C0'); ctx.fill();
     // (a pale icy haze over the whole stub: glass with light in it, not a dark empty hole)
     {
       const iceG = ctx.createRadialGradient(cx, cy0, 0, cx, cy0, nn);
-      iceG.addColorStop(0, 'rgba(180,220,255,0.35)');
-      iceG.addColorStop(0.6, 'rgba(140,190,240,0.18)');
+      iceG.addColorStop(0, 'rgba(180,220,255,0.45)');
+      iceG.addColorStop(0.6, 'rgba(140,190,240,0.22)');
       iceG.addColorStop(1, 'rgba(100,160,220,0)');
       ctx.save();
       ctx.beginPath(); stub(ctx); ctx.clip();
