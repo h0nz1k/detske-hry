@@ -646,9 +646,9 @@ function duckTailArt(ctx) {
     const len = Math.hypot(f.cu - pu, f.cv - pv);
     if (!add) ctx.beginPath();
     ctx.moveTo(...at(f, 0, 1, 0.02));
-    ctx.bezierCurveTo(...at(f, len * 0.3, 1, 0.05), ...at(f, len - 0.1, 1, f.r * 1.1), ...at(f, len, 1, f.r));
+    ctx.bezierCurveTo(...at(f, len * 0.3, 1, 0.03), ...at(f, len - 0.1, 1, f.r * 1.1), ...at(f, len, 1, f.r));
     ctx.arc(f.cu, f.cv, f.r, f.a + Math.PI / 2, f.a - Math.PI / 2, true);
-    ctx.bezierCurveTo(...at(f, len - 0.1, -1, f.r * 1.1), ...at(f, len * 0.3, -1, 0.05), ...at(f, 0, -1, 0.02));
+    ctx.bezierCurveTo(...at(f, len - 0.1, -1, f.r * 1.1), ...at(f, len * 0.3, -1, 0.03), ...at(f, 0, -1, 0.02));
     ctx.closePath();
   };
   const root = (add) => {
