@@ -561,13 +561,14 @@ function duckHoodArt(ctx, [fx, fy, frx, fry, rot], side) {
   if (side) {
     // in profile the hood comes forward under the chin up to the bill (no gap between the rim and the bill):
     // its inner edge is the face opening itself, carried on past the end of the rim (CHIN_END), so the rim
-    // and the chin are one line; its outer edge keeps 0.1 off the opening (clear of the plush rim), thinner
-    // under the bill, and comes back onto the hood outline at CHIN_BACK (where that offset ellipse meets it).
+    // and the chin are one line; its outer edge keeps 0.1 off the opening (clear of the plush rim), ends in
+    // a round drop under the snout (a quarter circle over CHIN_TIP steps, no point), and comes back onto
+    // the hood outline at CHIN_BACK (where that offset ellipse meets it).
     // The chin lies past the end of the radial gradient (transparent there), so its darkest colour goes under it
     const chin = new Path2D(), outer = new Path2D(), c = Math.cos(rot), sn = Math.sin(rot);
     fitArc(chin, CHIN_BACK, CHIN_END, 0);
     for (let k = 0; k <= 48; k++) {
-      const t = CHIN_END + (CHIN_BACK - CHIN_END) * k / 48, e = Math.min(1, k / 14), d = (0.075 + 0.025 * Math.min(1, k / 16)) * e * (2 - e);
+      const t = CHIN_END + (CHIN_BACK - CHIN_END) * k / 48, e = Math.min(1, k / CHIN_TIP), d = (0.075 + 0.025 * Math.min(1, k / 16)) * Math.sqrt(e * (2 - e));
       const x = (frx + d) * Math.cos(t), y = (fry + d) * Math.sin(t), px = fx + x * c - y * sn, py = fy + x * sn + y * c;
       chin.lineTo(px, py); if (k) outer.lineTo(px, py); else outer.moveTo(px, py);
     }
@@ -603,7 +604,7 @@ function duckHoodArt(ctx, [fx, fy, frx, fry, rot], side) {
   }
 }
 // in profile the face opening (and its rim) runs on under the chin up to the bill (angle on the face ellipse)
-const CHIN_END = 0.95, CHIN_BACK = 2.3, CHIN_DIP = 0.25, CHIN_FIT = 2.25;
+const CHIN_END = 0.95, CHIN_BACK = 2.3, CHIN_DIP = 0.25, CHIN_FIT = 2.25, CHIN_TIP = 6;
 // from the front the face opening ends just under the closed bill (head frame: its lower half radius)
 const FACE_LOW = 0.38;
 // The bill is the peak of the hood: short and wide, it grows out of the rim over the forehead and leaves
