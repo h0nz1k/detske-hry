@@ -1572,9 +1572,9 @@ MODES.globe = class {
     ctx.save(); hole(); ctx.clip();
     ctx.beginPath(); ctx.rect(cx - cw, cy0 - ev, cw * 2, ev * 2); this._glass(ctx, 0, true); stub(ctx);
     ctx.fillStyle = vgrad(ctx, cy0 - en, cy0 + en, '#2E1E08', '#5A3C12'); ctx.fill('evenodd');
-    // (the stub: milky near-white ice glass, not a blue pool of water; a soft light band down its
+    // (the stub: ice glass in the same colour as the snow glass above it, not a blue pool of water; a soft light band down its
     // middle where the round neck catches the light; no gold glints on it: on pale ice they read as stray marks)
-    ctx.beginPath(); stub(ctx); ctx.fillStyle = vgrad(ctx, yNeck - 3 * u, cy0 + en, '#DCF0FD', '#C8DDEF'); ctx.fill();
+    ctx.beginPath(); stub(ctx); ctx.fillStyle = vgrad(ctx, yNeck - 3 * u, cy0 + en, '#DCE7F6', '#D2DEEE'); ctx.fill();
     // (a pale icy haze over the whole stub: glass with light in it, not a dark empty hole)
     {
       const iceG = ctx.createRadialGradient(cx, cy0, 0, cx, cy0, nn);
