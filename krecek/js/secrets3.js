@@ -1588,13 +1588,15 @@ MODES.globe = class {
       ctx.restore();
     }
     const gxS = ctx.createLinearGradient(cx - w1, 0, cx + w1, 0);
-    // (with a narrow crisp white core: a glint on glass, not a satin sheen)
+    // (two glints off-centre, one each side: a curved glass cylinder, not a water surface)
     gxS.addColorStop(0, 'rgba(230,243,255,0)');
-    gxS.addColorStop(0.38, 'rgba(230,243,255,0.08)');
-    gxS.addColorStop(0.46, 'rgba(238,247,255,0.20)');
-    gxS.addColorStop(0.5, 'rgba(245,252,255,0.38)');
-    gxS.addColorStop(0.54, 'rgba(238,247,255,0.20)');
-    gxS.addColorStop(0.62, 'rgba(230,243,255,0.08)');
+    gxS.addColorStop(0.18, 'rgba(238,247,255,0.16)');
+    gxS.addColorStop(0.26, 'rgba(245,252,255,0.28)');
+    gxS.addColorStop(0.34, 'rgba(238,247,255,0.10)');
+    gxS.addColorStop(0.5, 'rgba(240,250,255,0.04)');
+    gxS.addColorStop(0.66, 'rgba(238,247,255,0.10)');
+    gxS.addColorStop(0.74, 'rgba(245,252,255,0.28)');
+    gxS.addColorStop(0.82, 'rgba(238,247,255,0.16)');
     gxS.addColorStop(1, 'rgba(230,243,255,0)');
     ctx.beginPath(); stub(ctx); ctx.fillStyle = gxS; ctx.fill();
     // (a rim of light where the glass globe goes on down into the neck: no hard edge of snow over the stub)
@@ -1632,9 +1634,10 @@ MODES.globe = class {
     // (last: its top fades into the snow-lit glass colour above it, so the hole's back edge
     // does not read as a water line)
     {
-      const fadeH = en * 0.4;
+      const fadeH = en * 0.60;
       const fadeG = ctx.createLinearGradient(cx, cy0 - en, cx, cy0 - en + fadeH);
-      fadeG.addColorStop(0, 'rgba(217,230,247,0.90)');
+      fadeG.addColorStop(0, 'rgba(220,235,250,0.95)');
+      fadeG.addColorStop(0.4, 'rgba(218,232,248,0.55)');
       fadeG.addColorStop(1, 'rgba(217,230,247,0)');
       ctx.save();
       ctx.beginPath(); stub(ctx); ctx.clip();
@@ -1648,7 +1651,7 @@ MODES.globe = class {
     ctx.beginPath(); ctx.ellipse(cx, cy0, nn, en, 0, Math.PI + 0.12, TAU - 0.12); paint(ctx, null, 'rgba(217,230,247,0.95)', 1.4 * u);
     // the soft shade on the glass just above the front lip
     ctx.save(); hole(); ctx.clip();
-    for (const [dy, lw, al] of [[-4.4, 6, 0.1], [-3.2, 3.5, 0.16], [-2, 1.6, 0.26]]) { ctx.beginPath(); ctx.ellipse(cx, cy0 + dy * u, nn, en, 0, 0.05, Math.PI - 0.05); paint(ctx, null, `rgba(14,20,56,${al})`, lw * u); }
+    for (const [dy, lw, al] of [[-4.4, 5, 0.05], [-3.2, 3, 0.09], [-2, 1.4, 0.14]]) { ctx.beginPath(); ctx.ellipse(cx, cy0 + dy * u, nn, en, 0, 0.05, Math.PI - 0.05); paint(ctx, null, `rgba(14,20,56,${al})`, lw * u); }
     ctx.restore();
     ctx.beginPath(); ctx.ellipse(cx, cy0, nn, en, 0, 0, Math.PI); paint(ctx, null, 'rgba(90,60,16,0.8)', 1.2 * u);
     ctx.beginPath(); ctx.moveTo(cx - cw, cy0); arc(cy0, ev, -1, 1); ctx.lineTo(cx + cw, cy1); arc(cy1, ev, 1, -1); ctx.closePath();
