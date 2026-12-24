@@ -2525,9 +2525,11 @@ MODES.dream = class {
     }
     return bumps;
   }
-  _puffPaint(q, k, bumps, fade0, fade1) {
+  _puffPaint(q, k, bumps, fade0, fade1, dim = 0) {
     const A = (hex, al) => `rgba(${parseInt(hex.substr(1, 2), 16)},${parseInt(hex.substr(3, 2), 16)},${parseInt(hex.substr(5, 2), 16)},${al})`;
-    const top = this._puffTone(k);
+    // (`dim` takes the lit top part of the way back to the bank's own tone)
+    const lit = this._puffTone(k).match(/\d+/g).map(Number), mid = [1, 3, 5].map(i => parseInt(k.mid.substr(i, 2), 16));
+    const top = `rgb(${lit.map((v, i) => Math.round(lerp(v, mid[i], dim))).join(',')})`;
     // the outer bumps first, the middle ones over them; each light on top with a soft crease of the
     // bank's shade under its round edge
     q.lineCap = 'round';
@@ -2559,9 +2561,9 @@ MODES.dream = class {
     c.drawImage(s.cv, x + s.x, y + s.y, s.w, s.h);
   }
   // the little bump of the same puff in front of the feet: it rises over them by `over`
-  _puffFront(c, own, x, y, R, over, seed) {
+  _puffFront(c, own, x, y, R, over, seed, dim = 0) {
     const g = this.g, k = this._bankAt(y), pad = 2, rx = R * 0.55, ry = R * 0.28, hw = R * 1.15;
-    const key = `${this._banks().key}|${k.base}|${Math.round(R)}|${Math.round(over)}|${seed}|${g.dpr}`;
+    const key = `${this._banks().key}|${k.base}|${Math.round(R)}|${Math.round(over)}|${seed}|${dim}|${g.dpr}`;
     const s = still(null, own, 'puffF', key, g.dpr, -hw - pad, -over - pad, hw * 2 + pad * 2, over + ry * 2.2 + pad * 2, (q) => {
       // a cluster of three, each its own size and height; the two outer ones stand in front of the
       // paws (front and back paw are some 0.4 R apart from the middle), big enough to hide the paws' lower
@@ -2573,7 +2575,7 @@ MODES.dream = class {
       }
       const m = 0.85 + 0.2 * rnd(seed * 37);
       bumps.push({ x: dx, y: -over * 0.45 + ry * m, r: rx * m, ry: ry * m, mid: 0 });
-      this._puffPaint(q, k, bumps, ry * 0.3, ry * 2.1);
+      this._puffPaint(q, k, bumps, ry * 0.3, ry * 2.1, dim);
     });
     c.drawImage(s.cv, x + s.x, y + s.y, s.w, s.h);
   }
@@ -2645,8 +2647,11 @@ MODES.dream = class {
       const R = h.radius, y = h.y + R * 0.68, py = y + R * 0.05;
       if (!pf.has(h.id)) pf.set(h.id, {});
       items.push({ y: y - 0.01, draw: () => this._puff(ctx, pf.get(h.id), h.x, py, R * 2.0, R * 0.39, h.id + 1) });
-      // (the paws end about 0.62 R under the centre: the front bump rises some 0.14 R over them)
-      items.push({ y: y + 0.01, draw: () => this._puffFront(ctx, pf.get(h.id), h.x, y, R, R * 0.26, h.id + 1) });
+      // (the paws end about 0.62 R under the centre: the front bump rises some 0.26 R over them; in
+      // front of a nearly white coat its lit top is dimmed halfway to the bank, white on white melts)
+      const fur = h.variant.fur, light = [1, 3, 5].reduce((sum, i) => sum + parseInt(fur.substr(i, 2), 16), 0) / 765;
+      const dim = light > 0.85 ? 0.5 : 0;
+      items.push({ y: y + 0.01, draw: () => this._puffFront(ctx, pf.get(h.id), h.x, y, R, R * 0.26, h.id + 1, dim) });
     }
     // (his puff is cut the same way: mounds behind him, a cluster in front of his paws; they end
     // about 0.2 r under his centre, some 0.6 r to each side of it: the cluster is spread wider)
