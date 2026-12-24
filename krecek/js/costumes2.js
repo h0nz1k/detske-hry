@@ -354,7 +354,7 @@ function duckOpening(ctx, F, m, r) {
   ctx.clip('evenodd');
 }
 // the scalloped hem of the onesie (body frame), filled above: low on the legs, so the whole tummy is dressed
-const HEM_SIDE = [0.54, 0.34, -1.24, 1.1, 0.13], HEM_FRONT = [0.93, 0.3, -1.2, 1.2, 0.11];
+const HEM_SIDE = [0.54, 0.34, -1.24, 1.1, 0.13], HEM_FRONT = [0.96, 0.3, -1.2, 1.2, 0.11];
 function duckHemPath(ctx, side) {
   const [y, w, x0, x1, d] = side ? HEM_SIDE : HEM_FRONT;
   ctx.moveTo(-2, -2); ctx.lineTo(2, -2); ctx.lineTo(2, y); ctx.lineTo(x1, y);
@@ -482,8 +482,9 @@ function duckRimDraw(ctx, F, m, px) {
   ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); F.inHead(ctx, m, 1); const H = ctx.getTransform().inverse(); ctx.restore();
   // when the hem reaches down to the bottom of the outline (sitting, walking), the rim goes on round
   // the bottom too and hides the belly fur that sticks out under the onesie; on long standing legs it stops at the hem
+  // (the front hem sits low enough that the middle point of its scallops stays under the rim: the margin is smaller)
   let hem = (side ? HEM_SIDE : HEM_FRONT)[0] + (side ? -(m.lift || 0) : m.bup || 0);
-  if (Math.max(...pl.map((p) => p[1])) - hem < 0.1) hem += RIM_LOW;
+  if (Math.max(...pl.map((p) => p[1])) - hem < (side ? 0.1 : 0.07)) hem += RIM_LOW;
   const covered = (x, y) => {
     if (y > hem) return false;
     const hx = H.a * x + H.c * y + H.e - fx, hy = H.b * x + H.d * y + H.f - fy;
@@ -646,9 +647,9 @@ function duckTailArt(ctx) {
     const len = Math.hypot(f.cu - pu, f.cv - pv);
     if (!add) ctx.beginPath();
     ctx.moveTo(...at(f, 0, 1, 0.02));
-    ctx.bezierCurveTo(...at(f, len * 0.3, 1, 0.03), ...at(f, len - 0.1, 1, f.r * 1.1), ...at(f, len, 1, f.r));
+    ctx.bezierCurveTo(...at(f, len * 0.3, 1, 0.016), ...at(f, len - 0.1, 1, f.r * 1.1), ...at(f, len, 1, f.r));
     ctx.arc(f.cu, f.cv, f.r, f.a + Math.PI / 2, f.a - Math.PI / 2, true);
-    ctx.bezierCurveTo(...at(f, len - 0.1, -1, f.r * 1.1), ...at(f, len * 0.3, -1, 0.03), ...at(f, 0, -1, 0.02));
+    ctx.bezierCurveTo(...at(f, len - 0.1, -1, f.r * 1.1), ...at(f, len * 0.3, -1, 0.016), ...at(f, 0, -1, 0.02));
     ctx.closePath();
   };
   const root = (add) => {
