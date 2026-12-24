@@ -610,44 +610,69 @@ const FACE_LOW = 0.38;
 // the whole face of the hamster free (eyes, nose, mouth, cheeks, whiskers). Head frame; k = 1 for a quack:
 // the upper half lifts, the lower one drops a little, both stay above the eyes.
 const BILL = '#F28C28', BILL_D = '#B45A10', BILL_IN = '#7A2A1C', BILL_TONGUE = '#F2798A';
+// in profile: the hinge of the bill on the edge of the hood, and the width of the contact shadow there
+const PEAK_HINGE = [0.9, -0.5], PEAK_SHADOW = 0.03, PEAK_BRIM = [0.885, -0.62, 0.075, 0.17, 0.05];
 function duckPeak(ctx, side, k) {
   if (side) {
-    const px = 0.86, py = -0.52, up = 0.1 - 0.4 * k, down = 0.1 + 0.1 * k;
+    // the hinge lies on the edge of the hood: the root of the bill (a good sixth of its length) is tucked
+    // under the hood, which is drawn again over it, with a thin contact shadow along its edge
+    const px = PEAK_HINGE[0], py = PEAK_HINGE[1], up = 0.1 - 0.4 * k, down = 0.1 + 0.1 * k;
+    const turn = (a) => { ctx.translate(px, py); ctx.rotate(a); ctx.translate(-px, -py); };
+    // the shadow of the hood on the root of a half (its path is the current one, turned by a)
+    const brim = () => oval(ctx, ...PEAK_BRIM);
+    const tuck = (a) => {
+      ctx.save(); ctx.clip(); turn(-a);
+      ctx.strokeStyle = 'rgba(95,45,5,0.4)'; L(ctx, 0.035 + PEAK_SHADOW * 2);
+      smooth(ctx, HOOD_SIDE); ctx.stroke(); brim(); ctx.stroke();
+      ctx.restore();
+    };
     // its soft shadow on the forehead
     let g = ctx.createRadialGradient(0, 0, 0.01, 0, 0, 0.17);
     g.addColorStop(0, 'rgba(70,40,10,0.26)'); g.addColorStop(1, 'rgba(70,40,10,0)');
-    ctx.save(); ctx.translate(0.84, -0.42); ctx.rotate(0.5); ctx.scale(1, 0.5);
+    ctx.save(); ctx.translate(0.86, -0.42); ctx.rotate(0.5); ctx.scale(1, 0.5);
     oval(ctx, 0, 0, 0.17, 0.17); ctx.fillStyle = g; ctx.fill(); ctx.restore();
+    ctx.save();
+    // everything of the bill stays outside the hood (0.03 inside its outline, which is stroked again below)
+    const out = () => { smooth(ctx, HOOD_SIDE); ctx.rect(-3, -3, 6, 6); ctx.clip('evenodd'); };
+    out(); brim(); ctx.rect(-3, -3, 6, 6); ctx.clip('evenodd');
     // the lower half
-    ctx.save(); ctx.translate(px, py); ctx.rotate(down); ctx.translate(-px, -py);
-    ctx.beginPath(); ctx.moveTo(0.84, -0.54);
-    ctx.bezierCurveTo(0.96, -0.51, 1.14, -0.51, 1.25, -0.5);
-    ctx.bezierCurveTo(1.3, -0.47, 1.27, -0.425, 1.2, -0.42);
-    ctx.bezierCurveTo(1.08, -0.41, 0.94, -0.42, 0.85, -0.45); ctx.closePath();
+    ctx.save(); turn(down);
+    ctx.beginPath(); ctx.moveTo(0.8, -0.55);
+    ctx.bezierCurveTo(0.96, -0.51, 1.16, -0.51, 1.29, -0.5);
+    ctx.bezierCurveTo(1.34, -0.47, 1.31, -0.425, 1.24, -0.42);
+    ctx.bezierCurveTo(1.1, -0.41, 0.94, -0.42, 0.8, -0.46); ctx.closePath();
     paint(ctx, shade(BILL, -0.16), BILL_D, 0.036);
+    tuck(down);
     ctx.restore();
     if (k) {
       // the open mouth between the halves
       const cu = Math.cos(up), su = Math.sin(up), cd = Math.cos(down), sd = Math.sin(down);
       const U = (x, y) => [px + (x - px) * cu - (y - py) * su, py + (x - px) * su + (y - py) * cu];
       const D = (x, y) => [px + (x - px) * cd - (y - py) * sd, py + (x - px) * sd + (y - py) * cd];
-      ctx.beginPath(); ctx.moveTo(px, py + 0.02); ctx.lineTo(...U(1.27, -0.49)); ctx.lineTo(...D(1.2, -0.48)); ctx.closePath();
+      ctx.beginPath(); ctx.moveTo(px - 0.04, py + 0.02); ctx.lineTo(...U(1.32, -0.49)); ctx.lineTo(...D(1.24, -0.48)); ctx.closePath();
       ctx.fillStyle = BILL_IN; ctx.fill();
-      oval(ctx, ...D(1.1, -0.5), 0.075, 0.03, down + 0.05); ctx.fillStyle = BILL_TONGUE; ctx.fill();
+      oval(ctx, ...D(1.13, -0.5), 0.07, 0.026, down + 0.05); ctx.fillStyle = BILL_TONGUE; ctx.fill();
     }
     // the upper half
-    ctx.save(); ctx.translate(px, py); ctx.rotate(up); ctx.translate(-px, -py);
-    ctx.beginPath(); ctx.moveTo(0.79, -0.6);
-    ctx.bezierCurveTo(0.83, -0.78, 1.0, -0.77, 1.14, -0.69);
-    ctx.bezierCurveTo(1.23, -0.64, 1.3, -0.64, 1.34, -0.58);
-    ctx.bezierCurveTo(1.37, -0.5, 1.3, -0.46, 1.22, -0.46);
-    ctx.bezierCurveTo(1.08, -0.46, 0.95, -0.46, 0.85, -0.48);
-    ctx.quadraticCurveTo(0.78, -0.52, 0.79, -0.6); ctx.closePath();
+    ctx.save(); turn(up);
+    ctx.beginPath(); ctx.moveTo(0.76, -0.6);
+    ctx.bezierCurveTo(0.8, -0.79, 1.02, -0.78, 1.17, -0.69);
+    ctx.bezierCurveTo(1.27, -0.64, 1.35, -0.64, 1.39, -0.58);
+    ctx.bezierCurveTo(1.42, -0.5, 1.35, -0.46, 1.26, -0.46);
+    ctx.bezierCurveTo(1.1, -0.46, 0.95, -0.46, 0.82, -0.48);
+    ctx.quadraticCurveTo(0.75, -0.52, 0.76, -0.6); ctx.closePath();
     paint(ctx, BILL, BILL_D, 0.041);
+    tuck(up);
     ctx.strokeStyle = 'rgba(255,255,255,0.6)'; L(ctx, 0.032);
-    ctx.beginPath(); ctx.moveTo(0.88, -0.69); ctx.quadraticCurveTo(0.98, -0.72, 1.1, -0.65); ctx.stroke();
-    ctx.fillStyle = BILL_D; oval(ctx, 1.2, -0.57, 0.027, 0.019, 0.3); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(0.98, -0.705); ctx.quadraticCurveTo(1.06, -0.71, 1.15, -0.655); ctx.stroke();
+    ctx.fillStyle = BILL_D; oval(ctx, 1.24, -0.57, 0.027, 0.019, 0.3); ctx.fill();
     ctx.restore();
+    ctx.restore();
+    // the brim of the hood over the root of the bill: a soft bulge of its edge, in the colours of the hood
+    g = ctx.createRadialGradient(0.18, -0.86, 0.05, 0.3, -0.5, 0.95);
+    g.addColorStop(0, DUCK_L); g.addColorStop(0.55, DUCK); g.addColorStop(1, DUCK_D);
+    brim(); ctx.fillStyle = g; ctx.fill();
+    ctx.save(); out(); brim(); ctx.strokeStyle = DUCK_LINE; L(ctx, 0.035); ctx.stroke(); ctx.restore();
     return;
   }
   const lift = 0.09 * k, drop = 0.05 * k;
