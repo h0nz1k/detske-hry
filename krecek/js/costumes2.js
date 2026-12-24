@@ -626,9 +626,9 @@ function duckWingPath(ctx) {
 const TAIL_TILT = 1.1;
 function duckTail(ctx) { stamp(ctx, 'tail', [-0.46, -0.62, 0.24, 0.2], duckTailArt); }
 // fan pivot and feather tips in the tail's own frame (u to the tip, v across, negative v on top);
-// the tips sit on an arc around the pivot, about 75 degrees apart top to bottom (36 and 38 between neighbours)
+// the tips sit on an arc around the pivot, about 81 degrees apart top to bottom (43 and 38 between neighbours)
 const TAIL_PIVOT = [-0.12, 0.02];
-const TAIL_TIPS = [[-0.52, -0.25], [-0.6, 0.036], [-0.432, 0.284]];
+const TAIL_TIPS = [[-0.49, -0.3], [-0.6, 0.036], [-0.432, 0.284]];
 // radius of each feather's round end
 const TAIL_TIP_R = [0.09, 0.095, 0.08];
 function duckTailArt(ctx) {
