@@ -1574,11 +1574,11 @@ MODES.globe = class {
     ctx.fillStyle = vgrad(ctx, cy0 - en, cy0 + en, '#2E1E08', '#5A3C12'); ctx.fill('evenodd');
     // (the stub: milky near-white ice glass, not a blue pool of water; a soft light band down its
     // middle where the round neck catches the light; no gold glints on it: on pale ice they read as stray marks)
-    ctx.beginPath(); stub(ctx); ctx.fillStyle = vgrad(ctx, yNeck - 3 * u, cy0 + en, '#DCF0FD', '#AECFE8'); ctx.fill();
+    ctx.beginPath(); stub(ctx); ctx.fillStyle = vgrad(ctx, yNeck - 3 * u, cy0 + en, '#DCF0FD', '#C8DDEF'); ctx.fill();
     // (a pale icy haze over the whole stub: glass with light in it, not a dark empty hole)
     {
       const iceG = ctx.createRadialGradient(cx, cy0, 0, cx, cy0, nn);
-      iceG.addColorStop(0, 'rgba(180,220,255,0.25)');
+      iceG.addColorStop(0, 'rgba(200,230,250,0.08)');
       iceG.addColorStop(0.6, 'rgba(140,190,240,0.06)');
       iceG.addColorStop(1, 'rgba(100,160,220,0)');
       ctx.save();
@@ -1589,13 +1589,13 @@ MODES.globe = class {
     }
     const gxS = ctx.createLinearGradient(cx - w1, 0, cx + w1, 0);
     // (with a narrow crisp white core: a glint on glass, not a satin sheen)
-    gxS.addColorStop(0, 'rgba(140,180,220,0)');
-    gxS.addColorStop(0.38, 'rgba(140,180,220,0.18)');
-    gxS.addColorStop(0.46, 'rgba(200,230,255,0.42)');
-    gxS.addColorStop(0.5, 'rgba(235,248,255,0.72)');
-    gxS.addColorStop(0.54, 'rgba(200,230,255,0.42)');
-    gxS.addColorStop(0.62, 'rgba(140,180,220,0.18)');
-    gxS.addColorStop(1, 'rgba(140,180,220,0)');
+    gxS.addColorStop(0, 'rgba(230,243,255,0)');
+    gxS.addColorStop(0.38, 'rgba(230,243,255,0.08)');
+    gxS.addColorStop(0.46, 'rgba(238,247,255,0.20)');
+    gxS.addColorStop(0.5, 'rgba(245,252,255,0.38)');
+    gxS.addColorStop(0.54, 'rgba(238,247,255,0.20)');
+    gxS.addColorStop(0.62, 'rgba(230,243,255,0.08)');
+    gxS.addColorStop(1, 'rgba(230,243,255,0)');
     ctx.beginPath(); stub(ctx); ctx.fillStyle = gxS; ctx.fill();
     // (a rim of light where the glass globe goes on down into the neck: no hard edge of snow over the stub)
     {
