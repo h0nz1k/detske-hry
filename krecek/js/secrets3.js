@@ -1577,14 +1577,24 @@ MODES.globe = class {
     ctx.beginPath(); stub(ctx); ctx.fillStyle = gxS; ctx.fill();
     // (a rim of light where the glass globe goes on down into the neck: no hard edge of snow over the stub)
     {
-      const rimG = ctx.createLinearGradient(cx, cy0 - en, cx, cy0 - en + 2.5 * u);
-      rimG.addColorStop(0, 'rgba(200,230,255,0.55)');
+      const rimG = ctx.createLinearGradient(cx, cy0 - en, cx, cy0 - en + 6 * u);
+      rimG.addColorStop(0, 'rgba(220,240,255,0.85)');
+      rimG.addColorStop(0.5, 'rgba(200,230,255,0.40)');
       rimG.addColorStop(1, 'rgba(200,230,255,0)');
       ctx.save();
       ctx.beginPath(); stub(ctx); ctx.clip();
       ctx.fillStyle = rimG;
-      ctx.fillRect(cx - w1, cy0 - en, 2 * w1, 2.5 * u);
+      ctx.fillRect(cx - w1, cy0 - en, 2 * w1, 6 * u);
       ctx.restore();
+    }
+    // (the ice-blue neck glow painted directly into the hole ellipse — no stub clip —
+    // so its top edge follows the ellipse curve and softens the hard snow-to-stub boundary)
+    {
+      const necG = ctx.createLinearGradient(cx, cy0 - en, cx, cy0 - en + 10 * u);
+      necG.addColorStop(0, 'rgba(220,240,255,0.70)');
+      necG.addColorStop(1, 'rgba(220,240,255,0)');
+      ctx.fillStyle = necG;
+      ctx.fillRect(cx - nn, cy0 - en, nn * 2, 10 * u);
     }
     // (well inside the hole's ends, where the hole is still tall enough for them to show)
     for (const sd of [-1, 1]) { ctx.beginPath(); ctx.moveTo(cx + sd * w1 * 0.8, yNeck - 1 * u); ctx.lineTo(cx + sd * w1 * 0.8, cy0 + en); paint(ctx, null, 'rgba(228,180,65,0.80)', 2.5 * u); }
