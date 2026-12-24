@@ -557,26 +557,52 @@ function duckHoodArt(ctx, [fx, fy, frx, fry, rot], side) {
   }
   ctx.globalCompositeOperation = 'source-over';
   if (side) {
-    // in profile the hood comes forward under the chin up to the bill (no gap between the rim and the bill);
-    // the chin lies past the end of the radial gradient (transparent there), so its darkest colour goes under it
-    const lip = (p) => { p.ellipse(fx, fy, frx, fry, rot, 1.75, 1.6, true); p.quadraticCurveTo(0.85, 0.2, 0.87, 0.04); return p; };
-    const chin = lip(new Path2D()), edge = lip(new Path2D());
-    chin.lineTo(1.08, 0.04); chin.bezierCurveTo(1.15, 0.26, 0.92, 0.42, 0.72, 0.4); chin.closePath();
+    // in profile the hood comes forward under the chin up to the bill (no gap between the rim and the bill):
+    // its inner edge is the face opening itself, carried on past the end of the rim (CHIN_END), so the rim
+    // and the chin are one line; its outer edge keeps 0.1 off the opening (clear of the plush rim), thinner
+    // under the bill, and comes back onto the hood outline at CHIN_BACK (where that offset ellipse meets it).
+    // The chin lies past the end of the radial gradient (transparent there), so its darkest colour goes under it
+    const chin = new Path2D(), outer = new Path2D(), c = Math.cos(rot), sn = Math.sin(rot);
+    fitArc(chin, CHIN_BACK, CHIN_END, 0);
+    for (let k = 0; k <= 48; k++) {
+      const t = CHIN_END - 0.15 + (CHIN_BACK - CHIN_END + 0.15) * k / 48, d = 0.075 + 0.025 * Math.min(1, k / 16);
+      const x = (frx + d) * Math.cos(t), y = (fry + d) * Math.sin(t), px = fx + x * c - y * sn, py = fy + x * sn + y * c;
+      chin.lineTo(px, py); if (k) outer.lineTo(px, py); else outer.moveTo(px, py);
+    }
     ctx.fillStyle = DUCK_D; ctx.fill(chin); ctx.fillStyle = g; ctx.fill(chin);
-    ctx.save(); ctx.clip(chin); ctx.strokeStyle = DUCK_L; L(ctx, 0.07); ctx.stroke(edge); ctx.restore();
-    ctx.strokeStyle = DUCK_LINE; L(ctx, 0.035); ctx.stroke(chin);
+    // only the outer edge gets the hood outline (the inner one is the face edge, drawn below)
+    ctx.strokeStyle = DUCK_LINE; L(ctx, 0.035); ctx.stroke(outer);
+    // the plush rim goes on round the chin (drawn again over the part the chin covers: same colour, no seam)
+    ctx.beginPath(); fitArc(ctx, CHIN_BACK + 0.05, CHIN_END, 0.035);
+    ctx.strokeStyle = DUCK_L; L(ctx, 0.07); ctx.stroke();
   }
   faceArc(ctx, side, 0); ctx.strokeStyle = DUCK_LINE; L(ctx, 0.03); ctx.stroke();
   // the edge of the open face: in profile round the back of the face; from the front over the top,
   // down the cheeks and into the raised chin (the middle of it hides under the bill)
   function faceArc(ctx, side, d) {
     ctx.beginPath();
-    if (side) { ctx.ellipse(fx, fy, frx + d, fry + d, rot, 1.55, 5.65); return; }
+    if (side) {
+      if (d) ctx.ellipse(fx, fy, frx + d, fry + d, rot, 1.55, 5.65);
+      else { fitArc(ctx, CHIN_END, CHIN_FIT, 0); ctx.ellipse(fx, fy, frx, fry, rot, CHIN_FIT, 5.65); }
+      return;
+    }
     ctx.ellipse(fx, fy, frx + d, FACE_LOW + d, rot, 2.15, Math.PI);
     ctx.ellipse(fx, fy, frx + d, fry + d, rot, Math.PI, TAU);
     ctx.ellipse(fx, fy, frx + d, FACE_LOW + d, rot, 0, 1.0);
   }
+  // in profile, under the chin the opening is drawn in onto the fur (CHIN_DIP of its radius, eased out
+  // round the back by CHIN_FIT), so the chin sits snug in the hood with no pale crescent under it
+  function fitArc(p, t0, t1, d) {
+    const c = Math.cos(rot), sn = Math.sin(rot);
+    for (let k = 0; k <= 40; k++) {
+      const t = t0 + (t1 - t0) * k / 40, u = Math.min(1, Math.max(0, (CHIN_FIT - t) / 0.75));
+      const s = 1 - CHIN_DIP * u * u * (3 - 2 * u), x = (frx * s + d) * Math.cos(t), y = (fry * s + d) * Math.sin(t);
+      p.lineTo(fx + x * c - y * sn, fy + x * sn + y * c);
+    }
+  }
 }
+// in profile the face opening (and its rim) runs on under the chin up to the bill (angle on the face ellipse)
+const CHIN_END = 0.55, CHIN_BACK = 2.3, CHIN_DIP = 0.25, CHIN_FIT = 2.25;
 // from the front the face opening ends just under the closed bill (head frame: its lower half radius)
 const FACE_LOW = 0.38;
 // The wing grows out of the shoulder: a soft darker socket under its root and a plush cap of the
