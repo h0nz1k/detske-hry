@@ -1572,14 +1572,14 @@ MODES.globe = class {
     ctx.save(); hole(); ctx.clip();
     ctx.beginPath(); ctx.rect(cx - cw, cy0 - ev, cw * 2, ev * 2); this._glass(ctx, 0, true); stub(ctx);
     ctx.fillStyle = vgrad(ctx, cy0 - en, cy0 + en, '#2E1E08', '#5A3C12'); ctx.fill('evenodd');
-    // (the stub: dark blue, glass in the shade, not an empty hole; a soft light band down its
-    // middle where the round neck catches the light, two warm glints on its walls)
-    ctx.beginPath(); stub(ctx); ctx.fillStyle = vgrad(ctx, yNeck - 3 * u, cy0 + en, '#6AAAE0', '#4A88C0'); ctx.fill();
+    // (the stub: pale milky ice glass, not a blue pool of water; a soft light band down its
+    // middle where the round neck catches the light; no gold glints on it: on pale ice they read as stray marks)
+    ctx.beginPath(); stub(ctx); ctx.fillStyle = vgrad(ctx, yNeck - 3 * u, cy0 + en, '#C0E4F8', '#8CC8E8'); ctx.fill();
     // (a pale icy haze over the whole stub: glass with light in it, not a dark empty hole)
     {
       const iceG = ctx.createRadialGradient(cx, cy0, 0, cx, cy0, nn);
-      iceG.addColorStop(0, 'rgba(180,220,255,0.45)');
-      iceG.addColorStop(0.6, 'rgba(140,190,240,0.22)');
+      iceG.addColorStop(0, 'rgba(180,220,255,0.25)');
+      iceG.addColorStop(0.6, 'rgba(140,190,240,0.12)');
       iceG.addColorStop(1, 'rgba(100,160,220,0)');
       ctx.save();
       ctx.beginPath(); stub(ctx); ctx.clip();
@@ -1629,12 +1629,6 @@ MODES.globe = class {
       ctx.fillStyle = necG;
       ctx.fillRect(cx - nn, cy0 - en, nn * 2, 10 * u);
     }
-    // (well inside the hole's ends, where the hole is still tall enough for them to show)
-    for (const sd of [-1, 1]) { ctx.beginPath(); ctx.moveTo(cx + sd * w1 * 0.8, yNeck - 1 * u); ctx.lineTo(cx + sd * w1 * 0.8, cy0 + en); paint(ctx, null, 'rgba(228,180,65,0.80)', 2.5 * u); }
-    // soft curved rim of the neck glass visible at the bottom of the hole (flattened like the hole,
-    // its lowest point 1.5u above the hole's front edge)
-    ctx.beginPath(); ctx.ellipse(cx, cy0 + en * 0.45 - 1.5 * u, w1 * 0.72, en * 0.55, 0, 0.1 * Math.PI, 0.9 * Math.PI);
-    paint(ctx, null, 'rgba(228,180,65,0.45)', 1.8 * u);
     ctx.restore();
     // the soft shade on the glass just above the front lip
     ctx.save(); hole(); ctx.clip();
