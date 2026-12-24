@@ -1575,18 +1575,6 @@ MODES.globe = class {
     // (the stub: ice glass in the same colour as the snow glass above it, not a blue pool of water; a soft light band down its
     // middle where the round neck catches the light; no gold glints on it: on pale ice they read as stray marks)
     ctx.beginPath(); stub(ctx); ctx.fillStyle = vgrad(ctx, yNeck - 3 * u, cy0 + en, '#DCE7F6', '#D2DEEE'); ctx.fill();
-    // (a pale icy haze over the whole stub: glass with light in it, not a dark empty hole)
-    {
-      const iceG = ctx.createRadialGradient(cx, cy0, 0, cx, cy0, nn);
-      iceG.addColorStop(0, 'rgba(200,230,250,0.08)');
-      iceG.addColorStop(0.6, 'rgba(140,190,240,0.06)');
-      iceG.addColorStop(1, 'rgba(100,160,220,0)');
-      ctx.save();
-      ctx.beginPath(); stub(ctx); ctx.clip();
-      ctx.fillStyle = iceG;
-      ctx.fillRect(cx - w1, cy0 - en, 2 * w1, 2 * en + 4 * u);
-      ctx.restore();
-    }
     const gxS = ctx.createLinearGradient(cx - w1, 0, cx + w1, 0);
     // (two glints off-centre, one each side: a curved glass cylinder, not a water surface)
     gxS.addColorStop(0, 'rgba(230,243,255,0)');
@@ -1643,6 +1631,19 @@ MODES.globe = class {
       ctx.beginPath(); stub(ctx); ctx.clip();
       ctx.fillStyle = fadeG;
       ctx.fillRect(cx - nn, cy0 - en, nn * 2, fadeH);
+      ctx.restore();
+    }
+    // (and very last, the top of the stub in the snow glass colour itself, solid at the hole's back
+    // edge and gone a fifth of the way down: no arc or step in tone where the stub begins)
+    {
+      const yT = Math.max(yNeck - 3 * u, cy0 - en), topH = 0.22 * (cy0 + en - yT);
+      const topG = ctx.createLinearGradient(cx, yT, cx, yT + topH);
+      topG.addColorStop(0, 'rgba(217,230,246,1)');
+      topG.addColorStop(1, 'rgba(217,230,246,0)');
+      ctx.save();
+      ctx.beginPath(); stub(ctx); ctx.clip();
+      ctx.fillStyle = topG;
+      ctx.fillRect(cx - nn, yT, nn * 2, topH);
       ctx.restore();
     }
     ctx.restore();
