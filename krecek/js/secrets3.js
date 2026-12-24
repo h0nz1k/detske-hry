@@ -1572,14 +1572,14 @@ MODES.globe = class {
     ctx.save(); hole(); ctx.clip();
     ctx.beginPath(); ctx.rect(cx - cw, cy0 - ev, cw * 2, ev * 2); this._glass(ctx, 0, true); stub(ctx);
     ctx.fillStyle = vgrad(ctx, cy0 - en, cy0 + en, '#2E1E08', '#5A3C12'); ctx.fill('evenodd');
-    // (the stub: pale milky ice glass, not a blue pool of water; a soft light band down its
+    // (the stub: milky near-white ice glass, not a blue pool of water; a soft light band down its
     // middle where the round neck catches the light; no gold glints on it: on pale ice they read as stray marks)
-    ctx.beginPath(); stub(ctx); ctx.fillStyle = vgrad(ctx, yNeck - 3 * u, cy0 + en, '#C0E4F8', '#8CC8E8'); ctx.fill();
+    ctx.beginPath(); stub(ctx); ctx.fillStyle = vgrad(ctx, yNeck - 3 * u, cy0 + en, '#DCF0FD', '#AECFE8'); ctx.fill();
     // (a pale icy haze over the whole stub: glass with light in it, not a dark empty hole)
     {
       const iceG = ctx.createRadialGradient(cx, cy0, 0, cx, cy0, nn);
       iceG.addColorStop(0, 'rgba(180,220,255,0.25)');
-      iceG.addColorStop(0.6, 'rgba(140,190,240,0.12)');
+      iceG.addColorStop(0.6, 'rgba(140,190,240,0.06)');
       iceG.addColorStop(1, 'rgba(100,160,220,0)');
       ctx.save();
       ctx.beginPath(); stub(ctx); ctx.clip();
@@ -1629,7 +1629,23 @@ MODES.globe = class {
       ctx.fillStyle = necG;
       ctx.fillRect(cx - nn, cy0 - en, nn * 2, 10 * u);
     }
+    // (last: its top fades into the snow-lit glass colour above it, so the hole's back edge
+    // does not read as a water line)
+    {
+      const fadeH = en * 0.4;
+      const fadeG = ctx.createLinearGradient(cx, cy0 - en, cx, cy0 - en + fadeH);
+      fadeG.addColorStop(0, 'rgba(217,230,247,0.90)');
+      fadeG.addColorStop(1, 'rgba(217,230,247,0)');
+      ctx.save();
+      ctx.beginPath(); stub(ctx); ctx.clip();
+      ctx.fillStyle = fadeG;
+      ctx.fillRect(cx - nn, cy0 - en, nn * 2, fadeH);
+      ctx.restore();
+    }
     ctx.restore();
+    // (and over the hole's back edge itself, in the same glass colour: the clip's soft edge
+    // otherwise lets a hair of the dark hole through)
+    ctx.beginPath(); ctx.ellipse(cx, cy0, nn, en, 0, Math.PI + 0.12, TAU - 0.12); paint(ctx, null, 'rgba(217,230,247,0.95)', 1.4 * u);
     // the soft shade on the glass just above the front lip
     ctx.save(); hole(); ctx.clip();
     for (const [dy, lw, al] of [[-4.4, 6, 0.1], [-3.2, 3.5, 0.16], [-2, 1.6, 0.26]]) { ctx.beginPath(); ctx.ellipse(cx, cy0 + dy * u, nn, en, 0, 0.05, Math.PI - 0.05); paint(ctx, null, `rgba(14,20,56,${al})`, lw * u); }
