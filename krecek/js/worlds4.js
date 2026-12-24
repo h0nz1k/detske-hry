@@ -112,24 +112,134 @@ const VIEWS = [
 ];
 
 function waterfall(c, x, y, u) {
+  // A far rock wall with an overhang: the water tips over its lip, falls in
+  // uneven strands and ends in foam and a pool with a broken shore.
   c.save();
   c.translate(x, y);
   c.scale(u, u);
-  for (const [px, py, w, h] of [[0, -18, 68, 51], [-32, -30, 30, 42], [30, -37, 29, 49]]) {
-    bloom(c, px, py, w, h, [[0, '#8a9b8099'], [.66, '#7991808c'], [1, '#84a08a00']]);
-  }
-  oval(c, 3, 25, 55, 10, light(c, -27, 16, 30, 38, ['#a9b79b', '#90b4a1', '#779783']));
   const rand = materialRandom(976);
-  for (let i = 0; i < 32; i++) {
-    const px = rand() * 29 - 14, dy = rand() * 13;
-    c.strokeStyle = light(c, 0, -54, 4, 28, ['#f4eed0c0', '#c8e3cc', '#bddac6', '#e8e4bc70']);
-    c.lineWidth = .55 + rand() * 2.3;
+  const rock = ['#adb596', '#889b81', '#708b79', '#5f7b70'];
+  // Haze that settles the wall into the far foliage.
+  for (const [px, py, w, h] of [[0, -22, 78, 62], [-36, -34, 34, 46], [34, -40, 33, 52]]) {
+    bloom(c, px, py, w, h, [[0, '#8a9b8080'], [.66, '#7991806a'], [1, '#84a08a00']]);
+  }
+  c.beginPath();
+  c.moveTo(-64, 78);
+  c.bezierCurveTo(-66, 12, -52, -24, -45, -46);
+  c.bezierCurveTo(-41, -62, -33, -78, -20, -84);
+  c.bezierCurveTo(-8, -92, 10, -88, 21, -82);
+  c.bezierCurveTo(36, -76, 42, -58, 47, -40);
+  c.bezierCurveTo(54, -16, 66, 14, 65, 78);
+  c.closePath();
+  c.fillStyle = light(c, -42, -84, 44, 40, rock);
+  c.fill();
+  c.save();
+  c.clip();
+  grain(c, -64, -92, 128, 140, 'felt', 431, 1.2);
+  // Ledges and cracks of the wall.
+  for (let i = 0; i < 9; i++) {
+    const py = -74 + i * 12 + rand() * 6, px = -46 + rand() * 20, len = 50 + rand() * 40;
     c.beginPath();
-    c.moveTo(px, -51 + dy);
-    c.bezierCurveTo(px - 1, -28, px * .74, 12, px * 1.39 + 5, 23 + Math.sin(i) * 4);
+    c.moveTo(px, py);
+    c.bezierCurveTo(px + len * .3, py - 5 + rand() * 6, px + len * .7, py + rand() * 7, px + len, py - 3 + rand() * 8);
+    c.strokeStyle = i % 2 ? '#dfe0b632' : '#4d665c38';
+    c.lineWidth = 1 + rand() * 1.8;
     c.stroke();
   }
-  bloom(c, 4, 23, 54, 12, [[0, '#eeeac3b0'], [.57, '#d6e3bc45'], [1, '#d6e3bc00']]);
+  // The hollow under the overhang, behind the falling water.
+  bloom(c, 1, -30, 27, 30, [[0, '#4f6a6190'], [.6, '#5a766a58'], [1, '#5a766a00']]);
+  bloom(c, 1, -45, 38, 7, [[0, '#3f5a54a0'], [.6, '#4a665c60'], [1, '#4a665c00']]);
+  // Moss creeping down from the top.
+  bloom(c, -22, -82, 30, 16, [[0, '#8fa262c0'], [.6, '#8fa26270'], [1, '#8fa26200']]);
+  bloom(c, 26, -74, 24, 14, [[0, '#9aa966b0'], [.6, '#9aa96660'], [1, '#9aa96600']]);
+  grain(c, -50, -92, 100, 26, 'moss', 433, 1.6);
+  c.restore();
+  // The overhanging ledge, and the stream arriving along its top.
+  c.beginPath();
+  for (const [i, [px, py]] of [[-40, -55], [-34, -60], [-22, -61], [-13, -59], [14, -59], [24, -61], [35, -59], [41, -54],
+    [36, -49], [22, -47], [6, -45], [-12, -45.5], [-26, -47.5], [-37, -50]].entries()) i ? c.lineTo(px, py) : c.moveTo(px, py);
+  c.closePath();
+  c.fillStyle = light(c, 0, -62, 0, -45, ['#d6d7b0', '#a9b491', '#748a7b', '#526c66']);
+  c.fill();
+  c.beginPath();
+  c.moveTo(-7, -63);
+  c.lineTo(7, -63);
+  c.lineTo(14, -55);
+  c.lineTo(-13, -55);
+  c.closePath();
+  c.fillStyle = light(c, 0, -63, 0, -55, ['#cfe3cf00', '#e2eed8a0', '#f8f3dad8']);
+  c.fill();
+  // A soft sheet first, wider at the bottom, then strands of unequal width
+  // and length over it.
+  c.beginPath();
+  c.moveTo(-14, -57);
+  c.bezierCurveTo(-13, -50, -15, -20, -19, 25);
+  c.lineTo(22, 25);
+  c.bezierCurveTo(16, -18, 15, -50, 15, -57);
+  c.quadraticCurveTo(0, -61, -14, -57);
+  c.fillStyle = light(c, 0, -58, 3, 26, ['#f4eed0a8', '#cfe6d288', '#bddac678', '#eef0d2a0']);
+  c.fill();
+  for (let i = 0; i < 26; i++) {
+    const px = rand() * 26 - 13, from = -57 + rand() * 3, to = i % 3 ? 24 : -20 + rand() * 40;
+    const spread = 1.1 + (to + 57) / 80 * .35, wide = i % 6 === 0;
+    c.strokeStyle = i % 5 ? light(c, 0, from, 2, to, ['#fbf6dc00', wide ? '#e4f0dc70' : '#f4f4dcb0', wide ? '#d3e9d660' : '#d3e9d690', '#f0ecc800'])
+      : light(c, 0, from, 2, to, ['#8fb5a400', '#8fb5a450', '#8fb5a400']);
+    c.lineWidth = wide ? 2.6 + rand() * 2.4 : .5 + rand() * 1.4;
+    c.beginPath();
+    c.moveTo(px, from);
+    c.bezierCurveTo(px - .8 + rand() * 1.6, from + (to - from) * .35, px * 1.05 + rand() * 2 - 1, from + (to - from) * .7, px * spread + 1.5, to);
+    c.stroke();
+  }
+  // The lip: a bright fold where the water bends over the edge.
+  bloom(c, 1, -55, 17, 4.5, [[0, '#fffbe6c8'], [.6, '#f3f1d660'], [1, '#f3f1d600']]);
+  // The pool with an uneven shore.
+  const blob = (x, y, rx, ry, k, rough = 1) => {
+    c.beginPath();
+    for (let i = 0; i <= 40; i++) {
+      const a = i / 40 * TAU;
+      const r = 1 + rough * (.13 * Math.sin(a * 3 + 1.1 + k) + .08 * Math.sin(a * 5 + .4 + k * 3) + .05 * Math.sin(a * 9 + k * 2));
+      const px = x + Math.cos(a) * rx * r, py = y + Math.sin(a) * ry * r;
+      i ? c.lineTo(px, py) : c.moveTo(px, py);
+    }
+    c.closePath();
+  };
+  const shore = (rx, ry, k) => blob(3, 31, rx, ry, k);
+  shore(57, 11.5, .7);
+  c.fillStyle = '#e4dcb470';
+  c.fill();
+  shore(52, 9.5, 0);
+  c.fillStyle = light(c, -27, 22, 30, 40, ['#b7c9ac', '#93b7a4', '#7b9c89']);
+  c.fill();
+  c.save();
+  c.clip();
+  bloom(c, -8, 27, 34, 5, [[0, '#f1f0d280'], [.6, '#e3ecd030'], [1, '#e3ecd000']]);
+  c.strokeStyle = '#f3f0d468';
+  c.lineWidth = .9;
+  for (const [rx, ry] of [[24, 4.4], [35, 6.6]]) {
+    c.beginPath();
+    c.ellipse(2, 28, rx, ry, 0, .08 * Math.PI, .92 * Math.PI);
+    c.stroke();
+  }
+  c.restore();
+  // Mossy rocks at both sides, standing in the shore.
+  for (const [i, [px, py, rx, ry]] of [[-39, 10, 20, 19], [-54, 26, 15, 10], [-27, 29, 12, 7], [37, 5, 16, 22], [52, 24, 16, 12], [31, 30, 9, 6.5]].entries()) {
+    oval(c, px + 1, py + ry * .82, rx * 1.05, ry * .3, '#55695a48');
+    c.save();
+    blob(px, py, rx, ry, i * 1.7, .8);
+    c.fillStyle = light(c, px - rx * .7, py - ry, px + rx * .6, py + ry, ['#c9caa6', '#a0aa8c', '#7d8f7c', '#62786d']);
+    c.fill();
+    c.clip();
+    bloom(c, px - rx * .15, py - ry * .8, rx * 1.05, ry * .75, [[0, '#93a763e0'], [.6, '#8a9f5e90'], [1, '#8a9f5e00']]);
+    grain(c, px - rx, py - ry, rx * 2, ry * 1.1, 'moss', 440 + i, 1.8);
+    bloom(c, px + rx * .4, py + ry * .6, rx * .8, ry * .6, [[0, '#4c635a60'], [1, '#4c635a00']]);
+    c.restore();
+  }
+  // Foam where the fall lands, and mist above it.
+  for (let i = 0; i < 16; i++) {
+    const px = 2 + (rand() - .5) * 46, py = 23 + rand() * 6 - Math.abs(px - 2) * .05, r = 2.4 + rand() * 4.2;
+    bloom(c, px, py, r * 1.5, r, [[0, '#fffbe8e0'], [.55, '#f6f3d890'], [1, '#f1f0d200']]);
+  }
+  bloom(c, 2, 17, 40, 16, [[0, '#f4f1d670'], [.57, '#e0e8c830'], [1, '#d6e3bc00']]);
   c.restore();
 }
 
