@@ -651,7 +651,7 @@ function duckPeak(ctx, side, k) {
   const lift = 0.09 * k, drop = 0.05 * k;
   // its soft shadow on the forehead
   const g = ctx.createRadialGradient(0, 0, 0.02, 0, 0, 0.5);
-  g.addColorStop(0, 'rgba(70,40,10,0.34)'); g.addColorStop(0.5, 'rgba(70,40,10,0.2)'); g.addColorStop(1, 'rgba(70,40,10,0)');
+  g.addColorStop(0, 'rgba(70,40,10,0.42)'); g.addColorStop(0.5, 'rgba(70,40,10,0.24)'); g.addColorStop(1, 'rgba(70,40,10,0)');
   ctx.save(); ctx.translate(0, -0.57 + drop); ctx.scale(1, 0.26);
   oval(ctx, 0, 0, 0.5, 0.5); ctx.fillStyle = g; ctx.fill(); ctx.restore();
   // the lower half: a lip under the upper one
@@ -678,9 +678,9 @@ function duckPeak(ctx, side, k) {
 // The wing grows out of the shoulder: a soft darker socket under its root and a plush cap of the
 // onesie over it, both fixed on the body while the wing turns under them. The cap is the onesie
 // itself, a shade darker (it is a fold of cloth), with a seam only where the wing comes out of it.
-// (front: the cap is drawn at (0.66, 0.36) of the body scaled 0.9; side: at (-0.16, -0.02))
-function duckShoulder(ctx, over, side) {
-  if (over) stamp(ctx, side ? 'cap-s' : 'cap-f', [-0.3, -0.3, 0.3, 0.3], (g) => duckCapArt(g, side));
+// (in profile only, at (-0.16, -0.02) of the body; from the front the wing melts into the shoulder by itself)
+function duckShoulder(ctx, over) {
+  if (over) stamp(ctx, 'cap-s', [-0.3, -0.3, 0.3, 0.3], duckCapArt);
   else stamp(ctx, 'socket', [-0.3, -0.3, 0.3, 0.3], duckSocketArt);
 }
 function duckSocketArt(ctx) {
@@ -688,14 +688,14 @@ function duckSocketArt(ctx) {
   g.addColorStop(0, 'rgba(190,120,10,0.5)'); g.addColorStop(1, 'rgba(190,120,10,0)');
   oval(ctx, 0, 0.02, 0.28, 0.28); ctx.fillStyle = g; ctx.fill();
 }
-function duckCapArt(ctx, side) {
+function duckCapArt(ctx) {
   oval(ctx, 0, 0, 0.21, 0.13);
-  ctx.fillStyle = side ? duckShade(ctx, true, 1, 0.02) : duckShade(ctx, false, 1 / 0.9, -0.36); ctx.fill();
-  // a shade darker than the onesie round it (from the front the flanks of the suit are darker already)
-  ctx.fillStyle = side ? 'rgba(200,125,0,0.17)' : 'rgba(200,125,0,0.34)'; ctx.fill();
-  // the seam on the lower half, on the side where the wing leaves the cap (front: outwards, side: back)
+  ctx.fillStyle = duckShade(ctx, true, 1, 0.02); ctx.fill();
+  // a shade darker than the onesie round it
+  ctx.fillStyle = 'rgba(200,125,0,0.17)'; ctx.fill();
+  // the seam on the lower half, on the side where the wing leaves the cap (the back)
   ctx.beginPath();
-  if (side) ctx.ellipse(0, 0, 0.21, 0.13, 0, 0.9, Math.PI + 0.35); else ctx.ellipse(0, 0, 0.21, 0.13, 0, -0.35, 2.2);
+  ctx.ellipse(0, 0, 0.21, 0.13, 0, 0.9, Math.PI + 0.35);
   ctx.strokeStyle = DUCK_LINE; L(ctx, 0.025); ctx.stroke();
 }
 // A wing of three round feathers, root at (0, 0), pointing to -x, its leading edge on top.
@@ -715,6 +715,37 @@ function duckWingArt(ctx) {
   ctx.strokeStyle = WING_D; L(ctx, 0.026); ctx.stroke();
   ctx.beginPath(); ctx.moveTo(-0.04, -0.1); ctx.quadraticCurveTo(-0.34, -0.17, -0.66, -0.09);
   ctx.strokeStyle = 'rgba(255,240,180,0.85)'; L(ctx, 0.035); ctx.stroke();
+}
+// Seen from the front: one round wing with three soft lobes along its lower edge, root at (0, 0), pointing
+// to -x. It has the outline of the onesie and a tone one step darker; towards the root it fades out, so it
+// grows out of the shoulder with no joint.
+function duckWingFront(ctx) { stamp(ctx, 'wing-f', [-0.86, -0.34, 0.2, 0.44], duckWingFrontArt); }
+function duckWingFrontArt(ctx) {
+  const path = () => {
+    ctx.beginPath(); ctx.moveTo(0.1, -0.15);
+    ctx.bezierCurveTo(-0.12, -0.28, -0.5, -0.25, -0.67, -0.11);
+    ctx.bezierCurveTo(-0.79, -0.01, -0.69, 0.14, -0.51, 0.115);
+    ctx.bezierCurveTo(-0.55, 0.23, -0.37, 0.28, -0.28, 0.195);
+    ctx.bezierCurveTo(-0.3, 0.3, -0.08, 0.31, 0.06, 0.2);
+  };
+  ctx.save(); ctx.translate(0.015, 0.05); path(); ctx.fillStyle = 'rgba(150,90,0,0.2)'; ctx.fill(); ctx.restore();
+  path();
+  const g = ctx.createLinearGradient(0.1, -0.2, -0.6, 0.25);
+  g.addColorStop(0, '#F8C534'); g.addColorStop(0.5, '#F4B827'); g.addColorStop(1, '#E9A41C');
+  ctx.fillStyle = g; ctx.fill();
+  ctx.strokeStyle = DUCK_LINE; L(ctx, 0.035); ctx.stroke();
+  // two soft folds between the lobes and the light along the leading edge
+  ctx.beginPath();
+  ctx.moveTo(-0.51, 0.115); ctx.quadraticCurveTo(-0.44, 0.06, -0.34, 0.04);
+  ctx.moveTo(-0.28, 0.195); ctx.quadraticCurveTo(-0.23, 0.13, -0.15, 0.1);
+  ctx.strokeStyle = 'rgba(190,130,15,0.75)'; L(ctx, 0.026); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(-0.08, -0.14); ctx.quadraticCurveTo(-0.36, -0.19, -0.6, -0.08);
+  ctx.strokeStyle = 'rgba(255,240,180,0.8)'; L(ctx, 0.04); ctx.stroke();
+  // the root melts into the shoulder
+  const f = ctx.createLinearGradient(0.12, 0, -0.1, 0);
+  f.addColorStop(0, '#000'); f.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.globalCompositeOperation = 'destination-out'; ctx.fillStyle = f; ctx.fillRect(-0.2, -0.4, 0.5, 0.9);
+  ctx.globalCompositeOperation = 'source-over';
 }
 function duckWingPath(ctx) {
   ctx.beginPath(); ctx.moveTo(0.05, -0.1);
@@ -1241,12 +1272,10 @@ export function c2Front(ctx, id, r, m, t, hasHat, F, cx) {
     if (!side) {
       // wings out of the shoulders of the onesie; for a quack they spread to the sides
       body();
-      const flap = open ? -0.1 - Math.sin(t * 30) * 0.22 : 1.05;
+      const flap = open ? 0.12 - Math.sin(t * 30) * 0.24 : 1.08;
       for (const d of [-1, 1]) {
-        ctx.save(); ctx.scale(d, 1); ctx.translate(0.66, 0.36);
-        duckShoulder(ctx, false, false);
-        ctx.save(); ctx.rotate(flap); ctx.scale(-0.82, 0.82); duckWing(ctx); ctx.restore();
-        ctx.scale(0.9, 0.9); duckShoulder(ctx, true, false);
+        ctx.save(); ctx.scale(d, 1); ctx.translate(0.7, 0.34);
+        ctx.rotate(flap); ctx.scale(-0.86, 0.86); duckWingFront(ctx);
         ctx.restore();
       }
       ctx.restore();
@@ -1265,9 +1294,9 @@ export function c2Front(ctx, id, r, m, t, hasHat, F, cx) {
       // the wing lies along the flank, its root on the shoulder just behind the hood
       body();
       ctx.translate(-0.16, -0.02);
-      duckShoulder(ctx, false, true);
+      duckShoulder(ctx, false);
       ctx.save(); ctx.rotate(P.act > 0 ? 0.55 + Math.sin(t * 30) * 0.22 : -0.04); duckWing(ctx); ctx.restore();
-      duckShoulder(ctx, true, true);
+      duckShoulder(ctx, true);
       ctx.restore();
     }
     ctx.save(); ctx.scale(r, r); duckFeet(ctx, m); ctx.restore();
