@@ -697,6 +697,8 @@ function birdPerch(c) {
 }
 
 const PARROT = 1.2;
+// Room around the 90-unit parrot drawing: the crest and the open wings reach past it.
+const PARROT_PAD = 16;
 const HOLLOW_TOP = 26;
 
 function drawParrot(c, x, y, open) {
@@ -1081,9 +1083,9 @@ class Jungle {
     this.label = { ...label, art: layer(label.w, label.h, dpr, c => homePlaque(c, label)) };
     if (this.bird) {
       this.perchArt = layer(78 * u, 55 * u, dpr, c => { c.scale(u, u); birdPerch(c); });
-      this.parrotArt = [false, true].map(open => layer(PARROT * 90 * u, PARROT * 90 * u, dpr, c => {
+      this.parrotArt = [false, true].map(open => layer(PARROT * (90 + 2 * PARROT_PAD) * u, PARROT * (90 + 2 * PARROT_PAD) * u, dpr, c => {
         c.scale(PARROT * u, PARROT * u);
-        drawParrot(c, 45, 37, open);
+        drawParrot(c, 45 + PARROT_PAD, 37 + PARROT_PAD, open);
       }));
     }
     if (this.vine) this.vineTip = layer(53 * u, 45 * u, dpr, c => {
@@ -1788,8 +1790,9 @@ class Jungle {
       const a = .16 + .14 * (.5 + .5 * Math.sin(t * 3.2)), r = 30 * PARROT * 1.3 * u;
       bloom(c, x, y + 2 * u, r, r * 1.05, [[0, `rgba(255,160,0,${a})`], [.65, `rgba(255,170,30,${a * .7})`], [1, 'rgba(255,160,0,0)']]);
     }
-    const s = 90 * PARROT * u;
-    stamp(c, this.parrotArt[warning || k && Math.sin(t * 29) > 0 ? 1 : 0], x - 45 * PARROT * u, y - 37 * PARROT * u, s, s);
+    const s = (90 + 2 * PARROT_PAD) * PARROT * u;
+    stamp(c, this.parrotArt[warning || k && Math.sin(t * 29) > 0 ? 1 : 0],
+      x - (45 + PARROT_PAD) * PARROT * u, y - (37 + PARROT_PAD) * PARROT * u, s, s);
     if (warning) {
       const tx = x + 28 * u, ty = y - 25 * u, q = 1.2 * u;
       // A long tail from the lower left of the bubble points at the parrot's
