@@ -318,6 +318,7 @@ function kacenkaTuft(ctx) {
 }
 // ── the duckling: a plush yellow onesie with a round hood, wings, a tail and webbed feet
 const DUCK = '#FFD84F', DUCK_L = '#FFEB97', DUCK_D = '#EDB52A', DUCK_LINE = '#C99317', DUCK_CREAM = '#FFF6D2';
+const BODY_L = '#FFE27C', BODY = '#FBC936', BODY_D = '#E4A51E';
 const WING = '#F7B91E', WING_D = '#B9800F', FOOT = '#F59A2B', FOOT_D = '#B25A12';
 // a closed smooth curve through the points
 function smooth(ctx, pts) {
@@ -407,10 +408,11 @@ function duckSuit(ctx, F, m, r) {
   ctx.restore();
   ctx.restore();
 }
-// light from above (body frame; or scaled by k and moved down by dy body units)
+// light from above (body frame; or scaled by k and moved down by dy body units).
+// The body is one tone deeper than the hood, so the two read as separate shapes.
 function duckShade(ctx, side, k = 1, dy = 0) {
   const g = ctx.createLinearGradient(0, ((side ? -1.05 : -0.2) + dy) * k, 0, ((side ? 0.5 : 0.95) + dy) * k);
-  g.addColorStop(0, DUCK_L); g.addColorStop(0.45, DUCK); g.addColorStop(1, DUCK_D);
+  g.addColorStop(0, BODY_L); g.addColorStop(0.45, BODY); g.addColorStop(1, BODY_D);
   return g;
 }
 // the onesie in the frame of the body: light from above, a cream tummy, the scalloped hem
@@ -423,7 +425,7 @@ function duckSuitArt(ctx, side) {
   g = ctx.createRadialGradient(bx, by, 0.05, bx, by, side ? 0.55 : 1.05);
   g.addColorStop(0, DUCK_CREAM);
   if (side) { g.addColorStop(0.55, 'rgba(255,246,210,0.75)'); g.addColorStop(1, 'rgba(255,246,210,0)'); }
-  else { g.addColorStop(0.26, 'rgba(255,246,210,0.75)'); g.addColorStop(0.5, 'rgba(255,246,210,0)'); g.addColorStop(0.8, 'rgba(214,150,20,0)'); g.addColorStop(1, 'rgba(214,150,20,0.3)'); }
+  else { g.addColorStop(0.3, 'rgba(255,246,210,0.9)'); g.addColorStop(0.52, 'rgba(255,246,210,0)'); g.addColorStop(0.8, 'rgba(214,150,20,0)'); g.addColorStop(1, 'rgba(214,150,20,0.3)'); }
   ctx.fillStyle = g; ctx.fill();
   duckHemLine(ctx, side); ctx.strokeStyle = DUCK_LINE; L(ctx, 0.03); ctx.stroke();
   // a few wisps of down over the hem
@@ -533,8 +535,8 @@ function duckHoodTop(ctx, F, m, r) {
 // the hood in its own frame (head), with the face cut out
 function duckHoodArt(ctx, [fx, fy, frx, fry, rot], side) {
   // the soft shadow the hood casts on the onesie
-  ctx.fillStyle = 'rgba(170,105,0,0.16)';
-  for (const k of [0.07, 0.035]) { ctx.save(); ctx.translate(0, k); duckHood(ctx, side); ctx.fill(); ctx.restore(); }
+  ctx.fillStyle = 'rgba(160,95,0,0.15)';
+  for (const k of [0.1, 0.065, 0.03]) { ctx.save(); ctx.translate(0, k); duckHood(ctx, side); ctx.fill(); ctx.restore(); }
   const g = ctx.createRadialGradient(side ? 0.18 : -0.3, side ? -0.86 : -0.9, 0.05, side ? 0.3 : 0, side ? -0.5 : -0.45, side ? 0.95 : 1.25);
   g.addColorStop(0, DUCK_L); g.addColorStop(0.55, DUCK); g.addColorStop(1, DUCK_D);
   duckHood(ctx, side); ctx.fillStyle = g; ctx.fill();
@@ -731,7 +733,7 @@ function duckWingFrontArt(ctx) {
   ctx.save(); ctx.translate(0.015, 0.05); path(); ctx.fillStyle = 'rgba(150,90,0,0.2)'; ctx.fill(); ctx.restore();
   path();
   const g = ctx.createLinearGradient(0.1, -0.2, -0.6, 0.25);
-  g.addColorStop(0, '#F8C534'); g.addColorStop(0.5, '#F4B827'); g.addColorStop(1, '#E9A41C');
+  g.addColorStop(0, '#F5BC28'); g.addColorStop(0.5, '#EFAD1C'); g.addColorStop(1, '#E39A12');
   ctx.fillStyle = g; ctx.fill();
   ctx.strokeStyle = DUCK_LINE; L(ctx, 0.035); ctx.stroke();
   // two soft folds between the lobes and the light along the leading edge
