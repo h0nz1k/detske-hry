@@ -892,12 +892,19 @@ function drawPuddle(c, p) {
   c.save();
   c.translate(x, y);
   c.scale(rx, ry);
+  // Seven unevenly placed points joined by smooth curves: a spilled outline, not a pill.
+  const rand = materialRandom(Math.round(x * 7 + y * 3)), n = 7;
+  const rim = Array.from({ length: n }, (_, i) => {
+    const angle = (i + (rand() - .5) * .55) / n * TAU, reach = i % 2 ? .76 + rand() * .12 : .98 + rand() * .14;
+    return [Math.cos(angle) * reach, Math.sin(angle) * reach];
+  });
+  const at = i => rim[(i + n) % n];
   c.beginPath();
-  c.moveTo(-.99, .03);
-  c.bezierCurveTo(-.94, -.88, -.50, -.91, -.12, -.77);
-  c.bezierCurveTo(.31, -1.04, .69, -.91, .94, -.28);
-  c.bezierCurveTo(1.16, .86, .32, .91, -.11, .83);
-  c.bezierCurveTo(-.55, 1.03, -1.06, .83, -.99, .03);
+  c.moveTo(...rim[0]);
+  for (let i = 0; i < n; i++) {
+    const [ax, ay] = at(i - 1), [bx, by] = at(i), [ex, ey] = at(i + 1), [fx, fy] = at(i + 2);
+    c.bezierCurveTo(bx + (ex - ax) / 6, by + (ey - ay) / 6, ex - (fx - bx) / 6, ey - (fy - by) / 6, ex, ey);
+  }
   c.fillStyle = light(c, -.54, -.68, .47, .77, ['#cfe2d6', '#9fc8cc', '#80b2bf', '#5e94a6']);
   c.fill();
   c.clip();
@@ -922,6 +929,7 @@ function drawPuddle(c, p) {
   c.scale(1 / rx, 1 / ry);
   oval(c, -rx * .3, -ry * .45, 10, 3, 'rgba(255,255,255,.35)');
   oval(c, -rx * .3 + 14, -ry * .5, 4, 1.6, 'rgba(255,255,255,.35)');
+  bloom(c, rx * .1, ry * .08, rx * .3, ry * .26, [[0, 'rgba(255,255,246,.42)'], [.5, 'rgba(255,255,246,.2)'], [1, 'rgba(255,255,246,0)']]);
   c.restore();
 }
 
