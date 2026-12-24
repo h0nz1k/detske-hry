@@ -629,43 +629,63 @@ function duckTail(ctx) { stamp(ctx, 'tail', [-0.46, -0.62, 0.24, 0.2], duckTailA
 // the tips sit on an arc around the pivot, about 65 degrees apart top to bottom
 const TAIL_PIVOT = [-0.12, 0.02];
 const TAIL_TIPS = [[-0.56, -0.195], [-0.6, 0.036], [-0.432, 0.284]];
+// radius of each feather's round end
+const TAIL_TIP_R = [0.09, 0.095, 0.08];
 function duckTailArt(ctx) {
-  // half-width 0.18 at the root; each feather has an edge bowed away from the middle of the fan, a small
-  // round tip and deep notches (to u -0.44 / -0.42) between them, so the end reads as spread feathers
-  const path = () => {
-    ctx.beginPath(); ctx.moveTo(0, -0.18);
-    ctx.bezierCurveTo(-0.06, -0.21, -0.14, -0.22, -0.2, -0.205);
-    ctx.bezierCurveTo(-0.3, -0.225, -0.43, -0.235, -0.525, -0.225);
-    ctx.bezierCurveTo(-0.565, -0.222, -0.575, -0.185, -0.548, -0.172);
-    ctx.quadraticCurveTo(-0.5, -0.12, -0.44, -0.06);
-    ctx.quadraticCurveTo(-0.53, -0.04, -0.575, 0.005);
-    ctx.bezierCurveTo(-0.61, 0.012, -0.612, 0.06, -0.578, 0.065);
-    ctx.quadraticCurveTo(-0.5, 0.07, -0.42, 0.105);
-    ctx.quadraticCurveTo(-0.45, 0.15, -0.447, 0.24);
-    ctx.bezierCurveTo(-0.458, 0.27, -0.432, 0.294, -0.402, 0.279);
-    ctx.bezierCurveTo(-0.32, 0.28, -0.27, 0.245, -0.2, 0.222);
-    ctx.bezierCurveTo(-0.14, 0.215, -0.06, 0.205, 0, 0.18);
+  // a plump root (half-width 0.18) with three teardrop feathers tucked under its end: each feather runs from
+  // the pivot along its shaft, swells and ends in a round cap; they overlap only near the root (middle one
+  // on top), so the gaps between them reach more than half way down the tail
+  const [pu, pv] = TAIL_PIVOT;
+  const feathers = TAIL_TIPS.map(([tu, tv], i) => {
+    const a = Math.atan2(tv - pv, tu - pu), r = TAIL_TIP_R[i];
+    return { a, r, du: Math.cos(a), dv: Math.sin(a), cu: tu - Math.cos(a) * r, cv: tv - Math.sin(a) * r };
+  });
+  const at = (f, k, s, w) => [pu + f.du * k + w * Math.cos(f.a + s * Math.PI / 2), pv + f.dv * k + w * Math.sin(f.a + s * Math.PI / 2)];
+  // each part starts a new path unless it is added to one (the shadow is filled once, as a union)
+  const feather = (f, add) => {
+    const len = Math.hypot(f.cu - pu, f.cv - pv);
+    if (!add) ctx.beginPath();
+    ctx.moveTo(...at(f, 0, 1, 0.02));
+    ctx.bezierCurveTo(...at(f, len * 0.3, 1, 0.05), ...at(f, len - 0.1, 1, f.r * 1.1), ...at(f, len, 1, f.r));
+    ctx.arc(f.cu, f.cv, f.r, f.a + Math.PI / 2, f.a - Math.PI / 2, true);
+    ctx.bezierCurveTo(...at(f, len - 0.1, -1, f.r * 1.1), ...at(f, len * 0.3, -1, 0.05), ...at(f, 0, -1, 0.02));
     ctx.closePath();
   };
+  const root = (add) => {
+    if (!add) ctx.beginPath();
+    ctx.moveTo(0, -0.18);
+    ctx.bezierCurveTo(-0.06, -0.21, -0.14, -0.22, -0.2, -0.205);
+    ctx.bezierCurveTo(-0.26, -0.19, -0.3, -0.1, -0.29, 0.0);
+    ctx.bezierCurveTo(-0.28, 0.05, -0.2, 0.07, -0.12, 0.09);
+    ctx.bezierCurveTo(-0.07, 0.1, -0.03, 0.1, 0, 0.1);
+    ctx.closePath();
+  };
+  // feather line: a shaft down the middle of the feather, pointing from the fan pivot to its tip
+  const shaft = (i) => {
+    const [tu, tv] = TAIL_TIPS[i];
+    ctx.strokeStyle = 'rgba(160,110,0,0.9)'; L(ctx, 0.022);
+    ctx.beginPath(); ctx.moveTo(pu + (tu - pu) * 0.5, pv + (tv - pv) * 0.5);
+    ctx.lineTo(pu + (tu - pu) * 0.8, pv + (tv - pv) * 0.8); ctx.stroke();
+  };
+  const order = [-1, 0, 2, 1];
+  const part = (i, add) => (i < 0 ? root(add) : feather(feathers[i], add));
   ctx.save(); ctx.rotate(TAIL_TILT);
-  ctx.save(); ctx.translate(0.01, 0.035); path(); ctx.fillStyle = 'rgba(150,100,0,0.16)'; ctx.fill(); ctx.restore();
-  path();
-  const g = ctx.createRadialGradient(-0.2, -0.08, 0.02, -0.17, 0, 0.27);
+  ctx.save(); ctx.translate(0.01, 0.035); ctx.fillStyle = 'rgba(150,100,0,0.16)';
+  ctx.beginPath(); for (const i of order) part(i, true);
+  ctx.fill();
+  ctx.restore();
+  const g = ctx.createRadialGradient(-0.2, -0.08, 0.02, -0.2, 0, 0.42);
   g.addColorStop(0, '#FFE55A'); g.addColorStop(0.5, '#F5C020'); g.addColorStop(1, '#E5A020');
-  ctx.fillStyle = g; ctx.fill();
-  ctx.strokeStyle = 'rgba(160,110,0,0.9)'; L(ctx, 0.024); ctx.stroke();
-  // a soft sheen along the upper curve
-  ctx.strokeStyle = 'rgba(255,240,170,0.85)'; L(ctx, 0.035);
-  ctx.beginPath(); ctx.moveTo(-0.07, -0.15); ctx.quadraticCurveTo(-0.22, -0.19, -0.34, -0.1); ctx.stroke();
-  // feather lines: a shaft down the middle of each feather, pointing from the fan pivot to its tip
-  ctx.strokeStyle = 'rgba(160,110,0,0.9)'; L(ctx, 0.022);
-  ctx.beginPath();
-  const [pu, pv] = TAIL_PIVOT;
-  for (const [tu, tv] of TAIL_TIPS) {
-    ctx.moveTo(pu + (tu - pu) * 0.5, pv + (tv - pv) * 0.5);
-    ctx.lineTo(pu + (tu - pu) * 0.8, pv + (tv - pv) * 0.8);
+  for (const i of order) {
+    part(i); ctx.fillStyle = g; ctx.fill();
+    ctx.strokeStyle = 'rgba(160,110,0,0.9)'; L(ctx, 0.024); ctx.stroke();
+    if (i >= 0) shaft(i);
+    else {
+      // a soft sheen along the upper curve of the root, under the feathers
+      ctx.strokeStyle = 'rgba(255,240,170,0.85)'; L(ctx, 0.035);
+      ctx.beginPath(); ctx.moveTo(-0.07, -0.15); ctx.quadraticCurveTo(-0.2, -0.18, -0.27, -0.12); ctx.stroke();
+    }
   }
-  ctx.stroke();
   ctx.restore();
 }
 // orange webbed feet instead of boots
