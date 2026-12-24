@@ -608,7 +608,7 @@ const CHIN_END = 0.95, CHIN_BACK = 2.3, CHIN_DIP = 0.25, CHIN_FIT = 2.25;
 const FACE_LOW = 0.38;
 // The bill is the peak of the hood: short and wide, it grows out of the rim over the forehead and leaves
 // the whole face of the hamster free (eyes, nose, mouth, cheeks, whiskers). Head frame; k = 1 for a quack:
-// the upper half lifts, the lower one drops a little, both stay above the eyes.
+// the halves open a little round a hinge on the edge of the hood, both stay above the eyes.
 const BILL = '#F28C28', BILL_D = '#B45A10', BILL_IN = '#7A2A1C', BILL_TONGUE = '#F2798A';
 // in profile: the hinge of the bill on the edge of the hood, and the width of the contact shadow there
 const PEAK_HINGE = [0.9, -0.5], PEAK_SHADOW = 0.03, PEAK_BRIM = [0.885, -0.62, 0.075, 0.17, 0.05];
@@ -616,7 +616,7 @@ function duckPeak(ctx, side, k) {
   if (side) {
     // the hinge lies on the edge of the hood: the root of the bill (a good sixth of its length) is tucked
     // under the hood, which is drawn again over it, with a thin contact shadow along its edge
-    const px = PEAK_HINGE[0], py = PEAK_HINGE[1], up = 0.1 - 0.4 * k, down = 0.1 + 0.1 * k;
+    const px = PEAK_HINGE[0], py = PEAK_HINGE[1], up = 0.1 - 0.29 * k, down = 0.1 + 0.06 * k;
     const turn = (a) => { ctx.translate(px, py); ctx.rotate(a); ctx.translate(-px, -py); };
     // the shadow of the hood on the root of a half (its path is the current one, turned by a)
     const brim = () => oval(ctx, ...PEAK_BRIM);
@@ -675,7 +675,8 @@ function duckPeak(ctx, side, k) {
     ctx.save(); out(); brim(); ctx.strokeStyle = DUCK_LINE; L(ctx, 0.035); ctx.stroke(); ctx.restore();
     return;
   }
-  const lift = 0.09 * k, drop = 0.05 * k;
+  // from the front the hinge is the top edge of the bill, on the hood: it stays put, the lip lifts
+  const lift = 0.065 * k, drop = 0.035 * k;
   // its soft shadow on the forehead
   const g = ctx.createRadialGradient(0, 0, 0.02, 0, 0, 0.5);
   g.addColorStop(0, 'rgba(70,40,10,0.42)'); g.addColorStop(0.5, 'rgba(70,40,10,0.24)'); g.addColorStop(1, 'rgba(70,40,10,0)');
@@ -692,7 +693,7 @@ function duckPeak(ctx, side, k) {
     oval(ctx, 0, -0.6 + drop, 0.1, 0.03); ctx.fillStyle = BILL_TONGUE; ctx.fill();
   }
   // the upper half
-  ctx.save(); ctx.translate(0, -0.665 - lift); ctx.scale(1.12, 0.75);
+  ctx.save(); ctx.translate(0, -0.865); ctx.scale(1.12, 0.75 * (1 - lift / 0.275)); ctx.translate(0, 0.267);
   ctx.beginPath(); ctx.moveTo(-0.26, -0.2); ctx.bezierCurveTo(-0.14, -0.29, 0.14, -0.29, 0.26, -0.2);
   ctx.bezierCurveTo(0.4, -0.12, 0.47, -0.02, 0.4, 0.05); ctx.bezierCurveTo(0.2, 0.12, -0.2, 0.12, -0.4, 0.05);
   ctx.bezierCurveTo(-0.47, -0.02, -0.4, -0.12, -0.26, -0.2); ctx.closePath();
