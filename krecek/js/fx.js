@@ -64,9 +64,9 @@ export class Fx {
 
   // bouncy pop-up text ("+1", "3× série!")
   // rise: how far it floats up over its life
-  text(x, y, str, { col = '#C2255C', size = 20, life = 1.1, icon = null, rise = 46 } = {}) {
+  text(x, y, str, { col = '#C2255C', size = 20, life = 1.1, icon = null, rise = 46, placement = null } = {}) {
     if (this.quiet) return;
-    this.texts.push({ x, y, str, col, size, life, age: 0, icon, rise });
+    this.texts.push({ x, y, str, col, size, life, age: 0, icon, rise, placement });
   }
 
   shake(amp = 6, t = 0.3) { if (!this.quiet) { this.shakeAmp = Math.max(this.shakeAmp, amp); this.shakeT = Math.max(this.shakeT, t); } }
@@ -137,7 +137,7 @@ export class Fx {
     }
   }
 
-  drawTexts(ctx, font, W) {
+  drawTexts(ctx, font, W, place) {
     for (const t of this.texts) {
       const k = t.age / t.life;
       // pop in with an overshoot, float up, fade
@@ -148,9 +148,16 @@ export class Fx {
       ctx.font = `900 ${fs}px ${font}`;
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       const tw = ctx.measureText(t.str).width + (t.icon ? fs * 1.15 : 0);
-      const x = Math.max(tw / 2 + 6, Math.min(W - tw / 2 - 6, t.x)), y = t.y - k * (t.rise ?? 46);
+      let x = Math.max(tw / 2 + 6, Math.min(W - tw / 2 - 6, t.x)), y = t.y - k * t.rise;
+      const stroke = Math.max(4, fs * 0.28);
+      if (t.placement && place) {
+        const w = tw + stroke + 4, h = fs * 1.1 + stroke;
+        const pos = place(t, { x: x - w / 2, y: y - h / 2, w, h });
+        if (!pos) { ctx.restore(); continue; }
+        x = pos.x + w / 2; y = pos.y + h / 2;
+      }
       const tx = x + (t.icon ? fs * 0.55 : 0);
-      ctx.lineJoin = 'round'; ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = Math.max(4, fs * 0.28);
+      ctx.lineJoin = 'round'; ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = stroke;
       ctx.strokeText(t.str, tx, y);
       ctx.fillStyle = t.col; ctx.fillText(t.str, tx, y);
       if (t.icon) drawIcon(ctx, t.icon, x - tw / 2 + fs * 0.5, y, fs * 1.05);

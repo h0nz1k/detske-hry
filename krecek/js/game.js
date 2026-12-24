@@ -7,7 +7,7 @@ import {
   drawTube, drawHouse, drawWheel, drawBridge,
   drawCoin, drawBonus, drawTutorialArrow, homeLabelBox, drawHomeLabel, drawHint, drawPowerUpGlow, drawPowerUpBadge, FONT,
 } from './render.js';
-import { drawCat, drawVacuum, drawBall, drawToy, drawPepper, drawFood, drawBubble, bubbleBox, bubbleRect, hamsterRect, drawCard, drawBanner, drawCombo, drawMound } from './scene.js';
+import { drawCat, drawVacuum, drawBall, drawToy, drawPepper, drawFood, drawBubble, bubbleBox, bubbleRect, drawCard, drawBanner, drawCombo, drawMound } from './scene.js';
 import { drawRoomBackground } from './rooms.js';
 import { drawDarkness, drawFlashlight, drawWarmGlow, drawMoonPatch, drawMoonBeam, drawOwl, drawOwlPerch, drawCar, drawBelt } from './worlds.js';
 import { drawFootprints, drawPartyDecor, drawMagpiePerch, drawMagpie, drawMagpieTarget, drawSnowman, drawCeiling, drawUfoBeam, drawDogBed, drawDog, drawToyBall, drawMoonCat, drawUfo } from './worlds2.js';
@@ -620,33 +620,53 @@ export class Game {
 
   // The home on screen, for whatever must keep clear of it: glass, frame, the lid with its handle, the label
   _homeRects(ctx) {
-    const u = this.u, hb = homeBounds(this.home), lb = homeLabelBox(ctx, this.home, u);
-    return [{ x: hb.x - 7 * u, y: hb.y - 24 * u, w: hb.w + 14 * u, h: hb.h + 26 * u }, { x: lb.x, y: lb.y, w: lb.w, h: lb.h }];
+    const u = this.u, hb = homeBounds(this.home);
+    ctx.save();
+    const lb = homeLabelBox(ctx, this.home, u);
+    ctx.restore();
+    const lid = this.hasLid ? Math.max(24 * u, 18 * u + (hb.w + 12 * u) * Math.sin((this.lidAngle + 0.12) * 0.30)) : 24 * u;
+    return [{ x: hb.x - 8 * u, y: hb.y - lid, w: hb.w + 16 * u, h: hb.h + lid + 3 * u }, lb];
   }
 
   // Worlds 11+: "Nová kartička do alba!" goes into the slot under the HUD (or just below the card,
-  // hint or banner up there) once that spot is clear of hamsters and the home; it waits until then.
+  // hint or banner up there) once that spot is clear of hamsters, the home and the world's things;
+  // it waits until then. Every frame it checks again (see placeText): a hamster that comes there
+  // sends it on to the next free slot down the wall and the floor, none free → unseen meanwhile.
   _placeToast(ctx) {
-    const T = this._toast, u = this.u, W = this.W, str = 'Nová kartička do alba!', size = 19 * u;
+    const T = this._toast, u = this.u, str = 'Nová kartička do alba!', size = 19 * u;
     if (this.time - T.t0 > 12) { this._toast = null; return; }
+    if (this.fx.texts.some(t => t.placement === 'toast')) return;
     ctx.save(); ctx.font = `900 ${Math.round(size)}px ${FONT}`;
-    const w = (ctx.measureText(str).width + size * 1.15) * 1.25 + 8 * u, h = size * 1.5;
+    // its size at the largest (pop-in included): every slot is checked at that size
+    const full = { w: (ctx.measureText(str).width + size * 1.15) * 1.25 + 12 * u, h: size * 1.8 };
     ctx.restore();
-    const keep = [...this._homeRects(ctx), this.hintBox, this.bannerBox, this.cardBox].filter(Boolean);
-    for (const q of this.hamsters) { const r = q !== this.grabbedHamster && hamsterRect(q, u); if (r) keep.push(r); }
-    const hb = homeBounds(this.home), below = Math.max(HUD_H, ...[this.hintBox, this.bannerBox, this.cardBox].filter(Boolean).map(r => r.y + r.h));
-    for (const cy of [HUD_H + 6 * u + h / 2, below + 6 * u + h / 2]) {
-      if (cy + h / 2 > this.floorY) continue;
-      for (const cx of [W / 2, (hb.x - 8 * u) / 2]) {
-        const r = { x: cx - w / 2, y: cy - h / 2, w, h };
-        if (r.x < 6 || r.x + r.w > W - 6) continue;
-        if (keep.some(q => r.x < q.x + q.w && q.x < r.x + r.w && r.y < q.y + q.h && q.y < r.y + r.h)) continue;
-        this.fx.text(cx, cy, str, { col: '#7A4FC0', size, life: 2.2, icon: 'star', rise: 0 });
-        sfx('fanfare');
-        this._toast = null;
-        return;
+    const at = this._toastSpot(full, null, true, this._homeRects(ctx), this._toastAvoid());
+    if (!at) return;
+    this.fx.text(at.cx, at.cy, str, { col: '#7A4FC0', size, life: 2.2, icon: 'star', rise: 0, placement: 'toast' });
+    Object.assign(this.fx.texts[this.fx.texts.length - 1], { full, at });
+    sfx('fanfare');
+    this._toast = null;
+  }
+  _toastAvoid() {
+    return [this.bannerBox, this.hintBox, this.cardBox, ...this.w3.keepOut(), ...this.structures.map(s => s.bbox),
+      ...(this.bubbleBoxes || []).flatMap(b => [b, b.tail])].filter(Boolean);
+  }
+  // The first free slot for the toast: where it stands now (cur), else under the HUD, under the
+  // card/hint/banner, then (unless wall) lower down the wall and over the floor.
+  _toastSpot(full, cur, wall, homeRects, avoid) {
+    const u = this.u, W = this.W, { w, h } = full, hb = homeBounds(this.home);
+    const below = Math.max(HUD_H, ...[this.hintBox, this.bannerBox, this.cardBox].filter(Boolean).map(r => r.y + r.h));
+    const ys = [HUD_H + 6 * u + h / 2, below + 6 * u + h / 2];
+    if (!wall) for (let cy = ys[1] + h + 6 * u; cy + h / 2 <= this.H - 6 * u; cy += h + 6 * u) ys.push(cy);
+    const slots = cur ? [cur] : [];
+    for (const [i, cy] of ys.entries()) {
+      if (cy + h / 2 > (i < 2 ? this.floorY : this.H - 6 * u)) continue;
+      for (const cx of [W / 2, (hb.x - 8 * u) / 2, 6 + w / 2, W - 6 - w / 2]) {
+        if (cx - w / 2 >= 6 && cx + w / 2 <= W - 6) slots.push({ cx, cy });
       }
     }
+    return slots.find(c => bubbleRect(c.cx - w / 2, c.cy - h / 2, w, h, this.hamsters, homeRects, {
+      u, W, minY: HUD_H, maxY: this.H, avoid, withTail: false, fixed: true })) || null;
   }
 
   start() {
@@ -865,6 +885,7 @@ export class Game {
     for (const h of this.hamsters) h.update(dt);
     if (!frozen) this._updateBelts(dt);
     this._spread(dt);
+    if (this.w3 && !frozen) this.w3.clearCrabZone(dt);
 
     // ---- Idle chatter: now and then somebody says something silly ----
     this.chatTimer -= dt;
@@ -2038,8 +2059,11 @@ export class Game {
     }
     if (this.footprints.length) drawFootprints(ctx, this.footprints, u);
     if (this.pepper) drawPepper(ctx, this.pepper, u, t);
-    for (const f of this.foods) drawFood(ctx, f, u);
+    // (the seeds stay visible through the water of a wave, which is opaque)
+    const wet = this.w3 && this.w3.wave;
+    if (!wet) for (const f of this.foods) drawFood(ctx, f, u);
     if (this.w3) this.w3.drawFloor(ctx, t);
+    if (wet) for (const f of this.foods) drawFood(ctx, f, u);
     const owl = this.owl;
     for (const m of this.moons) drawMoonPatch(ctx, m, u, t, owl ? owl.warn : 0, grabbed ? 1 : 0);
     for (const s of this.structures) if (s.type === 'belt') drawBelt(ctx, s, u, t);
@@ -2142,6 +2166,7 @@ export class Game {
         // (the gate wants body/halo ≥ 1.55). A little more of the dark comes off that coat only.
         if (h !== grabbed && h.state !== 'home' && h.isVisible()) {
           const veil = h.variant && h.variant.id === 'classic' ? 0.86 : 0.44;
+          if (this.w3) { this.w3.hamsterHole(holes, h, veil); continue; }
           holes.push({ x: h.x, y: h.y - h.lift, rx: h.radius * 1.5, ry: h.radius * 1.32, k: veil, flat: 0.8 });
         }
       }
@@ -2192,10 +2217,10 @@ export class Game {
     // either stays hidden meanwhile (its time keeps running, so a late remark never pops up).
     const walls = [this.bannerBox, this.hintBox].filter(Boolean).map(r => ({ bx: r.x, by: r.y, bw: r.w, bh: r.h }));
     const placed = [];
-    // worlds 11+: every bubble keeps clear of all the hamsters, the home and the world's own things (see bubbleRect)
+    // worlds 11+: every bubble keeps clear of all the hamsters, the home and the world's own things (see placeBubble)
     const w3 = this.w3 && !up ? this.w3 : null;
     const homeRects = w3 && this._homeRects(ctx);
-    const keepOut = w3 && [...walls.map(r => ({ x: r.bx, y: r.by, w: r.bw, h: r.bh })), ...w3.keepOut()];
+    const boards = w3 && [this.bannerBox, this.hintBox, this.cardBox].filter(Boolean);
     for (const b of this.bubbles) {
       const h = b.h;
       let x = b.x, y = b.y;
@@ -2209,13 +2234,9 @@ export class Game {
       if (up) y = Math.max(HUD_H + 54 * u, HUD_H + H - y - 16 * u);
       const box = bubbleBox(ctx, x, y, b.text, u, W, HUD_H), gap = 6 * u;
       if (w3) {
-        const spot = bubbleRect(box.bx, box.by, box.bw, box.bh, this.hamsters, homeRects, {
-          u, W, minY: HUD_H, maxY: H, speaker: h, ax: x, ay: y, prev: b.off,
-          avoid: [...keepOut, ...placed.map(p => ({ x: p.bx, y: p.by, w: p.bw, h: p.bh })), ...placed.map(p => p.at.tail)],
-          bubbles: placed.map(p => ({ x: p.bx, y: p.by, w: p.bw, h: p.bh })),
-        });
+        const spot = w3.placeBubble(b, box, x, y, homeRects,
+          [...boards, ...placed.flatMap(p => [{ x: p.bx, y: p.by, w: p.bw, h: p.bh }, p.at.tail].filter(Boolean))], HUD_H, H);
         // no clean spot: it stays hidden (its time keeps running, so a stale remark never pops up later)
-        b.off = spot && { dx: spot.x - box.bx, dy: spot.y - box.by };
         if (!spot) continue;
         b.lift = 0;
         placed.push({ b, x: spot.ax, y: spot.ay, ...box, bx: spot.x, by: spot.y, at: spot });
@@ -2264,7 +2285,24 @@ export class Game {
       this.fx.drawTexts(ctx, FONT, W);
       for (const ft of this.fx.texts) ft.y = ft._oy;
     } else {
-      this.fx.drawTexts(ctx, FONT, W);
+      const placeText = w3 && this.fx.texts.some(t => t.placement) && ((text, box) => {
+        if (text.placement === 'toast') {
+          // the album toast stays clear of the hamsters all the time (see _placeToast)
+          const at = text.full && this._toastSpot(text.full, text.at, false, homeRects, this._toastAvoid());
+          if (!at) return null;
+          text.at = at;
+          return { x: at.cx - box.w / 2, y: at.cy - box.h / 2 };
+        }
+        const avoid = [this.bannerBox, this.hintBox, this.cardBox, ...w3.keepOut(),
+          ...this.bubbleBoxes.flatMap(b => [b, b.tail])].filter(Boolean);
+        const spot = bubbleRect(box.x, box.y, box.w, box.h, this.hamsters, homeRects, {
+          u, W, minY: HUD_H, maxY: H,
+          avoid, withTail: false, prev: text.offset,
+        });
+        text.offset = spot && { dx: spot.x - box.x, dy: spot.y - box.y };
+        return spot;
+      });
+      this.fx.drawTexts(ctx, FONT, W, placeText);
     }
     ctx.translate(-sh.x, -sh.y);
 

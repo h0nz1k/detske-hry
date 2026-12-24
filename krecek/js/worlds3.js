@@ -3,11 +3,14 @@
 // through a few hooks (createWorld3, W3_PROPS, registered skins and rooms).
 // Levels 1–60 and the secret levels never get a controller, so they stay as they were.
 import { registerRoom } from './rooms.js';
-import { registerSkin, FONT } from './render.js';
+import { registerSkin, FONT, homeBounds } from './render.js';
 import { PERSONALITIES, drawHamsterFront } from './hamster.js';
 import { addSfx } from './audio.js';
 import { LINES } from './texts.js';
 import { W3_TEXT } from './texts3.js';
+import { bubbleRect, hamsterRect } from './scene.js';
+import { drawIcon } from './icons.js';
+import { HUD_H } from './game.js';   // (a live binding, read only while drawing)
 
 const TAU = Math.PI * 2;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -228,7 +231,7 @@ registerSkin('house', 'cube', (ctx, s, u, occ, t, outfit) => {
   const peek = occ[0];
   if (peek && k < 0.05) {
     const fr = side * 0.42, top = y - side - side * 0.21;
-    const rise = 0.42 + Math.sin(t * 2.6 + s.px) * 0.08;
+    const rise = (s.peekUp ? 0.86 : 0.42) + Math.sin(t * 2.6 + s.px) * 0.08;   // lights out: up to the eyes
     ctx.save();
     ctx.beginPath(); ctx.rect(x - side, top - side * 2, side * 2, side * 2 + side * 0.12); ctx.clip();
     ctx.translate(x + side * 0.05, top + fr * (0.95 - rise));
@@ -283,6 +286,10 @@ registerSkin('tube', 'cubewall', (ctx, s, u, inside, outfit) => {
 // out and sneezes confetti; hamsters standing in the ring tumble away. Tap him while he
 // wobbles and the sneeze goes away; tap him any other time and he says hello; drag his box.
 const JACK_WARN = 1.4;
+const JACK_GAP = 0.25;   // "Hep… hep…" fades out, then "Hepčí!" pops up
+const BIG_LIFE = 1.2;   // how long "Velký úder!" stays up
+// the top of the wall under the HUD (where the banner may start)
+const HUD_TOP = (g) => { const r = g._bannerRegion(); return r.cy - r.maxH / 2; };
 function jackBox(o) {
   const s = o.s;
   o.bbox = { x: o.px - s * 0.62, y: o.py - s * 1.2, w: s * 1.3, h: s * 1.22 };
@@ -709,6 +716,10 @@ function wallPlaz(c, L) {
   if (avail > 380) parasol(c, avail * 0.92, 19, '#FFC857', '#FFF4E2');
 }
 
+// The water of the waves; `sea` is the colour the painted sea ends with at the shore
+const WATER = { sea: '#7FD6D6', deep: '#58BDD0', rim: '#9BE6E2' };
+const mixHex = (a, b, k) => '#' + [1, 3, 5].map(i => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - k) + parseInt(b.slice(i, i + 2), 16) * k).toString(16).padStart(2, '0')).join('');
+
 // Shimmer on the sea (animated layer)
 function animPlaz(c, L, t) {
   const { W, T } = L, sea = T * 0.42;
@@ -935,6 +946,7 @@ class World3 {
     // (the first big beat comes three seconds after the start)
     this.beat = cfg.beat ? { P: BEAT / cfg.beat, t: 0, n: 3, pulse: 0, big: 0 } : null;
     this.concert = null;
+    this.bigText = null; this.bigTextBox = null;
     g.statue = 0;
     // (the first wave rises 1.2 s after the start and comes ashore 1.5 s later)
     this.wave = cfg.wave ? { P: cfg.wave, phase: 'calm', t: 1.2, n: 0, dir: 1, k: 0, reach: 0, reachMax: 0 } : null;
@@ -954,11 +966,38 @@ class World3 {
     wv.reachMax = Math.max(g.hamR * 2.4, (this.cfg.tide ? 0.52 : 0.34) * (g.H - g.floorY));
   }
 
+  // How much room the crab has at p: the distance to the nearest hamster out on the floor or to the
+  // home (glass, frame and lid)
+  _crabRoom(p) {
+    let d = this._crabHome(p);
+    for (const h of this.g.hamsters) if (h.state !== 'home' && h.isVisible()) d = Math.min(d, Math.hypot(p.x - h.x, p.y - h.y + h.lift));
+    return d;
+  }
+  // where the crab may walk along x: off the edges, out from under the home
+  _crabX(x, y, r) {
+    const a = this.g.area;
+    x = clamp(x, a.minX + r * 1.4, a.maxX - r * 1.4);
+    return y < a.block.y1 + r ? Math.min(x, a.block.x0 - r * 1.5) : x;
+  }
+  _crabHome(p) {
+    const g = this.g, u = g.u, hb = homeBounds(g.home);
+    const H = g.ctx ? g._homeRects(g.ctx)[0] : { x: hb.x - 8 * u, y: hb.y - 24 * u, w: hb.w + 16 * u, h: hb.h + 27 * u };
+    return Math.hypot(Math.max(H.x - p.x, 0, p.x - H.x - H.w), Math.max(H.y - p.y, 0, p.y - H.y - H.h));
+  }
+  // The crab comes out at least 80 px from every hamster and the home (12 px more when it picks the
+  // spot: they move on, the lid swings); no such spot: the roomiest one
   _placeCrab() {
-    const g = this.g, u = g.u, a = g.area, p = this._spots(1, 46 * u)[0];
-    const old = this.crab;
-    this.crab = { x: p.x, y: p.y, cx: p.x, amp: Math.min(110 * u, (a.maxX - a.minX) / 3), ph: old ? old.ph : 0, r: 24 * u, reach: 62 * u,
-      warn: 0, hide: old ? old.hide : 0, cd: 0, pinchT: 0, state: 'walk' };
+    const g = this.g, u = g.u, a = g.area, zone = Math.max(80, 80 * u) + 12 * u;
+    // (checked where it really stands: its walk keeps it off the edges and out from under the home)
+    // (with room to spare if there is any: 80 px between the centres still lets the claws come close)
+    const at = q => ({ x: this._crabX(q.x, q.y, 24 * u), y: q.y }), clear = q => this._crabRoom(at(q)) >= zone;
+    let p = at(this._spots(1, 46 * u, false, q => this._crabRoom(at(q)) >= zone + 40 * u)[0]);
+    if (!clear(p)) p = at(this._spots(1, 46 * u, false, clear)[0]);
+    if (!clear(p)) for (const q of this._spots(24, 46 * u)) if (q.x < a.maxX && q.y < a.maxY && this._crabRoom(at(q)) > this._crabRoom(p)) p = at(q);
+    const old = this.crab, ph = old ? old.ph : 0, amp = Math.min(110 * u, (a.maxX - a.minX) / 3);
+    // (it walks along x = cx + sin(ph)·amp: it goes on with its step, right at p)
+    this.crab = { x: p.x, y: p.y, cx: p.x - Math.sin(ph) * amp, amp, ph, r: 24 * u, reach: 62 * u,
+      warn: 0, hide: old ? old.hide : 0, cd: 0, pinchT: 0, state: 'walk', dir: old ? old.dir : 1 };
   }
 
   // colours and shapes of the cubes (fixed per level), the side they roll to
@@ -999,7 +1038,12 @@ class World3 {
     const g = this.g, u = g.u, jk = this._jk || [];
     this._skinCubes();
     this._fitArea();
-    this.jacks.forEach((j, i) => { const o = jk[i]; if (o) { j.state = o.state; j.t = o.t; j.cd = o.cd; j.prevOut = o.prevOut; } });
+    this.jacks.forEach((j, i) => {
+      const old = jk[i];
+      if (!old) return;
+      j.state = old.state; j.t = old.t; j.cd = old.cd; j.prevOut = old.prevOut; j.bub = old.bub; j.next = old.next;
+      if (j.bub) { j.bub.x = j.px; j.bub.y = this._jackTop(j) - 4 * u; j.bub.pick = 0; }
+    });
     if (this.lanterns.length) {
       const sp = this._spots(this.lanterns.length, 30 * u);
       this.lanterns.forEach((l, i) => { l.x = sp[i].x; l.y = sp[i].y; l.k = l.on ? 1 : 0; });
@@ -1014,15 +1058,19 @@ class World3 {
   }
 
   // n free spots on the floor, spread out, clear of the structures and of the home corner
-  _spots(n, pad, back = false) {
+  _spots(n, pad, back = false, prefer = null) {
     const g = this.g, u = g.u, a = g.area, b = a.block;
     const blocked = (x, y) => (x > b.x0 - pad && y < b.y1 + pad) ||
       g.structures.some(s => { const q = s.bbox; return x > q.x - pad && x < q.x + q.w + pad && y > q.y - pad * 0.5 && y < q.y + q.h + pad * 1.6; });
-    const cands = [];
+    let cands = [];
     for (let i = 0; i < 9; i++) for (let j = 0; j < 7; j++) {
       const x = a.minX + 16 * u + (i + 0.5) * (a.maxX - a.minX - 32 * u) / 9;
       const y = a.minY + 60 * u + (j + 0.5) * (a.maxY - a.minY - 64 * u) / 7;
       if (!blocked(x, y)) cands.push({ x, y });
+    }
+    if (prefer) {
+      const clear = cands.filter(prefer);
+      if (clear.length >= n) cands = clear;
     }
     const out = [];
     const seed = (p) => back ? -(p.y - a.minY) * 2 - Math.abs(p.x - (a.minX + a.maxX) * 0.4) * 0.3 : Math.hypot(p.x - (a.minX + a.maxX) / 2, p.y - a.maxY) + Math.random() * 40 * u;
@@ -1061,14 +1109,16 @@ class World3 {
   }
 
   // What the speech bubbles keep clear of besides the hamsters and the home: the crab (the player
-  // must always see it), Kýchal, the lanterns, the beat meter, the set list and the wave arrow.
-  keepOut() {
+  // must always see it; 100 px around it while its hint is up or it warns), Kýchal, the lanterns, the beat meter, the set list and the wave arrow.
+  // skip: the thing that is talking (a Kýchal box or 'crab'), its own bubble may point at it
+  keepOut(skip = null) {
     const g = this.g, u = g.u, out = [], cr = this.crab;
-    if (cr) {
-      out.push(cr.hide > 0 ? { x: cr.x - cr.r * 1.3, y: cr.y - cr.r * 0.5, w: cr.r * 2.6, h: cr.r * 1.1 }
-        : { x: cr.x - cr.r * 1.8, y: cr.y - cr.r * 1.6, w: cr.r * 3.6, h: cr.r * 2.4 });
+    if (cr && skip !== 'crab') {
+      out.push(this._crabRect());
+      // while the hint about it is up or it warns, the crab has 100 px of room around it
+      if (cr.hide <= 0 && (g.hintBox || cr.warn > 0)) { const R = Math.max(100, 100 * u); out.push({ x: cr.x - R, y: cr.y - cr.r * 0.5 - R, w: 2 * R, h: 2 * R }); }
     }
-    for (const j of this.jacks) { const top = this._jackTop(j); out.push({ x: j.px - j.s * 0.72, y: top, w: j.s * 1.44, h: j.py - top + 4 * u }); }
+    for (const j of this.jacks) if (j !== skip) out.push(this._jackRect(j));
     for (const l of this.lanterns) out.push({ x: l.x - 16 * u, y: l.y - 62 * u, w: 32 * u, h: 64 * u });
     if (this.beat) { const m = this._meter(); out.push({ x: m.x, y: m.top, w: m.w, h: m.h }); }
     const sl = this._setlistRect();
@@ -1076,12 +1126,75 @@ class World3 {
     if (this.wave && this.wave.phase === 'warn') out.push({ x: 17 * u, y: g.floorY - 53 * u, w: 34 * u, h: 34 * u });
     return out;
   }
+  _crabRect() {
+    const cr = this.crab;
+    return cr.hide > 0 ? { x: cr.x - cr.r * 1.3, y: cr.y - cr.r * 0.5, w: cr.r * 2.6, h: cr.r * 1.1 }
+      : { x: cr.x - cr.r * 1.8, y: cr.y - cr.r * 1.9, w: cr.r * 3.6, h: cr.r * 2.75 };
+  }
+  _jackRect(j) {
+    const top = this._jackTop(j);
+    return { x: j.px - j.s * 0.72, y: top, w: j.s * 1.44, h: j.py - top + 4 * this.g.u };
+  }
 
-  // Kýchal talks in one bubble: a new line replaces the old one in place ("Hep… hep…" becomes "Hepčí!")
-  _jackSay(j, text) {
+  // Where a speech bubble stands: 32 px clear of every other hamster (its tail 20 px), 20 px clear of the home and its
+  // "Domov" label, clear of the world's things (keepOut) and of `avoid` (banner, hint, other bubbles).
+  // Over the speaker first, then right of, left of, higher above and below it, then over and under it
+  // leaning to one side; no clean spot → not drawn.
+  // b.src (Kýchal's box or 'crab') is the speaker of a bubble without a hamster.
+  placeBubble(b, box, ax, ay, homeRects, avoid, minY, maxY) {
+    const g = this.g, u = g.u, W = g.W, h = b.h, w = box.bw, bh = box.bh;
+    const M = Math.max(32, 32 * u), P = Math.max(20, 20 * u), gap = 6 * u;
+    const grow = (r, d) => ({ x: r.x - d, y: r.y - d, w: r.w + 2 * d, h: r.h + 2 * d });
+    const hit = (a, r) => a.x < r.x + r.w && r.x < a.x + a.w && a.y < r.y + r.h && r.y < a.y + a.h;
+    const own = h ? hamsterRect(h, u) : b.src === 'crab' ? this.crab && this._crabRect() : b.src ? this._jackRect(b.src) : null;
+    const things = [...avoid, ...this.keepOut(b.src)];
+    const keep = [...homeRects.map(r => grow(r, P)), ...things.map(r => grow(r, gap))];
+    // the tail keeps 20 px from every other hamster too (it may only reach its own speaker)
+    const tailKeep = [];
+    for (const q of g.hamsters) {
+      const r = q !== h && hamsterRect(q, u);
+      if (r) { keep.push(grow(r, M)); tailKeep.push(grow(r, P)); }
+    }
+    if (own) keep.push(grow(own, gap));
+    const s = own || { x: ax, y: ay, w: 0, h: 0 };
+    const head = s.y + Math.min(s.h * 0.35, 18 * u), side = box.tail + gap;
+    const cands = [
+      [box.bx, box.by, ax, ay],
+      [s.x + s.w + side, head - bh / 2, s.x + s.w - 2 * u, head],
+      [s.x - side - w, head - bh / 2, s.x + 2 * u, head],
+      [box.bx, box.by - bh - gap, ax, ay],
+      [clamp(s.x + s.w / 2 - w / 2, 6, W - w - 6), s.y + s.h + side, s.x + s.w / 2, s.y + s.h + 2 * u],
+    ];
+    // a crowd around the speaker: over it or under it, but leaning to one side
+    const lean = Math.max(w * 0.45, s.w / 2 + 10 * u);
+    for (const d of [-1, 1]) cands.push([box.bx + d * lean, box.by, ax, ay], [box.bx + d * lean, box.by - bh - gap, ax, ay]);
+    for (const d of [-1, 1]) cands.push([s.x + s.w / 2 - w / 2 + d * lean, s.y + s.h + side, s.x + s.w / 2, s.y + s.h + 2 * u]);
+    // the side it took last stays while it is clean (no hopping back and forth)
+    const all = cands.map((c, k) => k), order = b.pick > 0 ? [b.pick, ...all.filter(k => k !== b.pick)] : all;
+    for (const k of order) {
+      const [x, y, tx, ty] = cands[k], r = { x, y, w, h: bh };
+      if (x < 6 || x + w > W - 6 || y < minY + 4 || y + bh > maxY - 4) continue;
+      if (keep.some(q => hit(r, q))) continue;
+      const spot = bubbleRect(x, y, w, bh, g.hamsters, homeRects, { u, W, minY, maxY, speaker: h, ax: tx, ay: ty, avoid: things, fixed: true });
+      if (!spot || spot.tail && tailKeep.some(q => hit(spot.tail, q))) continue;
+      b.pick = k;
+      return spot;
+    }
+    return null;
+  }
+
+  // Kýchal talks in one bubble: a new line replaces the old one in place. after: the old line goes
+  // away first (a short fade) and the new one pops up only then ("Hep… hep…", then "Hepčí!")
+  _jackSay(j, text, after = false) {
     const g = this.g, y = this._jackTop(j) - 4 * g.u, b = j.bub;
-    if (b && g.bubbles.includes(b)) { b.text = text; b.x = j.px; b.y = y; b.age = 0; b.dur = 1.6 + text.length * 0.05; b.off = null; }
-    else j.bub = g.sayAt(j.px, y, text);
+    if (b && g.bubbles.includes(b)) {
+      if (after) { b.dur = Math.min(b.dur, b.age + JACK_GAP * 0.6); j.next = { text, t: JACK_GAP }; return; }
+      b.text = text; b.x = j.px; b.y = y; b.age = 0; b.dur = 1.6 + text.length * 0.05; b.pick = 0;
+    } else if ((j.bub = g.sayAt(j.px, y, text))) j.bub.src = j;
+  }
+  _crabSay(lift, lines) {
+    const cr = this.crab, b = this.g.sayAt(cr.x, cr.y - cr.r * lift, pick(lines));
+    if (b) b.src = 'crab';
   }
 
   get jacks() { return this.g.structures.filter(s => s.type === 'jack'); }
@@ -1103,6 +1216,7 @@ class World3 {
         }
       }
     }
+    if (this.lanterns.length) for (const s of g.structures) if (s.type === 'house') s.peekUp = true;
     for (const l of this.lanterns) l.k = clamp(l.k + (l.on ? dt * 3 : -dt * 3), 0, 1);
     if (this.lanterns.length) {
       if (!this._saidDark && g.levelTime > 1.4) {
@@ -1121,6 +1235,10 @@ class World3 {
       b.pulse = Math.max(0, b.pulse - dt * 3); b.big = Math.max(0, b.big - dt * 1.1);
       for (const s of this.speakers) s.pulse = Math.max(0, (s.pulse || 0) - dt * 4);
     }
+    // "Velký úder!" with no room yet waits up to half a second for one (its clock stands still meanwhile)
+    const bt = this.bigText;
+    if (bt && bt.blocked && !bt.shown && bt.wait < 0.5) bt.wait += dt;
+    else if (bt && (bt.t += dt) > BIG_LIFE) this.bigText = null;
     if (g.statue > 0) g.statue = Math.max(0, g.statue - dt);
     if (this.cheer > 0) this.cheer = Math.max(0, this.cheer - dt);
     // the concert: the stars wait on their risers until it is their turn
@@ -1141,7 +1259,7 @@ class World3 {
         wv.phase = 'warn'; wv.t = 1.5; wv.n++; wv.dir = -wv.dir; this.stats.waves++;
         if (this.stats.firstWave === null) this.stats.firstWave = g.levelTime;
         g.sfx('waveWarn');
-        if (this.stats.waves <= 2) g.fx.text(g.W * 0.3, g.floorY - 26 * u, W3_TEXT.waveSoon, { col: '#1C7C9A', size: 20 * u, life: 1.3 });
+        if (this.stats.waves <= 2) g.fx.text(g.W * 0.3, g.floorY - 26 * u, W3_TEXT.waveSoon, { placement: 'world', col: '#1C7C9A', size: 20 * u, life: 1.3 });
       } else if (wv.phase === 'warn' && wv.t <= 0) {
         wv.phase = 'surge'; wv.t = SURGE; g.sfx('waveSurge');
         if (this.stats.firstSurge === null) this.stats.firstSurge = g.levelTime;
@@ -1150,6 +1268,8 @@ class World3 {
       }
     }
     const p = wv.phase === 'surge' ? 1 - wv.t / SURGE : 0;
+    // (how long the water has been coming in: over the first 0.35 s the crest sinks into it)
+    wv.fade = wv.phase === 'surge' ? clamp(p * SURGE / 0.35, 0, 1) : 0;
     wv.k = p <= 0 ? 0 : p < 0.3 ? ease(p / 0.3) : p < 0.6 ? 1 : 1 - ease((p - 0.6) / 0.4);
     wv.reach = wv.reachMax * wv.k;
     // the water carries whoever stands in it along the shore
@@ -1171,56 +1291,35 @@ class World3 {
     const g = this.g, u = g.u, cr = this.crab, a = g.area;
     if (cr.pinchT > 0) cr.pinchT -= dt;
     if (cr.cd > 0) cr.cd -= dt;
-    if (cr.hide > 0) { cr.hide -= dt; cr.warn = 0; cr.state = 'hidden'; return; }
-    const xAt = (ph) => {
-      const x = clamp(cr.cx + Math.sin(ph) * cr.amp, a.minX + cr.r * 1.4, a.maxX - cr.r * 1.4);
-      return cr.y < a.block.y1 + cr.r ? Math.min(x, a.block.x0 - cr.r * 1.5) : x;
-    };
-    // A clear zone of at least 80 px around the crab, so no hamster ever hides it: it turns back
-    // (or waits) rather than walk into a hamster, and hamsters walking about step out of the zone.
-    // The one being carried is not kept away: that is the crab's game.
-    const Z = Math.max(80, 80 * u), h0 = g.grabbedHamster;
-    const inZone = (q) => q !== h0 && q.state !== 'home' && q.state !== 'hiding' && q.isVisible() && Math.hypot(q.x - cr.x, (q.y - cr.y) * 1.2) < Z;
+    if (cr.hide > 0) {
+      cr.hide -= dt; cr.warn = 0; cr.state = 'hidden';
+      // back out of the sand: somewhere else if a hamster (or the home) is too close now
+      if (cr.hide <= 0 && this._crabRoom(cr) < Math.max(80, 80 * u) + 12 * u) this._placeCrab();
+      return;
+    }
+    const xAt = (ph) => this._crabX(cr.cx + Math.sin(ph) * cr.amp, cr.y, cr.r);
+    const zone = Math.max(80, 80 * u);
     if (!frozen && cr.warn <= 0) {
       const dir = cr.dir || 1, step = dt * 0.55;
-      const closer = (nx) => g.hamsters.some(q => inZone(q) && Math.abs(q.x - nx) < Math.abs(q.x - cr.x));
-      if (!closer(xAt(cr.ph + step * dir))) cr.ph += step * dir;
-      else if (!closer(xAt(cr.ph - step * dir))) { cr.dir = -dir; cr.ph -= step * dir; }
+      // (it does not walk up to the home either)
+      const homeNow = this._crabHome(cr), toHome = nx => { const d = this._crabHome({ x: nx, y: cr.y }); return d < zone && d < homeNow; };
+      const blocked = nx => toHome(nx) || g.hamsters.some(h => {
+        if (h === g.grabbedHamster || h.state === 'home' || !h.isVisible()) return false;
+        const y = h.y - h.lift - cr.y;
+        const next = Math.hypot(h.x - nx, y);
+        return next < zone && next < Math.hypot(h.x - cr.x, y);
+      });
+      if (!blocked(xAt(cr.ph + step * dir))) cr.ph += step * dir;
+      else if (!blocked(xAt(cr.ph - step * dir))) { cr.dir = -dir; cr.ph -= step * dir; }
     }
     cr.x = xAt(cr.ph);
-    if (!frozen) {
-      // pushed out a little past the zone: they still take their own step after this one
-      const Zp = Z * 1.15;
-      for (const q of g.hamsters) {
-        if (q === h0 || OFF_FLOOR.has(q.state) || !q.isVisible() || q.lift > 2) continue;
-        const dx = q.x - cr.x, dy = (q.y - cr.y) * 1.2, d = Math.hypot(dx, dy) || 1;
-        if (d >= Zp) continue;
-        const push = Math.min(Zp - d, 480 * u * dt), sx = dx < 0 ? -1 : 1;
-        let p = q._fit(q.x + dx / d * push, q.y + dy / d * push / 1.2);
-        // against the edge of the floor: step aside instead, and do not try to pass behind the crab
-        const moved = (m) => Math.hypot(m.x - q.x, m.y - q.y);
-        if (moved(p) < push * 0.5) {
-          const side = q._fit(q.x + sx * push, q.y), up = q._fit(q.x, q.y + (dy < 0 ? -push : push));
-          p = moved(side) >= moved(up) ? side : up;
-          if ((q.targetX - cr.x) * sx < 0) { const t = q._fit(cr.x + sx * Z * 1.4, q.targetY); q.targetX = t.x; q.targetY = t.y; }
-        }
-        q.x = p.x; q.y = p.y;
-        // a rolling ball bounces off the zone like off a wall
-        const b = q.state === 'in_ball' && q.ball, nx = dx / d, ny = dy / d, vn = b ? b.vx * nx + b.vy * ny : 0;
-        if (vn < 0) { b.vx -= 2 * vn * nx; b.vy -= 2 * vn * ny; }
-        if (Math.hypot(q.targetX - cr.x, (q.targetY - cr.y) * 1.2) < Zp) {
-          const t = q._fit(cr.x + dx / d * Z * 1.25, cr.y + dy / d * Z * 1.25 / 1.2);
-          q.targetX = t.x; q.targetY = t.y;
-        }
-      }
-    }
     cr.state = cr.pinchT > 0 ? 'pinch' : cr.warn > 0 ? 'warn' : 'walk';
     const h = g.grabbedHamster;
     const near = h && cr.cd <= 0 && Math.hypot(h.x - cr.x, (h.y - cr.y) * 1.2) < cr.reach * 1.6;
     if (near && !frozen) {
       if (cr.warn <= 0) {
         g.sfx('crab');
-        g.fx.text(h.x, h.y - h.radius * 1.6, W3_TEXT.crabWarn, { col: '#E0442B', size: 19 * u, life: 1.1 });
+        g.fx.text(h.x, h.y - h.radius * 1.6, W3_TEXT.crabWarn, { placement: 'world', col: '#E0442B', size: 19 * u, life: 1.1 });
         if (this.stats.crabWarned === null) this.stats.crabWarned = g.levelTime;
       }
       cr.warn += dt / 1.15;
@@ -1231,10 +1330,48 @@ class World3 {
         h.y = clamp(h.y, a.minY, a.maxY);
         h.launch(h.x + dx / d * 110 * u, h.y + dy / d * 80 * u, { T: 0.6, H: 52, next: 'dizzy', nextT: 0.8 });
         g.say(h, 'crab', true);
-        g.sayAt(cr.x, cr.y - cr.r * 2, pick(LINES.crabSays));
+        this._crabSay(2, LINES.crabSays);
         g.sfx('crabPinch');
       }
     } else if (cr.warn > 0) cr.warn = Math.max(0, cr.warn - dt * 2.2);
+  }
+
+  clearCrabZone(dt) {
+    const g = this.g, cr = this.crab;
+    if (!cr || cr.hide > 0) return;
+    const zone = Math.max(80, 80 * g.u), buffer = zone * 1.15;
+    const distance = (x, y) => Math.hypot(x - cr.x, y - cr.y);
+    for (const h of g.hamsters) {
+      // Only floor movement yields to the crab. The player can still carry a hamster past it.
+      if (h === g.grabbedHamster || OFF_FLOOR.has(h.state) || !h.isVisible() || h.lift > 2) continue;
+      const d = distance(h.x, h.y);
+      if (d >= buffer) continue;
+      const dx = d ? (h.x - cr.x) / d : 1, dy = d ? (h.y - cr.y) / d : 0;
+      const push = Math.max(zone - d, Math.min(buffer - d, 480 * g.u * dt));
+      const roomFor = p => g.hamsters.every(other => {
+        if (other === h || other === g.grabbedHamster || other.state === 'home' || !other.isVisible()) return true;
+        const gap = Math.hypot(h.x - other.x, h.y - other.y);
+        const next = Math.hypot(p.x - other.x, p.y - other.y);
+        return next + 0.01 >= Math.min(g.hamR * 1.5, gap);
+      });
+      let p = h._fit(h.x + dx * push, h.y + dy * push);
+      if (distance(p.x, p.y) < zone || !roomFor(p)) {
+        // At the wall, the shortest available exit may run along the edge.
+        const side = Math.sqrt(Math.max(0, zone ** 2 - (h.y - cr.y) ** 2));
+        const forward = Math.sqrt(Math.max(0, zone ** 2 - (h.x - cr.x) ** 2));
+        const exits = [h._fit(cr.x - side, h.y), h._fit(cr.x + side, h.y),
+          h._fit(h.x, cr.y - forward), h._fit(h.x, cr.y + forward)]
+          .filter(q => distance(q.x, q.y) >= zone - 0.01 && roomFor(q))
+          .sort((a, b) => Math.hypot(a.x - h.x, a.y - h.y) - Math.hypot(b.x - h.x, b.y - h.y));
+        if (exits.length) p = exits[0];
+      }
+      if (roomFor(p)) { h.x = p.x; h.y = p.y; }
+      if (distance(h.targetX, h.targetY) < buffer) {
+        const k = buffer / (distance(h.x, h.y) || 1);
+        const t = h._fit(cr.x + (h.x - cr.x) * k, cr.y + (h.y - cr.y) * k);
+        h.targetX = t.x; h.targetY = t.y;
+      }
+    }
   }
 
   _onBeat(big) {
@@ -1247,37 +1384,66 @@ class World3 {
     this.stats.bigBeats++;
     if (this.stats.firstBig === null) this.stats.firstBig = g.levelTime;
     g.sfx('beatBig');
-    if (this.stats.bigBeats <= 2) this._bigBeatText();
+    // (it waits 300 ms until the lamps on the meter have flashed and settled)
+    if (this.stats.bigBeats <= 2) this.bigText = { t: -0.3, pos: null, wait: 0, shown: false, blocked: false };
     // the boom shakes whoever hides in a speaker up to its top
     for (const h of g.hamsters) if (h.state === 'hiding' && h.inHouse && h.inHouse.skin === 'speaker') h.tapHouse();
   }
 
   // "Velký úder!" stands on the curtain right above the beat meter, left of the home (right edge at
-  // least 20 px from the screen edge), clear of the set list, the hint and the banner. Too narrow: it shrinks.
-  _bigBeatText() {
-    const g = this.g, u = g.u, m = this._meter(), str = W3_TEXT.bigBeat, ctx = g.ctx;
-    if (!ctx) return;
+  // least 20 px from the screen edge), clear of the set list, the hint, the banner and the card.
+  // It is placed anew every frame at its largest (pop-in) size, so it never touches the meter's
+  // lamps or the set list, not even while they move; no clean spot this frame: it stays unseen.
+  _drawBigText(ctx) {
+    const g = this.g, u = g.u, bt = this.bigText, str = W3_TEXT.bigBeat;
+    this.bigTextBox = null;
+    if (!bt || bt.t < 0) return;
+    const m = this._meter(), sl = this._setlistRect();
     const xMin = 10 * u, xMax = Math.min(g.home.x - 12 * u, g.W - 20);
-    ctx.save(); ctx.font = `900 ${Math.round(20 * u)}px ${FONT}`;
-    const tw0 = ctx.measureText(str).width + 20 * u * 1.15;
-    ctx.restore();
-    const sl = this._setlistRect(), keep = [sl, g.hintBox, g.bannerBox].filter(Boolean);
-    // (the pop-in overshoots by a quarter)
-    const fit = Math.min(1, (xMax - xMin) / (tw0 * 1.25));
-    for (const k of [1, 0.85, 0.72]) {
-      const size = 20 * u * fit * k, w = tw0 * fit * k * 1.25, h = size * 1.4;
-      const cx = clamp((m.x0 + m.x1) / 2, xMin + w / 2, xMax - w / 2);
-      const ys = [m.top - 4 * u - h / 2];
-      if (sl) ys.push(sl.y - 4 * u - h / 2);
-      for (const cy of ys) {
-        const r = { x: cx - w / 2, y: cy - h / 2, w, h };
-        if (keep.some(q => r.x < q.x + q.w && q.x < r.x + r.w && r.y < q.y + q.h && q.y < r.y + r.h)) continue;
-        g.fx.text(cx, cy, str, { col: '#FFD34D', size, life: 1.2, icon: 'star', rise: 0 });
-        return;
+    // the star lamp swells by a third on the big beat: the meter reaches 2 px higher then
+    const keep = [{ x: m.x, y: m.top - 2 * u, w: m.w, h: m.h + 2 * u }, sl, g.hintBox, g.bannerBox, g.cardBox].filter(Boolean);
+    for (const h of g.hamsters) { const r = hamsterRect(h, u); if (r) keep.push(r); }
+    const free = r => r.x >= xMin && r.x + r.w <= xMax && r.y >= HUD_TOP(g) &&
+      !keep.some(q => r.x < q.x + q.w + 4 * u && q.x < r.x + r.w + 4 * u && r.y < q.y + q.h + 4 * u && q.y < r.y + r.h + 4 * u);
+    const box = (size, cx, cy) => {
+      // the largest it gets (the pop-in overshoots by a quarter), with the outline and the star
+      const fs = size * 1.25, stroke = Math.max(4, fs * 0.28);
+      ctx.save(); ctx.font = `900 ${Math.round(fs)}px ${FONT}`;
+      const w = ctx.measureText(str).width + fs * 1.15 + stroke + 4, h = fs * 1.1 + stroke;
+      ctx.restore();
+      return { x: clamp(cx, xMin + w / 2, xMax - w / 2) - w / 2, y: cy - h / 2, w, h };
+    };
+    let pos = bt.pos && box(bt.pos.size, bt.pos.cx, bt.pos.cy);
+    if (!pos || !free(pos)) {
+      pos = null;
+      for (const k of [1, 0.85, 0.72, 0.6]) {
+        const size = 20 * u * k, b0 = box(size, 0, 0), ys = [m.top - 6 * u - b0.h / 2];
+        if (sl) ys.push(sl.y - 4 * u - b0.h / 2, sl.y + sl.h + (m.top - 2 * u - sl.y - sl.h) / 2);
+        // (the hint still up above a low meter: on the stage right under the lamps, if no hamster is there)
+        ys.push(m.top + m.h + 6 * u + b0.h / 2);
+        for (const cy of ys) {
+          const r = box(size, (m.x0 + m.x1) / 2, cy);
+          if (free(r)) { pos = r; bt.pos = { size, cx: r.x + r.w / 2, cy }; break; }
+        }
+        if (pos) break;
       }
+      bt.blocked = !pos;
+      if (!pos) { bt.pos = null; return; }
     }
-    const size = 20 * u * fit * 0.72;
-    g.fx.text(clamp((m.x0 + m.x1) / 2, xMin + tw0 * fit * 0.45, xMax - tw0 * fit * 0.45), m.top - 4 * u - size * 0.7, str, { col: '#FFD34D', size, life: 1.2, icon: 'star', rise: 0 });
+    this.bigTextBox = pos; bt.shown = true;
+    // pop in with an overshoot, fade out at the end (like the other pop-up texts)
+    const k = bt.t / BIG_LIFE, s = k < 0.18 ? 0.4 + (k / 0.18) * 0.85 : k < 0.3 ? 1.25 - ((k - 0.18) / 0.12) * 0.25 : 1;
+    const fs = Math.round(bt.pos.size * s), stroke = Math.max(4, fs * 0.28);
+    ctx.save();
+    ctx.globalAlpha = k > 0.75 ? 1 - (k - 0.75) / 0.25 : 1;
+    ctx.font = `900 ${fs}px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    const tw = ctx.measureText(str).width + fs * 1.15, x = pos.x + pos.w / 2, y = pos.y + pos.h / 2;
+    // (a dark plum outline: between white and yellow the letters melted together)
+    ctx.lineJoin = 'round'; ctx.strokeStyle = '#4A1238'; ctx.lineWidth = stroke;
+    ctx.strokeText(str, x + fs * 0.55, y);
+    ctx.fillStyle = '#FFD34D'; ctx.fillText(str, x + fs * 0.55, y);
+    drawIcon(ctx, 'star', x - tw / 2 + fs * 0.5, y, fs * 1.05);
+    ctx.restore();
   }
 
   _release(n) {
@@ -1291,13 +1457,19 @@ class World3 {
     h.launch(r.x + dir * 46 * u, r.y + 34 * u, { T: 0.55, H: 56, next: 'wander' });
     this.stats.released.push(n);
     g.sfx('whee'); g.fx.sparkle(r.x, r.y - 30 * u, 12, u, '#FFD34D');
-    g.fx.text(g.W * 0.36, g.floorY - 16 * u, W3_TEXT.starTurn(n), { col: '#FFD34D', size: 19 * u, life: 1.8, icon: 'star' });
+    g.fx.text(g.W * 0.36, g.floorY - 16 * u, W3_TEXT.starTurn(n), { placement: 'world', col: '#FFD34D', size: 19 * u, life: 1.8, icon: 'star' });
     g.say(h, 'star', true);
   }
 
   _updateJack(j, dt) {
     const g = this.g;
     j.t += dt;
+    if (j.next && (j.next.t -= dt) <= 0) {
+      const text = j.next.text;
+      j.next = null;
+      g.bubbles = g.bubbles.filter(b => b !== j.bub);
+      this._jackSay(j, text);
+    }
     if (j.wob > 0) j.wob -= dt;
     if (j.state === 'idle') {
       j.cd -= dt;
@@ -1321,7 +1493,7 @@ class World3 {
     this.stats.sneezes++;
     if (this.stats.firstSneeze === null) this.stats.firstSneeze = g.levelTime;
     g.sfx('jackSneeze'); g.fx.confetti(j.px, j.py - j.s * 1.7, 34, u); g.fx.shake(3 * u, 0.2);
-    this._jackSay(j, pick(LINES.kychalSneeze));
+    this._jackSay(j, pick(LINES.kychalSneeze), true);
     const cx = j.px, cy = j.py - j.s * 0.2, R = j.R;
     let said = false;
     for (const h of g.hamsters) {
@@ -1347,7 +1519,7 @@ class World3 {
         g.sfx('lantern'); g.fx.sparkle(l.x, l.y - 44 * u, 10, u, '#FFE27A');
         const near = g.hamsters.find(h => h.free && Math.hypot(h.x - l.x, h.y - l.y) < 160 * u);
         if (near) g.say(near, 'lantern', true);
-        if (this.lanterns.every(q => q.on)) { g.fx.text(g.W / 2, g.floorY + 60 * u, W3_TEXT.allLit, { col: '#B5741A', size: 22 * u, life: 1.8, icon: 'sun' }); g.sfx('fanfare'); }
+        if (this.lanterns.every(q => q.on)) { g.fx.text(g.W / 2, g.floorY + 60 * u, W3_TEXT.allLit, { placement: 'world', col: '#B5741A', size: 22 * u, life: 1.8, icon: 'sun' }); g.sfx('fanfare'); }
         return true;
       }
     }
@@ -1377,8 +1549,8 @@ class World3 {
     // the crab burrows into the sand for a while
     const cr = this.crab;
     if (cr && Math.hypot(x - cr.x, y - cr.y) < cr.r * 1.8) {
-      if (cr.hide <= 0) { cr.hide = 4; cr.warn = 0; g.sfx('dig'); g.fx.dust(cr.x, cr.y, 8, u, 'rgba(210,180,130,0.7)'); g.sayAt(cr.x, cr.y - cr.r * 2, pick(LINES.crabCalm)); }
-      else { g.sfx('tap'); g.sayAt(cr.x, cr.y - cr.r * 1.6, pick(LINES.crabSays)); }
+      if (cr.hide <= 0) { cr.hide = 4; cr.warn = 0; g.sfx('dig'); g.fx.dust(cr.x, cr.y, 8, u, 'rgba(210,180,130,0.7)'); this._crabSay(2, LINES.crabCalm); }
+      else { g.sfx('tap'); this._crabSay(1.6, LINES.crabSays); }
       return true;
     }
     // the audience cheers
@@ -1482,34 +1654,80 @@ class World3 {
     ctx.stroke(); ctx.setLineDash([]);
     if (wv.phase === 'warn') {
       const k = 1 - wv.t / 1.5, hgt = (6 + k * 20) * u;
-      ctx.beginPath(); ctx.moveTo(0, fy);
-      for (let x = 0; x <= W + 8 * u; x += 8 * u) ctx.lineTo(x, fy - hgt * (0.75 + 0.25 * Math.sin(x * 0.04 + t * 4)));
-      ctx.lineTo(W, fy); ctx.closePath();
-      ctx.fillStyle = 'rgba(95,200,215,0.92)'; ctx.fill();
+      // the crest swells out of the sea over 0.3 s, always in the full colour of the water
+      const up = clamp(k * 1.5 / 0.3, 0, 1);
+      const crest = (x) => fy - hgt * up * (0.75 + 0.25 * Math.sin(x * 0.04 + t * 4));
+      ctx.beginPath();
+      for (let x = 0; x <= W + 8 * u; x += 8 * u) ctx.lineTo(x, crest(x));
+      for (let x = W + 8 * u; x >= -8 * u; x -= 8 * u) ctx.lineTo(x, fy + Math.sin(x * 0.035 + t * 3) * 2 * u);
+      ctx.closePath(); ctx.fillStyle = WATER.sea; ctx.fill();
+      ctx.beginPath();
+      for (let x = 0; x <= W + 8 * u; x += 8 * u) ctx.lineTo(x, crest(x));
       ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 3 * u; ctx.stroke();
+      ctx.beginPath();
+      for (let x = 0; x <= W + 8 * u; x += 8 * u) ctx.lineTo(x, fy + Math.sin(x * 0.035 + t * 3) * 2 * u);
+      ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = 2.2 * u; ctx.stroke();
       // which way the water will carry
       const bx = 34 * u, by = fy - 36 * u, r = 15 * u;
       disc(ctx, bx, by, r, '#2E9DB8', '#FFFFFF', 2.4 * u);
       ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 3.4 * u; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
       const d = wv.dir;
       ctx.beginPath(); ctx.moveTo(bx - d * r * 0.5, by); ctx.lineTo(bx + d * r * 0.5, by); ctx.moveTo(bx + d * r * 0.1, by - r * 0.4); ctx.lineTo(bx + d * r * 0.5, by); ctx.lineTo(bx + d * r * 0.1, by + r * 0.4); ctx.stroke();
+      ctx.globalAlpha = 1;
     }
-    if (wv.reach > 1) {
-      const edge = (x) => fy + wv.reach + Math.sin(x * 0.035 + t * 3) * 5 * u * wv.k;
-      ctx.beginPath(); ctx.moveTo(0, fy - 4 * u);
-      for (let x = 0; x <= W + 8 * u; x += 8 * u) ctx.lineTo(x, edge(x));
-      ctx.lineTo(W, fy - 4 * u); ctx.closePath();
-      const gr = ctx.createLinearGradient(0, fy, 0, fy + wv.reach);
-      // sea blue over the warm sand (a paler, thinner blue would mix with the sand into grey-green)
-      gr.addColorStop(0, 'rgba(40,150,222,0.72)'); gr.addColorStop(1, 'rgba(64,172,230,0.52)');
-      ctx.fillStyle = gr; ctx.fill();
-      ctx.beginPath();
-      for (let x = 0; x <= W + 8 * u; x += 8 * u) ctx.lineTo(x, edge(x));
-      ctx.strokeStyle = 'rgba(255,255,255,0.9)'; ctx.lineWidth = 3.5 * u; ctx.stroke();
-      ctx.fillStyle = 'rgba(255,255,255,0.7)';
-      for (let i = 0; i < 18; i++) { const x = rnd(i + wv.n * 7) * W; ctx.beginPath(); ctx.arc(x, edge(x) - 5 * u - rnd(i + 3) * 8 * u, (1.2 + rnd(i) * 1.6) * u, 0, TAU); ctx.fill(); }
-    }
+    if (wv.reach > 1) this._drawWater(ctx, t);
     ctx.restore();
+  }
+
+  // The water runs out of the sea: the same turquoise, opaque (a see-through blue turns grey over the
+  // orange sand), so while it comes in it grows, it does not fade. It covers the dry strip under the
+  // sea too; the crest that announced it sinks into it, and at the end it all runs back to the sea.
+  _drawWater(ctx, t) {
+    const g = this.g, u = g.u, wv = this.wave, W = g.W, fy = g.floorY, st = 8 * u;
+    const strip = 9 * Math.min((fy - HUD_H) / 120, (W * 0.5) / 135, u * 1.6);   // (as wallPlaz paints it)
+    const sink = 26 * u * (1 - ease(wv.fade));                                    // what is left of the crest
+    const back = wv.fade < 1 ? 0 : strip * (1 - clamp(wv.k * 6, 0, 1));
+    const top = (x) => fy - Math.max(strip, sink * (0.75 + 0.25 * Math.sin(x * 0.04 + t * 4)));
+    const edge = (x, k = 1) => fy - back + wv.reach * k + Math.sin(x * 0.035 + t * 3 + (1 - k) * 5) * (2 + 3 * wv.k) * u;
+    const line = (f) => { ctx.beginPath(); for (let x = 0; x <= W + st; x += st) ctx.lineTo(x, f(x)); };
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    line(top); for (let x = W + st; x >= -st; x -= st) ctx.lineTo(x, edge(x));
+    ctx.closePath();
+    // one depth from the sea to the front: the shallows by the shore deepen as the water comes over
+    // them (over the sea it may be see-through, turquoise on turquoise), then it only gets lighter
+    const deep = mixHex(WATER.sea, WATER.deep, ease(clamp(wv.k * 1.5, 0, 1))), over = strip * 3.2;
+    const gr = ctx.createLinearGradient(0, fy - strip, 0, fy + wv.reach);
+    gr.addColorStop(0, deep); gr.addColorStop(0.35, deep); gr.addColorStop(1, WATER.rim);
+    ctx.fillStyle = gr; ctx.fill();
+    const g2 = ctx.createLinearGradient(0, fy - over, 0, fy - strip * 1.35);
+    g2.addColorStop(0, deep + '00'); g2.addColorStop(1, deep);
+    ctx.fillStyle = g2; ctx.fillRect(0, fy - over, W, over - strip + 1);
+    line(top); for (let x = W + st; x >= -st; x -= st) ctx.lineTo(x, edge(x));
+    ctx.closePath();
+    ctx.save(); ctx.clip();
+    // lines of foam and glints inside
+    ctx.strokeStyle = 'rgba(255,255,255,0.5)'; ctx.lineWidth = 2.4 * u;
+    for (const k of [0.36, 0.7]) { ctx.setLineDash([(46 + 30 * k) * u, 26 * u, 18 * u, 34 * u]); ctx.lineDashOffset = -wv.dir * t * 26 * u + k * 90 * u; line(x => edge(x, k)); ctx.stroke(); }
+    ctx.setLineDash([]);
+    ctx.strokeStyle = 'rgba(255,255,255,0.65)'; ctx.lineWidth = 1.8 * u; ctx.beginPath();
+    for (let i = 0; i < 16; i++) {
+      const x = ((rnd(i + 40) * W + wv.dir * t * 14 * u) % W + W) % W, y = fy + wv.reach * (0.08 + rnd(i + 60) * 0.76), w = (5 + rnd(i) * 7) * u;
+      ctx.moveTo(x - w, y); ctx.quadraticCurveTo(x, y - 3 * u, x + w, y);
+    }
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,255,255,0.55)'; ctx.lineWidth = 18 * u; line(x => edge(x)); ctx.stroke();
+    ctx.restore();
+    ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 5 * u; line(x => edge(x)); ctx.stroke();
+    ctx.fillStyle = '#FFFFFF';
+    for (let i = 0; i < 22; i++) { const x = rnd(i + wv.n * 7) * W; ctx.beginPath(); ctx.arc(x, edge(x) - (6 + rnd(i + 3) * 9) * u, (1.4 + rnd(i) * 1.8) * u, 0, TAU); ctx.fill(); }
+    // rings on the water around whoever stands in it
+    ctx.strokeStyle = 'rgba(255,255,255,0.75)'; ctx.lineWidth = 2 * u;
+    for (const h of g.hamsters) {
+      if (!(h._ride > 0) || h === g.grabbedHamster) continue;
+      if (h.y + h.radius * 0.68 > edge(h.x) - 3 * u) continue;   // (the water has already left it)
+      const y = h.y + h.radius * 0.68, q = 1.02 + 0.06 * Math.sin(t * 5 + h.x * 0.05);
+      ctx.beginPath(); ctx.ellipse(h.x, y, h.radius * q, h.radius * 0.3 * q, 0, 0, TAU); ctx.stroke();
+    }
   }
 
   // the visible beat: coloured light pools, a ring on the stage and a row of lamps on the wall
@@ -1557,7 +1775,8 @@ class World3 {
     const g = this.g, u = g.u, c = this.concert, n = c.stars.length;
     const w = n * 50 * u + 10 * u, h = 40 * u;
     // the opening hint must not hide the order: step aside (to its right if there is room, else below it)
-    let x0 = 12 * u, y0 = g.floorY - 30 * u - h - 8 * u;
+    // Leave room between the set list and the meter for the big-beat announcement.
+    let x0 = 12 * u, y0 = this._meter().top - h - 46 * u;
     const hb = g.hintBox;
     if (hb && x0 < hb.x + hb.w && hb.x < x0 + w && y0 < hb.y + hb.h && hb.y < y0 + h) {
       if (hb.x + hb.w + 10 * u + w < g.home.x - 8 * u) x0 = hb.x + hb.w + 10 * u; else y0 = hb.y + hb.h + 6 * u;
@@ -1594,8 +1813,22 @@ class World3 {
     }
   }
 
+  // Lights out: the lost hamsters stay easy to find. The light follows the whole body, so the
+  // ears of a standing one are not left in the dark.
+  hamsterHole(holes, h, veil) {
+    const r = h.radius, top = h.topY, bottom = h.y - h.lift + r * 0.75, half = (bottom - top) / 2;
+    holes.push({ x: h.x, y: top + half, rx: r * 1.6, ry: half * 1.5, k: Math.max(veil, 0.68), flat: 0.8 });
+  }
+
   lightHoles(holes) {
     const u = this.g.u;
+    // whoever hides behind a cube: light on the ears and eyes above it, not only on its front
+    if (this.lanterns.length) for (const h of this.g.hamsters) {
+      const s = h.state === 'hiding' && h.inHouse;
+      if (!s || s.skin !== 'cube' || (s.rollK || 0) >= 0.05) continue;
+      const side = cubeSide(s);
+      holes.push({ x: s.px + side * 0.05, y: s.py - side * 1.28, rx: side * 0.76, ry: side * 0.6, k: 0.88, flat: 0.74 });
+    }
     for (const l of this.lanterns) {
       if (l.k > 0) holes.push({ x: l.x, y: l.y - 30 * u, rx: 130 * u * l.k, ry: 104 * u * l.k, k: 0.95 * l.k });
       else holes.push({ x: l.x, y: l.y - 40 * u, rx: 24 * u, ry: 26 * u, k: 0.45 });
@@ -1605,6 +1838,7 @@ class World3 {
 
   drawOver(ctx, t) {
     const g = this.g, u = g.u;
+    this._drawBigText(ctx);
     for (const j of this.jacks) {
       if (j.state !== 'warn') continue;
       // the warning badge above the box
