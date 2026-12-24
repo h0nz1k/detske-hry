@@ -771,6 +771,58 @@ const PARROT = 1.2;
 const PARROT_PAD = 16;
 const HOLLOW_TOP = 26;
 
+// Small scalloped feather tips in two layers: a dark edge and a pale gleam above it.
+function plumage(c, x, y, w, h, stepX, stepY, r, dark, pale, seed, weight) {
+  const rand = materialRandom(seed);
+  c.save();
+  c.lineCap = 'round';
+  for (const [colour, width, lift, alpha] of [[dark, .65, 0, .42], [pale, .45, -.75, .5]]) {
+    c.strokeStyle = colour;
+    c.lineWidth = width;
+    for (let row = 0, py = y; py < y + h; row++, py += stepY) {
+      for (let px = x + (row % 2) * stepX / 2; px < x + w; px += stepX) {
+        const jx = (rand() - .5) * stepX * .3, jy = (rand() - .5) * stepY * .3;
+        c.globalAlpha = alpha * weight(px) * (.7 + rand() * .3);
+        c.beginPath();
+        c.ellipse(px + jx, py + jy + lift, r, r * .8, 0, Math.PI * .12, Math.PI * .88);
+        c.stroke();
+      }
+    }
+  }
+  c.restore();
+}
+
+// Short curved barbs along a quill, on both sides of its shaft.
+function barbs(c, x, y, length, width, angle, seed) {
+  const rand = materialRandom(seed);
+  c.save();
+  c.translate(x, y);
+  c.rotate(angle);
+  // Kept inside the quill's own outline (the shape drawn by leaf()).
+  c.beginPath();
+  c.moveTo(0, 0);
+  c.bezierCurveTo(length * .10, -width * .71, length * .31, -width * .66, length * .48, -width * .49);
+  c.bezierCurveTo(length * .72, -width * .55, length * .82, -width * .06, length, 0);
+  c.bezierCurveTo(length * .78, width * .12, length * .63, width * .49, length * .46, width * .40);
+  c.bezierCurveTo(length * .31, width * .60, length * .09, width * .35, 0, 0);
+  c.clip();
+  c.lineCap = 'round';
+  for (const [colour, lineWidth, shift] of [['#24344a70', .6, 0], ['#f6efc858', .42, .55]]) {
+    c.strokeStyle = colour;
+    c.lineWidth = lineWidth;
+    c.beginPath();
+    for (let at = .2; at < .93; at += .075) {
+      const px = length * (at + (rand() - .5) * .02) + shift, edge = Math.sin(at * Math.PI) * width * .5, run = length * .075;
+      for (const side of [-1, 1]) {
+        c.moveTo(px, side * edge * .12);
+        c.quadraticCurveTo(px + run * .45, side * edge * .5, px + run, side * edge * (.72 + rand() * .14));
+      }
+    }
+    c.stroke();
+  }
+  c.restore();
+}
+
 function drawParrot(c, x, y, open) {
   c.save();
   c.translate(x, y);
@@ -784,14 +836,44 @@ function drawParrot(c, x, y, open) {
   c.ellipse(0, 4, 19, 24, 0, 0, TAU);
   c.clip();
   grain(c, -19, -20, 38, 48, 'felt', 334, 4.5);
+  // Rows of small overlapping body feathers, denser towards the back.
+  plumage(c, -17, -14, 36, 40, 4.3, 5.2, 2.5, '#8a3f47', '#fff0c4', 411, x => .25 + .75 * clamp((x + 10) / 22, 0, 1));
   c.restore();
-  if (open) for (let i = 0; i < 5; i++) leaf(c, -1, 3, 37 + i * 1.6, 9, -2.64 + i * .19, i % 2 ? LEAVES[0] : teal, 701 + i);
-  for (let i = 0; i < 6; i++) leaf(c, 2, 6, 27 + i * 1.8, 8, (open ? -.62 : .62) + i * .14, i < 2 ? plum : teal, 110 + i);
+  if (open) for (let i = 0; i < 5; i++) {
+    leaf(c, -1, 3, 37 + i * 1.6, 9, -2.64 + i * .19, i % 2 ? LEAVES[0] : teal, 701 + i);
+    barbs(c, -1, 3, 37 + i * 1.6, 9, -2.64 + i * .19, 801 + i);
+  }
+  for (let i = 0; i < 6; i++) {
+    const angle = (open ? -.62 : .62) + i * .14;
+    leaf(c, 2, 6, 27 + i * 1.8, 8, angle, i < 2 ? plum : teal, 110 + i);
+    barbs(c, 2, 6, 27 + i * 1.8, 8, angle, 210 + i);
+  }
   oval(c, -7, -13, 17.5, 17, light(c, -19, -26, 8, -1, ['#ffe6ad', '#eab073', '#d48566', '#a95b61']));
+  c.save();
+  c.beginPath();
+  c.ellipse(-7, -13, 17.5, 17, 0, 0, TAU);
+  c.clip();
+  plumage(c, -9, -30, 21, 30, 3.6, 4.4, 2.1, '#8a3f47', '#fff0c4', 523, x => .2 + .8 * clamp((x + 6) / 12, 0, 1));
+  c.restore();
   for (let i = 0; i < 3; i++) leaf(c, -3, -23, 18 + i * 3, 5, -1.27 + i * .19, i % 2 ? teal : plum, 57 + i);
+  // Loose thin plumes around the crest, stroked like the hamsters' fur.
+  const rand = materialRandom(937);
+  c.lineCap = 'round';
+  for (let i = 0; i < 11; i++) {
+    const angle = -1.52 + i * .085 + (rand() - .5) * .05, len = 11 + rand() * 9 + (i > 3 && i < 9 ? 3 : 0);
+    const bend = (rand() - .4) * .34, ca = Math.cos(angle), sa = Math.sin(angle);
+    c.beginPath();
+    c.moveTo(-3 + ca * 4, -23 + sa * 4);
+    c.quadraticCurveTo(-3 + Math.cos(angle + bend) * len * .6, -23 + Math.sin(angle + bend) * len * .6, -3 + ca * len, -23 + sa * len);
+    c.strokeStyle = i % 3 === 0 ? '#fff0c4a8' : i % 3 === 1 ? '#3d5670b8' : '#6e4a68b0';
+    c.lineWidth = i % 3 === 0 ? .45 : .6;
+    c.stroke();
+  }
   oval(c, -16, -12, 8, 8.5, light(c, -20, -17, -11, -7, ['#fbe7ba', '#eac598', '#c99883']));
   oval(c, -16.9, -14, 3.8, 4.3, '#4b3442');
-  oval(c, -18.1, -15.5, 1.05, 1.3, '#ffefc9');
+  oval(c, -16.9, -14, 3.8, 4.3, light(c, -19, -17, -14.5, -10.5, ['#2c1d2a', '#2c1d2a00', '#7a556255']));
+  oval(c, -18.2, -15.7, 1.25, 1.45, '#ffffff');
+  oval(c, -15.5, -12, .6, .65, '#ffffffb0');
   c.beginPath();
   c.moveTo(-22, -9);
   c.bezierCurveTo(-35, -11, -36, 1, -28, 4);
