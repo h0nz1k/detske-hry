@@ -696,6 +696,8 @@ function birdPerch(c) {
   leaf(c, 46, 37, 19, 10, -.23, LEAVES[3], 61);
 }
 
+// Direction in which the vine passes through the rider's paw.
+const GRIP_DIR = [-14 / 38.6, 36 / 38.6];
 const PARROT = 1.2;
 // Room around the 90-unit parrot drawing: the crest and the open wings reach past it.
 const PARROT_PAD = 16;
@@ -1093,6 +1095,10 @@ class Jungle {
       leaf(c, 46, 26, 42, 30, -2.91, LEAVES[1], 840);
       leaf(c, 32, 27, 24, 15, -.88, LEAVES[3], 998);
     });
+    if (this.vine) this.vineLeaf = layer(16 * u, 16 * u, dpr, c => {
+      c.scale(u, u);
+      leaf(c, 4, 3, 11, 6, .95, LEAVES[1], 846);
+    });
     if (this.puddles.length) {
       this.rainFloor = layer(W, H, dpr, c => {
         for (const p of this.puddles) drawPuddle(c, p);
@@ -1177,7 +1183,7 @@ class Jungle {
         if (riding) this.drawSwingLines(c, h);
         if (h.type === 'kral') softCrown(c, this.g, () => draw.call(h, c, outfit, scale));
         else draw.call(h, c, outfit, scale);
-        if (riding) this.drawGrip(c, this.gripPoint(h));
+        if (riding) this.drawGrip(c, h);
       };
     }
   }
@@ -1684,11 +1690,29 @@ class Jungle {
     c.beginPath();
     c.moveTo(v.x, v.y);
     const drop = tip.y - v.y;
-    if (v.rider) c.bezierCurveTo(v.x, v.y + drop * .3, tip.x + 14 * u, tip.y - 36 * u, tip.x, tip.y);
-    else c.bezierCurveTo(v.x, v.y + drop * .3, bendX, v.y + drop * .65, tip.x, tip.y);
-    this.vineStroke(c);
+    if (v.rider) {
+      // The vine runs on through the paw and ends in a loose, lightly bent tail.
+      const [dx, dy] = GRIP_DIR, end = this.vineEnd(tip, t);
+      c.bezierCurveTo(v.x, v.y + drop * .3, tip.x - dx * 38.6 * u, tip.y - dy * 38.6 * u, tip.x, tip.y);
+      c.bezierCurveTo(tip.x + dx * 8 * u, tip.y + dy * 8 * u, end.x + 3 * u, end.y - 16 * u, end.x, end.y);
+      this.vineStroke(c);
+      c.save();
+      c.translate(end.x, end.y);
+      c.rotate(end.sway * .5);
+      stamp(c, this.vineLeaf, -4 * u, -3 * u, 16 * u, 16 * u);
+      c.restore();
+    } else {
+      c.bezierCurveTo(v.x, v.y + drop * .3, bendX, v.y + drop * .65, tip.x, tip.y);
+      this.vineStroke(c);
+    }
     stamp(c, this.vineTip, v.x - 25 * u, v.y + 3 * u, 53 * u, 45 * u);
     if (!v.rider) stamp(c, this.vineTip, tip.x - 41 * u, tip.y - 26 * u, 46 * u, 39 * u);
+  }
+
+  vineEnd(tip, t) {
+    // The loose end hangs under the paw and trails a little behind the swing.
+    const u = this.g.u, sway = Math.sin(t * 2.3) * .5 - this.sway() * 1.6;
+    return { x: tip.x + (9 + sway * 5) * u, y: tip.y + 35 * u, sway };
   }
 
   gripPoint(h) {
@@ -1705,49 +1729,27 @@ class Jungle {
       y: h.y - h.lift + r * .68 + pulse * (x * sin + y * cos - r * 1.58) };
   }
 
-  drawGrip(c, { x, y }) {
-    // The vine's own end wraps once around the paw: same green, no dark hook.
-    const u = this.g.u;
+  drawGrip(c, h) {
+    // Over the hamster's paw: a short piece of the same vine across the palm
+    // and three little fingers closed around it.
+    const u = this.g.u, { x, y } = this.gripPoint(h), [dx, dy] = GRIP_DIR;
+    c.beginPath();
+    c.moveTo(x - dx * 6 * u, y - dy * 6 * u);
+    c.lineTo(x + dx * 6 * u, y + dy * 6 * u);
+    this.vineStroke(c);
     c.save();
-    c.translate(x, y + 1.5 * u);
+    c.translate(x, y);
+    c.rotate(h.rot);
     c.scale(u, u);
-    // A soft light clasp where paw and vine meet.
-    c.beginPath();
-    c.arc(0, -.5, 7, 0, TAU);
-    c.fillStyle = 'rgba(255,255,255,.85)';
-    c.fill();
-    c.strokeStyle = 'rgba(220,180,100,.7)';
-    c.lineWidth = 1.5;
-    c.stroke();
-    c.beginPath();
-    c.arc(0, -1, 2, 0, TAU);
-    c.fillStyle = 'rgba(255,255,255,.4)';
-    c.fill();
-    c.rotate(.3);
-    c.lineCap = 'round';
-    c.beginPath();
-    c.ellipse(0, 0, 4.6, 2.5, 0, .15 * Math.PI, 1.05 * Math.PI);
-    c.strokeStyle = '#6f7f48';
-    c.lineWidth = 2.6;
-    c.stroke();
-    c.beginPath();
-    c.ellipse(0, -.4, 4.4, 2.2, 0, .3 * Math.PI, .8 * Math.PI);
-    c.strokeStyle = '#a9ad72b0';
-    c.lineWidth = .9;
-    c.stroke();
-    // A little pointer under the paw: this is where the hamster holds on.
-    c.rotate(-.3);
-    c.beginPath();
-    c.moveTo(-3.4, 5.2);
-    c.lineTo(3.4, 5.2);
-    c.lineTo(0, 10.8);
-    c.closePath();
-    c.lineJoin = 'round';
-    c.fillStyle = 'rgba(255,255,255,.8)';
-    c.fill();
-    c.strokeStyle = '#6f7f48';
-    c.lineWidth = 1.2;
-    c.stroke();
+    c.lineWidth = .7;
+    c.strokeStyle = '#b8756f';
+    for (const [fy, len] of [[-3.1, 3.1], [0, 3.5], [3.1, 3.2]]) {
+      c.beginPath();
+      c.ellipse(-.4, fy, len, 1.55, -.12, 0, TAU);
+      c.fillStyle = light(c, 0, fy - 1.5, 0, fy + 1.5, ['#ffd9cf', '#f2aaa2', '#dc8f8b']);
+      c.fill();
+      c.stroke();
+    }
     c.restore();
   }
 
@@ -1948,7 +1950,8 @@ class Jungle {
     return [
       { x: v.x - 42 * u, y: this.hud, w: 84 * u, h: v.y - this.hud + 4 * u },
       { x: Math.min(v.x, tip.x) - 7 * u, y: v.y, w: Math.abs(v.x - tip.x) + 28 * u, h: tip.y - v.y + 4 * u },
-      { x: tip.x - 40 * u, y: tip.y - 22 * u, w: 44 * u, h: 33 * u },
+      v.rider ? { x: tip.x - 8 * u, y: tip.y - 8 * u, w: 34 * u, h: 58 * u }
+        : { x: tip.x - 40 * u, y: tip.y - 22 * u, w: 44 * u, h: 33 * u },
     ];
   }
 
