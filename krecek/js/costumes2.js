@@ -556,6 +556,16 @@ function duckHoodArt(ctx, [fx, fy, frx, fry, rot], side) {
     ctx.beginPath(); ctx.ellipse(fx, fy, frx, fry, rot, Math.PI, TAU); ctx.ellipse(fx, fy, frx, FACE_LOW, rot, 0, Math.PI); ctx.fill();
   }
   ctx.globalCompositeOperation = 'source-over';
+  if (side) {
+    // in profile the hood comes forward under the chin up to the bill (no gap between the rim and the bill);
+    // the chin lies past the end of the radial gradient (transparent there), so its darkest colour goes under it
+    const lip = (p) => { p.ellipse(fx, fy, frx, fry, rot, 1.75, 1.6, true); p.quadraticCurveTo(0.85, 0.2, 0.87, 0.04); return p; };
+    const chin = lip(new Path2D()), edge = lip(new Path2D());
+    chin.lineTo(1.08, 0.04); chin.bezierCurveTo(1.15, 0.26, 0.92, 0.42, 0.72, 0.4); chin.closePath();
+    ctx.fillStyle = DUCK_D; ctx.fill(chin); ctx.fillStyle = g; ctx.fill(chin);
+    ctx.save(); ctx.clip(chin); ctx.strokeStyle = DUCK_L; L(ctx, 0.07); ctx.stroke(edge); ctx.restore();
+    ctx.strokeStyle = DUCK_LINE; L(ctx, 0.035); ctx.stroke(chin);
+  }
   faceArc(ctx, side, 0); ctx.strokeStyle = DUCK_LINE; L(ctx, 0.03); ctx.stroke();
   // the edge of the open face: in profile round the back of the face; from the front over the top,
   // down the cheeks and into the raised chin (the middle of it hides under the bill)
