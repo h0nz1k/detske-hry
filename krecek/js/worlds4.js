@@ -370,41 +370,6 @@ function dropShadow(c, x, y, r) {
   bloom(c, x, y, r * .8, r * .3, [[0, 'rgba(60,30,0,.22)'], [.6, 'rgba(60,30,0,.15)'], [1, 'rgba(60,30,0,0)']]);
 }
 
-function roots(c, x, y, u, dir) {
-  // A low arch of an old root half buried in the sand: dark where it leaves
-  // the ground, lighter on top, with moss along its lower edge.
-  c.save();
-  c.translate(x, y);
-  c.scale(dir * u, u);
-  for (const [bx, by, r] of [[-30, 9, 20], [30, 5, 20], [50, 12, 12], [-46, 13, 12]]) dropShadow(c, bx, by + 3, r);
-  c.lineCap = 'round';
-  const wood = c.createLinearGradient(0, -14, 0, 12);
-  wood.addColorStop(0, '#a98459');
-  wood.addColorStop(.55, '#8a6642');
-  wood.addColorStop(1, '#5e4128');
-  const line = (w, style, ...p) => {
-    c.beginPath();
-    c.moveTo(p[0], p[1]);
-    if (p.length === 6) c.quadraticCurveTo(p[2], p[3], p[4], p[5]);
-    else c.bezierCurveTo(p[2], p[3], p[4], p[5], p[6], p[7]);
-    c.lineWidth = w;
-    c.strokeStyle = style;
-    c.stroke();
-  };
-  const arch = [-30, 9, -20, -14, 14, -16, 30, 5];
-  // Moss first, a little lower, so it peeks out under the arch.
-  line(4.5, 'rgba(98,118,58,.5)', arch[0] + 1, arch[1] + 1, arch[2], arch[3] + 3, arch[4], arch[5] + 3, arch[6] - 1, arch[7] + 1);
-  line(3.5, wood, 30, 5, 40, 11, 52, 12);
-  line(3, wood, -30, 9, -39, 14, -48, 13);
-  line(5, wood, ...arch);
-  line(1.6, 'rgba(232,200,150,.45)', -22, 0, -14, -10, 8, -12, 22, -4);
-  // Sand drifts over the ends, so they grow out of the ground.
-  for (const [bx, by, r] of [[-30, 10, 9], [30, 6, 9], [52, 12, 6], [-48, 13, 6]]) {
-    bloom(c, bx, by, r, r * .45, [[0, 'rgba(222,196,146,.9)'], [.6, 'rgba(222,196,146,.55)'], [1, 'rgba(222,196,146,0)']]);
-  }
-  c.restore();
-}
-
 function clearingMiddle(c, W, H, floor, u, scene) {
   // The middle of the clearing gets small things to look at: moss with grass,
   // flat stones, fallen leaves, a few mushrooms and a trail of paw prints.
@@ -415,13 +380,6 @@ function clearingMiddle(c, W, H, floor, u, scene) {
     bloom(c, x, py, rx, rx * .36, [[0, '#6f8547d8'], [.6, '#7e9451b0'], [1, '#93a05e00']]);
     bloom(c, x - rx * .2, py - rx * .1, rx * .5, rx * .16, [[0, '#d4d68f70'], [1, '#d4d68f00']]);
     for (let j = 0; j < 4; j++) tuft(c, x + (j - 1.5) * rx * .36, py + (j % 2) * 3 * u, (12 + rand() * 6) * u, 1300 + scene * 9 + i * 4 + j, LEAVES[(i + j) % 4]);
-  }
-  // Scenes with the vine get old roots at both sides of the empty middle.
-  if (scene === 1 || scene === 3) {
-    const ry = Math.min(H - 60 * u, floor + (H - floor) * .52);
-    for (const [fx, dir] of [[.18, 1], [.80, -1]]) {
-      roots(c, W * fx, ry, u, dir);
-    }
   }
   dropShadow(c, m(.60), y(.22) + 11 * u * .5, 19 * u);
   flatStone(c, m(.60), y(.22), 19 * u, 11 * u);
