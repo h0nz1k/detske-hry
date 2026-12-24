@@ -1653,6 +1653,16 @@ MODES.globe = class {
     // the soft shade on the glass just above the front lip
     ctx.save(); hole(); ctx.clip();
     for (const [dy, lw, al] of [[-4.4, 5, 0.05], [-3.2, 3, 0.09], [-2, 1.4, 0.14]]) { ctx.beginPath(); ctx.ellipse(cx, cy0 + dy * u, nn, en, 0, 0.05, Math.PI - 0.05); paint(ctx, null, `rgba(14,20,56,${al})`, lw * u); }
+    // (and over them, the bottom of the stub in the snow glass colour, solid at the front lip and gone
+    // a fifth of the way up, following the lip's curve: the front wall's curved edges no longer read
+    // as the rings of a shallow dish of water)
+    {
+      const yT = Math.max(yNeck - 3 * u, cy0 - en), botH = Math.max(0.22 * (cy0 + en - yT), 9 * u), N = 12;
+      ctx.fillStyle = 'rgba(217,230,246,0.35)';
+      for (let k = 1; k <= N; k++) {
+        ctx.beginPath(); ctx.rect(cx - nn, cy0 - en, nn * 2, en * 2 + u); ctx.ellipse(cx, cy0 - botH * k / N, nn, en, 0, 0, TAU); ctx.fill('evenodd');
+      }
+    }
     ctx.restore();
     ctx.beginPath(); ctx.ellipse(cx, cy0, nn, en, 0, 0, Math.PI); paint(ctx, null, 'rgba(90,60,16,0.8)', 1.2 * u);
     ctx.beginPath(); ctx.moveTo(cx - cw, cy0); arc(cy0, ev, -1, 1); ctx.lineTo(cx + cw, cy1); arc(cy1, ev, 1, -1); ctx.closePath();
