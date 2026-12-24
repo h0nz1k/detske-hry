@@ -1564,12 +1564,12 @@ MODES.globe = class {
     ctx.fillStyle = vgrad(ctx, cy0 - en, cy0 + en, '#2E1E08', '#5A3C12'); ctx.fill('evenodd');
     // (the stub: dark blue, glass in the shade, not an empty hole; a soft light band down its
     // middle where the round neck catches the light, two warm glints on its walls)
-    ctx.beginPath(); stub(ctx); ctx.fillStyle = vgrad(ctx, yNeck - 3 * u, cy0 + en, '#1E2D44', '#0C1A2A'); ctx.fill();
+    ctx.beginPath(); stub(ctx); ctx.fillStyle = vgrad(ctx, yNeck - 3 * u, cy0 + en, '#2A4878', '#183060'); ctx.fill();
     const gxS = ctx.createLinearGradient(cx - w1, 0, cx + w1, 0);
     gxS.addColorStop(0, 'rgba(140,180,220,0)');
-    gxS.addColorStop(0.38, 'rgba(140,180,220,0.06)');
-    gxS.addColorStop(0.5, 'rgba(200,230,255,0.14)');
-    gxS.addColorStop(0.62, 'rgba(140,180,220,0.06)');
+    gxS.addColorStop(0.38, 'rgba(140,180,220,0.18)');
+    gxS.addColorStop(0.5, 'rgba(200,230,255,0.42)');
+    gxS.addColorStop(0.62, 'rgba(140,180,220,0.18)');
     gxS.addColorStop(1, 'rgba(140,180,220,0)');
     ctx.beginPath(); stub(ctx); ctx.fillStyle = gxS; ctx.fill();
     // (well inside the hole's ends, where the hole is still tall enough for them to show)
