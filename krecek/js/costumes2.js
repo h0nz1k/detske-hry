@@ -772,14 +772,14 @@ function duckWingArt(ctx) {
 // Seen from the front: one round wing with three lobes along its lower edge (deep notches between them,
 // so they read at game size too), root at (0, 0), pointing to -x. It has the outline of the onesie and
 // a tone one step darker; towards the root it fades out, so it grows out of the shoulder with no joint.
-function duckWingFront(ctx) { stamp(ctx, 'wing-f', [-0.86, -0.34, 0.2, 0.44], duckWingFrontArt); }
+function duckWingFront(ctx) { stamp(ctx, 'wing-f', [-0.92, -0.34, 0.2, 0.48], duckWingFrontArt); }
 function duckWingFrontArt(ctx) {
   const path = () => {
     ctx.beginPath(); ctx.moveTo(0.1, -0.15);
     ctx.bezierCurveTo(-0.12, -0.28, -0.5, -0.25, -0.68, -0.11);
-    ctx.bezierCurveTo(-0.83, 0.0, -0.71, 0.2, -0.5, 0.075);
-    ctx.bezierCurveTo(-0.6, 0.27, -0.36, 0.35, -0.26, 0.14);
-    ctx.bezierCurveTo(-0.32, 0.36, -0.07, 0.36, 0.06, 0.2);
+    ctx.bezierCurveTo(-0.885, 0.01, -0.74, 0.25, -0.48, 0.04);
+    ctx.bezierCurveTo(-0.65, 0.315, -0.36, 0.41, -0.25, 0.1);
+    ctx.bezierCurveTo(-0.37, 0.405, -0.065, 0.405, 0.06, 0.2);
   };
   ctx.save(); ctx.translate(0.015, 0.05); path(); ctx.fillStyle = 'rgba(150,90,0,0.2)'; ctx.fill(); ctx.restore();
   path();
@@ -789,8 +789,8 @@ function duckWingFrontArt(ctx) {
   ctx.strokeStyle = DUCK_LINE; L(ctx, 0.035); ctx.stroke();
   // two soft folds between the lobes and the light along the leading edge
   ctx.beginPath();
-  ctx.moveTo(-0.5, 0.075); ctx.quadraticCurveTo(-0.43, 0.03, -0.35, 0.02);
-  ctx.moveTo(-0.26, 0.14); ctx.quadraticCurveTo(-0.21, 0.09, -0.14, 0.07);
+  ctx.moveTo(-0.48, 0.04); ctx.quadraticCurveTo(-0.42, 0.0, -0.34, -0.01);
+  ctx.moveTo(-0.25, 0.1); ctx.quadraticCurveTo(-0.2, 0.05, -0.13, 0.04);
   ctx.strokeStyle = 'rgba(190,130,15,0.75)'; L(ctx, 0.026); ctx.stroke();
   ctx.beginPath(); ctx.moveTo(-0.08, -0.14); ctx.quadraticCurveTo(-0.36, -0.19, -0.6, -0.08);
   ctx.strokeStyle = 'rgba(255,240,180,0.8)'; L(ctx, 0.04); ctx.stroke();
