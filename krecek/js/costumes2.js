@@ -624,7 +624,7 @@ const FACE_LOW = 0.38;
 const BILL = '#F28C28', BILL_D = '#B45A10', BILL_IN = '#7A2A1C', BILL_TONGUE = '#F2798A';
 // in profile: the hinge of the bill on the edge of the hood, and the width of the contact shadow there
 // from the front: [the height the bill is scaled about, its scale]; the line between its halves
-const PEAK_FRONT = [-0.6, 1.2], BILL_LINE = '#7E3A08';
+const PEAK_FRONT = [-0.6, 1.2], BILL_LINE = '#5A2206';
 const PEAK_HINGE = [0.9, -0.5], PEAK_SHADOW = 0.045, PEAK_BRIM = [0.885, -0.62, 0.0975, 0.238, 0.05];
 function duckPeak(ctx, side, k) {
   if (side) {
@@ -719,8 +719,12 @@ function duckPeak(ctx, side, k) {
   ctx.beginPath(); ctx.moveTo(-0.2, -0.19); ctx.quadraticCurveTo(0, -0.25, 0.2, -0.19); ctx.stroke();
   ctx.fillStyle = BILL_D; oval(ctx, -0.08, -0.06, 0.028, 0.024, -0.3); ctx.fill(); oval(ctx, 0.08, -0.06, 0.028, 0.024, 0.3); ctx.fill();
   // the line between the halves, along the lip of the upper one
+  // (with a thin light band on the top of the lower half right by it, so it does not melt into its dark edge)
+  ctx.save(); ctx.translate(0, 0.03);
+  ctx.beginPath(); ctx.moveTo(-0.38, 0.045); ctx.bezierCurveTo(-0.2, 0.12, 0.2, 0.12, 0.38, 0.045);
+  ctx.strokeStyle = 'rgba(255,200,100,0.4)'; L(ctx, 0.02); ctx.stroke(); ctx.restore();
   ctx.beginPath(); ctx.moveTo(-0.41, 0.045); ctx.bezierCurveTo(-0.2, 0.12, 0.2, 0.12, 0.41, 0.045);
-  ctx.strokeStyle = BILL_LINE; L(ctx, 0.03); ctx.stroke();
+  ctx.strokeStyle = BILL_LINE; L(ctx, 0.038); ctx.stroke();
   ctx.restore();
   ctx.restore();
 }
