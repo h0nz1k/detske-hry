@@ -562,15 +562,26 @@ function duckHoodArt(ctx, [fx, fy, frx, fry, rot], side) {
     // in profile the hood comes forward under the chin up to the bill (no gap between the rim and the bill):
     // its inner edge is the face opening itself, carried on past the end of the rim (CHIN_END), so the rim
     // and the chin are one line; its outer edge keeps 0.1 off the opening (clear of the plush rim), ends in
-    // a round drop under the snout (a quarter circle over CHIN_TIP steps, no point), and comes back onto
+    // a round drop under the snout (a bezier cap, CHIN_TIP of its width long, no point or flat cut), and comes back onto
     // the hood outline at CHIN_BACK (where that offset ellipse meets it).
     // The chin lies past the end of the radial gradient (transparent there), so its darkest colour goes under it
     const chin = new Path2D(), outer = new Path2D(), c = Math.cos(rot), sn = Math.sin(rot);
     fitArc(chin, CHIN_BACK, CHIN_END, 0);
-    for (let k = 0; k <= 48; k++) {
-      const t = CHIN_END + (CHIN_BACK - CHIN_END) * k / 48, e = Math.min(1, k / CHIN_TIP), d = (0.075 + 0.025 * Math.min(1, k / 16)) * Math.sqrt(e * (2 - e));
-      const x = (frx + d) * Math.cos(t), y = (fry + d) * Math.sin(t), px = fx + x * c - y * sn, py = fy + x * sn + y * c;
-      chin.lineTo(px, py); if (k) outer.lineTo(px, py); else outer.moveTo(px, py);
+    const at = (t, x, y) => [fx + x * c - y * sn, fy + x * sn + y * c];
+    // the drop: from the end of the inner edge round to the outer one, bulging on along the chin
+    const s0 = 1 - CHIN_DIP, A = at(0, frx * s0 * Math.cos(CHIN_END), fry * s0 * Math.sin(CHIN_END));
+    const B = at(0, (frx + 0.075) * Math.cos(CHIN_END), (fry + 0.075) * Math.sin(CHIN_END));
+    const tx = frx * Math.sin(CHIN_END), ty = -fry * Math.cos(CHIN_END), tl = Math.hypot(tx, ty), w = Math.hypot(B[0] - A[0], B[1] - A[1]) * CHIN_TIP;
+    // (turned CHIN_SAG off the chin line outwards, so the end hangs a little like a drop)
+    const ux = Math.cos(CHIN_SAG) * tx / tl + Math.sin(CHIN_SAG) * -ty / tl, uy = Math.cos(CHIN_SAG) * ty / tl + Math.sin(CHIN_SAG) * tx / tl;
+    // (the outer edge leaves the drop along its own line, no corner)
+    const T = [(ux * c - uy * sn) * w, (ux * sn + uy * c) * w], U = [(tx * c - ty * sn) / tl * w, (tx * sn + ty * c) / tl * w];
+    const cap = [A[0] + T[0], A[1] + T[1], B[0] + U[0], B[1] + U[1], ...B];
+    outer.moveTo(...A); outer.bezierCurveTo(...cap); chin.bezierCurveTo(...cap);
+    for (let k = 1; k <= 48; k++) {
+      const t = CHIN_END + (CHIN_BACK - CHIN_END) * k / 48, d = 0.075 + 0.025 * Math.min(1, k / 16);
+      const [px, py] = at(0, (frx + d) * Math.cos(t), (fry + d) * Math.sin(t));
+      chin.lineTo(px, py); outer.lineTo(px, py);
     }
     ctx.fillStyle = DUCK_D; ctx.fill(chin); ctx.fillStyle = g; ctx.fill(chin);
     // only the outer edge gets the hood outline (the inner one is the face edge, drawn below)
@@ -604,7 +615,7 @@ function duckHoodArt(ctx, [fx, fy, frx, fry, rot], side) {
   }
 }
 // in profile the face opening (and its rim) runs on under the chin up to the bill (angle on the face ellipse)
-const CHIN_END = 0.95, CHIN_BACK = 2.3, CHIN_DIP = 0.25, CHIN_FIT = 2.25, CHIN_TIP = 6;
+const CHIN_END = 0.95, CHIN_BACK = 2.3, CHIN_DIP = 0.25, CHIN_FIT = 2.25, CHIN_TIP = 0.5, CHIN_SAG = 0.5;
 // from the front the face opening ends just under the closed bill (head frame: its lower half radius)
 const FACE_LOW = 0.38;
 // The bill is the peak of the hood: short and wide, it grows out of the rim over the forehead and leaves
