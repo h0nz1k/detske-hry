@@ -570,7 +570,9 @@ function duckHoodArt(ctx, [fx, fy, frx, fry, rot], side) {
     const at = (t, x, y) => [fx + x * c - y * sn, fy + x * sn + y * c];
     // the drop: from the end of the inner edge round to the outer one, bulging on along the chin
     const s0 = 1 - CHIN_DIP, A = at(0, frx * s0 * Math.cos(CHIN_END), fry * s0 * Math.sin(CHIN_END));
-    const B = at(0, (frx + 0.075) * Math.cos(CHIN_END), (fry + 0.075) * Math.sin(CHIN_END));
+    // (the outer edge swells CHIN_BULB out by the end and narrows behind it: the drop hangs on the lower side)
+    const bulb = (k) => 0.075 + 0.025 * Math.min(1, k / 16) + CHIN_BULB * Math.exp(-(((k - 6) / 10) ** 2)), d0 = bulb(0);
+    const B = at(0, (frx + d0) * Math.cos(CHIN_END), (fry + d0) * Math.sin(CHIN_END));
     const tx = frx * Math.sin(CHIN_END), ty = -fry * Math.cos(CHIN_END), tl = Math.hypot(tx, ty), w = Math.hypot(B[0] - A[0], B[1] - A[1]) * CHIN_TIP;
     // (turned CHIN_SAG off the chin line outwards, so the end hangs a little like a drop)
     const ux = Math.cos(CHIN_SAG) * tx / tl + Math.sin(CHIN_SAG) * -ty / tl, uy = Math.cos(CHIN_SAG) * ty / tl + Math.sin(CHIN_SAG) * tx / tl;
@@ -579,7 +581,7 @@ function duckHoodArt(ctx, [fx, fy, frx, fry, rot], side) {
     const cap = [A[0] + T[0], A[1] + T[1], B[0] + U[0], B[1] + U[1], ...B];
     outer.moveTo(...A); outer.bezierCurveTo(...cap); chin.bezierCurveTo(...cap);
     for (let k = 1; k <= 48; k++) {
-      const t = CHIN_END + (CHIN_BACK - CHIN_END) * k / 48, d = 0.075 + 0.025 * Math.min(1, k / 16);
+      const t = CHIN_END + (CHIN_BACK - CHIN_END) * k / 48, d = bulb(k);
       const [px, py] = at(0, (frx + d) * Math.cos(t), (fry + d) * Math.sin(t));
       chin.lineTo(px, py); outer.lineTo(px, py);
     }
@@ -615,7 +617,7 @@ function duckHoodArt(ctx, [fx, fy, frx, fry, rot], side) {
   }
 }
 // in profile the face opening (and its rim) runs on under the chin up to the bill (angle on the face ellipse)
-const CHIN_END = 0.95, CHIN_BACK = 2.3, CHIN_DIP = 0.25, CHIN_FIT = 2.25, CHIN_TIP = 0.5, CHIN_SAG = 0.5;
+const CHIN_END = 0.95, CHIN_BACK = 2.3, CHIN_DIP = 0.25, CHIN_FIT = 2.25, CHIN_TIP = 0.4, CHIN_SAG = 0.9, CHIN_BULB = 0.04;
 // from the front the face opening ends just under the closed bill (head frame: its lower half radius)
 const FACE_LOW = 0.38;
 // The bill is the peak of the hood: short and wide, it grows out of the rim over the forehead and leaves
