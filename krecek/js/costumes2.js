@@ -614,7 +614,7 @@ const BILL = '#F28C28', BILL_D = '#B45A10', BILL_IN = '#7A2A1C', BILL_TONGUE = '
 // in profile: the hinge of the bill on the edge of the hood, and the width of the contact shadow there
 // from the front: [the height the bill is scaled about, its scale]; the line between its halves
 const PEAK_FRONT = [-0.6, 1.2], BILL_LINE = '#7E3A08';
-const PEAK_HINGE = [0.9, -0.5], PEAK_SHADOW = 0.03, PEAK_BRIM = [0.885, -0.62, 0.075, 0.17, 0.05];
+const PEAK_HINGE = [0.9, -0.5], PEAK_SHADOW = 0.045, PEAK_BRIM = [0.885, -0.62, 0.0975, 0.238, 0.05];
 function duckPeak(ctx, side, k) {
   if (side) {
     // the hinge lies on the edge of the hood: the root of the bill (a good sixth of its length) is tucked
@@ -625,7 +625,7 @@ function duckPeak(ctx, side, k) {
     const brim = () => oval(ctx, ...PEAK_BRIM);
     const tuck = (a) => {
       ctx.save(); ctx.clip(); turn(-a);
-      ctx.strokeStyle = 'rgba(95,45,5,0.4)'; L(ctx, 0.035 + PEAK_SHADOW * 2);
+      ctx.strokeStyle = 'rgba(95,45,5,0.6)'; L(ctx, 0.035 + PEAK_SHADOW * 2);
       smooth(ctx, HOOD_SIDE); ctx.stroke(); brim(); ctx.stroke();
       ctx.restore();
     };
