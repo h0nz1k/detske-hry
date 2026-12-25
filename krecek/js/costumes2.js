@@ -794,6 +794,11 @@ function duckWingFrontArt(ctx) {
   g.addColorStop(0, '#F5BC28'); g.addColorStop(0.5, '#EFAD1C'); g.addColorStop(1, '#E39A12');
   ctx.fillStyle = g; ctx.fill();
   ctx.strokeStyle = DUCK_LINE; L(ctx, 0.035); ctx.stroke();
+  // a short dark cut into each notch (0.07 in along its fold), so the lobes stay apart at play size
+  ctx.beginPath();
+  ctx.moveTo(-0.48, 0.04); ctx.lineTo(-0.414, 0.016);
+  ctx.moveTo(-0.25, 0.1); ctx.lineTo(-0.187, 0.069);
+  ctx.strokeStyle = 'rgba(100,55,0,0.7)'; L(ctx, 0.03); ctx.stroke();
   // two soft folds between the lobes and the light along the leading edge
   ctx.beginPath();
   ctx.moveTo(-0.48, 0.04); ctx.quadraticCurveTo(-0.42, 0.0, -0.34, -0.01);
