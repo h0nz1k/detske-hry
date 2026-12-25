@@ -728,9 +728,9 @@ function duckPeak(ctx, side, k) {
   // the line between the halves, along the lip of the upper one
   // (with a thin light band on the top of the lower half right by it, so it does not melt into its dark edge)
   ctx.save(); ctx.translate(0, 0.03);
-  ctx.beginPath(); ctx.moveTo(-0.38, 0.045); ctx.bezierCurveTo(-0.2, 0.12, 0.2, 0.12, 0.38, 0.045);
+  ctx.beginPath(); ctx.moveTo(-0.38, 0.025); ctx.bezierCurveTo(-0.2, 0.1, 0.2, 0.1, 0.38, 0.025);
   ctx.strokeStyle = 'rgba(255,200,100,0.4)'; L(ctx, 0.02); ctx.stroke(); ctx.restore();
-  ctx.beginPath(); ctx.moveTo(-0.41, 0.045); ctx.bezierCurveTo(-0.2, 0.12, 0.2, 0.12, 0.41, 0.045);
+  ctx.beginPath(); ctx.moveTo(-0.41, 0.025); ctx.bezierCurveTo(-0.2, 0.1, 0.2, 0.1, 0.41, 0.025);
   ctx.strokeStyle = BILL_LINE; L(ctx, 0.038); ctx.stroke();
   ctx.restore();
   ctx.restore();
