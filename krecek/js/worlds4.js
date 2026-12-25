@@ -776,7 +776,7 @@ function plumage(c, x, y, w, h, stepX, stepY, r, dark, pale, seed, weight) {
   const rand = materialRandom(seed);
   c.save();
   c.lineCap = 'round';
-  for (const [colour, width, lift, alpha] of [[dark, .65, 0, .42], [pale, .45, -.75, .5]]) {
+  for (const [colour, width, lift, alpha] of [[dark, .45, 0, .46], [pale, .32, -.55, .5]]) {
     c.strokeStyle = colour;
     c.lineWidth = width;
     for (let row = 0, py = y; py < y + h; row++, py += stepY) {
@@ -823,6 +823,106 @@ function barbs(c, x, y, length, width, angle, seed) {
   c.restore();
 }
 
+// Fine short arcs combed along flow(x, y), like the strokes of the hamsters' fur.
+function featherStrokes(c, x, y, w, h, count, length, flow, colours, seed, weight = () => 1) {
+  const rand = materialRandom(seed);
+  c.save();
+  c.lineCap = 'round';
+  for (let i = 0; i < count; i++) {
+    const px = x + rand() * w, py = y + rand() * h, angle = flow(px, py) + (rand() - .5) * .5;
+    const len = length * (.6 + rand() * .7), bend = angle + (rand() - .5) * .7;
+    c.globalAlpha = clamp(weight(px, py), 0, 1) * (.35 + rand() * .35);
+    c.strokeStyle = colours[Math.floor(rand() * colours.length)];
+    c.lineWidth = .22 + rand() * .16;
+    c.beginPath();
+    c.moveTo(px, py);
+    c.quadraticCurveTo(px + Math.cos(bend) * len * .5, py + Math.sin(bend) * len * .5, px + Math.cos(angle) * len, py + Math.sin(angle) * len);
+    c.stroke();
+  }
+  c.restore();
+}
+
+// Soft tufts across an oval's edge between two angles, combed towards (combX, combY):
+// a feathered rim in place of a hard outline. The palette runs from the lit to the shaded side.
+function fluff(c, cx, cy, rx, ry, from, to, count, length, combX, combY, palette, seed) {
+  const rand = materialRandom(seed);
+  c.save();
+  c.lineCap = 'round';
+  for (let i = 0; i < count; i++) {
+    const angle = from + (to - from) * (i + rand()) / count, ca = Math.cos(angle), sa = Math.sin(angle);
+    const inset = .84 + rand() * .13, px = cx + ca * rx * inset, py = cy + sa * ry * inset;
+    const dx = ca * .55 + combX, dy = sa * .55 + combY, d = Math.hypot(dx, dy) || 1;
+    const len = length * (.55 + rand() * .75), bow = (rand() - .5) * len * .35;
+    const shade = clamp((ca + sa) * .3 + .45 + (rand() - .5) * .3, 0, .999);
+    c.globalAlpha = .45 + rand() * .35;
+    c.strokeStyle = palette[Math.floor(shade * palette.length)];
+    c.lineWidth = .3 + rand() * .22;
+    c.beginPath();
+    c.moveTo(px, py);
+    c.quadraticCurveTo(px + dx / d * len * .5 - dy / d * bow, py + dy / d * len * .5 + dx / d * bow, px + dx / d * len, py + dy / d * len);
+    c.stroke();
+  }
+  c.restore();
+}
+
+// One rounded teardrop feather: pale at the root, dark at the tip, with a shaft and a thin dark edge.
+function teardrop(c, x, y, length, width, angle, colours, seed) {
+  const rand = materialRandom(seed);
+  c.save();
+  c.translate(x, y);
+  c.rotate(angle);
+  c.beginPath();
+  c.moveTo(0, 0);
+  c.bezierCurveTo(length * .25, -width * .5, length, -width * .62, length, 0);
+  c.bezierCurveTo(length, width * .62, length * .25, width * .5, 0, 0);
+  c.fillStyle = light(c, 0, 0, length, 0, colours);
+  c.fill();
+  c.strokeStyle = '#1f2c4a66';
+  c.lineWidth = .4;
+  c.stroke();
+  c.save();
+  c.clip();
+  c.lineCap = 'round';
+  // The lit upper half and a few barbs running off the shaft.
+  c.fillStyle = light(c, 0, -width * .5, 0, width * .1, ['#fff6cf3a', '#fff6cf00']);
+  c.fillRect(0, -width, length, width * 2);
+  c.beginPath();
+  for (let at = .3; at < .95; at += .13) {
+    const px = length * (at + (rand() - .5) * .04);
+    for (const side of [-1, 1]) {
+      c.moveTo(px, 0);
+      c.quadraticCurveTo(px + length * .06, side * width * .2, px + length * .13, side * width * (.36 + rand() * .1));
+    }
+  }
+  c.strokeStyle = '#1f2c4a55';
+  c.lineWidth = .32;
+  c.stroke();
+  c.restore();
+  c.beginPath();
+  c.moveTo(length * .08, 0);
+  c.lineTo(length * .86, 0);
+  c.strokeStyle = '#f3f2cf70';
+  c.lineWidth = .34;
+  c.stroke();
+  c.restore();
+}
+
+// Layers between the wing's root and its quills: long teardrops along the fan, then
+// two rows of short slanted coverts that overlap like roof tiles.
+function coverts(c, x, y, from, to, length, seed) {
+  const rand = materialRandom(seed);
+  const long = ['#a9cf9c', '#5d9c8a', '#377076', '#2d4670', '#26365e'];
+  const far = ['#b9d6a2', '#6aa88e', '#3c7a7b', '#2f4a72'], near = ['#d3e2ac', '#93bf8d', '#4f8f80', '#345a74'];
+  for (let i = 0; i < 4; i++) teardrop(c, x, y, length * (.6 + i * .035), 6.4, from + (to - from) * (i + .5) / 4, long, seed + i);
+  for (const [count, start, len, width, colours] of [[5, .2, .3, 4.6, far], [4, .05, .28, 4.4, near]]) {
+    for (let i = 0; i < count; i++) {
+      const angle = from + (to - from) * (i + .5) / count, slant = .16 + (rand() - .5) * .1;
+      teardrop(c, x + Math.cos(angle) * length * start, y + Math.sin(angle) * length * start,
+        length * len * (.9 + rand() * .2), width, angle + slant, colours, seed + 10 + i + count * 7);
+    }
+  }
+}
+
 function drawParrot(c, x, y, open) {
   c.save();
   c.translate(x, y);
@@ -830,31 +930,52 @@ function drawParrot(c, x, y, open) {
   const teal = ['#b2cba0', '#6fa591', '#3d7879', '#36506a'];
   const plum = ['#d3a9a5', '#a87180', '#815872', '#634660'];
   for (let i = 0; i < 4; i++) leaf(c, 7 + i, 8, 33 + i * 2, 8, .83 + i * .12, i % 2 ? plum : teal, 618 + i);
-  oval(c, 0, 4, 19, 24, light(c, -13, -17, 15, 21, ['#ffe2a5', '#eda971', '#ce795d', '#a85855']));
+  const BODY = ['#ffe2a5', '#eda971', '#ce795d', '#a85855'];
+  oval(c, 0, 4, 19, 24, light(c, -13, -17, 15, 21, BODY));
   c.save();
   c.beginPath();
   c.ellipse(0, 4, 19, 24, 0, 0, TAU);
   c.clip();
   grain(c, -19, -20, 38, 48, 'felt', 334, 4.5);
+  // A glowing middle and a darker olive-orange rim, as on the hamsters' coats.
+  bloom(c, -4, 2, 13, 18, [[0, '#fff0c29c'], [.55, '#ffdda230'], [1, '#ffdda200']]);
+  bloom(c, 0, 4, 19.5, 24.5, [[0, '#6b573400'], [.66, '#6b573400'], [.88, '#6b573440'], [1, '#5a4a2e8c']]);
   // Rows of small overlapping body feathers, denser towards the back.
-  plumage(c, -17, -14, 36, 40, 4.3, 5.2, 2.5, '#8a3f47', '#fff0c4', 411, x => .25 + .75 * clamp((x + 10) / 22, 0, 1));
+  plumage(c, -17, -14, 36, 40, 3.05, 3.7, 1.8, '#8a3f47', '#fff0c4', 411, x => .25 + .75 * clamp((x + 10) / 22, 0, 1));
+  // Fine chest down in three layers, combed along the body's curve.
+  const chest = (px, py) => Math.PI / 2 + clamp((py - 4) / 24, -1, 1) * .7 * px / 19;
+  const front = px => clamp((3 - px) / 10, 0, 1);
+  featherStrokes(c, -19, -6, 22, 30, 280, 1.7, chest, ['#be875a', '#c58f62'], 431, front);
+  featherStrokes(c, -19, -6, 20, 14, 130, 1.4, chest, ['#a9684f', '#b5775a'], 432, front);
+  featherStrokes(c, -18, -4, 18, 26, 70, 1.4, chest, ['#ffe9c0'], 433, px => front(px) * .7);
   c.restore();
+  fluff(c, 0, 4, 19, 24, Math.PI * .05, Math.PI * 1.15, 120, 1.9, .12, .8, BODY, 441);
   if (open) for (let i = 0; i < 5; i++) {
     leaf(c, -1, 3, 37 + i * 1.6, 9, -2.64 + i * .19, i % 2 ? LEAVES[0] : teal, 701 + i);
     barbs(c, -1, 3, 37 + i * 1.6, 9, -2.64 + i * .19, 801 + i);
   }
+  if (open) coverts(c, -1, 3, -2.64, -1.88, 40, 840);
   for (let i = 0; i < 6; i++) {
     const angle = (open ? -.62 : .62) + i * .14;
     leaf(c, 2, 6, 27 + i * 1.8, 8, angle, i < 2 ? plum : teal, 110 + i);
     barbs(c, 2, 6, 27 + i * 1.8, 8, angle, 210 + i);
   }
+  coverts(c, 2, 6, (open ? -.62 : .62) - .04, (open ? -.62 : .62) + .74, 31, 240);
   oval(c, -7, -13, 17.5, 17, light(c, -19, -26, 8, -1, ['#ffe6ad', '#eab073', '#d48566', '#a95b61']));
   c.save();
   c.beginPath();
   c.ellipse(-7, -13, 17.5, 17, 0, 0, TAU);
   c.clip();
-  plumage(c, -9, -30, 21, 30, 3.6, 4.4, 2.1, '#8a3f47', '#fff0c4', 523, x => .2 + .8 * clamp((x + 6) / 12, 0, 1));
+  plumage(c, -9, -30, 21, 30, 2.55, 3.1, 1.5, '#8a3f47', '#fff0c4', 523, x => .2 + .8 * clamp((x + 6) / 12, 0, 1));
+  // Fine crown feathers sweep from the beak back to the crest.
+  const crown = (px, py) => Math.atan2((py + 13) / 17, (px + 7) / 17.5) + Math.PI / 2;
+  const top = (px, py) => clamp((-12 - py) / 6, 0, 1);
+  featherStrokes(c, -25, -31, 26, 20, 240, 1.7, crown, ['#be875a', '#c58f62', '#b5775a'], 531, top);
+  featherStrokes(c, -25, -31, 26, 20, 60, 1.4, crown, ['#ffe9c0'], 532, (px, py) => top(px, py) * .7);
   c.restore();
+  fluff(c, -7, -13, 17.5, 17, Math.PI * 1.1, Math.PI * 2.2, 100, 1.7, .7, .1, BODY, 541);
+  // A ruff of neck feathers softens the join of head and body.
+  fluff(c, -7, -13, 17.5, 17, Math.PI * .25, Math.PI * .72, 70, 2.2, .05, .9, ['#d48566', '#be875a', '#b5775a', '#a9684f'], 542);
   for (let i = 0; i < 3; i++) leaf(c, -3, -23, 18 + i * 3, 5, -1.27 + i * .19, i % 2 ? teal : plum, 57 + i);
   // Loose thin plumes around the crest, stroked like the hamsters' fur.
   const rand = materialRandom(937);
@@ -880,6 +1001,14 @@ function drawParrot(c, x, y, open) {
   c.quadraticCurveTo(-28, -1, -21, -1);
   c.fillStyle = light(c, -33, -9, -23, 5, ['#f4d293', '#d89c61', '#af7049']);
   c.fill();
+  // Reflected light along the beak's upper edge.
+  c.beginPath();
+  c.moveTo(-24.2, -8.1);
+  c.bezierCurveTo(-29.6, -9.3, -32.8, -6, -32.5, -1.8);
+  c.strokeStyle = '#fff7dcc0';
+  c.lineWidth = .7;
+  c.lineCap = 'round';
+  c.stroke();
   for (const px of [-6, 6]) oval(c, px, 26, 5, 2.4, light(c, px - 2, 24, px + 2, 28, ['#cf9d80', '#906f60']));
   c.restore();
 }
