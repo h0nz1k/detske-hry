@@ -2109,7 +2109,8 @@ class Castle {
     const spots = [];
     for (let j = 0; j <= 14; j++) for (let i = 0; i <= 10; i++) {
       const x = area.minX + (area.maxX - area.minX) * i / 10, y = area.minY + (area.maxY - area.minY) * j / 14, p = this.fit(x, y, r);
-      if (p.x === x && p.y === y) spots.push(p);
+      // (not on the very edge of the floor: the opening picture keeps a margin all round)
+      if (p.x === x && p.y === y && y <= area.maxY - r * .75 && x >= area.minX + r * .3 && x <= area.maxX - r * .3) spots.push(p);
     }
     const gap = (p) => Math.min(...taken.map(q => Math.hypot(q.x - p.x, (q.y - p.y) * 1.2)));
     const acts = ['sniff', 'wash', 'stand', 'sniff', 'nibble', 'scratch'];
@@ -2267,7 +2268,7 @@ class Castle {
       if (o === h || !(o.free || ['sleep', 'eat', 'pant', 'dizzy'].includes(o.state)) || o.held) continue;
       const dx = o.x - door.x || 1, dy = (o.y - door.y) * 1.5, d = Math.hypot(dx, dy);
       if (d >= r * 2.5) continue;
-      const k = 190 * g.u * dt / d, q = o._fit(o.x + dx * k, o.y + dy * k);
+      const k = 320 * g.u * dt / d, q = o._fit(o.x + dx * k, o.y + dy * k);
       o.x = q.x;
       o.y = q.y;
     }
