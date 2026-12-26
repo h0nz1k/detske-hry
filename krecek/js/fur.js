@@ -1238,7 +1238,7 @@ function* renderSteps(spec, R, seed) {
   const c = document.createElement('canvas');
   c.addEventListener('contextlost', flushSprites);
   c.width = Math.ceil((x1 - x0) * R); c.height = Math.ceil((y1 - y0) * R);
-  const g = c.getContext('2d', { willReadFrequently: true });
+  const g = c.getContext('2d');
   g.setTransform(R, 0, 0, R, -x0 * R, -y0 * R);
   g.lineJoin = 'round'; g.lineCap = 'round';
   const rand = mulberry(seed), born = gen;
@@ -1271,7 +1271,22 @@ export function pumpSprites(ms = 7) {
   while (pumpQ.length && performance.now() - t0 < ms) if (pumpQ[0].next().done) pumpQ.shift();
 }
 
-const hit = (key, b) => cache.get(key + b) || cache.get(key + (b + 1)) || cache.get(key + (b - 1));
+function hit(key, b) {
+  const exact = key + b, above = key + (b + 1), below = key + (b - 1);
+  const found = cache.has(exact) ? exact : cache.has(above) ? above : below;
+  const sprite = cache.get(found);
+  if (sprite) { cache.delete(found); cache.set(found, sprite); }
+  return sprite;
+}
+
+function resting(view, v, b) {
+  const key = `${view}|${v.id}|${view === 'side' ? 'idle' : 'sit'}|0|0|0|0|`;
+  for (let d = 0; d <= 19; d++) {
+    const s = hit(key, b + d) || hit(key, b - d);
+    if (s) return s;
+  }
+  return null;
+}
 
 // What to draw for a request: cache key, size bucket and the steps that render it
 function plan(view, v, pose, k, o, Rdev) {
@@ -1308,7 +1323,11 @@ export function getSprite(view, v, pose, k, o, Rdev) {
   if (budget <= 0) {
     for (let i = 1; i < def.n && !s; i++) s = hit(head + ((f - i + def.n) % def.n) + tail, b);
     s = s || hit(`${view}|${v.id}|${view === 'side' ? 'idle' : 'sit'}|0|${ch}|0|0|`, b) || hit(`${view}|${v.id}|${view === 'side' ? 'idle' : 'sit'}|0|0|0|0|`, b);
-    if (s) { if (asked.size < 24 && !asked.has(q.key + b)) { asked.add(q.key + b); urgent.push(spriteSteps(view, v, pose, k, o, Rdev)); } return s; }
+    if (asked.size < 24 && !asked.has(q.key + b)) {
+      asked.add(q.key + b);
+      urgent.push(spriteSteps(view, v, pose, k, o, Rdev));
+    }
+    return s || resting(view, v, b);
   }
   budget--;
   return store(q.key + b, finish(q.steps()));

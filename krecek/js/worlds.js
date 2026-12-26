@@ -24,31 +24,51 @@ export function drawDarkness(ctx, W, H, top, a, holes) {
   c.fillStyle = `rgba(15,13,42,${a.toFixed(3)})`; c.fillRect(0, top, W, H - top);
   c.globalCompositeOperation = 'destination-out';
   for (const h of holes) {
-    c.save(); c.translate(h.x, h.y); c.scale(1, h.ry / h.rx);
-    const g = c.createRadialGradient(0, 0, h.rx * 0.2, 0, 0, h.rx);
-    g.addColorStop(0, `rgba(0,0,0,${h.k})`);
-    if (h.flat) g.addColorStop(h.flat, `rgba(0,0,0,${h.k})`); else g.addColorStop(0.6, `rgba(0,0,0,${h.k * 0.82})`);
-    g.addColorStop(1, 'rgba(0,0,0,0)');
-    c.fillStyle = g; c.beginPath(); c.arc(0, 0, h.rx, 0, TAU); c.fill();
-    c.restore();
+    c.globalAlpha = h.k;
+    c.drawImage(lightMask(h.flat || 0), h.x - h.rx, h.y - h.ry, h.rx * 2, h.ry * 2);
   }
+  c.globalAlpha = 1;
   ctx.drawImage(darkCv, 0, 0, W, H);
+}
+
+const lights = new Map();
+function radialLight(key, inner, stops) {
+  let art = lights.get(key);
+  if (art) return art;
+  const n = 128;
+  art = document.createElement('canvas');
+  art.width = art.height = n * 2;
+  const c = art.getContext('2d'), g = c.createRadialGradient(n, n, n * inner, n, n, n);
+  for (const [pos, color] of stops) g.addColorStop(pos, color);
+  c.fillStyle = g;
+  c.fillRect(0, 0, art.width, art.height);
+  art.addEventListener('contextlost', () => lights.delete(key));
+  lights.set(key, art);
+  return art;
+}
+
+function lightMask(flat) {
+  return lights.get(flat) || radialLight(flat, .2, [
+    [0, '#000'], [flat || .6, flat ? '#000' : 'rgba(0,0,0,.82)'], [1, 'rgba(0,0,0,0)'],
+  ]);
 }
 
 // The warm cone of the flashlight (over the darkness, barely there)
 export function drawFlashlight(ctx, x, y, R) {
-  const g = ctx.createRadialGradient(x, y, R * 0.1, x, y, R);
-  g.addColorStop(0, 'rgba(255,238,170,0.16)'); g.addColorStop(0.7, 'rgba(255,230,150,0.07)'); g.addColorStop(1, 'rgba(255,230,150,0)');
-  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, R, 0, TAU); ctx.fill();
+  const art = lights.get('flash') || radialLight('flash', .1, [
+    [0, 'rgba(255,238,170,.16)'], [.7, 'rgba(255,230,150,.07)'], [1, 'rgba(255,230,150,0)'],
+  ]);
+  ctx.drawImage(art, x - R, y - R, R * 2, R * 2);
 }
 
-// A warm glimmer round something that must not get lost in the dark (over the darkness)
 export function drawWarmGlow(ctx, x, y, rx, ry, a) {
-  if (a <= 0.01) return;
-  ctx.save(); ctx.translate(x, y); ctx.scale(1, ry / rx);
-  const g = ctx.createRadialGradient(0, 0, rx * 0.2, 0, 0, rx);
-  g.addColorStop(0, `rgba(255,214,140,${0.10 * a})`); g.addColorStop(0.7, `rgba(255,196,110,${0.13 * a})`); g.addColorStop(1, 'rgba(255,190,100,0)');
-  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, rx, 0, TAU); ctx.fill();
+  if (a <= .01) return;
+  const art = lights.get('warm') || radialLight('warm', .2, [
+    [0, 'rgba(255,214,140,.10)'], [.7, 'rgba(255,196,110,.13)'], [1, 'rgba(255,190,100,0)'],
+  ]);
+  ctx.save();
+  ctx.globalAlpha *= a;
+  ctx.drawImage(art, x - rx, y - ry, rx * 2, ry * 2);
   ctx.restore();
 }
 

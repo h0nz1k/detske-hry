@@ -1257,26 +1257,45 @@ export class Hamster {
 }
 
 // Golden-amber aura under a catchable hamster and a ring of sparkles around it
+const catchHalos = [];
+let catchStar;
+function catchHalo(index) {
+  if (catchHalos[index]) return catchHalos[index];
+  const art = document.createElement('canvas'), half = 128, k = index / 16;
+  art.width = art.height = half * 2;
+  const c = art.getContext('2d');
+  const g = c.createRadialGradient(half, half, half * .3 / (1.62 + .12 * k), half, half, half);
+  g.addColorStop(0, `rgba(255,240,170,${.62 + .14 * k})`);
+  g.addColorStop(.5, `rgba(255,208,84,${.40 + .14 * k})`);
+  g.addColorStop(.8, `rgba(255,186,48,${.16 + .08 * k})`);
+  g.addColorStop(1, 'rgba(255,170,30,0)');
+  c.fillStyle = g;
+  c.fillRect(0, 0, art.width, art.height);
+  art.addEventListener('contextlost', () => { catchHalos[index] = null; });
+  return catchHalos[index] = art;
+}
+
 export function drawCatchGlow(ctx, r, t, disc = 1) {
-  const k = 0.5 + 0.5 * Math.sin(t * 3.4), R = r * (1.62 + 0.12 * k);
-  const gr = ctx.createRadialGradient(0, 0, r * 0.3, 0, 0, R);
-  gr.addColorStop(0, `rgba(255,240,170,${(0.62 + 0.14 * k) * disc})`);
-  gr.addColorStop(0.5, `rgba(255,208,84,${(0.40 + 0.14 * k) * disc})`);
-  gr.addColorStop(0.8, `rgba(255,186,48,${(0.16 + 0.08 * k) * disc})`);
-  gr.addColorStop(1, 'rgba(255,170,30,0)');
+  const k = .5 + .5 * Math.sin(t * 3.4), R = r * (1.62 + .12 * k);
   ctx.save();
-  ctx.translate(0, r * 0.08); ctx.scale(1, 0.84);
-  ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(0, 0, R, 0, Math.PI * 2); ctx.fill();
-  // sparkles: little four-point stars going round, each twinkling in its own time
-  const n = 6;
-  for (let i = 0; i < n; i++) {
-    const a = t * 0.9 + i * Math.PI * 2 / n, tw = 0.5 + 0.5 * Math.sin(t * 5 + i * 2.4);
-    const x = Math.cos(a) * r * 1.42, y = Math.sin(a) * r * 1.42, s = r * (0.10 + 0.11 * tw), q = s * 0.26;
-    ctx.beginPath();
-    ctx.moveTo(x, y - s); ctx.lineTo(x + q, y - q); ctx.lineTo(x + s, y); ctx.lineTo(x + q, y + q);
-    ctx.lineTo(x, y + s); ctx.lineTo(x - q, y + q); ctx.lineTo(x - s, y); ctx.lineTo(x - q, y - q); ctx.closePath();
-    ctx.fillStyle = `rgba(255,250,224,${0.55 + 0.45 * tw})`; ctx.fill();
-    ctx.strokeStyle = `rgba(240,160,20,${0.55 + 0.45 * tw})`; ctx.lineWidth = Math.max(1, r * 0.035); ctx.lineJoin = 'round'; ctx.stroke();
+  ctx.translate(0, r * .08); ctx.scale(1, .84);
+  const alpha = ctx.globalAlpha;
+  ctx.globalAlpha = alpha * disc;
+  ctx.drawImage(catchHalo(Math.round(k * 16)), -R, -R, R * 2, R * 2);
+  catchStar ||= new Path2D('M0 -1 L.26 -.26 L1 0 L.26 .26 L0 1 L-.26 .26 L-1 0 L-.26 -.26 Z');
+  ctx.fillStyle = '#FFFAE0';
+  ctx.strokeStyle = '#F0A014';
+  ctx.lineJoin = 'round';
+  for (let i = 0; i < 6; i++) {
+    const a = t * .9 + i * Math.PI / 3, tw = .5 + .5 * Math.sin(t * 5 + i * 2.4);
+    const s = r * (.10 + .11 * tw);
+    ctx.save();
+    ctx.translate(Math.cos(a) * r * 1.42, Math.sin(a) * r * 1.42);
+    ctx.scale(s, s);
+    ctx.globalAlpha = alpha * (.55 + .45 * tw);
+    ctx.lineWidth = Math.max(1, r * .035) / s;
+    ctx.fill(catchStar); ctx.stroke(catchStar);
+    ctx.restore();
   }
   ctx.restore();
 }

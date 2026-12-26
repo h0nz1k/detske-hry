@@ -1,3 +1,5 @@
+import { canvasScale, screenAnimation } from './quality.js';
+import { MenuArt, spritePicture } from './menu-art.js';
 // Shop screen — HTML-based, with a big preview hamster drawn on a canvas
 import { SHOP_ITEMS, SLOTS, SLOT_LABELS, outfitFrom } from './items.js';
 import { drawHamster, drawHamsterFront, VARIANTS, frameBudget, pumpSprites } from './hamster.js';
@@ -10,7 +12,7 @@ export class Shop {
     this.previewCanvas = previewCanvas;
     this.progress = progress;
     this.onClose = onClose;
-    this._animRaf = null;
+    this._previewLoop = screenAnimation(previewCanvas, (now, w, h) => this._drawPreview(now / 1000, w, h));
     this._list = null;
     this._sel = null;        // id of an item being tried on (not bought yet)
     this._onResize = () => this._updateCue();
@@ -19,12 +21,13 @@ export class Shop {
   open() {
     this._sel = null;
     this._build();
-    this._startPreviewLoop();
+    this._previewLoop.setActive(true);
     window.addEventListener('resize', this._onResize);
   }
 
   close() {
-    this._stopPreviewLoop();
+    this._previewLoop();
+    this._art?.close();
     window.removeEventListener('resize', this._onResize);
   }
 
@@ -80,6 +83,8 @@ export class Shop {
   _renderList() {
     const list = this._list;
     const scroll = list.scrollTop;
+    this._art?.close();
+    this._art = new MenuArt(list);
     list.innerHTML = '';
     const p = this.progress;
 
@@ -126,7 +131,7 @@ export class Shop {
           this._onItemClick(item);
         });
         sec.appendChild(btn);
-        this._drawThumb(btn.querySelector('canvas'), item);
+        this._art.add(btn.querySelector('canvas'), 'shop|' + item.id, art => spritePicture(c => this._drawThumb(c, item), art));
       }
       list.appendChild(sec);
     }
@@ -224,7 +229,7 @@ export class Shop {
 
   // Small picture of a hamster wearing just this item
   _drawThumb(c, item) {
-    const w = 104, h = 84, dpr = window.devicePixelRatio || 1;
+    const w = 104, h = 84, dpr = canvasScale();
     c.style.width = w + 'px'; c.style.height = h + 'px';
     c.width = w * dpr; c.height = h * dpr;
     const ctx = c.getContext('2d');
@@ -235,24 +240,9 @@ export class Shop {
     drawHamster(ctx, VARIANTS[0], r, { outfit: { [item.slot]: item } });
   }
 
-  _startPreviewLoop() {
-    this._stopPreviewLoop();
-    const draw = (now) => {
-      this._animRaf = requestAnimationFrame(draw);
-      this._drawPreview(now / 1000);
-    };
-    this._animRaf = requestAnimationFrame(draw);
-  }
-
-  _stopPreviewLoop() {
-    if (this._animRaf) { cancelAnimationFrame(this._animRaf); this._animRaf = null; }
-  }
-
-  _drawPreview(t) {
+  _drawPreview(t, W, H) {
     const c = this.previewCanvas;
-    const W = c.clientWidth, H = c.clientHeight;
-    if (!c.isConnected || !W || !H) return;
-    const dpr = window.devicePixelRatio || 1;
+    const dpr = canvasScale();
     if (c.width !== Math.round(W * dpr) || c.height !== Math.round(H * dpr)) {
       c.width = Math.round(W * dpr); c.height = Math.round(H * dpr);
     }
@@ -296,6 +286,6 @@ export class Shop {
       drawHamsterFront(ctx, VARIANTS[0], fr, t, { outfit, seed: false, shadow: false, pose: turn > 6.4 && turn < 8.4 ? 'wash' : 'sit' });
     }
     frameBudget(Infinity);
-    pumpSprites();
+    pumpSprites(3);
   }
 }

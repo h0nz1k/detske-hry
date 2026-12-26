@@ -244,6 +244,10 @@ function waterfall(c, x, y, u) {
 }
 
 export function drawJungle(c, W, H, top, floor, u, scene = 0) {
+  for (const step of jungleSteps(c, W, H, top, floor, u, scene)) { /* paint the preview */ }
+}
+
+export function* jungleSteps(c, W, H, top, floor, u, scene = 0) {
   const v = VIEWS[scene], rand = materialRandom(3301 + scene * 712), wall = floor - top;
   const scale = clamp(wall / 169, .36, 1.5);
   const ax = W * v.falls;
@@ -257,11 +261,13 @@ export function drawJungle(c, W, H, top, floor, u, scene = 0) {
   for (let i = 0; i < 23; i++) {
     const x = rand() * W, s = (7 + rand() * 32) * scale;
     trunk(c, x, top - 15, top + wall * (.51 + rand() * .4), s, (rand() - .5) * 65 * scale, true, i);
+    if (i % 3 === 2) yield;
   }
   for (let i = 0; i < 47; i++) {
     const x = rand() * W, y = top + rand() * wall * .92;
     leaf(c, x, y, (18 + rand() * 105) * scale, (10 + rand() * 30) * scale, rand() * TAU,
       ['#e0db9d', '#bdc493', '#9aaf89', '#809a7d'], i, false);
+    if (i % 6 === 5) yield;
   }
   c.filter = `blur(${Math.max(.7, 1.2 * scale)}px)`;
   // Where the parrot perches the falls would read as a hard light block.
@@ -269,6 +275,7 @@ export function drawJungle(c, W, H, top, floor, u, scene = 0) {
   else waterfall(c, ax, floor - 39 * scale, scale);
   c.restore();
 
+  yield;
   // The clearing is a continuous slope. Distant banks stay behind its contour.
   c.beginPath();
   c.moveTo(0, floor - 1 * scale);
@@ -290,6 +297,7 @@ export function drawJungle(c, W, H, top, floor, u, scene = 0) {
         [[0, i % 2 ? '#f6e1ab35' : '#78835428'], [.52, i % 2 ? '#f6e1ab16' : '#777a541b'], [1, '#89694d00']]);
     }
   }
+  yield;
   grain(c, 0, floor, W, H - floor, 'felt', 5619 + scene, .56);
   groundTexture(c, W, H, floor, u, scene);
   c.restore();
@@ -303,6 +311,7 @@ export function drawJungle(c, W, H, top, floor, u, scene = 0) {
       const y = top + (j < 11 ? rand() * wall * .54 : wall + rand() * 43 * scale);
       leaf(c, x - dir * rand() * 17 * scale, y, (33 + rand() * (j < 11 ? 116 : 57)) * scale,
         (18 + rand() * 28) * scale, i ? Math.PI + (rand() - .5) * 1.7 : (rand() - .5) * 1.7, LEAVES[j % 4], i * 31 + j);
+      if (j % 4 === 3) yield;
     }
   }
   c.save();
@@ -316,7 +325,9 @@ export function drawJungle(c, W, H, top, floor, u, scene = 0) {
     c.restore();
   }
   c.restore();
+  yield;
   undergrowth(c, W, H, top, u, scene);
+  yield;
   // Low foreground leaves are cropped by the lower corners of the lens.
   for (let i = 0; i < 11; i++) {
     const side = i % 2, width = W * .045, x = side ? W + width * .13 : -width * .13;
@@ -1318,12 +1329,12 @@ class Jungle {
     this.echoes = 0;
     this.distracted = 0;
     this.wetSteps = 0;
-    this.relayout(hud);
+    this.relayout(hud, g.deferArt);
   }
 
-  relayout(hud) {
+  relayout(hud, defer = false) {
     this.hud = hud;
-    const g = this.g, { W, H, floorY, area, home, u, dpr, level } = g;
+    const g = this.g, { W, H, floorY, area, home, u, level } = g;
     const config = level.w4, low = H < 500, scene = config.scene;
     this.homeBounds = { x: home.x - 6, y: home.y - 5, w: home.w + 12, h: home.h + 27 * u };
     if (this.vine?.rider) this.releaseVine(this.vine.rider);
@@ -1348,23 +1359,36 @@ class Jungle {
     this.blocks = [this.homeBounds, ...this.keepOut()];
     if (g.sim) return;
     jungleHud(!!config.rain);
+    this.artSteps = this.buildArt();
+    if (!defer) {
+      for (const step of this.artSteps) { /* finish a synchronous relayout */ }
+      this.artSteps = null;
+    }
+  }
+
+  *buildArt() {
+    const g = this.g, { W, H, floorY, home, u, dpr } = g;
+    const { w4: config } = g.level, { scene } = config, hud = this.hud;
     this.notices = new Map();
-    this.background = layer(W, H, dpr, c => {
-      drawJungle(c, W, H, this.hud, floorY, u, scene);
-      if (!config.rain) clearingFlowers(c, W * (scene % 2 ? .22 : .76), hud + (H - hud) * .92, u, scene);
-      contactShadow(c, home.x + home.w * .51, home.y + home.h * .96, home.w * .49, home.h * .069);
-      for (const s of g.structures) {
-        if (s.type === 'wheel') contactShadow(c, s.px, s.cy + s.R + 5 * u, s.R, 7 * u);
-        else contactShadow(c, s.px, s.bbox.y + s.h * .89, s.w * .43, s.h * .078);
-      }
-      if (this.bird) contactShadow(c, this.bird.x, this.bird.y + 34 * u, 26 * u, 4 * u);
-      if (this.vine) this.vineAnchor(c);
-    });
+    const background = layer(W, H, dpr, () => {});
+    const c = background.getContext('2d');
+    yield* jungleSteps(c, W, H, hud, floorY, u, scene);
+    if (!config.rain) clearingFlowers(c, W * (scene % 2 ? .22 : .76), hud + (H - hud) * .92, u, scene);
+    contactShadow(c, home.x + home.w * .51, home.y + home.h * .96, home.w * .49, home.h * .069);
+    for (const s of g.structures) {
+      if (s.type === 'wheel') contactShadow(c, s.px, s.cy + s.R + 5 * u, s.R, 7 * u);
+      else contactShadow(c, s.px, s.bbox.y + s.h * .89, s.w * .43, s.h * .078);
+    }
+    if (this.bird) contactShadow(c, this.bird.x, this.bird.y + 34 * u, 26 * u, 4 * u);
+    if (this.vine) this.vineAnchor(c);
+    this.background = background;
+    yield;
     // Room above the stump: its top leaves stick out and must not be cut flat.
     this.hollow = layer(home.w + 38 * u, home.h + (20 + HOLLOW_TOP) * u, dpr, c => {
       c.translate(19 * u, HOLLOW_TOP * u);
       hollow(c, home.w, home.h);
     });
+    yield;
     this.seedPlates = [1, 2, 3].map(n => layer(64 * u, 44 * u, dpr, c => {
       c.translate(32 * u, 22 * u);
       seedPlate(c, n, u);
@@ -1372,6 +1396,7 @@ class Jungle {
     this.sill = layer(home.w, home.h * 1.05, dpr, c => sill(c, home.w, home.h));
     const label = homeLabelBox(g.ctx, home, u);
     this.label = { ...label, art: layer(label.w, label.h, dpr, c => homePlaque(c, label)) };
+    yield;
     if (this.bird) {
       this.perchArt = layer(78 * u, 55 * u, dpr, c => { c.scale(u, u); birdPerch(c); });
       this.parrotArt = [false, true].map(open => layer(PARROT * (90 + 2 * PARROT_PAD) * u, PARROT * (90 + 2 * PARROT_PAD) * u, dpr, c => {
@@ -1379,6 +1404,7 @@ class Jungle {
         drawParrot(c, 45 + PARROT_PAD, 37 + PARROT_PAD, open);
       }));
     }
+    yield;
     if (this.vine) this.vineTip = layer(53 * u, 45 * u, dpr, c => {
       c.scale(u, u);
       leaf(c, 46, 26, 42, 30, -2.91, LEAVES[1], 840);
@@ -1393,8 +1419,10 @@ class Jungle {
         for (const p of this.puddles) drawPuddle(c, p);
         for (const s of this.shelters) umbrella(c, s.x, s.y, u, s.dir);
       });
+      yield;
       this.rainFilm = layer(W, H - hud, dpr, c => drawRain(c, W, H - hud, u));
     }
+    yield;
     for (const s of g.structures) {
       if (s.type === 'wheel') {
         s.visual = { x: s.px - s.R - 22 * u, y: s.cy - s.R - 6 * u, w: s.R * 2 + 44 * u, h: s.R * 2 + 28 * u };
@@ -1404,14 +1432,16 @@ class Jungle {
           wheelRim(c, s.R, 0, 0);
         });
         s.rotor = layer(s.R * 2, s.R * 2, dpr, c => wheelRotor(c, s.R));
+        yield;
         continue;
       }
       s.visual = { x: s.bbox.x - 12 * u, y: s.bbox.y, w: s.w + 24 * u, h: s.h + 12 * u };
       for (const front of [false, true]) {
         s[front ? 'front' : 'back'] = layer(s.visual.w, s.visual.h, dpr, c => {
           c.translate(12 * u, 0);
-          bush(c, s.w, s.h, front, level.w4.scene + 20);
+          bush(c, s.w, s.h, front, scene + 20);
         });
+        yield;
       }
     }
   }

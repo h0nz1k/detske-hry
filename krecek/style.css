@@ -754,3 +754,17 @@ button { font-family: inherit; color: inherit; }
   .rooms-soon { grid-column: 1 / -1; }
   .levels-hello { max-width: 680px; }
 }
+
+#level-loading {
+  position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
+  z-index: 4; width: max-content; max-width: 90vw; padding: 14px 20px;
+  color: #694451; background: #fff8f1; border: 2px solid #efb6c8;
+  border-radius: 16px; font-weight: 800;
+}
+.performance-panel {
+  position: fixed; bottom: 8px; right: 8px; z-index: 20;
+  padding: 6px 9px; border-radius: 6px; background: #20192bee; color: white;
+  font: 12px/1.35 monospace; white-space: pre; pointer-events: none;
+}
+.album-card canvas { width: 104px; height: 92px; }
+.item-thumb { width: 104px; height: 84px; }

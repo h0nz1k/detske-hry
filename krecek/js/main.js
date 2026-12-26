@@ -1,4 +1,4 @@
-import { drawJungle, JUNGLE_ALBUM } from './worlds4.js';
+import { jungleSteps, JUNGLE_ALBUM } from './worlds4.js';
 // Main entry — screen management, HUD, level select, album, test hook
 import { loadProgress, saveProgress } from './storage.js';
 import { getLevel, MAX_LEVELS, ROOMS, LEVELS_PER_ROOM, SECRET_LEVELS, PLANNED_ROOMS, FINALE_LEVEL, roomIndexOf, totalStars, isUnlocked, isSecretUnlocked, roomGate, nextLevel } from './levels.js';
@@ -11,6 +11,8 @@ import { toggleMute, isMuted, unlockAudio, playSqueek, sfx } from './audio.js';
 import { icon, hydrateIcons, drainStar } from './icons.js';
 import { mountMascot, mountTitleScene, drawHamster, drawHamsterFront, VARIANTS } from './hamster.js';
 import { drawRoomBackground, flushRooms } from './rooms.js';
+import { MenuArt, clearMenuArt, spritePicture } from './menu-art.js';
+import { canvasScale } from './quality.js';
 import { flushSprites } from './fur.js';
 import { SHOP_ITEMS, outfitFrom } from './items.js';
 import {
@@ -24,7 +26,7 @@ const $ = (id) => document.getElementById(id);
 const canvas        = $('gameCanvas');
 // GPU reset (the screen blinks): every cached canvas comes back empty, so the
 // hamsters would be drawn as eyes only. Throw the caches away and render anew.
-const flushArt = () => { flushSprites(); flushRooms(); };
+const flushArt = () => { flushSprites(); flushRooms(); clearMenuArt(); };
 for (const c of document.querySelectorAll('canvas')) {
   c.addEventListener('contextlost', flushArt);
   c.addEventListener('contextrestored', flushArt);
@@ -54,6 +56,8 @@ let currentGame   = null;
 let currentScreen = 'title';
 let currentLevel  = 1;
 let shop          = null;
+let menuArt       = null;
+let hudInterval   = 0;
 let draha         = null;
 const pece        = createCareMode(screens.pece, () => {
   showScreen('title');
@@ -67,13 +71,18 @@ function courseBuilder() {
 }
 
 hydrateIcons();
-mountTitleScene($('title-mascot'),
-  () => ({ variant: VARIANTS[daily.variantIndex], outfit: outfitFrom(progress.equipped) }),
-  () => { unlockAudio(); playSqueek(); $('daily-fact').textContent = pick(FACTS); });
-mountMascot($('complete-mascot'), VARIANTS[0], () => mood);
-mountMascot($('fail-mascot'), VARIANTS[1], () => mood);
-mountMascot($('levels-mascot'), VARIANTS[1], () => ({ eyes: 'happy', mouth: 'grin', seed: false, shadow: false, outfit: outfitFrom(progress.equipped) }));
-mountMascot($('levels-head-mascot'), VARIANTS[0], () => ({ seed: false, shadow: false }));
+const mascots = {
+  title: [mountTitleScene($('title-mascot'),
+    () => ({ variant: VARIANTS[daily.variantIndex], outfit: outfitFrom(progress.equipped) }),
+    () => { unlockAudio(); playSqueek(); $('daily-fact').textContent = pick(FACTS); })],
+  complete: [mountMascot($('complete-mascot'), VARIANTS[0], () => mood)],
+  fail: [mountMascot($('fail-mascot'), VARIANTS[1], () => mood)],
+  levels: [
+    mountMascot($('levels-mascot'), VARIANTS[1], () => ({ eyes: 'happy', mouth: 'grin', seed: false, shadow: false, outfit: outfitFrom(progress.equipped) })),
+    mountMascot($('levels-head-mascot'), VARIANTS[0], () => ({ seed: false, shadow: false })),
+  ],
+};
+mascots.title[0].setActive(true);
 $('daily-name').textContent = `${daily.name} (${TYPES[daily.type].name})`;
 $('daily-fact').textContent = daily.fact;
 setMuteIcon(isMuted());
@@ -91,6 +100,12 @@ function showScreen(name) {
   canvas.classList.remove('game-active');
   if (shop && name !== 'shop') shop.close();
 
+  menuArt?.close();
+  menuArt = null;
+  if (name !== currentScreen) {
+    for (const stop of mascots[currentScreen] || []) stop();
+    for (const stop of mascots[name] || []) stop.setActive(true);
+  }
   currentScreen = name;
   if (screens[name]) screens[name].classList.add('active');
   if (name === 'title')  $('title-coins').textContent = progress.coins;
@@ -104,7 +119,9 @@ function showScreen(name) {
 }
 
 function stopGame() {
+  clearInterval(hudInterval);
   if (currentGame) { currentGame.stop(); currentGame = null; }
+  $('level-loading').hidden = true;
 }
 
 // Compact numbers so the HUD pill never grows under the buttons
@@ -149,7 +166,7 @@ function starsHtml(n, size) {
 }
 
 function sizeCanvas(c, w, h) {
-  const dpr = window.devicePixelRatio || 1;
+  const dpr = canvasScale();
   c.width = Math.round(w * dpr); c.height = Math.round(h * dpr);
   const ctx = c.getContext('2d');
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -158,6 +175,8 @@ function sizeCanvas(c, w, h) {
 
 // keepScroll: stay where the list was (window resized); otherwise the current world is shown
 function buildLevelSelect(keepScroll = null) {
+  menuArt?.close();
+  menuArt = new MenuArt(screens.levels);
   const grid = $('level-grid');
   grid.innerHTML = '';
   const total = totalStars(progress);
@@ -209,10 +228,12 @@ function buildLevelSelect(keepScroll = null) {
     grid.appendChild(sec);
     // a little picture of the room
     const c = sec.querySelector('canvas');
-    const w = c.clientWidth || 340, h = c.clientHeight || 84;
-    const ctx = sizeCanvas(c, w, h);
-    if (room.id === 'dzungle') drawJungle(ctx, w, h, 0, h * .66, .55);
-    else drawRoomBackground(ctx, room.id, w, h, 0, h * 0.66, 0.55, 3);
+    menuArt.add(c, target => `room|${room.id}|${target.clientWidth}|${target.clientHeight}`, function* (art, target) {
+      const w = target.clientWidth || 340, h = target.clientHeight || 84;
+      const ctx = sizeCanvas(art, w, h);
+      if (room.id === 'dzungle') yield* jungleSteps(ctx, w, h, 0, h * .66, .55);
+      else drawRoomBackground(ctx, room.id, w, h, 0, h * .66, .55, 3);
+    });
   });
 
   // The sparkly secret bonus levels at the bottom of the list (compact cards: twelve fit a phone)
@@ -287,10 +308,11 @@ function buildWorldJump(current) {
     });
     bar.appendChild(btn);
     if (!secret) {
-      const c = btn.querySelector('canvas'), s = 40;
-      const ctx = sizeCanvas(c, s, s);
-      if (room.id === 'dzungle') drawJungle(ctx, s, s, 0, s * .62, .42);
-      else drawRoomBackground(ctx, room.id, s * 2.2, s, 0, s * 0.62, 0.42, 3);
+      menuArt.add(btn.querySelector('canvas'), 'jump|' + room.id, function* (art) {
+        const s = 40, ctx = sizeCanvas(art, s, s);
+        if (room.id === 'dzungle') yield* jungleSteps(ctx, s, s, 0, s * .62, .42);
+        else drawRoomBackground(ctx, room.id, s * 2.2, s, 0, s * .62, .42, 3);
+      });
     }
   });
 }
@@ -413,6 +435,7 @@ function drawCardArt(c, card, found) {
 }
 
 function buildAlbum() {
+  menuArt = new MenuArt(screens.album);
   syncCostumes();
   const body = $('album-body');
   body.innerHTML = '';
@@ -436,19 +459,21 @@ function buildAlbum() {
     el.dataset.id = card.id;
     el.innerHTML = `<canvas aria-hidden="true"></canvas><b>${found ? card.name : '???'}</b><span>${found ? card.fact : card.hint}</span>`;
     grid.appendChild(el);
-    drawCardArt(el.querySelector('canvas'), card, found);
+    menuArt.add(el.querySelector('canvas'), `album|${card.id}|${found}`, art => spritePicture(c => drawCardArt(c, card, found), art));
   }
 }
 
 // ── Game ──────────────────────────────────────────────────────────────────────
+function setText(el, value) { if (el.textContent !== value) el.textContent = value; }
+
 function updateHud() {
   if (!currentGame) return;
   const st = currentGame.getState();
-  hudHamsters.textContent = `${st.hamstersHome}/${st.totalHamsters}`;
+  setText(hudHamsters, `${st.hamstersHome}/${st.totalHamsters}`);
   const mmss = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
   if (st.timeLimit) {
     const remaining = Math.max(0, st.timeLimit - Math.floor(st.levelTime));
-    hudTimer.textContent = mmss(remaining);   // always m:ss, counting down here and up in the stopwatch levels
+    setText(hudTimer, mmss(remaining));   // always m:ss, counting down here and up in the stopwatch levels
     // calm colours until the last 10 seconds
     hudTimerWrap.classList.toggle('low', remaining <= 10);
     // …but it warms up before that, so a hard level feels like a race
@@ -456,7 +481,7 @@ function updateHud() {
     hudTimerWrap.title = `Zbývající čas · 3 hvězdy za méně než ${mmss(st.s3)}, 2 hvězdy za méně než ${mmss(st.s2)}`;
   } else {
     // no limit: a calm stopwatch counting up (the stars still depend on the time)
-    hudTimer.textContent = mmss(Math.max(0, Math.floor(st.levelTime)));
+    setText(hudTimer, mmss(Math.max(0, Math.floor(st.levelTime))));
     hudTimerWrap.title = `Čas · 3 hvězdy za méně než ${mmss(st.s3)}, 2 hvězdy za méně než ${mmss(st.s2)}`;
   }
   // the stars still to be won: the last one empties as its target time comes
@@ -465,12 +490,14 @@ function updateHud() {
   const drain = st.starsNow > 1 ? Math.min(1, Math.max(0, (st.levelTime - from) / (to - from))) : 0;
   hudTimerStars.forEach((el, i) => {
     el.classList.toggle('gone', i >= st.starsNow);
-    hudStarClips[i].setAttribute('y', i === st.starsNow - 1 && i > 0 ? (2.5 + drain * 19.5).toFixed(1) : 0);
+    const y = i === st.starsNow - 1 && i > 0 ? (2.5 + drain * 19.5).toFixed(1) : '0';
+    if (hudStarClips[i].getAttribute('y') !== y) hudStarClips[i].setAttribute('y', y);
     el.classList.toggle('hurry', i === st.starsNow - 1 && i > 0 && to - st.levelTime <= 5 && !st.won);   // about to be lost: it wobbles
   });
   // in plain words: how long this many stars can still be won
   const secs = Math.max(1, Math.ceil(to - st.levelTime));
-  hudTimerNext.innerHTML = st.starsNow > 1 && !st.won ? `<span class="tn-long">${st.starsNow} hvězdy: </span>ještě ${secs} s` : '';
+  const next = st.starsNow > 1 && !st.won ? `<span class="tn-long">${st.starsNow} hvězdy: </span>ještě ${secs} s` : '';
+  if (hudTimerNext.innerHTML !== next) hudTimerNext.innerHTML = next;
   _state.game = st;
 }
 
@@ -497,7 +524,9 @@ function startLevel(n) {
   hudTimerWrap.classList.remove('low');
   hudCoins.textContent = fmtCoins(progress.coins);
 
+  $('level-loading').hidden = false;
   const game = currentGame = new Game(canvas, n, progress, {
+    onReady() { $('level-loading').hidden = true; },
     onComplete(result) { if (currentGame === game) onLevelComplete(result); },
     onFail(info) { if (currentGame === game) onLevelFail(info); },
     onCoinsChange(total) {
@@ -511,12 +540,12 @@ function startLevel(n) {
       game.foundSecrets = [...(game.foundSecrets || []), id];
       if (secretHunter()) game.newCards.push('m_tajemstvi');
     },
-  });
+  }, { deferArt: true });
   game.start();
   updateHud();
 
   // HUD tick for hamsters + timer
-  const hudInterval = setInterval(() => {
+  hudInterval = setInterval(() => {
     if (currentGame !== game) { clearInterval(hudInterval); return; }
     updateHud();
   }, 200);
@@ -673,7 +702,7 @@ window.__krecek = {
     return _state;
   },
   get game() { return currentGame; },
-  startLevel(n) { startLevel(n); },
+  startLevel(n) { startLevel(n); return currentGame.ready; },
   forceWin()    { if (currentGame) currentGame.forceWin(); },
   getProgress() { return progress; },
   show(name)    { stopGame(); showScreen(name); },

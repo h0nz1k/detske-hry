@@ -69,22 +69,48 @@ const GRAIN = {
   straw: [10, 1.1, .17],
 };
 
-export function grain(c, x, y, w, h, kind, seed, density = 1) {
+const TILE = 96;
+const TILE_SCALE = 2;
+const GRAIN_DENSITY = 3;
+const grainTiles = new Map();
+
+function grainTile(kind) {
+  let tile = grainTiles.get(kind);
+  if (tile) return tile;
   const [dx, dy, opacity] = GRAIN[kind];
+  const rand = materialRandom(7919 + kind.charCodeAt(0));
+  tile = layer(TILE, TILE, TILE_SCALE, c => {
+    c.lineWidth = .65;
+    for (let i = 0, count = TILE * TILE * GRAIN_DENSITY / 35; i < count; i++) {
+      const px = TILE * rand(), py = TILE * rand(), k = .25 + rand();
+      c.strokeStyle = i % 2 ? `rgba(255,235,174,${opacity * k})` : `rgba(52,36,44,${opacity * k})`;
+      c.beginPath();
+      for (let ox = px; ox > -dx * 2; ox -= TILE) {
+        for (let oy = py; oy > -dy * 2; oy -= TILE) {
+          c.moveTo(ox, oy);
+          c.quadraticCurveTo(ox + dx * .8, oy + dy * .4, ox + dx * k, oy + dy * k);
+        }
+      }
+      c.stroke();
+    }
+  });
+  tile.addEventListener('contextlost', () => grainTiles.delete(kind));
+  grainTiles.set(kind, tile);
+  return tile;
+}
+
+export function grain(c, x, y, w, h, kind, seed, density = 1) {
+  const tile = grainTile(kind);
+  const pattern = c.createPattern(tile, 'repeat');
+  if (!pattern) return;
   const rand = materialRandom(seed);
   c.save();
-  c.beginPath();
-  c.rect(x, y, w, h);
-  c.clip();
-  c.lineWidth = .65;
-  for (let i = 0, count = w * h * density / 35; i < count; i++) {
-    const px = x + w * rand(), py = y + h * rand(), k = .25 + rand();
-    c.strokeStyle = i % 2 ? `rgba(255,235,174,${opacity * k})` : `rgba(52,36,44,${opacity * k})`;
-    c.beginPath();
-    c.moveTo(px, py);
-    c.quadraticCurveTo(px + dx * .8, py + dy * .4, px + dx * k, py + dy * k);
-    c.stroke();
-  }
+  // Phase the tile by seed without changing the material's direction.
+  pattern.setTransform(new DOMMatrix([1 / TILE_SCALE, 0, 0, 1 / TILE_SCALE,
+    x + (rand() - .5) * TILE, y + (rand() - .5) * TILE]));
+  c.globalAlpha *= Math.min(1, density / GRAIN_DENSITY);
+  c.fillStyle = pattern;
+  c.fillRect(x, y, w, h);
   c.restore();
 }
 
