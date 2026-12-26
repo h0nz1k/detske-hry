@@ -2157,17 +2157,18 @@ class Castle {
     for (let i = 0; i < 40; i++) {
       const p = last = g._freeSpot(margin);
       // Only where the floor is pale enough to show a seed; never on another seed or a plate.
-      if (!apart(p, 40)) continue;
+      // (never in the glow of the ghost or a picture, nor behind the lid: not even as a last resort)
+      if (!apart(p, 40) || lit(p)) continue;
       const tone = this.pale(p, true);
       // (if nothing better turns up: the palest of the rest)
       if (tone < 1) { if (tone > dimmest) { dim = p; dimmest = tone; } continue; }
-      if (!apart(p, 70) || lit(p)) { second ??= p; continue; }
+      if (!apart(p, 70)) { second ??= p; continue; }
       // (clear of the hamsters and of where they are heading)
       const gap = Math.min(...g.hamsters.filter(h => h.isVisible()).map(h => Math.min(Math.hypot(p.x - h.x, p.y - h.y + h.lift), h.free ? Math.hypot(p.x - h.targetX, p.y - h.targetY) : Infinity)));
       if (gap > far) { best = p; far = gap; }
       if (gap > g.hamR * 2.5 || i > 24 && best) break;
     }
-    return best || second || dim || last;
+    return best || second || dim || [0, 0, 0, 0, 0, 0, 0, 0].map(() => g._freeSpot(margin)).find(p => !lit(p)) || last;
   }
 
   // Is the floor here light enough for the dark seed on the coin to read against it?
@@ -2187,11 +2188,11 @@ class Castle {
       const lum = [.2126, .7152, .0722].reduce((a, w, j) => { const c = d[i + j] / 255; return a + w * (c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4); }, 0);
       sum += lum;
       count++;
-      if (lum < .28) dark++;
+      if (lum < .2) dark++;
       // (and nothing dark right under the seed itself)
-      if (lum < .3 && Math.abs(x - span / 2) < span * .3 && Math.abs(y - span / 2) < span * .3) return graded ? lum * .5 : false;
+      if (lum < .22 && Math.abs(x - span / 2) < span * .3 && Math.abs(y - span / 2) < span * .3) return graded ? lum * .5 : false;
     }
-    const ok = sum / count >= .4 && dark <= count * .12;
+    const ok = sum / count >= .3 && dark <= count * .12;
     return graded ? (ok ? 1 : Math.min(.99, sum / count)) : ok;
   }
 
