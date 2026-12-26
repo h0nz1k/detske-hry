@@ -34,10 +34,11 @@ export const CASTLE_LEVELS = [
 const SCENES = [
   { kind: 'hall', floor: 'flag', seed: 5101, chest: [.3, .54], lowChest: [.22, .52] },
   { kind: 'gallery', floor: 'plank', seed: 5202, mirror: true, chest: [.2, .72], lowChest: [.32, .52],
-    portraits: [['lean', .24, 44], ['easel', .86, .5]], lowPortraits: [['lean', .08, 90], ['easel', .62, .56]] },
+    portraits: [['lean', .24, 44], ['easel', .84, .5]], lowPortraits: [['lean', .08, 90], ['easel', .62, .56]] },
   { kind: 'kitchen', floor: 'tile', seed: 5303, chest: [.2, .72], lowChest: [.2, .52], ghost: [.5, .38], wideGhost: [.62, .38], lowGhost: [.5, .5] },
   { kind: 'library', floor: 'plank', seed: 5404, mirror: true, ghost: [.5, .38], lowGhost: [.36, .5],
-    portraits: [['lean', .24, 44], ['easel', .86, .515]], lowPortraits: [['lean', .08, 90], ['easel', .64, .56]] },
+    portraits: [['lean', .24, 44], ['easel', .84, .515]], widePortraits: [['lean', .24, 44], ['easel', .86, .515]],
+    lowPortraits: [['lean', .08, 90], ['easel', .64, .56]] },
   { kind: 'tower', floor: 'plank', seed: 5505, chest: [.2, .72], lowChest: [.62, .52], clock: .17, armour: [.385, 30], lowArmour: [.5, 30] },
   { kind: 'throne', floor: 'flag', seed: 5606, chest: [.2, .72], lowChest: [.3, .52], ghost: [.5, .38], wideGhost: [.62, .38], lowGhost: [.52, .5],
     portraits: [['lean', .22, 44], ['easel', .86, .515]], widePortraits: [['lean', .22, 44], ['easel', .86, .47]],
@@ -532,34 +533,6 @@ function books(c, x, y, w, h, seed) {
   c.fillRect(x, y - h, w, h * .28);
   c.fillStyle = light(c, 0, y, 0, y + h * .1, ['#d8ac7c', '#8d6444']);
   c.fillRect(x - 2, y, w + 4, Math.max(1.5, h * .1));
-}
-
-function smallPicture(c, x, y, w, h, seed) {
-  // A little landscape in a gilt frame, far up on the wall.
-  const rand = materialRandom(seed);
-  contactShadowLite(c, x + w * .06, y + h * .08, w, h);
-  c.beginPath();
-  c.roundRect(x - w / 2, y - h / 2, w, h, w * .06);
-  c.fillStyle = light(c, x - w / 2, y - h / 2, x + w / 2, y + h / 2, [GOLD[0], GOLD[1], GOLD[2], GOLD[3]]);
-  c.fill();
-  const iw = w * .76, ih = h * .72;
-  c.save();
-  c.beginPath();
-  c.rect(x - iw / 2, y - ih / 2, iw, ih);
-  c.clip();
-  c.fillStyle = light(c, 0, y - ih / 2, 0, y + ih / 2, seed % 2 ? ['#f4c9a0', '#d7a6a8', '#7d86a8'] : ['#a9c7d8', '#d9d2b0', '#9aa86a']);
-  c.fillRect(x - iw / 2, y - ih / 2, iw, ih);
-  bloom(c, x + (rand() - .5) * iw * .5, y - ih * .1, iw * .2, iw * .2, [[0, '#fff6d8e0'], [.5, '#fff6d860'], [1, '#fff6d800']]);
-  c.beginPath();
-  c.moveTo(x - iw / 2, y + ih / 2);
-  c.lineTo(x - iw / 2, y + ih * .1);
-  c.bezierCurveTo(x - iw * .2, y - ih * .1, x, y + ih * .3, x + iw * .2, y + ih * .1);
-  c.bezierCurveTo(x + iw * .3, y, x + iw * .4, y + ih * .2, x + iw / 2, y + ih * .15);
-  c.lineTo(x + iw / 2, y + ih / 2);
-  c.closePath();
-  c.fillStyle = light(c, 0, y, 0, y + ih / 2, ['#6f8a6a', '#4c5f58']);
-  c.fill();
-  c.restore();
 }
 
 function contactShadowLite(c, x, y, w, h) {
@@ -1123,7 +1096,6 @@ export function drawCastle(c, W, H, top, floor, u, scene = 0) {
     sconce(c, m(.46), floor - 52 * s, s * 1.1);
   } else if (v.kind === 'gallery') {
     woodWall(c, W, top, floor, s, v, .66);
-    for (const [i, fx] of [.34, .52, .7, .9].entries()) smallPicture(c, m(fx), floor - (102 - (i % 2) * 6) * s, (i % 2 ? 40 : 50) * s, (i % 2 ? 46 : 36) * s, 20 + i);
     sconce(c, m(.43), floor - 64 * s, s);
     sconce(c, m(.8), floor - 64 * s, s);
   } else if (v.kind === 'kitchen') {
@@ -1139,23 +1111,6 @@ export function drawCastle(c, W, H, top, floor, u, scene = 0) {
     duskWindow(c, m(.43), floor - 20 * s, 58 * s, 96 * s, 14);
   } else if (v.kind === 'tower') {
     duskWindow(c, m(.86), floor - 40 * s, 50 * s, 96 * s, 15);
-    // Two slow cogwheels behind the clock.
-    for (const [fx, dy, r] of [[.33, 96, 20], [.4, 72, 13]]) {
-      const x = m(fx), y = floor - dy * s;
-      c.save();
-      c.translate(x, y);
-      c.beginPath();
-      for (let i = 0; i < 24; i++) {
-        const a = i / 24 * TAU, rr = r * s * (i % 2 ? 1 : .84);
-        c.lineTo(Math.cos(a) * rr, Math.sin(a) * rr);
-      }
-      c.closePath();
-      c.fillStyle = light(c, -r * s, -r * s, r * s, r * s, ['#d9b877', '#a8823e', '#6f5630']);
-      c.fill();
-      oval(c, 0, 0, r * s * .52, r * s * .52, '#5c5684');
-      oval(c, 0, 0, r * s * .16, r * s * .16, '#a8823e');
-      c.restore();
-    }
     clockCase(c, m(v.clock), floor + 14 * s, s * CLOCK_K);
     sconce(c, m(.56), floor - 96 * s, s);
   } else if (v.kind === 'throne') {
@@ -1593,7 +1548,7 @@ function easel(c) {
 
 function ghostArt(c, pose) {
   // A darker veil of night air first: it holds the pale body apart from a pale floor.
-  bloom(c, 50, 52, 50, 54, [[0, 'rgba(64,56,150,.5)'], [.62, 'rgba(64,56,150,.36)'], [.82, 'rgba(84,80,190,.16)'], [1, 'rgba(84,80,190,0)']]);
+  bloom(c, 50, 52, 50, 54, [[0, 'rgba(50,42,138,.66)'], [.62, 'rgba(50,42,138,.56)'], [.84, 'rgba(70,66,176,.24)'], [1, 'rgba(70,66,176,0)']]);
   const body = () => {
     c.beginPath();
     c.moveTo(22, 52);
@@ -1620,9 +1575,9 @@ function ghostArt(c, pose) {
   body();
   const g = c.createRadialGradient(42, 34, 2, 50, 50, 46);
   g.addColorStop(0, 'rgba(255,255,255,.98)');
-  g.addColorStop(.5, 'rgba(244,249,255,.95)');
-  g.addColorStop(.85, 'rgba(206,222,255,.9)');
-  g.addColorStop(1, 'rgba(176,196,250,.84)');
+  g.addColorStop(.45, 'rgba(232,242,255,.97)');
+  g.addColorStop(.8, 'rgba(178,204,255,.95)');
+  g.addColorStop(1, 'rgba(136,164,246,.92)');
   c.fillStyle = g;
   c.fill();
   c.save();
@@ -1631,8 +1586,8 @@ function ghostArt(c, pose) {
   bloom(c, 38, 26, 18, 13, [[0, 'rgba(255,255,255,.95)'], [1, 'rgba(255,255,255,0)']]);
   c.restore();
   body();
-  c.strokeStyle = 'rgba(104,122,226,.62)';
-  c.lineWidth = 1.3;
+  c.strokeStyle = 'rgba(70,86,206,.9)';
+  c.lineWidth = 1.9;
   c.lineJoin = 'round';
   c.stroke();
   // The face.
@@ -2005,6 +1960,8 @@ class Castle {
       Object.assign(h, p);
       // A gentle start: both look about for a while before they wander off.
       h._idle(i ? 4.8 : 4.4, i ? 'wash' : 'sniff');
+      lead ??= h;
+      if (i) this.witness = h;
     }
     if (this.portraits.length) {
       // Somebody goes straight for the secret passage, so the trick shows at once.
@@ -2033,6 +1990,11 @@ class Castle {
       Object.assign(last, { state: 'hiding', inHouse: s, x: s.doorX, y: s.doorY, stateTimer: 8.5, bushPeekAt: g.time + 3.3 });
     }
     this.spreadStarts(lead);
+    // Plates of seeds lie in the open, not under somebody's paws.
+    for (const f of g.foods) {
+      const near = (p) => Math.min(...hamsters.filter(h => h.isVisible()).map(h => Math.hypot(h.x - p.x, h.y - p.y)));
+      for (let i = 0; i < 16 && near(f) < hamR * 2.4; i++) Object.assign(f, g._freeSpot(40 * g.u));
+    }
     if (!g.sim) for (const h of hamsters) {
       const draw = h.draw;
       h.draw = (c, outfit, scale = 1) => {
@@ -2072,80 +2034,62 @@ class Castle {
   }
 
   spreadStarts(lead) {
-    const { hamsters, area, u } = this.g;
+    // Everybody starts well apart, all over the floor (the near third too), and looks
+    // about for a moment: the first picture of a level is calm and easy to read.
+    const g = this.g, { hamsters, area, hamR: r } = g;
     const fixed = (h) => h === lead || h === this.witness || h === this.guide?.h;
     const free = hamsters.filter(h => h.free && !fixed(h));
-    const bodies = hamsters.filter(h => !h.free || fixed(h)).map(h => hamsterRect(h, u)).filter(Boolean);
-    const { minX, maxX } = area;
-    const grid = [];
-    for (let row = 0; row <= 12; row++) for (let col = 0; col <= 12; col++) {
-      grid.push({ x: area.minX + (area.maxX - area.minX) * col / 12,
-        y: area.minY + (area.maxY - area.minY) * row / 12 });
+    const taken = hamsters.filter(h => !free.includes(h) && h.state !== 'hiding').map(h => ({ x: h.x, y: h.y }));
+    for (const s of g.structures) taken.push({ x: s.px, y: s.py - s.h / 2 });
+    taken.push({ x: g.home.x + g.home.w / 2, y: g.home.y + g.home.h });
+    const spots = [];
+    for (let j = 0; j <= 14; j++) for (let i = 0; i <= 10; i++) {
+      const x = area.minX + (area.maxX - area.minX) * i / 10, y = area.minY + (area.maxY - area.minY) * j / 14, p = this.fit(x, y, r);
+      if (p.x === x && p.y === y) spots.push(p);
     }
-    const options = free.map(h => {
-      const body = hamsterRect(h, u), seen = new Set();
-      const candidates = [h, ...grid.map(p => this.fit(clamp(p.x, minX, maxX), p.y, h.radius))]
-        .filter(p => p.x >= minX - .5 && p.x <= maxX + .5);
-      return candidates.filter(({ x, y }) => {
-        const key = x + ',' + y;
-        if (seen.has(key)) return false;
-        seen.add(key);
-        return true;
-      }).map(({ x, y }) => ({
-        x, y, body: { ...body, x: body.x + x - h.x, y: body.y + y - h.y },
-        distance: (x - h.x) ** 2 + ((y - h.y) * 1.25) ** 2,
-      })).sort((a, b) => a.distance - b.distance);
-    });
-    const positions = [];
-    const place = (i, margin, budget) => {
-      if (i === free.length) return true;
-      if (--budget.left <= 0) return false;
-      for (const p of options[i]) {
-        const b = p.body;
-        if (bodies.some(a => {
-          const dx = Math.max(a.x - b.x - b.w, b.x - a.x - a.w);
-          const dy = Math.max(a.y - b.y - b.h, b.y - a.y - a.h);
-          return dx < b.w * margin && dy < 10 * u * margin;
-        })) continue;
-        positions.push(p);
-        bodies.push(b);
-        if (place(i + 1, margin, budget)) return true;
-        bodies.pop();
-        positions.pop();
-        if (budget.left <= 0) break;
-      }
-      return false;
-    };
-    if (!place(0, 1, { left: 700 }) && !place(0, .04, { left: 700 })) return;
+    const gap = (p) => Math.min(...taken.map(q => Math.hypot(q.x - p.x, (q.y - p.y) * 1.2)));
+    const acts = ['sniff', 'wash', 'stand', 'sniff', 'nibble', 'scratch'];
+    // (the king first: he gets the most open place)
+    free.sort((a, b) => (b.type === 'kral') - (a.type === 'kral'));
     for (const [i, h] of free.entries()) {
-      const { x, y } = positions[i];
-      if (x === h.x && y === h.y) continue;
-      Object.assign(h, { x, y });
-      h._pick(false);
+      if (!spots.length) break;
+      const p = spots.reduce((a, b) => gap(a) >= gap(b) ? a : b);
+      Object.assign(h, { x: p.x, y: p.y, vx: 0, vy: 0 });
+      taken.push(p);
+      if (h.type === 'straspytel') h.shyCd = 5.5;
+      h._idle(3.4 + i * .5, acts[(i + h.id) % acts.length]);
     }
   }
 
   seedSpot() {
-    const g = this.g, margin = 34 * g.u;
-    let best, far = -Infinity, dim, last;
+    const g = this.g, u = g.u, margin = 34 * u;
+    let best, far = -Infinity, second, dim, dimmest = -1, last;
+    const apart = (p, d) => ![...g.coins, ...g.foods].some(c => Math.hypot(c.x - p.x, c.y - p.y) < d * u);
+    // (out of the glow of the ghost and of a warning picture)
+    const lit = (p) => g.structures.some(s => { const d = (s.type === 'ghost' ? 84 : s.portrait ? 60 : 0) * u, q = s.bbox; return d && p.x > q.x - d && p.x < q.x + q.w + d && p.y > q.y - d && p.y < q.y + q.h + d; });
     for (let i = 0; i < 40; i++) {
       const p = last = g._freeSpot(margin);
-      // (never on another seed or on a plate, and only where the floor is pale enough to show it)
-      if ([...g.coins, ...g.foods].some(c => Math.hypot(c.x - p.x, c.y - p.y) < 70 * g.u)) continue;
-      if (!this.pale(p)) { dim ??= p; continue; }
+      // Only where the floor is pale enough to show a seed; never on another seed or a plate.
+      if (!apart(p, 40)) continue;
+      const tone = this.pale(p, true);
+      // (if nothing better turns up: the palest of the rest)
+      if (tone < 1) { if (tone > dimmest) { dim = p; dimmest = tone; } continue; }
+      if (!apart(p, 70) || lit(p)) { second ??= p; continue; }
       // (clear of the hamsters and of where they are heading)
       const gap = Math.min(...g.hamsters.filter(h => h.isVisible()).map(h => Math.min(Math.hypot(p.x - h.x, p.y - h.y + h.lift), h.free ? Math.hypot(p.x - h.targetX, p.y - h.targetY) : Infinity)));
       if (gap > far) { best = p; far = gap; }
       if (gap > g.hamR * 2.5 || i > 24 && best) break;
     }
-    return best || dim || last;
+    return best || second || dim || last;
   }
 
   // Is the floor here light enough for a dark seed to read on it? (the carpets
   // have deep borders and the corners lie in the evening shade)
-  pale(p) {
+  pale(p, graded = false) {
     const g = this.g;
     if (g.sim) return true;
+    // (the evening shade along the near edge is too deep for a dark seed)
+    if (p.y > g.H - 74 * g.u) return graded ? 0 : false;
     this.probe ??= this.background.getContext('2d', { willReadFrequently: true });
     const span = Math.round(30 * g.u * g.dpr), step = Math.max(1, Math.round(span / 12));
     const d = this.probe.getImageData(Math.round(p.x * g.dpr - span / 2), Math.round(p.y * g.dpr - span / 2), span, span).data;
@@ -2158,9 +2102,10 @@ class Castle {
       count++;
       if (lum < .4) dark++;
       // (and nothing dark right under the seed itself)
-      if (lum < .46 && Math.abs(x - span / 2) < span * .3 && Math.abs(y - span / 2) < span * .3) return false;
+      if (lum < .46 && Math.abs(x - span / 2) < span * .3 && Math.abs(y - span / 2) < span * .3) return graded ? lum * .5 : false;
     }
-    return sum / count >= .52 && dark <= count * .12;
+    const ok = sum / count >= .55 && dark <= count * .12;
+    return graded ? (ok ? 1 : Math.min(.99, sum / count)) : ok;
   }
 
   update(dt, frozen) {
@@ -2189,7 +2134,6 @@ class Castle {
     const g = this.g;
     Object.assign(h, { state: 'hiding', inHouse: s, burst: false, lift: 0, vx: 0, vy: 0, peekTimer: 0, x: s.doorX, y: s.doorY, passage: null, held: null });
     s.tapped = .4;
-    g.fx.dust(s.px, s.py, 5, g.u);
     g.sfx('swoop');
   }
 
@@ -2209,7 +2153,7 @@ class Castle {
     }
     if (frozen) return;
     for (const h of g.hamsters) {
-      if (h.free && h.escapedCooldown <= 0 && h.type !== 'kral' && !this.travellers().length) {
+      if (h.free && h.escapedCooldown <= 0 && h.type !== 'kral' && !this.guide && !this.travellers().length) {
         // Whoever stops at the foot of a picture may slip behind it.
         for (const s of this.portraits) {
           if (Math.abs(h.x - s.doorX) < s.w * .5 + r * .5 && h.y > s.py && h.y - s.py < r * 2.4 && Math.random() < dt * .9) {
@@ -2232,7 +2176,7 @@ class Castle {
         p.to.warn = g.time - p.warnAt + .001;
         // Never out before the picture has given a full second of warning.
         h.stateTimer = Math.max(h.stateTimer, 1.02 - (g.time - p.warnAt));
-        if (h.stateTimer <= dt * 1.5) { this.passages++; this.lastPassage = { id: h.id, warned: g.time - p.warnAt, to: p.to.who }; g.fx.dust(p.to.px, p.to.py, 5, g.u); }
+        if (h.stateTimer <= dt * 1.5) { this.passages++; this.lastPassage = { id: h.id, warned: g.time - p.warnAt, to: p.to.who }; p.to.tapped = .3; }
       }
     }
     // Now and then somebody curious heads for a picture.
@@ -2352,7 +2296,7 @@ class Castle {
       Object.assign(k, { phase: 'strike', since: g.time, told: at });
       k.strokes++;
       g.sfx('beep');
-      g.fx.text(k.x, k.y + k.r * .2, k.strokes % 2 ? 'Bim!' : 'Bam!', { col: '#8a4a1e', size: 26 * u, life: 1.1, rise: 10 });
+      g.fx.text(k.x + 6 * u, g.floorY + 44 * u, k.strokes % 2 ? 'Bim!' : 'Bam!', { col: '#7a3a1e', size: 30 * u, life: 1.1, rise: 10 });
       g.fx.shake(1.5 * u, .12);
       let n = 0;
       for (const h of g.hamsters) {
@@ -2591,18 +2535,18 @@ class Castle {
     // A pool of pale light on the floor under him.
     c.save();
     c.globalAlpha = .5 + .5 * alpha;
-    bloom(c, b.x, b.spot.py - 3 * u, 34 * u, 8 * u, [[0, 'rgba(232,240,255,.62)'], [.6, 'rgba(200,214,255,.28)'], [1, 'rgba(200,214,255,0)']]);
+    bloom(c, b.x, b.spot.py - 3 * u, 36 * u, 9 * u, [[0, 'rgba(58,48,132,.4)'], [.6, 'rgba(58,48,132,.2)'], [1, 'rgba(58,48,132,0)']]);
     c.restore();
     if (alpha <= 0) return;
     c.save();
     c.globalAlpha = alpha;
     if (b.phase === 'warning') {
       const k = .5 + .5 * Math.sin(at * 13);
-      glow(c, b.x, y, (58 + k * 10) * u, (62 + k * 10) * u, [[0, '#eaf2ff'], [.5, '#bcd2ffa0'], [1, '#bcd2ff00']]);
+      bloom(c, b.x, y, (62 + k * 12) * u, (66 + k * 12) * u, [[0, 'rgba(96,120,255,.5)'], [.6, 'rgba(96,120,255,.34)'], [1, 'rgba(96,120,255,0)']]);
     } else if (b.phase === 'idle') {
       // A slow pulse says he can be tapped.
-      const a = .18 + .14 * (.5 + .5 * Math.sin(t * 3.2));
-      bloom(c, b.x, y, 52 * u, 56 * u, [[0, `rgba(190,214,255,${a})`], [.65, `rgba(170,198,255,${a * .7})`], [1, 'rgba(170,198,255,0)']]);
+      const a = .1 + .12 * (.5 + .5 * Math.sin(t * 3.2));
+      bloom(c, b.x, y, 60 * u, 64 * u, [[0, `rgba(60,52,150,${a})`], [.7, `rgba(60,52,150,${a * .8})`], [1, 'rgba(60,52,150,0)']]);
     }
     c.translate(b.x + dx, y);
     c.scale(scale, scale);
@@ -2663,21 +2607,21 @@ class Castle {
     const u = this.g.u, warn = s.warn > 0, easelKind = s.kind === 'easel';
     const fw = FRAME_W * u, fh = FRAME_H * u, base = s.py - (easelKind ? 20 : 3) * u;
     if (easelKind) stamp(c, s.stand, s.px - 42 * u, s.py - 120 * u, 84 * u, 122 * u);
-    const wobble = warn ? Math.sin(s.warn * 21) * .055 : s.tapped > 0 ? Math.sin(t * 40) * s.tapped * .12 : 0;
+    const wobble = warn ? Math.sin(s.warn * 19) * .1 : s.tapped > 0 ? Math.sin(t * 40) * s.tapped * .12 : 0;
     c.save();
     c.translate(s.px, base);
     c.rotate((easelKind ? 0 : -.035) + wobble);
     if (warn) {
       // Light from the passage leaks round the frame.
-      const k = .55 + .45 * Math.sin(s.warn * 9);
+      const k = .7 + .3 * Math.sin(s.warn * 9);
       c.save();
       c.globalAlpha = k;
-      glow(c, 0, -fh / 2, fw * .86, fh * .78, [[0, '#fff2c0'], [.62, '#ffd98aa0'], [1, '#ffd98a00']]);
+      bloom(c, 0, -fh / 2, fw * 1.25, fh * 1.02, [[0, '#ffe9a0'], [.55, '#ffcf60d0'], [.8, '#ffb84070'], [1, '#ffb84000']]);
       c.restore();
     }
     stamp(c, s.art, -fw / 2, -fh, fw, fh);
     // The painted eyes: still while nothing happens, rolling when somebody is coming.
-    const look = warn ? Math.sin(s.warn * 7.5) * 2.3 : 0, up = warn ? -Math.abs(Math.cos(s.warn * 7.5)) * .8 : 0;
+    const look = warn ? Math.sin(s.warn * 7.5) * 2.6 : 0, up = warn ? -Math.abs(Math.cos(s.warn * 7.5)) * 1 : 0;
     for (const [ex, ey] of EYES) {
       const x = (ex + look - FRAME_W / 2) * u, y = (ey + .5 + up - FRAME_H) * u;
       oval(c, x, y, 2.5 * u, 2.9 * u, '#2a1e2c');
