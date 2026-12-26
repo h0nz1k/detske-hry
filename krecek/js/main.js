@@ -88,16 +88,6 @@ const mascots = {
 };
 mascots.title[0].setActive(true);
 aheadWhile(() => currentScreen === 'title' && !currentGame);
-// (the world chips of the level select do not depend on progress: painted while the title waits)
-for (const room of ROOMS) { const pic = jumpPicture(room); paintAhead(pic.key, pic.size, pic.paint); }
-// (and the world pictures, at the size their cards will have; whether a world is open is read
-// when its turn comes)
-for (const [i, room] of ROOMS.entries()) {
-  let size = null;
-  paintAhead(() => { size = thumbSize(!!roomGate(i, progress)); return size && size[0] && roomKey(room, size[0], size[1]); },
-    () => [Math.round(size[0] * canvasScale()), Math.round(size[1] * canvasScale())],
-    (art) => roomPicture(art, room, size[0], size[1]));
-}
 $('daily-name').textContent = `${daily.name} (${TYPES[daily.type].name})`;
 $('daily-fact').textContent = daily.fact;
 setMuteIcon(isMuted());
@@ -464,9 +454,9 @@ const TYPE_LOOK = {
   maminka: { mum: true, eyes: 'happy', mouth: 'smile' }, dvojce: { twins: true }, zlaty: { gold: true, eyes: 'happy', mouth: 'grin' },
 };
 
-// the album card pictures (CSS 104 × 92) and how many of them a first screen shows at most
+// the album card pictures (CSS 104 × 92) and the title's prepaint budget
 const albumSize = () => [Math.round(104 * canvasScale()), Math.round(92 * canvasScale())];
-const ALBUM_AHEAD = 18;
+const ALBUM_AHEAD = 10;
 // (as after syncCostumes: a costume that is owned counts as found)
 const albumFound = (card) => progress.album.includes(card.id) || card.id.startsWith('k_') && progress.owned.includes(card.id.slice(2));
 
@@ -489,11 +479,34 @@ function albumCards() {
   }));
   return cards;
 }
-// (and the cards at the top of the album, so its first visit is filled too and the second one
-// finds nothing left to paint; found or not is read when a card's turn comes)
-for (const card of albumCards().slice(0, ALBUM_AHEAD)) {
-  let found = false;
-  paintAhead(() => `album|${card.id}|${found = albumFound(card)}`, albumSize, art => spritePicture(c => drawCardArt(c, card, found), art));
+function prepaintMenus() {
+  for (const room of ROOMS) {
+    const pic = jumpPicture(room);
+    paintAhead(pic.key, pic.size, pic.paint);
+  }
+  // Share the title's paint window between the top of the album and the
+  // level select. Read the current world and locks when each picture starts.
+  const cards = albumCards().slice(0, ALBUM_AHEAD);
+  const worlds = new Set(ROOMS.keys());
+  for (const order of ROOMS.keys()) {
+    const card = cards[order];
+    if (card) {
+      let found = false;
+      paintAhead(() => `album|${card.id}|${found = albumFound(card)}`, albumSize,
+        art => spritePicture(c => drawCardArt(c, card, found), art));
+    }
+    let room, size;
+    paintAhead(() => {
+      const current = roomIndexOf(nextLevelToPlay());
+      const i = [...worlds].reduce((best, index) =>
+        Math.abs(index - current) < Math.abs(best - current) ? index : best);
+      worlds.delete(i);
+      room = ROOMS[i];
+      size = thumbSize(!!roomGate(i, progress));
+      return size?.[0] && roomKey(room, size[0], size[1]);
+    }, () => [Math.round(size[0] * canvasScale()), Math.round(size[1] * canvasScale())],
+    art => roomPicture(art, room, size[0], size[1]));
+  }
 }
 
 function drawCardArt(c, card, found) {
@@ -834,3 +847,4 @@ window.__krecek = {
 // ── Boot ──────────────────────────────────────────────────────────────────────
 syncCostumes();
 showScreen('title');
+prepaintMenus();

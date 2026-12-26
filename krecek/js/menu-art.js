@@ -10,12 +10,15 @@ const PAINT_MS = 24;
 // ahead, 8 ms at a time between the frames of the title screen, so even the first visit finds
 // them ready. Leaving the title (dropAhead) leaves what still waits to the screen that opens.
 // Only while the title screen is shown and no level is being played (aheadWhile): a frame of a
-// game never shares its time with a picture painted ahead.
+// game never shares its time with a picture painted ahead. Work left after the title's
+// startup window is painted when its menu opens.
 const ahead = [];
-let aheadT = 0, aheadOk = () => true;
+const AHEAD_MS = 8500;
+let aheadT = 0, aheadUntil = 0, aheadOk = () => true;
 export function aheadWhile(ok) { aheadOk = ok; }
 export function paintAhead(key, size, paint) {
   if (typeof key === 'string' && (pictures.has(key) || ahead.some(job => job.key === key))) return;
+  if (!ahead.length) aheadUntil = performance.now() + AHEAD_MS;
   ahead.push({ key, size, paint });
   aheadT ||= later(aheadTick);
 }
@@ -29,9 +32,9 @@ const later = (f) => setTimeout(f, 24);
 function aheadTick() {
   aheadT = 0;
   if (!ahead.length) return;
-  if (!aheadOk()) { ahead.length = 0; return; }
+  if (!aheadOk() || performance.now() >= aheadUntil) { dropAhead(); return; }
   if (document.hidden) { aheadT = setTimeout(aheadTick, 1000); return; }
-  const until = performance.now() + 8;
+  const until = Math.min(aheadUntil, performance.now() + 8);
   do {
     const job = ahead[0];
     if (!job.steps) {
