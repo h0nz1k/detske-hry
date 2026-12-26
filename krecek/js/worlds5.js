@@ -1602,19 +1602,12 @@ function sunflowerSeed(c, u) {
   c.bezierCurveTo(13 * u, 12 * u, 15 * u, -4 * u, 0, -14 * u);
   c.fillStyle = light(c, -9 * u, -11 * u, 10 * u, 12 * u, ['#925c38', '#633a28', '#492c25', '#372321']);
   c.fill();
-  // (striped like a real sunflower seed: three pale stripes from tip to base)
-  c.save();
-  c.clip();
-  c.strokeStyle = '#fbe6b0';
-  c.lineCap = 'round';
-  c.lineWidth = 2.1 * u;
   c.beginPath();
-  for (const k of [-1, 0, 1]) {
-    c.moveTo(k * 1.2 * u, -11 * u);
-    c.quadraticCurveTo(k * 7.4 * u - 1.4 * u, 0, k * 3.4 * u, 10.5 * u);
-  }
+  c.moveTo(0, -10 * u);
+  c.quadraticCurveTo(-6 * u, 0, -2 * u, 9 * u);
+  c.strokeStyle = '#fadd95';
+  c.lineWidth = 2 * u;
   c.stroke();
-  c.restore();
 }
 
 function seedPlate(c, n, u) {
@@ -1949,11 +1942,26 @@ class Castle {
     }));
     this.seedArt = layer(56 * u, 56 * u, dpr, c => {
       c.translate(28 * u, 28 * u);
-      // (a collectible, not a crumb: a golden halo, a pale rim and a glint)
-      bloom(c, 0, 0, 27 * u, 27 * u, [[0, '#fff4b8f0'], [.55, '#ffdc80a0'], [.8, '#ffd06830'], [1, '#ffd06800']]);
+      // A seed to collect is a gold coin with a seed on it, like the one in the top bar:
+      // gold says "take me" on any floor, the dark seed keeps it sharp.
+      bloom(c, 0, 0, 27 * u, 27 * u, [[0, '#fff4b8c0'], [.6, '#ffdc8070'], [1, '#ffd06800']]);
+      oval(c, 0, 1.2 * u, 17 * u, 17 * u, '#a8660e');
+      oval(c, 0, 0, 17 * u, 17 * u, light(c, -12 * u, -14 * u, 12 * u, 15 * u, ['#fff0a0', '#ffcf3a', '#f2a40c']));
+      c.beginPath();
+      c.arc(0, 0, 14.2 * u, 0, TAU);
+      c.strokeStyle = '#c8820e90';
+      c.lineWidth = 1.2 * u;
+      c.stroke();
+      c.beginPath();
+      c.arc(0, 0, 15.6 * u, Math.PI * 1.08, Math.PI * 1.55);
+      c.strokeStyle = '#fffbe0e0';
+      c.lineCap = 'round';
+      c.lineWidth = 1.6 * u;
+      c.stroke();
       c.rotate(.28);
-      sunflowerSeed(c, u * 1.34);
-      twinkle(c, 10 * u, -14 * u, 5 * u);
+      sunflowerSeed(c, u * .9);
+      c.rotate(-.28);
+      twinkle(c, 13 * u, -13 * u, 5 * u);
     });
     if (this.chest) {
       const s = this.chest;
