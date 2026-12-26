@@ -850,15 +850,15 @@ function roundRug(c, x, y, rx, ry, u, seed, rings) {
 }
 
 const RUGS = {
-  hall: { border: ['#c9697c', '#b25670', '#994866', '#843f60'], band: ['#8d86b8', '#756ca4', '#625a92'], field: ['#fbe0bc', '#f4cfaa', '#eabd9e', '#dba894'], accent: '#b9566f' },
-  gallery: { border: ['#8398bc', '#6c80aa', '#596b98', '#4d5c88'], band: ['#c9697c', '#b25670', '#994866'], field: ['#fbe7c6', '#f4d8b2', '#e9c7a4', '#dab396'], accent: '#6c80aa' },
-  throne: { border: ['#cc5a6c', '#b04660', '#943a58', '#7c3052'], band: ['#e9b95e', '#d19c46', '#b07e38'], field: ['#fbdcc2', '#f5cab0', '#ebb8a2', '#dca698'], accent: '#b04660' },
+  hall: { border: ['#c9697c', '#b25670', '#994866', '#843f60'], band: ['#8d86b8', '#756ca4', '#625a92'], field: ['#f1c9a6', '#e6b596', '#d9a28a', '#c98f80'], accent: '#b9566f' },
+  gallery: { border: ['#8398bc', '#6c80aa', '#596b98', '#4d5c88'], band: ['#c9697c', '#b25670', '#994866'], field: ['#efcfa8', '#e3bc96', '#d5a98a', '#c5967e'], accent: '#6c80aa' },
+  throne: { border: ['#cc5a6c', '#b04660', '#943a58', '#7c3052'], band: ['#e9b95e', '#d19c46', '#b07e38'], field: ['#f0c4a8', '#e5b098', '#d89e8c', '#c88c82'], accent: '#b04660' },
 };
 
 const ROUND = {
   library: [[1, RUGS.gallery.border], [.92, ['#f6dca0', '#e6c080', '#cfa26c']], [.88, RUGS.hall.border], [.8, RUGS.hall.field], [.42, ['#c9697c90', '#b2567090']], [.36, ['#f6dca0', '#e6c080']], [.31, RUGS.hall.field]],
   kitchen: [[1, ['#d9a070', '#c58a60', '#ad7654']], [.93, ['#f6e0aa', '#ecd094', '#dcbc84']], [.82, ['#e8c890', '#dcb67e', '#caa270']], [.71, ['#f6e0aa', '#ecd094', '#dcbc84']], [.6, ['#d9a070', '#c58a60', '#ad7654']], [.52, ['#f6e0aa', '#ecd094', '#dcbc84']], [.4, ['#e8c890', '#dcb67e', '#caa270']], [.28, ['#f6e0aa', '#ecd094', '#dcbc84']], [.15, ['#e8c890', '#dcb67e']]],
-  tower: [[1, ['#8d86b8', '#756ca4', '#625a92']], [.93, ['#f6dca0', '#e6c080', '#cfa26c']], [.88, ['#fbe6cc', '#f2d6b8', '#e4c2a8']], [.5, ['#f6dca0c0', '#e6c080c0']], [.46, ['#fbe6cc', '#f2d6b8']]],
+  tower: [[1, ['#8d86b8', '#756ca4', '#625a92']], [.93, ['#f6dca0', '#e6c080', '#cfa26c']], [.88, ['#f0cdb0', '#e4bc9e', '#d6a890']], [.5, ['#f6dca0c0', '#e6c080c0']], [.46, ['#f0cdb0', '#e4bc9e']]],
 };
 
 function rug(c, cx, y0, y1, w0, w1, u, seed, look = RUGS.hall, cx1 = cx, medallions = 1) {
@@ -1280,18 +1280,18 @@ function chestBack(c) {
   c.fillStyle = light(c, 20, -25, 96, 38, ['#c9956c', '#9a6a4e', '#744c3c', '#553832']);
   c.fill();
   arch(13, -19, 22);
-  c.fillStyle = light(c, 0, -19, 0, 38, ['#7a5490', '#5a3c74', '#44295c', '#321c48']);
+  c.fillStyle = light(c, 0, -19, 0, 38, ['#4f8f72', '#356e58', '#255244', '#183a32']);
   c.fill();
   c.save();
   c.clip();
-  // (quilted plum velvet, the colour of the walls: every coat stands out against it)
-  c.strokeStyle = 'rgba(40,14,50,.3)';
+  // (quilted bottle-green velvet: no coat is green, so every one stands out against it)
+  c.strokeStyle = 'rgba(10,40,30,.32)';
   c.lineWidth = 1;
   c.beginPath();
   for (const x of [35, 58, 81]) { c.moveTo(x, -19); c.quadraticCurveTo(x + (x - 58) * .08, 10, x, 38); }
   c.stroke();
   for (const x of [35, 58, 81]) oval(c, x, -6, 1.6, 1.6, GOLD[1]);
-  bloom(c, 30, -8, 30, 16, [[0, '#e0a8ff30'], [1, '#e0a8ff00']]);
+  bloom(c, 30, -8, 30, 16, [[0, '#c8ffe030'], [1, '#c8ffe000']]);
   c.restore();
   // The hinges: a barrel at each end of the rim of the box.
   for (const x of [20, 87]) {
@@ -2702,7 +2702,7 @@ class Castle {
     }
     for (const h of occupants) if (h.peekTimer > 0) {
       c.save();
-      c.translate(s.px, s.py - s.h * .8 + (1 - k) * 26 * u);
+      c.translate(s.px, s.py - s.h * .85 + (1 - k) * 30 * u);
       this.painted(c, () => h.drawPeek(c, outfit, h.radius * .78, t));
       c.restore();
     }
