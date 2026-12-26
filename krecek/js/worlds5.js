@@ -1112,11 +1112,11 @@ export function drawCastle(c, W, H, top, floor, u, scene = 0) {
     const wide = Math.min(free * .94, 560 * u), t0 = beside ? .16 : .23, t1 = .86;
     rug(c, mid, floor + depth * t0, floor + depth * t1, wide * nearness(floor + depth * t0, floor, H), wide * nearness(floor + depth * t1, floor, H), u, 84);
   } else if (v.kind === 'gallery' || v.kind === 'throne') {
-    // A long runner; in the throne room it starts at the steps of the throne.
+    // A long runner, seen head-on like the bed; in the throne room it starts at the steps of the throne.
     const royal = v.kind === 'throne', t0 = royal ? .015 : beside ? .14 : .3, t1 = royal ? .93 : .9;
     const wide = royal ? Math.min(free * .5, 250 * u) : Math.min(free * .62, 330 * u);
     const x0 = royal ? m(.4) : mid, n0 = nearness(floor + depth * t0, floor, H), n1 = nearness(floor + depth * t1, floor, H);
-    rug(c, x0, floor + depth * t0, floor + depth * t1, wide * n0, wide * n1, u, 85, RUGS[v.kind], royal ? W / 2 + (x0 - W / 2) * n1 / n0 : x0, royal ? 3 : 2);
+    rug(c, x0, floor + depth * t0, floor + depth * t1, wide * n0, wide * n1, u, 85, RUGS[v.kind], x0, royal ? 3 : 2);
   } else {
     const rx = Math.min(free * .43, 250 * u), ry = Math.min(depth * (beside ? .3 : .21), rx * .62);
     roundRug(c, mid, floor + depth * (beside ? .55 : .52), rx, ry, u, 86, ROUND[v.kind]);
