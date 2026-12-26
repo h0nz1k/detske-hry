@@ -35,15 +35,15 @@ export const CASTLE_LEVELS = [
 const SCENES = [
   { kind: 'hall', floor: 'flag', seed: 5101, chest: [.3, .54], lowChest: [.22, .52] },
   { kind: 'gallery', floor: 'plank', seed: 5202, mirror: true, chest: [.2, .72], lowChest: [.32, .52],
-    portraits: [['lean', .24, 44], ['easel', .8, .5]], lowPortraits: [['lean', .08, 90], ['easel', .62, .56]] },
+    portraits: [['easel', .24, 44], ['easel', .8, .5]], lowPortraits: [['easel', .08, 90], ['easel', .62, .56]] },
   { kind: 'kitchen', floor: 'tile', seed: 5303, chest: [.2, .72], lowChest: [.2, .52], ghost: [.5, .38], wideGhost: [.62, .38], lowGhost: [.5, .5] },
   { kind: 'library', floor: 'plank', seed: 5404, mirror: true, ghost: [.5, .38], lowGhost: [.36, .5],
-    portraits: [['lean', .24, 44], ['easel', .8, .515]], widePortraits: [['lean', .24, 44], ['easel', .86, .515]],
-    lowPortraits: [['lean', .08, 90], ['easel', .64, .56]] },
+    portraits: [['easel', .24, 44], ['easel', .8, .515]], widePortraits: [['easel', .24, 44], ['easel', .86, .515]],
+    lowPortraits: [['easel', .08, 90], ['easel', .64, .56]] },
   { kind: 'tower', floor: 'plank', seed: 5505, chest: [.2, .72], lowChest: [.62, .52], clock: .17, armour: [.385, 30], lowArmour: [.5, 30] },
   { kind: 'throne', floor: 'flag', seed: 5606, chest: [.2, .72], lowChest: [.3, .52], ghost: [.5, .38], wideGhost: [.62, .38], lowGhost: [.52, .5],
-    portraits: [['lean', .22, 44], ['easel', .86, .515]], widePortraits: [['lean', .22, 44], ['easel', .86, .47]],
-    lowPortraits: [['lean', .08, 90], ['easel', .76, .56]] },
+    portraits: [['easel', .22, 44], ['easel', .86, .515]], widePortraits: [['easel', .22, 44], ['easel', .86, .47]],
+    lowPortraits: [['easel', .08, 90], ['easel', .76, .56]] },
 ];
 
 const WALLS = {
@@ -1415,9 +1415,9 @@ function chestLid(c) {
 // ── Portraits (units: frame 70 x 90) ────────────────────────────────────────
 
 const FRAME_W = 70, FRAME_H = 90;
-const EYES = [[28.4, 41.4], [41.6, 41.4]];
+const EYES = [[27.8, 40.3], [40.6, 40.3]];
 
-function portrait(c, who) {
+function portrait(c, who, px) {
   // The gilt frame.
   c.beginPath();
   c.roundRect(0, 0, FRAME_W, FRAME_H, 4);
@@ -1444,6 +1444,11 @@ function portrait(c, who) {
   c.fillStyle = who ? light(c, 9, 9, 61, 81, ['#8a7c62', '#6a5a50', '#4a3c44']) : light(c, 9, 9, 61, 81, ['#6f8a8c', '#52686e', '#3a4654']);
   c.fillRect(9, 9, 52, 72);
   bloom(c, 30, 36, 30, 30, [[0, '#ffe9c050'], [1, '#ffe9c000']]);
+  // The sitter is one of our own: the same fur as the hamsters on the floor.
+  c.save();
+  c.translate(35, 51);
+  paintFur(c, px, () => drawHamsterFront(c, VARIANTS.find(v => v.id === (who ? 'sapphire' : 'mandarin')), 23, 0, { shadow: false, seed: false }));
+  c.restore();
   // Shoulders in velvet.
   const coat = who ? ['#7f9c6a', '#4f6e4c', '#34503c'] : [VELVET[0], VELVET[1], VELVET[2]];
   c.beginPath();
@@ -1455,34 +1460,6 @@ function portrait(c, who) {
     const a = Math.PI * (i / 8), x = 35 - Math.cos(a) * 15, y = 61 + Math.sin(a) * 4.5;
     oval(c, x, y, 4.4, 3.6, light(c, x - 4, y - 4, x + 4, y + 4, ['#ffffff', '#f1e9dc', '#cfc2b8']));
   }
-  // Ears, head, cheeks.
-  const fur = who ? ['#d9cfc6', '#b5a79e', '#8f8180'] : ['#f6d9ae', '#e3b884', '#c4946a'];
-  for (const d of [-1, 1]) {
-    oval(c, 35 + d * 11.5, 28.5, 5.6, 5.8, light(c, 35 + d * 11.5 - 5, 23, 35 + d * 11.5 + 5, 34, fur));
-    oval(c, 35 + d * 11.5, 29, 3.2, 3.5, '#eaa9a0');
-  }
-  oval(c, 35, 42, 16.5, 15, light(c, 22, 28, 48, 56, fur));
-  oval(c, 28, 49, 8, 6.4, '#fff7ead8');
-  oval(c, 42, 49, 8, 6.4, '#fff7ead8');
-  bloom(c, 29, 36, 9, 7, [[0, '#fffaf080'], [1, '#fffaf000']]);
-  for (const [x, y] of EYES) {
-    oval(c, x, y, 4.3, 4.7, '#fffaf0');
-    c.beginPath();
-    c.ellipse(x, y, 4.3, 4.7, 0, 0, TAU);
-    c.strokeStyle = '#5a403c70';
-    c.lineWidth = .7;
-    c.stroke();
-  }
-  oval(c, 35, 47, 2, 1.5, '#d9787a');
-  c.strokeStyle = '#6a4a48';
-  c.lineWidth = .8;
-  c.lineCap = 'round';
-  c.beginPath();
-  c.moveTo(35, 48.5);
-  c.quadraticCurveTo(33, 51.6, 31, 50.2);
-  c.moveTo(35, 48.5);
-  c.quadraticCurveTo(37, 51.6, 39, 50.2);
-  c.stroke();
   if (who) {
     // The knight: a soft cap with a feather and a curled moustache.
     c.beginPath();
@@ -1528,6 +1505,21 @@ function portrait(c, who) {
   c.fillStyle = '#ffffff12';
   c.fill();
   c.restore();
+}
+
+function twinkle(c, x, y, r) {
+  // A four-pointed star of light with a blue rim.
+  c.beginPath();
+  for (let i = 0; i < 8; i++) {
+    const a = i * TAU / 8, k = i % 2 ? .3 : 1;
+    c.lineTo(x + Math.cos(a) * r * k, y + Math.sin(a) * r * k);
+  }
+  c.closePath();
+  c.fillStyle = '#ffffff';
+  c.strokeStyle = '#5a78f0';
+  c.lineWidth = r * .16;
+  c.fill();
+  c.stroke();
 }
 
 function easel(c) {
@@ -1752,7 +1744,7 @@ export function castleLayout(g, hud) {
   }
   if (config.portraits) {
     const pair = place('portraits').map(([kind, fx, fy], i) => {
-      const [px, py] = at([fx, fy]), pw = 84 * u, ph = (kind === 'easel' ? 118 : 98) * u;
+      const [px, py] = at([fx, fy]), pw = 84 * u, ph = 118 * u;
       return { type: 'house', portrait: true, kind, who: i, px, py, w: pw, h: ph, doorX: px, doorY: py - ph * .4,
         sortY: py, wob: 0, tapped: 0, warn: 0, bbox: { x: px - pw / 2, y: py - ph, w: pw, h: ph } };
     });
@@ -2008,8 +2000,8 @@ class Castle {
       }
     }
     for (const s of this.portraits) {
-      s.art = layer(FRAME_W * u, FRAME_H * u, dpr, c => { c.scale(u, u); portrait(c, s.who); });
-      if (s.kind === 'easel') s.stand = layer(84 * u, 122 * u, dpr, c => { c.translate(42 * u, 120 * u); c.scale(u, u); easel(c); });
+      s.art = layer(FRAME_W * u, FRAME_H * u, dpr, c => { c.scale(u, u); portrait(c, s.who, dpr); });
+      s.stand = layer(84 * u, 122 * u, dpr, c => { c.translate(42 * u, 120 * u); c.scale(u, u); easel(c); });
     }
     if (this.ghost) {
       this.ghostArt = Object.fromEntries(['calm', 'giggle', 'baf'].map(pose => [pose, layer(100 * u, 108 * u, dpr, c => { c.scale(u, u); ghostArt(c, pose); })]));
@@ -2705,28 +2697,51 @@ class Castle {
   }
 
   drawPortrait(c, s, t) {
-    const u = this.g.u, warn = s.warn > 0, easelKind = s.kind === 'easel';
-    const fw = FRAME_W * u, fh = FRAME_H * u, base = s.py - (easelKind ? 20 : 3) * u;
-    if (easelKind) stamp(c, s.stand, s.px - 42 * u, s.py - 120 * u, 84 * u, 122 * u);
+    const u = this.g.u, warn = s.warn > 0;
+    const fw = FRAME_W * u, fh = FRAME_H * u, base = s.py - 20 * u;
+    stamp(c, s.stand, s.px - 42 * u, s.py - 120 * u, 84 * u, 122 * u);
     const wobble = warn ? Math.sin(s.warn * 19) * .1 : s.tapped > 0 ? Math.sin(t * 40) * s.tapped * .12 : 0;
     c.save();
     c.translate(s.px, base);
-    c.rotate((easelKind ? 0 : -.035) + wobble);
+    c.rotate(wobble);
     if (warn) {
-      // Light from the passage leaks round the frame.
-      const k = .7 + .3 * Math.sin(s.warn * 9);
+      // Cold light from the passage leaks round the frame: blue-white against the
+      // warm room, with slowly turning rays, so it never melts into the floor.
+      const k = .5 + .5 * Math.sin(s.warn * 9), cy = -fh / 2;
+      bloom(c, 0, cy, fw * (1.08 + .1 * k), fh * (.92 + .08 * k), [[0, 'rgba(150,190,255,.8)'], [.5, 'rgba(96,130,255,.55)'], [.8, 'rgba(84,104,240,.22)'], [1, 'rgba(84,104,240,0)']]);
       c.save();
-      c.globalAlpha = k;
-      bloom(c, 0, -fh / 2, fw * 1.0, fh * .86, [[0, '#ffe9a0c0'], [.5, '#ffd670a0'], [.78, '#ffc05038'], [1, '#ffc05000']]);
+      c.translate(0, cy);
+      c.rotate(s.warn * 1.5 - wobble);
+      c.fillStyle = 'rgba(236,244,255,.5)';
+      for (let i = 0; i < 8; i++) {
+        c.rotate(TAU / 8);
+        c.beginPath();
+        c.moveTo(0, 0);
+        c.lineTo(fh * .96, -fh * .085);
+        c.lineTo(fh * .96, fh * .085);
+        c.closePath();
+        c.fill();
+      }
       c.restore();
+      c.beginPath();
+      c.roundRect(-fw / 2 - 2.5 * u, -fh - 2.5 * u, fw + 5 * u, fh + 5 * u, 6 * u);
+      c.fillStyle = `rgba(255,255,255,${(.75 + .25 * k).toFixed(3)})`;
+      c.fill();
     }
     stamp(c, s.art, -fw / 2, -fh, fw, fh);
-    // The painted eyes: still while nothing happens, rolling when somebody is coming.
-    const look = warn ? Math.sin(s.warn * 7.5) * 2.6 : 0, up = warn ? -Math.abs(Math.cos(s.warn * 7.5)) * 1 : 0;
-    for (const [ex, ey] of EYES) {
-      const x = (ex + look - FRAME_W / 2) * u, y = (ey + .5 + up - FRAME_H) * u;
-      oval(c, x, y, 2.5 * u, 2.9 * u, '#2a1e2c');
-      oval(c, x - .8 * u, y - 1 * u, .8 * u, .8 * u, '#ffffff');
+    // The painted eyes come alive when somebody is coming: wide whites, rolling pupils.
+    const look = Math.sin(s.warn * 7.5) * 2.2, up = -Math.abs(Math.cos(s.warn * 7.5)) * .8;
+    if (warn) for (const [ex, ey] of EYES) {
+      const x = (ex - FRAME_W / 2) * u, y = (ey - FRAME_H) * u;
+      oval(c, x, y, 4.6 * u, 4.9 * u, '#5a403c');
+      oval(c, x, y, 4 * u, 4.3 * u, '#fffaf0');
+      oval(c, x + look * u, y + up * u, 2.3 * u, 2.6 * u, '#2a1e2c');
+      oval(c, x + (look - .8) * u, y + (up - .9) * u, .8 * u, .8 * u, '#ffffff');
+    }
+    if (warn) for (const [i, [sx, sy]] of [[-.62, -.98], [.66, -.74], [-.68, -.3], [.6, -.12]].entries()) {
+      // (stars twinkle round the frame, one after another)
+      const k = Math.max(0, Math.sin(s.warn * 7 + i * 1.7));
+      twinkle(c, sx * fw, sy * fh, (3 + 6 * k) * u);
     }
     c.restore();
   }
