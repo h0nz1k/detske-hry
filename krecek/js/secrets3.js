@@ -96,7 +96,7 @@ function still(ctx, own, name, key, res, x, y, w, h, draw) {
       draw(c);
       c.restore();
     }
-    s = { cv, key, x, y, w: cv.width / res, h: cv.height / res };
+    s = Object.assign(part ? s : { cv }, { key, x, y, w: cv.width / res, h: cv.height / res, part: null });
     if (to < bands) { s.key = null; s.part = { key, band: to, bands }; stillMore = true; }
     own[name] = s;
   }
@@ -127,16 +127,21 @@ function cutFaint(cv, x, y, w, h) {
 // A still that is a frame round the screen with a clear middle (the glass of the snow globe): only
 // what lies left and right of the clear middle is stamped, band by band, so the clear part costs nothing.
 function stampFrame(ctx, s, res) {
-  if (s.part) return;
   const cv = s.cv, w = cv.width, h = cv.height;
-  if (!s.bands) {
-    const d = cv.getContext('2d').getImageData(0, 0, w, h).data, step = Math.max(8, Math.round(16 * res)), mid = w >> 1;
-    s.bands = [];
-    for (let y0 = 0; y0 < h; y0 += step) {
-      const y1 = Math.min(h, y0 + step);
+  const step = Math.max(8, Math.round(16 * res)), mid = w >> 1;
+  const from = s.scannedTo || 0;
+  // Read each finished group of rows during loading. This also rasterizes
+  // the glass a band at a time instead of flushing it all on the last pass.
+  const paintedTo = s.part ? Math.round(h * s.part.band / s.part.bands) : h;
+  const to = s.part ? Math.floor(paintedTo / step) * step : h;
+  if (to > from) {
+    const d = cv.getContext('2d').getImageData(0, from, w, to - from).data;
+    s.bands ??= [];
+    for (let y0 = from; y0 < to; y0 += step) {
+      const y1 = Math.min(to, y0 + step);
       let xl = 0, xr = w;   // the clear run through the middle that all rows of the band share
       for (let y = y0; y < y1 && xr > xl; y++) {
-        const row = y * w * 4 + 3;
+        const row = (y - from) * w * 4 + 3;
         let a = mid, b = mid;
         if (d[row + mid * 4]) { xr = xl; break; }
         while (a > 0 && !d[row + (a - 1) * 4]) a--;
@@ -148,7 +153,9 @@ function stampFrame(ctx, s, res) {
       if (last && Math.abs(last[2] - band[2]) + Math.abs(last[3] - band[3]) <= step) { last[1] += band[1]; last[2] = Math.max(last[2], band[2]); last[3] = Math.min(last[3], band[3]); }
       else s.bands.push(band);
     }
+    s.scannedTo = to;
   }
+  if (s.part) return;
   const put = (sx, sy, sw, sh) => { if (sw > 0) ctx.drawImage(cv, sx, sy, sw, sh, s.x + sx / res, s.y + sy / res, sw / res, sh / res); };
   for (const [y, bh, xl, xr] of s.bands) { put(0, y, xl, bh); put(xr, y, w - xr, bh); }
 }

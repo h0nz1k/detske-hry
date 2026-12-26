@@ -817,10 +817,18 @@ export class Game {
           break;
         } else if (this.loadingSprites) {
           if (this.loadingSprites.next().done) this.loadingSprites = null;
-        } else if (this.warmPasses < 40 && this._warmPass()) {
-          this.warmPasses++;
-          break;
         } else {
+          if (this.warmPasses < 40) {
+            if (this._warmPass()) {
+              this.warmPasses++;
+              break;
+            }
+            // Separate the first visible paint from the last large art step.
+            if ((this.w4 || this.level.sx?.mode === 'globe') && performance.now() - t0 >= 5) {
+              this.warmPasses = 40;
+              break;
+            }
+          }
           this.loading = false;
           this.lastTime = now;
           this._resolveReady();

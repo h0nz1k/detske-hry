@@ -111,7 +111,7 @@ const VIEWS = [
   { falls: .41, shaft: true, left: -.04, right: 1.02, bush: [.76, 222], tint: ['#f8deb0', '#e3d59b', '#a6b27f', '#7a946e'], ground: ['#bcb17a', '#e1c89d', '#c8aa82', '#9f8c64'] },
 ];
 
-function waterfall(c, x, y, u) {
+function* waterfall(c, x, y, u) {
   // A far rock wall with an overhang: the water tips over its lip, falls in
   // uneven strands and ends in foam and a pool with a broken shore.
   c.save();
@@ -136,6 +136,7 @@ function waterfall(c, x, y, u) {
   c.save();
   c.clip();
   grain(c, -64, -92, 128, 140, 'felt', 431, 1.2);
+  yield;
   // Ledges and cracks of the wall.
   for (let i = 0; i < 9; i++) {
     const py = -74 + i * 12 + rand() * 6, px = -46 + rand() * 20, len = 50 + rand() * 40;
@@ -154,6 +155,7 @@ function waterfall(c, x, y, u) {
   bloom(c, 26, -74, 24, 14, [[0, '#9aa966b0'], [.6, '#9aa96660'], [1, '#9aa96600']]);
   grain(c, -50, -92, 100, 26, 'moss', 433, 1.6);
   c.restore();
+  yield;
   // The overhanging ledge, and the stream arriving along its top.
   c.beginPath();
   for (const [i, [px, py]] of [[-40, -55], [-34, -60], [-22, -61], [-13, -59], [14, -59], [24, -61], [35, -59], [41, -54],
@@ -256,6 +258,7 @@ export function* jungleSteps(c, W, H, top, floor, u, scene = 0) {
   // The distant shapes share a single blur pass. Blurring each fill and
   // stroke makes the renderer allocate and composite hundreds of surfaces.
   const transform = c.getTransform(), dpr = Math.hypot(transform.a, transform.b);
+  const flush = () => { if (c.canvas.width * c.canvas.height >= 5e5) settle(c.canvas); };
   const depthH = Math.min(H, floor + 50 * scale);
   const far = layer(W, depthH, dpr, () => {});
   const back = far.getContext('2d');
@@ -279,13 +282,17 @@ export function* jungleSteps(c, W, H, top, floor, u, scene = 0) {
   c.filter = `blur(${Math.max(1.4, 3.4 * scale)}px)`;
   stamp(c, far, 0, 0, W, depthH);
   c.restore();
+  flush();
   yield;
 
   // Where the parrot perches the falls would read as a hard light block.
-  const lightArt = layer(W, depthH, dpr, p => {
-    if (v.shaft) lightShaft(p, ax, top, floor, scale);
-    else waterfall(p, ax, floor - 39 * scale, scale);
-  });
+  const lightArt = layer(W, depthH, dpr, () => {});
+  const lightCtx = lightArt.getContext('2d');
+  if (v.shaft) lightShaft(lightCtx, ax, top, floor, scale);
+  else for (const step of waterfall(lightCtx, ax, floor - 39 * scale, scale)) {
+    settle(lightArt);
+    yield;
+  }
   settle(lightArt);
   yield;
   c.save();
@@ -295,6 +302,7 @@ export function* jungleSteps(c, W, H, top, floor, u, scene = 0) {
   c.filter = `blur(${Math.max(.7, 1.2 * scale)}px)`;
   stamp(c, lightArt, 0, 0, W, depthH);
   c.restore();
+  flush();
   yield;
   // The clearing is a continuous slope. Distant banks stay behind its contour.
   c.beginPath();
@@ -310,7 +318,7 @@ export function* jungleSteps(c, W, H, top, floor, u, scene = 0) {
   bloom(c, W * .31, floor + (H - floor) * .34, W * .7, (H - floor) * .75,
     [[0, '#fff0bd70'], [.48, '#f3d9a945'], [1, '#f3d9a900']]);
   for (let i = 0; i < 270; i++) {
-    if (i && i % 36 === 0) yield;
+    if (i && i % 36 === 0) { flush(); yield; }
     const x = rand() * W, t = rand(), y = floor + (H - floor) * t;
     const size = (2 + rand() * 14) * (.48 + t) * scale;
     if (i % 3 || x < W * .19 || x > W * .78) {
@@ -320,20 +328,25 @@ export function* jungleSteps(c, W, H, top, floor, u, scene = 0) {
   }
   yield;
   grain(c, 0, floor, W, H - floor, 'felt', 5619 + scene, .56);
+  flush();
   yield;
-  yield* groundTexture(c, W, H, floor, u, scene);
+  for (const step of groundTexture(c, W, H, floor, u, scene)) { flush(); yield; }
   c.restore();
+  flush();
+  yield;
 
   const edges = [Math.max(W * v.left, -22 * scale), Math.min(W * v.right, W + 22 * scale)];
   for (const [i, x] of edges.entries()) {
     const dir = i ? -1 : 1;
     const base = floor + (i ? 36 : 58) * scale;
     trunk(c, x, top - 15, base, 67 * scale, -dir * 25 * scale, false, 83 + i);
+    flush();
+    yield;
     for (let j = 0; j < 17; j++) {
       const y = top + (j < 11 ? rand() * wall * .54 : wall + rand() * 43 * scale);
       leaf(c, x - dir * rand() * 17 * scale, y, (33 + rand() * (j < 11 ? 116 : 57)) * scale,
         (18 + rand() * 28) * scale, i ? Math.PI + (rand() - .5) * 1.7 : (rand() - .5) * 1.7, LEAVES[j % 4], i * 31 + j);
-      if (j % 4 === 3) yield;
+      if (j % 4 === 3) { flush(); yield; }
     }
   }
   c.save();
@@ -348,7 +361,7 @@ export function* jungleSteps(c, W, H, top, floor, u, scene = 0) {
   }
   c.restore();
   yield;
-  undergrowth(c, W, H, top, u, scene);
+  for (const step of undergrowth(c, W, H, top, u, scene)) { flush(); yield; }
   yield;
   // Low foreground leaves are cropped by the lower corners of the lens.
   for (let i = 0; i < 11; i++) {
@@ -564,7 +577,7 @@ function fern(c, x, y, len, angle, seed, palette = LEAVES[seed % 4]) {
   c.restore();
 }
 
-function undergrowth(c, W, H, top, u, scene) {
+function* undergrowth(c, W, H, top, u, scene) {
   // A deep mossy bank along the lower edge: an uneven top with mounds,
   // ferns leaning up out of it and small props sitting in the moss.
   const rand = materialRandom(4120 + scene);
@@ -589,6 +602,7 @@ function undergrowth(c, W, H, top, u, scene) {
   for (let i = 0; i < 4; i++) {
     const fx = i % 2 ? .82 - i * .1 : .1 + i * .12, x = W * (scene % 2 ? 1 - fx : fx);
     fern(c, x, H - band * .55, (70 + rand() * 24) * u, (i % 2 ? .5 : -.5) + (rand() - .5) * .3, 600 + i + scene * 5, LEAVES[i % 2 ? 1 : 3]);
+    yield;
   }
   bank();
   c.fillStyle = light(c, 0, H - band * 1.15, 0, H, ['#a9b06e', '#7f914f', '#5b6d40', '#3f5136']);
@@ -603,6 +617,7 @@ function undergrowth(c, W, H, top, u, scene) {
     if (i) bloom(c, (x + mounds[i - 1][0]) / 2, H - band * .25, 26 * u, 18 * u, [[0, '#2f3d2a48'], [1, '#2f3d2a00']]);
   }
   c.restore();
+  yield;
   // Broad leaves fan out of the bank between the props.
   for (const [i, fx] of [.2, .5, .78].entries()) {
     const x = W * (scene % 2 ? 1 - fx : fx) + (rand() - .5) * 20 * u, y = H - band * .3;
@@ -621,6 +636,7 @@ function undergrowth(c, W, H, top, u, scene) {
     else if (kind === 'twig') twig(c, x, y, 84 * u, scene % 2 ? .25 : -.25, 8 * u, 320 + i + scene);
     else tuft(c, x, y, 34 * u, 330 + i, LEAVES[(scene + i) % 4]);
   }
+  yield;
   // Tufts on the crowns break the outline against the sand.
   for (const [i, [x, y]] of mounds.entries()) {
     tuft(c, x + (rand() - .5) * 12 * u, y + 7 * u, (16 + rand() * 14) * u, 360 + i + scene * 17, LEAVES[i % 4]);
