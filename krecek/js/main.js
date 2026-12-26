@@ -463,6 +463,12 @@ const TYPE_LOOK = {
   maminka: { mum: true, eyes: 'happy', mouth: 'smile' }, dvojce: { twins: true }, zlaty: { gold: true, eyes: 'happy', mouth: 'grin' },
 };
 
+// the album card pictures (CSS 104 × 92) and how many of them a first screen shows at most
+const albumSize = () => [Math.round(104 * canvasScale()), Math.round(92 * canvasScale())];
+const ALBUM_AHEAD = 18;
+// (as after syncCostumes: a costume that is owned counts as found)
+const albumFound = (card) => progress.album.includes(card.id) || card.id.startsWith('k_') && progress.owned.includes(card.id.slice(2));
+
 function albumCards() {
   const cards = [];
   Object.keys(TYPES).filter(id => id !== 'lianar').concat('lianar').forEach((id, i) => cards.push({
@@ -481,6 +487,12 @@ function albumCards() {
     variant: VARIANTS[(i + 1) % 4], look: MOMENT_LOOK[id] || ALBUM_LOOK3[id] || {},
   }));
   return cards;
+}
+// (and the cards at the top of the album, so its first visit is filled too and the second one
+// finds nothing left to paint; found or not is read when a card's turn comes)
+for (const card of albumCards().slice(0, ALBUM_AHEAD)) {
+  let found = false;
+  paintAhead(() => `album|${card.id}|${found = albumFound(card)}`, albumSize, art => spritePicture(c => drawCardArt(c, card, found), art));
 }
 
 function drawCardArt(c, card, found) {
@@ -555,14 +567,13 @@ function* albumSteps() {
       grid.className = 'album-grid';
       body.appendChild(grid);
     }
-    const found = progress.album.includes(card.id);
+    const found = albumFound(card);
     const el = document.createElement('div');
     el.className = 'album-card' + (found ? ' found' : '');
     el.dataset.id = card.id;
     el.innerHTML = `<canvas width="1" height="1" aria-hidden="true"></canvas><b>${found ? card.name : '???'}</b><span>${found ? card.fact : card.hint}</span>`;
     grid.appendChild(el);
-    menuArt.add(el.querySelector('canvas'), `album|${card.id}|${found}`, art => spritePicture(c => drawCardArt(c, card, found), art),
-      () => [Math.round(104 * canvasScale()), Math.round(92 * canvasScale())]);
+    menuArt.add(el.querySelector('canvas'), `album|${card.id}|${found}`, art => spritePicture(c => drawCardArt(c, card, found), art), albumSize);
     yield;
   }
 }
