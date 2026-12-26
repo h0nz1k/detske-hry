@@ -1280,18 +1280,18 @@ function chestBack(c) {
   c.fillStyle = light(c, 20, -25, 96, 38, ['#c9956c', '#9a6a4e', '#744c3c', '#553832']);
   c.fill();
   arch(13, -19, 22);
-  c.fillStyle = light(c, 0, -19, 0, 38, ['#5a5aa0', '#3c3878', '#2a2658', '#1c1840']);
+  c.fillStyle = light(c, 0, -19, 0, 38, ['#7a5490', '#5a3c74', '#44295c', '#321c48']);
   c.fill();
   c.save();
   c.clip();
-  // (quilted night-blue velvet: every coat stands out against it)
-  c.strokeStyle = 'rgba(16,12,44,.34)';
+  // (quilted plum velvet, the colour of the walls: every coat stands out against it)
+  c.strokeStyle = 'rgba(40,14,50,.3)';
   c.lineWidth = 1;
   c.beginPath();
   for (const x of [35, 58, 81]) { c.moveTo(x, -19); c.quadraticCurveTo(x + (x - 58) * .08, 10, x, 38); }
   c.stroke();
   for (const x of [35, 58, 81]) oval(c, x, -6, 1.6, 1.6, GOLD[1]);
-  bloom(c, 30, -8, 30, 16, [[0, '#a8b0ff38'], [1, '#a8b0ff00']]);
+  bloom(c, 30, -8, 30, 16, [[0, '#e0a8ff30'], [1, '#e0a8ff00']]);
   c.restore();
   // The hinges: a barrel at each end of the rim of the box.
   for (const x of [20, 87]) {
