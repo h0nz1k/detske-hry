@@ -1026,47 +1026,12 @@ function fallenLeaf(c, x, y, size, angle, tones) {
 const LEAF_TONES = [['#f6cf86', '#e0974c', '#b5603a'], ['#f1dc92', '#cfae54', '#98803e'], ['#eeb08a', '#cf6f54', '#9c4a44'], ['#d9d68e', '#a2aa5c', '#6f7c48']];
 
 function scatter(c, W, H, floor, u, v, m) {
-  // What lies about on an old floor indoors: a few leaves the wind carried in.
-  const rand = materialRandom(v.seed + 21), depth = H - floor, y = (fy) => floor + depth * fy;
-  for (const [i, [fx, fy]] of [[.14, .2], [.62, .07], [.88, .62]].entries()) {
-    fallenLeaf(c, m(fx) + (rand() - .5) * 20 * u, y(fy) + (rand() - .5) * 8 * u, (i < 2 ? 25 + rand() * 8 : 19) * u, rand() * TAU, LEAF_TONES[i % 4]);
-  }
+  // What lies about on an old floor indoors: one leaf the wind carried in, at the foot of the wall.
+  const rand = materialRandom(v.seed + 21), depth = H - floor;
+  fallenLeaf(c, m(.62) + (rand() - .5) * 20 * u, floor + depth * .07 + (rand() - .5) * 8 * u, (25 + rand() * 8) * u, rand() * TAU, LEAF_TONES[1]);
 }
 
-function fatCandle(c, x, y, r, h) {
-  // A thick candle with wax running down its side.
-  c.beginPath();
-  c.roundRect(x - r, y - h, r * 2, h, r * .3);
-  c.fillStyle = light(c, x - r, 0, x + r, 0, ['#fffaf0', '#f6e6c6', '#d2b796', '#b99a84']);
-  c.fill();
-  for (const [dx, len] of [[-.55, .34], [.2, .5], [.7, .22]]) {
-    c.beginPath();
-    c.roundRect(x + dx * r - r * .16, y - h, r * .32, h * len, r * .16);
-    c.fillStyle = '#fffdf4d8';
-    c.fill();
-  }
-  oval(c, x, y - h, r, r * .34, light(c, x - r, 0, x + r, 0, ['#fff6da', '#f3dcae']));
-  bloom(c, x, y - h + r * .5, r * 1.1, h * .3, [[0, '#ffd88ab0'], [1, '#ffd88a00']]);
-  flame(c, x, y - h - r * .1, r * .62);
-}
-
-// Where the candles of the foreground stand (the hamsters keep off them).
-function candleSpot(W, H, u, mirror) {
-  const k = H < 500 ? .8 : clamp(W / (390 * u), 1, 1.3), fx = W > H ? .08 : .17;
-  return { x: W * (mirror ? 1 - fx : fx), y: H - 44 * u, k };
-}
-
-function foreground(c, W, H, u, v, m) {
-  // The near edge of the room closes the picture: candles burning low in one corner.
-  const { x: lx, y: ly, k } = candleSpot(W, H, u, m(0) > 0);
-  glow(c, lx, ly - 40 * u * k, 120 * u * k, 96 * u * k, [[0, '#ffdf9c70'], [.3, '#ffc06c34'], [.65, '#f0985010'], [1, '#f0985000']]);
-  bloom(c, lx, ly + 2 * u, 62 * u * k, 12 * u * k, [[0, 'rgba(70,40,76,.4)'], [1, 'rgba(70,40,76,0)']]);
-  oval(c, lx, ly, 46 * u * k, 10 * u * k, light(c, lx - 50 * u * k, ly - 10 * u, lx + 50 * u * k, ly + 10 * u, ['#b9b6ca', '#807e9c', '#55536f']));
-  oval(c, lx, ly - 2 * u * k, 40 * u * k, 7.6 * u * k, light(c, lx - 44 * u * k, 0, lx + 44 * u * k, 0, ['#8d8ba5', '#b9b6ca', '#6c6a88']));
-  for (const [dx, r, h] of [[-24, 9, 38], [21, 8, 26], [-1, 10.5, 54]]) fatCandle(c, lx + dx * u * k, ly - 2 * u * k, r * u * k, h * u * k);
-}
-
-// The whole room: wall, its furniture, the floor and the foreground. Also the
+// The whole room: wall, its furniture and the floor. Also the
 // little picture of the world in the level select (scene 0).
 export function drawCastle(c, W, H, top, floor, u, scene = 0) {
   const v = SCENES[scene], wall = floor - top, s = clamp(wall / 169, .14, 1.5);
@@ -1128,7 +1093,6 @@ export function drawCastle(c, W, H, top, floor, u, scene = 0) {
   if (v.kind === 'kitchen') glow(c, m(.27), floor + 22 * u, 120 * s, 60 * u, [[0, '#ffbe6c66'], [.6, '#ffa85c20'], [1, '#ffa85c00']]);
 
   if (v.kind !== 'tower' && v.kind !== 'kitchen') curtain(c, v.mirror ? W : 0, top, floor + 46 * u, 34 * s + 6 * u, dir, v.seed + 50);
-  if (H > 200) foreground(c, W, H, u, v, m);
 }
 
 // ── The home: a small four-poster bed ───────────────────────────────────────
@@ -1950,9 +1914,7 @@ class Castle {
         x, y: floorY + 14 * wall - 108 * s, r: 36 * s, s, px: x, py: floorY + 14 * wall };
     } else this.clock = null;
     for (const h of g.hamsters || []) h.passage = null;
-    const fire = candleSpot(W, H, u, mirror);
-    this.candles = { x: fire.x - 44 * u * fire.k, y: fire.y - 62 * u * fire.k, w: 88 * u * fire.k, h: 70 * u * fire.k };
-    this.blocks = [this.homeBounds, this.candles, ...this.keepOut()];
+    this.blocks = [this.homeBounds, ...this.keepOut()];
     this.probe = null;
     if (g.sim) return;
     castleHud();
