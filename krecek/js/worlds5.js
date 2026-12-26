@@ -1316,29 +1316,26 @@ function chestBack(c) {
   c.fillStyle = light(c, 20, -25, 96, 38, ['#c9956c', '#9a6a4e', '#744c3c', '#553832']);
   c.fill();
   arch(13, -19, 22);
-  c.fillStyle = light(c, 0, -19, 0, 38, ['#8a3050', VELVET[2], VELVET[3], '#3c1630']);
+  c.fillStyle = light(c, 0, -19, 0, 38, ['#5a5aa0', '#3c3878', '#2a2658', '#1c1840']);
   c.fill();
   c.save();
   c.clip();
-  // (quilted: a few soft folds and buttons)
-  c.strokeStyle = 'rgba(40,14,34,.3)';
+  // (quilted night-blue velvet: every coat stands out against it)
+  c.strokeStyle = 'rgba(16,12,44,.34)';
   c.lineWidth = 1;
   c.beginPath();
   for (const x of [35, 58, 81]) { c.moveTo(x, -19); c.quadraticCurveTo(x + (x - 58) * .08, 10, x, 38); }
   c.stroke();
-  for (const x of [35, 58, 81]) oval(c, x, -5, 1.6, 1.6, GOLD[1]);
-  bloom(c, 30, -8, 30, 16, [[0, '#ff9ab040'], [1, '#ff9ab000']]);
-  // Something golden glimmers down there and lights whoever looks out.
-  bloom(c, 58, 36, 46, 26, [[0, '#ffdf8ae0'], [.5, '#ffc05c70'], [1, '#ffc05c00']]);
+  for (const x of [35, 58, 81]) oval(c, x, -6, 1.6, 1.6, GOLD[1]);
+  bloom(c, 30, -8, 30, 16, [[0, '#a8b0ff38'], [1, '#a8b0ff00']]);
   c.restore();
-  // The hinges: an iron strap up the lining and a barrel on the rim of the box.
+  // The hinges: a barrel at each end of the rim of the box.
   for (const x of [20, 87]) {
-    ironBand(c, x, 12, 9, 24);
     c.beginPath();
-    c.roundRect(x - 2.5, 28.5, 14, 7, 3.5);
-    c.fillStyle = light(c, 0, 28.5, 0, 35.5, ['#e2dfee', '#8d8ba5', '#4c4a68']);
+    c.roundRect(x - 2.5, 29, 14, 7, 3.5);
+    c.fillStyle = light(c, 0, 29, 0, 36, ['#e2dfee', '#8d8ba5', '#4c4a68']);
     c.fill();
-    oval(c, x + 4.5, 32, 1.4, 1.4, '#3f3d5a');
+    oval(c, x + 4.5, 32.5, 1.4, 1.4, '#3f3d5a');
   }
 }
 
@@ -2710,7 +2707,7 @@ class Castle {
     }
     for (const h of occupants) if (h.peekTimer > 0) {
       c.save();
-      c.translate(s.px, s.py - s.h * .74 + (1 - k) * 22 * u);
+      c.translate(s.px, s.py - s.h * .8 + (1 - k) * 26 * u);
       this.painted(c, () => h.drawPeek(c, outfit, h.radius * .78, t));
       c.restore();
     }
