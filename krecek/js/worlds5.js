@@ -15,16 +15,16 @@ export const CASTLE_LEVELS = [
   { ham: ['obyc', 'zvedavec', 'spac'], speed: .94, structs: ['hide'], w5: { scene: 0 },
     hint: 'Ťukni na truhlu. Víko se zvedne a křeček vykoukne!', tip: 'Ťukni na truhlu, počkej na víko a chyť křečka, až vykoukne.', times: [65, 13, 27] },
   { ham: ['obyc', 'zvedavec', 'sprinter', 'spac'], speed: 1.0, structs: ['hide'], w5: { scene: 1, portraits: true },
-    hint: 'Za obrazem je tajná chodba. Sleduj oči na druhém obraze!', tip: 'Když se obraz kývá a koulí očima, počkej u něj. Křeček vyleze právě tam.', times: [70, 17, 33] },
+    hint: 'Křeček zmizí za obrazem. Vyleze z toho, který se rozzáří!', tip: 'Když se obraz kývá a koulí očima, počkej u něj. Křeček vyleze právě tam.', times: [70, 17, 33] },
   { ham: ['straspytel', 'obyc', 'jedlik', 'spac'], speed: 1.02, structs: ['hide'], w5: { scene: 2, ghost: true },
     hint: 'Duch Mlžík dělá „Baf!“ Ťukni na něj a rozplyne se.', tip: 'Po „Baf!“ Strašpytel na chvilku ztuhne. To je nejlepší chvíle ho chytit.', times: [70, 17, 32] },
   { ham: ['straspytel', 'zvedavec', 'sprinter', 'spac', 'obyc'], speed: 1.05, structs: [], w5: { scene: 3, portraits: true, ghost: true },
     hint: 'Obrazy šeptají, Mlžík se hihňá. Koho chytíš první?', tip: 'Když se Mlžík rozzáří, ťukni na něj. Křečci se pak nerozutečou.', times: [80, 21, 38] },
   { ham: ['obyc', 'zvedavec', 'sprinter', 'straspytel', 'spac', 'jedlik'], speed: 1.05, structs: ['hide'], w5: { scene: 4, clock: true },
     event: 'castleMidnight', title: 'Půlnoc na hradě!', hint: 'Když hodiny odbijí, křečci ztuhnou a poslouchají. Chytej!', tip: 'Počkej na úder hodin. Křečci na vteřinu ztuhnou a dají se snadno chytit.', times: [95, 24, 44] },
-  { ham: ['kral', 'straspytel', 'sprinter', 'spac', 'obyc', 'jedlik', 'zvedavec'], speed: 1.1, structs: ['hide'],
+  { ham: ['kral', 'straspytel', 'sprinter', 'spac', 'obyc', 'zvedavec'], speed: 1.1, structs: [],
     w5: { scene: 5, portraits: true, ghost: true }, event: 'castleKing', title: 'Král na hradě!',
-    hint: 'Nejdřív dones do postýlky krále s korunkou!', tip: 'Král musí domů první. Mlžíka zažeň ťuknutím a hlídej obrazy.', times: [110, 30, 54] },
+    hint: 'Nejdřív dones do postýlky krále s korunkou!', tip: 'Král musí domů první. Mlžíka zažeň ťuknutím a hlídej obrazy.', times: [105, 27, 50] },
 ];
 
 // Where things stand in each room. Places are fractions of the free width (mirrored
@@ -34,10 +34,10 @@ export const CASTLE_LEVELS = [
 const SCENES = [
   { kind: 'hall', floor: 'flag', seed: 5101, chest: [.3, .54], lowChest: [.22, .52] },
   { kind: 'gallery', floor: 'plank', seed: 5202, mirror: true, chest: [.2, .72], lowChest: [.32, .52],
-    portraits: [['lean', .24, 44], ['easel', .84, .5]], lowPortraits: [['lean', .08, 90], ['easel', .62, .56]] },
+    portraits: [['lean', .24, 44], ['easel', .8, .5]], lowPortraits: [['lean', .08, 90], ['easel', .62, .56]] },
   { kind: 'kitchen', floor: 'tile', seed: 5303, chest: [.2, .72], lowChest: [.2, .52], ghost: [.5, .38], wideGhost: [.62, .38], lowGhost: [.5, .5] },
   { kind: 'library', floor: 'plank', seed: 5404, mirror: true, ghost: [.5, .38], lowGhost: [.36, .5],
-    portraits: [['lean', .24, 44], ['easel', .84, .515]], widePortraits: [['lean', .24, 44], ['easel', .86, .515]],
+    portraits: [['lean', .24, 44], ['easel', .8, .515]], widePortraits: [['lean', .24, 44], ['easel', .86, .515]],
     lowPortraits: [['lean', .08, 90], ['easel', .64, .56]] },
   { kind: 'tower', floor: 'plank', seed: 5505, chest: [.2, .72], lowChest: [.62, .52], clock: .17, armour: [.385, 30], lowArmour: [.5, 30] },
   { kind: 'throne', floor: 'flag', seed: 5606, chest: [.2, .72], lowChest: [.3, .52], ghost: [.5, .38], wideGhost: [.62, .38], lowGhost: [.52, .5],
@@ -2053,7 +2053,10 @@ class Castle {
     free.sort((a, b) => (b.type === 'kral') - (a.type === 'kral'));
     for (const [i, h] of free.entries()) {
       if (!spots.length) break;
-      const p = spots.reduce((a, b) => gap(a) >= gap(b) ? a : b);
+      // (the king stands in the open middle of the floor, the others as far apart as they can)
+      const mid = { x: g.W / 2, y: area.minY + (area.maxY - area.minY) * .6 }, open = spots.filter(q => gap(q) > r * 2.6);
+      const p = h.type === 'kral' && open.length ? open.reduce((a, b) => Math.hypot(a.x - mid.x, a.y - mid.y) <= Math.hypot(b.x - mid.x, b.y - mid.y) ? a : b)
+        : spots.reduce((a, b) => gap(a) >= gap(b) ? a : b);
       Object.assign(h, { x: p.x, y: p.y, vx: 0, vy: 0 });
       taken.push(p);
       if (h.type === 'straspytel') h.shyCd = 5.5;
@@ -2620,7 +2623,7 @@ class Castle {
       const k = .7 + .3 * Math.sin(s.warn * 9);
       c.save();
       c.globalAlpha = k;
-      bloom(c, 0, -fh / 2, fw * 1.25, fh * 1.02, [[0, '#ffe9a0'], [.55, '#ffcf60d0'], [.8, '#ffb84070'], [1, '#ffb84000']]);
+      bloom(c, 0, -fh / 2, fw * 1.0, fh * .86, [[0, '#ffe9a0c0'], [.5, '#ffd670a0'], [.78, '#ffc05038'], [1, '#ffc05000']]);
       c.restore();
     }
     stamp(c, s.art, -fw / 2, -fh, fw, fh);
