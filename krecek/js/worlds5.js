@@ -2351,9 +2351,12 @@ class Castle {
       if (Math.hypot(q.x - want.x, q.y - want.y) < 2) { p = q; break; }
     }
     const gap = Math.hypot(p.x - h.x, p.y - h.y);
+    // (after a long while without luck he simply ducks beside whoever is near)
+    h.shyWait = (h.shyWait ?? 0) + dt;
+    const near = h.shyWait > 10 && h.state !== 'run' && Math.hypot(brave.x - h.x, brave.y - h.y) < r * 5;
     // (close behind counts too when the exact spot is taken or walled off)
     const stuck = h.shyFrom && g.time - h.shyFrom.t > .8 && Math.hypot(h.x - h.shyFrom.x, h.y - h.shyFrom.y) < 8 * g.u;
-    if (gap < r * .9 || stuck && Math.hypot(brave.x - h.x, brave.y - h.y) < r * 4.6 && (h.x - brave.x) * dx + (h.y - brave.y) * dy > 0) {
+    if (gap < r * .9 || near || stuck && Math.hypot(brave.x - h.x, brave.y - h.y) < r * 4.6 && (h.x - brave.x) * dx + (h.y - brave.y) * dy > 0) {
       h.shyFrom = null;
       if (h.shyCd > 0) return false;
       // There: he peeps out from behind and shivers.
@@ -2361,6 +2364,7 @@ class Castle {
       this.hold(h, 1.5 + Math.random());
       h.shyCd = 3 + Math.random() * 2;
       this.hides++;
+      h.shyWait = 0;
       this.lastHide = { id: h.id, behind: brave.id };
       if (Math.random() < .5) g.say(h, 'straspytel');
       return false;
