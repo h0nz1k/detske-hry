@@ -37,8 +37,8 @@ const SCENES = [
   { kind: 'gallery', floor: 'plank', seed: 5202, mirror: true, chest: [.2, .72], lowChest: [.32, .52],
     portraits: [['easel', .24, 44], ['easel', .8, .5]], lowPortraits: [['easel', .08, 90], ['easel', .62, .56]] },
   { kind: 'kitchen', floor: 'tile', seed: 5303, chest: [.2, .72], lowChest: [.2, .52], ghost: [.5, .38], wideGhost: [.62, .38], lowGhost: [.5, .5] },
-  { kind: 'library', floor: 'plank', seed: 5404, mirror: true, ghost: [.5, .38], lowGhost: [.36, .5],
-    portraits: [['easel', .24, 44], ['easel', .8, .515]], widePortraits: [['easel', .24, 44], ['easel', .86, .515]],
+  { kind: 'library', floor: 'plank', seed: 5404, mirror: true, ghost: [.34, .36], lowGhost: [.36, .5],
+    portraits: [['easel', .24, 44], ['easel', .8, .7]], widePortraits: [['easel', .24, 44], ['easel', .86, .515]],
     lowPortraits: [['easel', .08, 90], ['easel', .64, .56]] },
   { kind: 'tower', floor: 'plank', seed: 5505, chest: [.2, .72], lowChest: [.62, .52], clock: .17, armour: [.385, 30], lowArmour: [.5, 30] },
   { kind: 'throne', floor: 'flag', seed: 5606, chest: [.2, .72], lowChest: [.3, .52], ghost: [.5, .38], wideGhost: [.62, .38], lowGhost: [.52, .5],
@@ -1079,7 +1079,7 @@ export function drawCastle(c, W, H, top, floor, u, scene = 0) {
   } else if (v.kind === 'gallery' || v.kind === 'throne') {
     // A long runner, seen head-on like the bed; in the throne room it starts at the steps of the throne.
     const royal = v.kind === 'throne', t0 = royal ? .015 : beside ? .14 : .3, t1 = beside ? .9 : .835;
-    const wide = royal ? Math.min(free * .5, 250 * u) : Math.min(free * .62, 330 * u);
+    const wide = royal ? Math.min(free * .5, 250 * u) : Math.min(free * .48, 330 * u);
     const x0 = royal ? m(.4) : mid, n0 = nearness(floor + depth * t0, floor, H), n1 = nearness(floor + depth * t1, floor, H);
     rug(c, x0, floor + depth * t0, floor + depth * t1, wide * n0, wide * n1, u, 85, RUGS[v.kind], x0, royal ? 3 : 2);
   } else {
@@ -1701,7 +1701,7 @@ export function castleLayout(g, hud) {
   const mirror = !!v.mirror && !low, free = W > H ? W - w - 44 * u : W, m = (fx) => mirror ? W - fx * free : fx * free;
   g.home = { x: mirror ? 24 * u : W - w - 24 * u, y: Math.max(hud + 37 * u, g.floorY - h + 79 * u), w, h };
   const side = r * 1.22 + 30 * u;
-  g.area = { minX: side, maxX: W - side, minY: Math.max(g.floorY + r * .8, hud + 68 * u + r * 1.69 + 3 * u), maxY: H - r * 1.3 };
+  g.area = { minX: side, maxX: W - side, minY: Math.max(g.floorY + r * .8, hud + 68 * u + r * 1.69 + 3 * u), maxY: H - r * 1.55 };
   g.structures = [];
   const at = ([fx, fy]) => [m(fx), g.floorY + (fy > 2 ? fy * u : depth * fy)];
   const place = (name) => v[(low ? 'low' : W > H ? 'wide' : '') + name[0].toUpperCase() + name.slice(1)] || (low ? null : v[name]);
@@ -2111,7 +2111,8 @@ class Castle {
       Object.assign(h, { x: p.x, y: p.y, vx: 0, vy: 0 });
       taken.push(p);
       if (h.type === 'straspytel') h.shyCd = 5.5;
-      h._idle(3.4 + i * .5, acts[(i + h.id) % acts.length]);
+      // (nobody turns round in the first moments: the opening picture stays calm)
+      h._idle(4.5 + i * .45, acts[(i + h.id) % acts.length]);
     }
   }
 
@@ -2712,7 +2713,7 @@ class Castle {
     c.translate(s.px, s.py - 20 * u - fh / 2);
     bloom(c, 0, 0, fw * (1.08 + .1 * k), fh * (.92 + .08 * k), [[0, 'rgba(150,190,255,.8)'], [.5, 'rgba(96,130,255,.55)'], [.8, 'rgba(84,104,240,.22)'], [1, 'rgba(84,104,240,0)']]);
     c.rotate(s.warn * 1.5);
-    c.fillStyle = 'rgba(236,244,255,.42)';
+    c.fillStyle = 'rgba(236,244,255,.32)';
     for (let i = 0; i < 8; i++) {
       c.rotate(TAU / 8);
       c.beginPath();
