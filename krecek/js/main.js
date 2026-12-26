@@ -200,7 +200,10 @@ function keptScreen(name, sig) {
   kept[name] = { sig, art: menuArt, fresh: true };
   return null;
 }
-const menuSig = (...parts) => JSON.stringify([canvasScale(), innerWidth, innerHeight, ...parts]);
+// (the window counts its resizes: reading innerWidth here would lay the whole hidden page out
+// again inside the click, see the resize listener)
+let viewEpoch = 0;
+const menuSig = (...parts) => JSON.stringify([canvasScale(), viewEpoch, ...parts]);
 
 function buildLevelSelect(keepScroll = null) {
   const sig = menuSig(progress.levelStars, progress.unlockedLevel, progress.secrets, progress.equipped);
@@ -747,6 +750,7 @@ document.addEventListener('visibilitychange', () => {
 // ── Resize ────────────────────────────────────────────────────────────────────
 let resizeT = 0;
 window.addEventListener('resize', () => {
+  viewEpoch++;
   if (currentGame) currentGame.relayout();
   clearTimeout(resizeT);
   resizeT = setTimeout(() => { if (currentScreen === 'levels') buildLevelSelect(screens.levels.scrollTop); }, 150);
