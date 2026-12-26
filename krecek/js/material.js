@@ -106,11 +106,17 @@ export function grain(c, x, y, w, h, kind, seed, density = 1) {
   const rand = materialRandom(seed);
   c.save();
   // Phase the tile by seed without changing the material's direction.
-  pattern.setTransform(new DOMMatrix([1 / TILE_SCALE, 0, 0, 1 / TILE_SCALE,
-    x + (rand() - .5) * TILE, y + (rand() - .5) * TILE]));
+  const ox = x + (rand() - .5) * TILE, oy = y + (rand() - .5) * TILE;
   c.globalAlpha *= Math.min(1, density / GRAIN_DENSITY);
   c.fillStyle = pattern;
-  c.fillRect(x, y, w, h);
+  if (pattern.setTransform && typeof DOMMatrix !== 'undefined') {
+    pattern.setTransform(new DOMMatrix([1 / TILE_SCALE, 0, 0, 1 / TILE_SCALE, ox, oy]));
+    c.fillRect(x, y, w, h);
+  } else {
+    c.translate(ox, oy);
+    c.scale(1 / TILE_SCALE, 1 / TILE_SCALE);
+    c.fillRect((x - ox) * TILE_SCALE, (y - oy) * TILE_SCALE, w * TILE_SCALE, h * TILE_SCALE);
+  }
   c.restore();
 }
 
