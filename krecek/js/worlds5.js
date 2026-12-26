@@ -1028,7 +1028,7 @@ const LEAF_TONES = [['#f6cf86', '#e0974c', '#b5603a'], ['#f1dc92', '#cfae54', '#
 function scatter(c, W, H, floor, u, v, m) {
   // What lies about on an old floor indoors: a few leaves the wind carried in.
   const rand = materialRandom(v.seed + 21), depth = H - floor, y = (fy) => floor + depth * fy;
-  for (const [i, [fx, fy]] of [[.1, .2], [.62, .07], [.97, .62]].entries()) {
+  for (const [i, [fx, fy]] of [[.14, .2], [.62, .07], [.88, .62]].entries()) {
     fallenLeaf(c, m(fx) + (rand() - .5) * 20 * u, y(fy) + (rand() - .5) * 8 * u, (i < 2 ? 25 + rand() * 8 : 19) * u, rand() * TAU, LEAF_TONES[i % 4]);
   }
 }
@@ -1053,7 +1053,7 @@ function fatCandle(c, x, y, r, h) {
 // Where the candles of the foreground stand (the hamsters keep off them).
 function candleSpot(W, H, u, mirror) {
   const k = H < 500 ? .8 : clamp(W / (390 * u), 1, 1.3), fx = W > H ? .08 : .17;
-  return { x: W * (mirror ? 1 - fx : fx), y: H - 34 * u, k };
+  return { x: W * (mirror ? 1 - fx : fx), y: H - 44 * u, k };
 }
 
 function foreground(c, W, H, u, v, m) {
@@ -1109,11 +1109,11 @@ export function drawCastle(c, W, H, top, floor, u, scene = 0) {
   // On a wide screen the bed stands beside the play floor: carpets keep to the free part.
   const beside = W > H, free = beside ? W - Math.min(W * .44, 178 * u) - 44 * u : W, mid = v.mirror ? W - free / 2 : free / 2;
   if (v.kind === 'hall') {
-    const wide = Math.min(free * .94, 560 * u), t0 = beside ? .16 : .23, t1 = .86;
+    const wide = Math.min(free * .94, 560 * u), t0 = beside ? .16 : .2, t1 = beside ? .86 : .8;
     rug(c, mid, floor + depth * t0, floor + depth * t1, wide * nearness(floor + depth * t0, floor, H), wide * nearness(floor + depth * t1, floor, H), u, 84);
   } else if (v.kind === 'gallery' || v.kind === 'throne') {
     // A long runner, seen head-on like the bed; in the throne room it starts at the steps of the throne.
-    const royal = v.kind === 'throne', t0 = royal ? .015 : beside ? .14 : .3, t1 = royal ? .93 : .9;
+    const royal = v.kind === 'throne', t0 = royal ? .015 : beside ? .14 : .3, t1 = beside ? .9 : .835;
     const wide = royal ? Math.min(free * .5, 250 * u) : Math.min(free * .62, 330 * u);
     const x0 = royal ? m(.4) : mid, n0 = nearness(floor + depth * t0, floor, H), n1 = nearness(floor + depth * t1, floor, H);
     rug(c, x0, floor + depth * t0, floor + depth * t1, wide * n0, wide * n1, u, 85, RUGS[v.kind], x0, royal ? 3 : 2);
@@ -1739,7 +1739,7 @@ export function castleLayout(g, hud) {
   const mirror = !!v.mirror && !low, free = W > H ? W - w - 44 * u : W, m = (fx) => mirror ? W - fx * free : fx * free;
   g.home = { x: mirror ? 24 * u : W - w - 24 * u, y: Math.max(hud + 37 * u, g.floorY - h + 79 * u), w, h };
   const side = r * 1.22 + 30 * u;
-  g.area = { minX: side, maxX: W - side, minY: Math.max(g.floorY + r * .8, hud + 68 * u + r * 1.69 + 3 * u), maxY: H - r * 1.14 };
+  g.area = { minX: side, maxX: W - side, minY: Math.max(g.floorY + r * .8, hud + 68 * u + r * 1.69 + 3 * u), maxY: H - r * 1.3 };
   g.structures = [];
   const at = ([fx, fy]) => [m(fx), g.floorY + (fy > 2 ? fy * u : depth * fy)];
   const place = (name) => v[(low ? 'low' : W > H ? 'wide' : '') + name[0].toUpperCase() + name.slice(1)] || (low ? null : v[name]);
