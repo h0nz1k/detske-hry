@@ -1809,21 +1809,36 @@ const REACH = [1.18, 1.24, 1.59, 1.55, 1.44, 1.27, 1.13, 1.05, 1.02, 0.97, 1.02,
 // The ground under a thing's shadow, as a table of distances: how far every spot round the thing
 // is from its outline (the spout, the handle, the needles and the yarn included), in pixels,
 // less than 0 inside it. One cell is two pixels.
+let fieldCv = null;
 function distField(p, R) {
   const s = p.s, M = R * 2.6, c = 2;
   const x0 = p.x - s * 1.7 - M, y0 = p.y - s * 2.1 - M, w = s * 3.4 + M * 2, h = s * 2.4 + M * 2;
-  const nx = Math.ceil(w / c), ny = Math.ceil(h / c), cv = document.createElement('canvas');
-  cv.width = nx; cv.height = ny;
-  const cx = cv.getContext('2d', { willReadFrequently: true });
+  const nx = Math.ceil(w / c), ny = Math.ceil(h / c);
+  // (one canvas for every table: a new one would set up its readable pixels each time)
+  fieldCv ||= document.createElement('canvas');
+  if (fieldCv.width < nx || fieldCv.height < ny) { fieldCv.width = Math.max(fieldCv.width, nx); fieldCv.height = Math.max(fieldCv.height, ny); }
+  const cx = fieldCv.getContext('2d', { willReadFrequently: true });
+  cx.setTransform(1, 0, 0, 1, 0, 0);
+  cx.clearRect(0, 0, nx, ny);
+  cx.save();
   cx.setTransform(1 / c, 0, 0, 1 / c, -x0 / c, -y0 / c);
   SHADOW_PROPS[p.kind](cx, p.x, p.y, s, 0);
+  cx.restore();
   const a = cx.getImageData(0, 0, nx, ny).data, inS = new Uint8Array(nx * ny);
-  for (let i = 0; i < nx * ny; i++) inS[i] = a[i * 4 + 3] > 40 ? 1 : 0;
-  // (squared Euclidean distances, Felzenszwalb & Huttenlocher, once to the thing and once to the light)
-  const edt = (on) => {
-    const INF = 1e9, f = new Float64Array(nx * ny);
-    for (let i = 0; i < nx * ny; i++) f[i] = inS[i] === on ? 0 : INF;
-    const n = Math.max(nx, ny), v = new Int32Array(n), z = new Float64Array(n + 1), d = new Float64Array(n), q = new Float64Array(n);
+  // (and the box of the cells inside the thing, one cell of light round it)
+  let i0 = nx, j0 = ny, i1 = 0, j1 = 0;
+  for (let j = 0, k = 0; j < ny; j++) for (let i = 0; i < nx; i++, k++) {
+    if (a[k * 4 + 3] <= 40) continue;
+    inS[k] = 1;
+    if (i < i0) i0 = i; if (i >= i1) i1 = i + 1; if (j < j0) j0 = j; if (j >= j1) j1 = j + 1;
+  }
+  // (squared Euclidean distances, Felzenszwalb & Huttenlocher, once to the thing and once to the
+  // light, each over the box [bi, bi + bw) × [bj, bj + bh) of the table: inside the thing the
+  // nearest light is never further than the ring round its box)
+  const n = Math.max(nx, ny), v = new Int32Array(n), z = new Float64Array(n + 1), d = new Float64Array(n), q = new Float64Array(n);
+  const edt = (on, bi, bj, bw, bh) => {
+    const INF = 1e9, f = new Float64Array(bw * bh);
+    for (let j = 0; j < bh; j++) for (let i = 0, k = (j + bj) * nx + bi; i < bw; i++, k++) f[j * bw + i] = inS[k] === on ? 0 : INF;
     // (one row or column: cells at0, at0 + step, …)
     const pass = (len, at0, step) => {
       for (let i = 0; i < len; i++) q[i] = f[at0 + i * step];
@@ -1837,12 +1852,18 @@ function distField(p, R) {
       for (let i = 0; i < len; i++) { while (z[k + 1] < i) k++; d[i] = (i - v[k]) * (i - v[k]) + q[v[k]]; }
       for (let i = 0; i < len; i++) f[at0 + i * step] = d[i];
     };
-    for (let x = 0; x < nx; x++) pass(ny, x, nx);
-    for (let y = 0; y < ny; y++) pass(nx, y * nx, 1);
+    // (a column with nothing to measure to stays at INF: only the thing's columns, to the thing)
+    for (let x = 0; x < bw; x++) if (on === 0 || (x + bi >= i0 && x + bi < i1)) pass(bh, x, bw);
+    for (let y = 0; y < bh; y++) pass(bw, y * bw, 1);
     return f;
   };
-  const out = edt(1), inn = edt(0), D = new Float32Array(nx * ny);
-  for (let i = 0; i < nx * ny; i++) D[i] = inS[i] ? -(Math.sqrt(inn[i]) - 0.5) * c : (Math.sqrt(out[i]) - 0.5) * c;
+  const D = new Float32Array(nx * ny);
+  if (i1 <= i0) return { at: () => M, x0, y0, x1: x0 + w, y1: y0 + h, M };
+  const out = edt(1, 0, 0, nx, ny);
+  const ci = Math.max(0, i0 - 1), cj = Math.max(0, j0 - 1), cw = Math.min(nx, i1 + 1) - ci, ch = Math.min(ny, j1 + 1) - cj, inn = edt(0, ci, cj, cw, ch);
+  for (let j = 0, k = 0; j < ny; j++) for (let i = 0; i < nx; i++, k++) {
+    D[k] = inS[k] ? -(Math.sqrt(inn[(j - cj) * cw + i - ci]) - 0.5) * c : (Math.sqrt(out[k]) - 0.5) * c;
+  }
   const at = (x, y) => {
     const i = Math.floor((x - x0) / c), j = Math.floor((y - y0) / c);
     if (i < 0 || j < 0 || i >= nx || j >= ny) return M;
