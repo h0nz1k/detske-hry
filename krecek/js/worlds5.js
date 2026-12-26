@@ -27,18 +27,21 @@ export const CASTLE_LEVELS = [
     hint: 'Nejdřív dones do postýlky krále s korunkou!', tip: 'Král musí domů první. Mlžíka zažeň ťuknutím a hlídej obrazy.', times: [110, 30, 54] },
 ];
 
-// Where things stand in each room. Places are fractions of the width (mirrored
-// with the home) and of the floor's depth; `back` things stand at the wall.
+// Where things stand in each room. Places are fractions of the free width (mirrored
+// with the home) and of the floor's depth (or units from the wall when above 2).
+// A hamster needs a lane a body wide past every prop: `low` and `wide` screens
+// have their own places where the upright ones would wall a corner off.
 const SCENES = [
-  { kind: 'hall', floor: 'flag', seed: 5101, chest: [.31, .47], lowChest: [.22, .40] },
-  { kind: 'gallery', floor: 'plank', seed: 5202, mirror: true, chest: [.29, .42], lowChest: [.30, .40],
-    portraits: [['lean', .24, 44], ['easel', .78, .50]], lowPortraits: [['lean', .08, 90], ['easel', .62, .80]] },
-  { kind: 'kitchen', floor: 'tile', seed: 5303, chest: [.22, .56], lowChest: [.15, .40], ghost: [.47, .31], lowGhost: [.42, .66] },
-  { kind: 'library', floor: 'plank', seed: 5404, mirror: true, ghost: [.46, .34], lowGhost: [.36, .70],
-    portraits: [['lean', .24, 44], ['easel', .78, .56]], lowPortraits: [['lean', .08, 90], ['easel', .62, .80]] },
-  { kind: 'tower', floor: 'plank', seed: 5505, chest: [.26, .52], lowChest: [.36, .46], clock: .17, armour: [.41, 30], lowArmour: [.5, 30] },
-  { kind: 'throne', floor: 'flag', seed: 5606, chest: [.24, .62], lowChest: [.24, .40], ghost: [.49, .30], lowGhost: [.43, .70],
-    portraits: [['lean', .22, 44], ['easel', .8, .57]], lowPortraits: [['lean', .09, 90], ['easel', .62, .80]] },
+  { kind: 'hall', floor: 'flag', seed: 5101, chest: [.3, .54], lowChest: [.22, .52] },
+  { kind: 'gallery', floor: 'plank', seed: 5202, mirror: true, chest: [.2, .72], lowChest: [.32, .52],
+    portraits: [['lean', .24, 44], ['easel', .86, .5]], lowPortraits: [['lean', .08, 90], ['easel', .62, .56]] },
+  { kind: 'kitchen', floor: 'tile', seed: 5303, chest: [.2, .72], lowChest: [.2, .52], ghost: [.5, .38], wideGhost: [.62, .38], lowGhost: [.5, .5] },
+  { kind: 'library', floor: 'plank', seed: 5404, mirror: true, ghost: [.5, .38], lowGhost: [.36, .5],
+    portraits: [['lean', .24, 44], ['easel', .86, .515]], lowPortraits: [['lean', .08, 90], ['easel', .64, .56]] },
+  { kind: 'tower', floor: 'plank', seed: 5505, chest: [.2, .72], lowChest: [.62, .52], clock: .17, armour: [.385, 30], lowArmour: [.5, 30] },
+  { kind: 'throne', floor: 'flag', seed: 5606, chest: [.2, .72], lowChest: [.3, .52], ghost: [.5, .38], wideGhost: [.62, .38], lowGhost: [.52, .5],
+    portraits: [['lean', .22, 44], ['easel', .86, .515]], widePortraits: [['lean', .22, 44], ['easel', .86, .47]],
+    lowPortraits: [['lean', .08, 90], ['easel', .76, .56]] },
 ];
 
 const WALLS = {
@@ -1679,7 +1682,7 @@ function sunflowerSeed(c, u) {
   c.moveTo(0, -14 * u);
   c.bezierCurveTo(-16 * u, -6 * u, -12 * u, 12 * u, 0, 13 * u);
   c.bezierCurveTo(13 * u, 12 * u, 15 * u, -4 * u, 0, -14 * u);
-  c.fillStyle = light(c, -9 * u, -11 * u, 10 * u, 12 * u, ['#b27843', '#73432d', '#533329', '#3e2826']);
+  c.fillStyle = light(c, -9 * u, -11 * u, 10 * u, 12 * u, ['#925c38', '#633a28', '#492c25', '#372321']);
   c.fill();
   c.beginPath();
   c.moveTo(0, -10 * u);
@@ -1777,19 +1780,21 @@ export function castleLayout(g, hud) {
   g.floorY = hud + (low ? 88 : clamp((H - hud) * .25, 112, 220));
   g.hamR = (low ? 31 : 39) * u;
   const r = g.hamR, w = Math.min(W * .44, 178 * u), h = w * .7, depth = H - g.floorY;
-  const mirror = !!v.mirror && !low, m = (fx) => W * (mirror ? 1 - fx : fx);
+  // (on a wide screen the bed stands beside the play floor: things keep to the free part)
+  const mirror = !!v.mirror && !low, free = W > H ? W - w - 44 * u : W, m = (fx) => mirror ? W - fx * free : fx * free;
   g.home = { x: mirror ? 24 * u : W - w - 24 * u, y: Math.max(hud + 37 * u, g.floorY - h + 79 * u), w, h };
   const side = r * 1.22 + 30 * u;
   g.area = { minX: side, maxX: W - side, minY: Math.max(g.floorY + r * .8, hud + 68 * u + r * 1.69 + 3 * u), maxY: H - r * 1.14 };
   g.structures = [];
   const at = ([fx, fy]) => [m(fx), g.floorY + (fy > 2 ? fy * u : depth * fy)];
+  const place = (name) => v[(low ? 'low' : W > H ? 'wide' : '') + name[0].toUpperCase() + name.slice(1)] || (low ? null : v[name]);
   if (level.structures.includes('house')) {
-    const bW = 116 * u, bH = 76 * u, [px, py] = at(low ? v.lowChest : v.chest);
+    const bW = 116 * u, bH = 76 * u, [px, py] = at(place('chest'));
     g.structures.push({ type: 'house', chest: true, px, py, w: bW, h: bH, doorX: px, doorY: py - bH * .36,
       sortY: py, wob: 0, open: 0, bbox: { x: px - bW / 2, y: py - bH, w: bW, h: bH } });
   }
   if (config.portraits) {
-    const pair = (low ? v.lowPortraits : v.portraits).map(([kind, fx, fy], i) => {
+    const pair = place('portraits').map(([kind, fx, fy], i) => {
       const [px, py] = at([fx, fy]), pw = 84 * u, ph = (kind === 'easel' ? 118 : 98) * u;
       return { type: 'house', portrait: true, kind, who: i, px, py, w: pw, h: ph, doorX: px, doorY: py - ph * .4,
         sortY: py, wob: 0, tapped: 0, warn: 0, bbox: { x: px - pw / 2, y: py - ph, w: pw, h: ph } };
@@ -1799,12 +1804,12 @@ export function castleLayout(g, hud) {
     g.structures.push(...pair);
   }
   if (config.ghost) {
-    const [px, py] = at(low ? v.lowGhost : v.ghost), gw = 58 * u, gh = 78 * u;
+    const [px, py] = at(place('ghost')), gw = 58 * u, gh = 78 * u;
     g.structures.push({ type: 'ghost', px, py, w: gw, h: gh, sortY: py, wob: 0, bbox: { x: px - gw / 2, y: py - gh, w: gw, h: gh } });
   }
   if (config.clock) {
     const s = clamp((g.floorY - hud) / 169, .14, 1.5);
-    const [fx, dy] = low ? v.lowArmour : v.armour, px = m(fx), py = g.floorY + dy * s, aw = 60 * s, ah = 96 * s;
+    const [fx, dy] = place('armour'), px = m(fx), py = g.floorY + dy * s, aw = 60 * s, ah = 96 * s;
     g.structures.push({ type: 'armour', px, py, w: aw, h: ah, scale: s * .92, sortY: py, wob: 0, bbox: { x: px - aw / 2, y: py - ah, w: aw, h: ah } });
   }
 }
@@ -1813,6 +1818,8 @@ export function createCastle(g, hud) {
   return g.level.w5 ? new Castle(g, hud) : null;
 }
 
+// (states in which a hamster stands on the floor and can be told to stand still)
+const STANDING = new Set(['wander', 'run', 'sniff', 'sleep', 'pant', 'dizzy', 'eat', 'conjure', 'dig', 'tumble']);
 const GROUNDED = new Set(['wander', 'run', 'sniff', 'eat', 'sleep', 'pant', 'sneeze', 'free', 'dizzy', 'idle']);
 let groundShadowMask;
 
@@ -1926,6 +1933,7 @@ class Castle {
     const fire = candleSpot(W, H, u, mirror);
     this.candles = { x: fire.x - 44 * u * fire.k, y: fire.y - 62 * u * fire.k, w: 88 * u * fire.k, h: 70 * u * fire.k };
     this.blocks = [this.homeBounds, this.candles, ...this.keepOut()];
+    this.probe = null;
     if (g.sim) return;
     castleHud();
     this.notices = new Map();
@@ -2009,6 +2017,16 @@ class Castle {
         lead = h;
       }
     }
+    if (this.ghost) {
+      const b = this.ghost, near = hamsters.find(o => o !== lead && o.type !== 'straspytel' && o.type !== 'kral' && o !== hamsters.at(-1));
+      if (near) {
+        Object.assign(near, this.fit(b.x + (b.x < W / 2 ? 1 : -1) * hamR * 2.6, b.y + hamR * 2.4, hamR));
+        near.facingRight = b.x > near.x;
+        near._idle(4.7, 'sniff');
+        lead ??= near;
+        this.witness = near;
+      }
+    }
     const last = hamsters.at(-1);
     if (last && this.chest && last !== lead) {
       const s = this.chest;
@@ -2055,8 +2073,9 @@ class Castle {
 
   spreadStarts(lead) {
     const { hamsters, area, u } = this.g;
-    const free = hamsters.filter(h => h.free && h !== lead);
-    const bodies = hamsters.filter(h => !h.free || h === lead).map(h => hamsterRect(h, u)).filter(Boolean);
+    const fixed = (h) => h === lead || h === this.witness || h === this.guide?.h;
+    const free = hamsters.filter(h => h.free && !fixed(h));
+    const bodies = hamsters.filter(h => !h.free || fixed(h)).map(h => hamsterRect(h, u)).filter(Boolean);
     const { minX, maxX } = area;
     const grid = [];
     for (let row = 0; row <= 12; row++) for (let col = 0; col <= 12; col++) {
@@ -2108,15 +2127,40 @@ class Castle {
 
   seedSpot() {
     const g = this.g, margin = 34 * g.u;
-    let best, far = -Infinity;
-    for (let i = 0; i < 16; i++) {
-      const p = g._freeSpot(margin);
+    let best, far = -Infinity, dim, last;
+    for (let i = 0; i < 40; i++) {
+      const p = last = g._freeSpot(margin);
+      // (never on another seed or on a plate, and only where the floor is pale enough to show it)
+      if ([...g.coins, ...g.foods].some(c => Math.hypot(c.x - p.x, c.y - p.y) < 70 * g.u)) continue;
+      if (!this.pale(p)) { dim ??= p; continue; }
       // (clear of the hamsters and of where they are heading)
       const gap = Math.min(...g.hamsters.filter(h => h.isVisible()).map(h => Math.min(Math.hypot(p.x - h.x, p.y - h.y + h.lift), h.free ? Math.hypot(p.x - h.targetX, p.y - h.targetY) : Infinity)));
       if (gap > far) { best = p; far = gap; }
-      if (gap > g.hamR * 2.5) break;
+      if (gap > g.hamR * 2.5 || i > 24 && best) break;
     }
-    return best;
+    return best || dim || last;
+  }
+
+  // Is the floor here light enough for a dark seed to read on it? (the carpets
+  // have deep borders and the corners lie in the evening shade)
+  pale(p) {
+    const g = this.g;
+    if (g.sim) return true;
+    this.probe ??= this.background.getContext('2d', { willReadFrequently: true });
+    const span = Math.round(30 * g.u * g.dpr), step = Math.max(1, Math.round(span / 12));
+    const d = this.probe.getImageData(Math.round(p.x * g.dpr - span / 2), Math.round(p.y * g.dpr - span / 2), span, span).data;
+    // (pale on the whole, with no more than a joint or a thread of something dark in it)
+    let sum = 0, dark = 0, count = 0;
+    for (let y = 0; y < span; y += step) for (let x = 0; x < span; x += step) {
+      const i = (y * span + x) * 4;
+      const lum = [.2126, .7152, .0722].reduce((a, w, j) => { const c = d[i + j] / 255; return a + w * (c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4); }, 0);
+      sum += lum;
+      count++;
+      if (lum < .4) dark++;
+      // (and nothing dark right under the seed itself)
+      if (lum < .46 && Math.abs(x - span / 2) < span * .3 && Math.abs(y - span / 2) < span * .3) return false;
+    }
+    return sum / count >= .52 && dark <= count * .12;
   }
 
   update(dt, frozen) {
@@ -2143,7 +2187,7 @@ class Castle {
 
   enterPortrait(h, s) {
     const g = this.g;
-    Object.assign(h, { state: 'hiding', inHouse: s, burst: false, lift: 0, vx: 0, vy: 0, peekTimer: 0, x: s.doorX, y: s.doorY });
+    Object.assign(h, { state: 'hiding', inHouse: s, burst: false, lift: 0, vx: 0, vy: 0, peekTimer: 0, x: s.doorX, y: s.doorY, passage: null, held: null });
     s.tapped = .4;
     g.fx.dust(s.px, s.py, 5, g.u);
     g.sfx('swoop');
@@ -2184,6 +2228,7 @@ class Castle {
       const p = h.passage;
       if (p.warnAt === null && h.stateTimer <= PASSAGE_WARN) { p.warnAt = g.time; this.warnings++; g.sfx('click'); }
       if (p.warnAt !== null) {
+        this.clearDoorstep(h, p.to, dt);
         p.to.warn = g.time - p.warnAt + .001;
         // Never out before the picture has given a full second of warning.
         h.stateTimer = Math.max(h.stateTimer, 1.02 - (g.time - p.warnAt));
@@ -2200,6 +2245,19 @@ class Castle {
         const p = h._fit(s.doorX, s.py + r * 1.8);
         Object.assign(h, { targetX: p.x, targetY: p.y, nextTarget: null, stateTimer: Math.max(h.stateTimer, 3) });
       }
+    }
+  }
+
+  clearDoorstep(h, s, dt) {
+    // Whoever stands under the wobbling picture steps aside, so nobody is kept waiting behind it.
+    const g = this.g, r = h.radius, door = h._fit(s.doorX, s.py + r * .5);
+    for (const o of g.hamsters) {
+      if (o === h || !(o.free || ['sleep', 'eat', 'pant', 'dizzy'].includes(o.state)) || o.held) continue;
+      const dx = o.x - door.x || 1, dy = (o.y - door.y) * 1.5, d = Math.hypot(dx, dy);
+      if (d >= r * 2.5) continue;
+      const k = 190 * g.u * dt / d, q = o._fit(o.x + dx * k, o.y + dy * k);
+      o.x = q.x;
+      o.y = q.y;
     }
   }
 
@@ -2253,10 +2311,8 @@ class Castle {
       if (!calm) continue;
       if (h.type === 'straspytel') {
         // Too scared to run: he stands like a statue, the best moment to catch him.
-        h.vx = h.vy = 0;
-        h.food = null;
         h.facingRight = b.x > h.x;
-        h._idle(2.1, 'freeze');
+        this.hold(h, 2.1);
         h.scaredAt = g.time;
         h.shyCd = 3.5;
         this.frozen++;
@@ -2300,10 +2356,8 @@ class Castle {
       g.fx.shake(1.5 * u, .12);
       let n = 0;
       for (const h of g.hamsters) {
-        if (!h.free) continue;
-        h.vx = h.vy = 0;
-        h.burst = false;
-        h._idle(1.05, 'freeze');
+        if (!h.free && !['sleep', 'pant', 'eat'].includes(h.state)) continue;
+        this.hold(h, 1.05);
         h.listenAt = g.time;
         if (h.type === 'straspytel') h.scaredAt = g.time;
         n++;
@@ -2330,33 +2384,54 @@ class Castle {
   shy(h, dt) {
     const g = this.g, r = h.radius;
     h.shyCd = (h.shyCd ?? 1) - dt;
-    if (h.state === 'sniff') return false;
+    if (h.held) return false;
     const others = g.hamsters.filter(o => o !== h && o.type !== 'straspytel' && o.isVisible() && (o.free || ['sleep', 'eat', 'pant'].includes(o.state)));
     if (!others.length) return false;
     let brave = h.shield && others.includes(h.shield) ? h.shield : null;
-    if (!brave || h.shyCd <= 0) {
-      brave = others.reduce((a, b) => Math.hypot(a.x - h.x, a.y - h.y) < Math.hypot(b.x - h.x, b.y - h.y) ? a : b);
+    if (!brave || h.shyCd <= 0 && h.state !== 'run') {
+      // (not the one he just failed to reach, when there is anybody else)
+      const pool = others.length > 1 ? others.filter(o => o !== h.shyAvoid) : others;
+      brave = pool.reduce((a, b) => Math.hypot(a.x - h.x, a.y - h.y) < Math.hypot(b.x - h.x, b.y - h.y) ? a : b);
       h.shield = brave;
     }
     // Behind = on the far side from whatever is frightening: the ghost, else the hand.
+    // (three body-widths off: hamsters keep that much elbow room anyway)
     const fear = this.ghost && this.ghost.phase !== 'gone' ? this.ghost : g.pointer.active ? g.pointer : { x: g.W / 2, y: g.H };
     const dx = brave.x - fear.x, dy = brave.y - fear.y, d = Math.hypot(dx, dy) || 1;
-    const p = h._fit(brave.x + dx / d * r * 2.3, brave.y + dy / d * r * 1.5);
+    // (straight behind, or a little to one side when a prop stands there)
+    let p = null;
+    for (const turn of [0, .7, -.7, 1.3, -1.3]) {
+      const cos = Math.cos(turn), sin = Math.sin(turn), ax = (dx * cos - dy * sin) / d, ay = (dx * sin + dy * cos) / d;
+      const want = { x: brave.x + ax * r * 3.0, y: brave.y + ay * r * 2.3 }, q = h._fit(want.x, want.y);
+      p ??= q;
+      if (Math.hypot(q.x - want.x, q.y - want.y) < 2) { p = q; break; }
+    }
     const gap = Math.hypot(p.x - h.x, p.y - h.y);
-    if (gap < r * .5) {
-      if (h.shyCd <= 0) {
-        h.facingRight = brave.x > h.x;
-        h.vx = h.vy = 0;
-        h._idle(1.5 + Math.random(), 'freeze');
-        h.shyCd = 2.6 + Math.random() * 1.8;
-        this.hides++;
-        this.lastHide = { id: h.id, behind: brave.id };
-        if (Math.random() < .5) g.say(h, 'straspytel');
-      }
+    // (close behind counts too when the exact spot is taken or walled off)
+    const stuck = h.shyFrom && g.time - h.shyFrom.t > .8 && Math.hypot(h.x - h.shyFrom.x, h.y - h.shyFrom.y) < 8 * g.u;
+    if (gap < r * .9 || stuck && Math.hypot(brave.x - h.x, brave.y - h.y) < r * 4.6 && (h.x - brave.x) * dx + (h.y - brave.y) * dy > 0) {
+      h.shyFrom = null;
+      if (h.shyCd > 0) return false;
+      // There: he peeps out from behind and shivers.
+      h.facingRight = brave.x > h.x;
+      this.hold(h, 1.5 + Math.random());
+      h.shyCd = 3 + Math.random() * 2;
+      this.hides++;
+      this.lastHide = { id: h.id, behind: brave.id };
+      if (Math.random() < .5) g.say(h, 'straspytel');
       return false;
     }
+    if (h.state === 'sniff' || h.shyCd > 0) { h.shyFrom = null; return false; }
+    // (something in the way: he gives up for now and wanders off like anybody else)
+    const from = h.shyFrom ??= { x: h.x, y: h.y, t: g.time };
+    if (g.time - from.t > .8) {
+      if (Math.hypot(h.x - from.x, h.y - from.y) < 8 * g.u) { h.shyCd = 1.6; h.shyFrom = null; h.shyAvoid = brave; h.shield = null; h._wander(); return false; }
+      h.shyFrom = null;
+    }
+    // Off he scurries to his hiding place.
     Object.assign(h, { targetX: p.x, targetY: p.y, nextTarget: null });
-    if (h.state === 'wander') h.stateTimer = Math.max(h.stateTimer, 1);
+    if (h.state === 'wander' && gap > r * 2) h._go('run', 1.1);
+    else h.stateTimer = Math.max(h.stateTimer, .6);
     return false;
   }
 
@@ -2366,7 +2441,29 @@ class Castle {
   canPluck() { return false; }
   remember(text) { this.lastLine = text; }
   onGrab(h) { h.passage = null; }
-  clearSwingLane() {}
+
+  // A hamster that listens or is frightened stiff really stands still: nothing
+  // (a nap, a sprint, a neighbour's elbow) moves it until the moment is over.
+  hold(h, seconds) {
+    h.vx = h.vy = 0;
+    h.burst = false;
+    h.food = null;
+    h._idle(seconds, 'freeze');
+    h.held = { until: this.g.time + seconds, x: h.x, y: h.y };
+  }
+
+  clearSwingLane() {
+    const g = this.g;
+    for (const h of g.hamsters) {
+      const k = h.held;
+      if (!k) continue;
+      if (g.time >= k.until || !STANDING.has(h.state)) { h.held = null; continue; }
+      if (h.state !== 'sniff' || h.act !== 'freeze') {
+        Object.assign(h, { state: 'sniff', act: 'freeze', actT: k.until - g.time, stateTimer: k.until - g.time, yawnT: 0 });
+      }
+      Object.assign(h, { x: k.x, y: k.y, vx: 0, vy: 0, lift: 0 });
+    }
+  }
   tapVineLine() { return false; }
 
   constrainFlight(h) {
