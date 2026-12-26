@@ -1,4 +1,4 @@
-import { bloom, contactShadow, furBloom, grain, layer, light, materialRandom, oval, softStamp, stamp } from './material.js';
+import { bloom, contactShadow, furBloom, grain, layer, light, materialRandom, oval, settle, softStamp, stamp } from './material.js';
 import { hamsterRect, bubbleRect } from './scene.js';
 import { FONT, homeLabelBox } from './render.js';
 
@@ -262,14 +262,16 @@ export function* jungleSteps(c, W, H, top, floor, u, scene = 0) {
   for (let i = 0; i < 23; i++) {
     const x = rand() * W, s = (7 + rand() * 32) * scale;
     trunk(back, x, top - 15, top + wall * (.51 + rand() * .4), s, (rand() - .5) * 65 * scale, true, i);
-    if (i % 3 === 2) yield;
+    if (i % 3 === 2) { settle(far); yield; }
   }
   for (let i = 0; i < 47; i++) {
     const x = rand() * W, y = top + rand() * wall * .92;
     leaf(back, x, y, (18 + rand() * 105) * scale, (10 + rand() * 30) * scale, rand() * TAU,
       ['#e0db9d', '#bdc493', '#9aaf89', '#809a7d'], i, false);
-    if (i % 6 === 5) yield;
+    if (i % 6 === 5) { settle(far); yield; }
   }
+  settle(far);
+  yield;
   c.save();
   c.beginPath();
   c.rect(0, top, W, floor - top + 36 * scale);
@@ -284,6 +286,8 @@ export function* jungleSteps(c, W, H, top, floor, u, scene = 0) {
     if (v.shaft) lightShaft(p, ax, top, floor, scale);
     else waterfall(p, ax, floor - 39 * scale, scale);
   });
+  settle(lightArt);
+  yield;
   c.save();
   c.beginPath();
   c.rect(0, top, W, floor - top + 36 * scale);
@@ -316,7 +320,8 @@ export function* jungleSteps(c, W, H, top, floor, u, scene = 0) {
   }
   yield;
   grain(c, 0, floor, W, H - floor, 'felt', 5619 + scene, .56);
-  groundTexture(c, W, H, floor, u, scene);
+  yield;
+  yield* groundTexture(c, W, H, floor, u, scene);
   c.restore();
 
   const edges = [Math.max(W * v.left, -22 * scale), Math.min(W * v.right, W + 22 * scale)];
@@ -440,7 +445,7 @@ function twig(c, x, y, len, angle, size, seed) {
   c.restore();
 }
 
-function groundTexture(c, W, H, floor, u, scene) {
+function* groundTexture(c, W, H, floor, u, scene) {
   // Small stones and dry blades give the sand a surface instead of a flat band.
   const rand = materialRandom(8807 + scene * 37);
   // Low ripples: a shaded hollow under a lit crest.
@@ -449,6 +454,7 @@ function groundTexture(c, W, H, floor, u, scene) {
     bloom(c, x, y + ry * .55, rx, ry, [[0, '#8a6f5244'], [.6, '#8a6f5220'], [1, '#8a6f5200']]);
     bloom(c, x - rx * .08, y - ry * .35, rx * .85, ry * .7, [[0, '#fff3d044'], [.6, '#fff3d01c'], [1, '#fff3d000']]);
   }
+  yield;
   // Moss patches, so the hamsters stand on ground rather than paper.
   for (let i = 0; i < 5; i++) {
     const t = .18 + i * .15, x = W * (i % 2 ? .18 + rand() * .2 : .62 + rand() * .2), y = floor + (H - floor) * t;
@@ -458,16 +464,19 @@ function groundTexture(c, W, H, floor, u, scene) {
     grain(c, x - rx * .7, y - ry * .6, rx * 1.4, ry * 1.2, 'moss', 950 + i + scene, 2.4);
     for (let j = 0; j < 5; j++) tuft(c, x + (j - 2) * rx * .3, y + (j % 2 - .3) * ry * .5, (9 + rand() * 6) * u, 970 + i * 5 + j, LEAVES[(i + j) % 4]);
   }
+  yield;
   for (let i = 0; i < 150; i++) {
     const t = rand(), x = rand() * W, y = floor + 14 * u + (H - floor) * t;
     const r = (.9 + rand() * 1.7) * (.6 + t) * u;
     oval(c, x + r * .3, y + r * .35, r, r * .55, 'rgba(96,72,52,.2)');
     oval(c, x, y, r, r * .68, i % 3 ? '#dccba4c0' : '#a8977cb0');
   }
+  yield;
   for (let i = 0; i < 34; i++) {
     const t = rand(), x = rand() * W, y = floor + 24 * u + (H - floor) * t * .9;
     tuft(c, x, y, (4 + rand() * 4) * (.7 + t) * u, 40 + i, ['#d6d39a', '#aab06e', '#7d8a56', '#5f6c48']);
   }
+  yield;
   // Stones and twigs where the bank turns into the clearing.
   // The last stones lie at the side, never under a hamster's head in the middle.
   const back = [[.08, 118], [.47, 132], [.36, 172], [.90, 150], [.95, 236]];

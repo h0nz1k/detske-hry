@@ -130,6 +130,18 @@ export function layer(w, h, dpr, draw) {
   return canvas;
 }
 
+// Paint what has been drawn into a layer so far, now: a canvas only rasterises its recorded
+// drawing when it is first used as a picture, so a layer built over several steps would
+// otherwise pay for all of them in the one step that stamps it.
+let settleCv = null;
+export function settle(canvas) {
+  if (typeof document === 'undefined') return;
+  settleCv ||= document.createElement('canvas');
+  const c = settleCv.getContext('2d');
+  c.clearRect(0, 0, 1, 1);
+  c.drawImage(canvas, 0, 0, 1, 1);
+}
+
 // A layer drawn at its own pixel size lands on whole device pixels: the copy is
 // then a plain blit instead of a filtered resample (several times cheaper).
 export function stamp(c, canvas, x, y, w, h) {
