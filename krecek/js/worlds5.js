@@ -1663,7 +1663,7 @@ function seedPlate(c, n, u) {
   }
 }
 
-// ── HUD: the same compact timer as in the jungle ────────────────────────────
+// ── HUD: one countdown; the stars beside it drain without a second number ────
 
 function castleHud() {
   const level = document.getElementById('hud-level');
@@ -1685,18 +1685,10 @@ function castleHud() {
     }
     ${hud} .stat-timer > .ic-wrap { display: flex; grid-area: 1 / 1; justify-self: end; }
     ${hud} .stat-timer > .ic-wrap .ic { width: 15px; height: 15px; }
-    ${hud} .stat-timer > b { grid-area: 1 / 2; font-size: 18px; line-height: 1; }
-    ${hud} .timer-stars { grid-area: 1 / 3; justify-self: start; margin: 0 0 0 2px; gap: 0; }
-    ${hud} .timer-stars .ic { width: 15px; height: 15px; margin: 0; }
-    ${hud} .timer-next { grid-area: 2 / 1 / 3 / -1; margin: 0; font-size: 16px; line-height: 1; text-align: center; }
-    ${hud} .timer-next:not(:empty) { display: block; }
-    ${hud} .timer-next::before {
-      content: "";
-      display: inline-block;
-      width: 16px; height: 16px; margin-right: 4px;
-      vertical-align: -2px;
-      background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2l3 6.6 7.1.8-5.300 4.800 1.500 7L12 17.600 5.700 21.200l1.500-7L1.900 9.400 9 8.600z' fill='%23f0b000' stroke='%235b3a29' stroke-width='1.500' stroke-linejoin='round'/%3E%3C/svg%3E") center/contain no-repeat;
-    }
+    ${hud} .stat-timer > b { grid-area: 1 / 2; font-size: 20px; line-height: 1; }
+    ${hud} .timer-stars { grid-area: 1 / 3; justify-self: start; margin: 0 0 0 3px; gap: 0; }
+    ${hud} .timer-stars .ic { width: 19px; height: 19px; margin: 0; }
+    ${hud} .timer-next { display: none; }
     @media (max-width: 430px) {
       ${hud} .hud-stats {
         display: grid; grid-template-columns: auto auto; grid-template-rows: auto auto;
@@ -1711,7 +1703,7 @@ function castleHud() {
       ${hud} .hud-level { min-width: 0; }
       ${hud} .stat-timer { column-gap: 1px; padding: 1px 3px; }
       ${hud} .timer-stars { margin-left: 1px; }
-      ${hud} .timer-stars .ic { width: 12px; height: 12px; }
+      ${hud} .timer-stars .ic { width: 14px; height: 14px; }
     }
   `;
   document.head.append(style);
