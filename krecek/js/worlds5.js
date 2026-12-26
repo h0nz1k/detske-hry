@@ -2,10 +2,11 @@
 // warm candlelight against a blue-violet night, a four-poster bed for a home,
 // a chest to hide in, two portraits joined by a secret passage, the little
 // ghost Mlžík and the big clock that strikes midnight.
-import { bloom, contactShadow, furBloom, grain, layer, light, materialRandom, oval, stamp } from './material.js';
+import { bloom, contactShadow, grain, layer, light, materialRandom, oval, stamp } from './material.js';
 import { hamsterRect, bubbleRect } from './scene.js';
 import { FONT, homeLabelBox } from './render.js';
-import { PERSONALITIES } from './hamster.js';
+import { PERSONALITIES, VARIANTS, drawHamsterFront } from './hamster.js';
+import { GREY_NAME, GREY_VARIANT } from './texts.js';
 
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const TAU = Math.PI * 2;
@@ -1780,14 +1781,79 @@ let groundShadowMask;
 
 function groundShadow(c, x, y, rx, ry, lift) {
   groundShadowMask ??= layer(128, 128, 1, ctx => bloom(ctx, 64, 64, 64, 64,
-    [[0, 'rgba(58,34,58,.38)'], [.5, 'rgba(62,38,60,.27)'], [1, 'rgba(70,44,66,0)']]));
+    [[0, 'rgba(58,34,58,.44)'], [.5, 'rgba(62,38,60,.3)'], [1, 'rgba(70,44,66,0)']]));
   const k = clamp(1 - lift * .35, .45, 1);
   stamp(c, groundShadowMask, x - rx * k, y - ry * k, 2 * rx * k, 2 * ry * k);
 }
 
+// ── Fur in the painted light of the castle ──────────────────────────────────
+// The hamsters are the same sprites as everywhere else, but here each sprite gets
+// the treatment the furniture has: candlelight from the upper left, plum shade low
+// on the right, a slightly softened coat and a thin painted contour. A sprite is
+// treated once (and once more mirrored, so the light keeps its side) and kept
+// beside the original; nothing extra is worked out while the game runs.
+
+const paintedSprites = new WeakMap();
+const { drawImage } = globalThis.CanvasRenderingContext2D?.prototype || {};
+let plainMasks;
+
+function paintedFur(img, flip, px) {
+  let pair = paintedSprites.get(img);
+  if (!pair) paintedSprites.set(img, pair = []);
+  if (pair[+flip]) return pair[+flip];
+  const w = img.width, h = img.height, o = 1.05 * px, pad = Math.ceil(o) + 1;
+  const sheet = (cw, ch) => { const k = document.createElement('canvas'); k.width = cw; k.height = ch; return [k, k.getContext('2d')]; };
+  // The coat: a little softer, then lit like the room.
+  const [coat, cc] = sheet(w, h), [small, sc] = sheet(Math.ceil(w / 2), Math.ceil(h / 2));
+  cc.drawImage(img, 0, 0);
+  sc.drawImage(img, 0, 0, small.width, small.height);
+  cc.globalCompositeOperation = 'source-atop';
+  cc.globalAlpha = FUR_SOFT;
+  cc.drawImage(small, 0, 0, w, h);
+  cc.globalAlpha = 1;
+  const x0 = flip ? w : 0, x1 = flip ? 0 : w;
+  cc.fillStyle = 'rgba(255,208,140,.1)';
+  cc.fillRect(0, 0, w, h);
+  cc.fillStyle = light(cc, x0, 0, x0 + (x1 - x0) * .62, h * .7, ['rgba(255,232,180,.3)', 'rgba(255,226,170,.08)', 'rgba(255,226,170,0)']);
+  cc.fillRect(0, 0, w, h);
+  cc.fillStyle = light(cc, x0 + (x1 - x0) * .3, h * .2, x1, h, ['rgba(96,58,124,0)', 'rgba(96,58,124,.1)', 'rgba(88,50,116,.4)']);
+  cc.fillRect(0, 0, w, h);
+  // The contour: the silhouette in plum, peeping out all round.
+  const [dark, dc] = sheet(w, h), [ring, rc] = sheet(w + 2 * pad, h + 2 * pad), [canvas, out] = sheet(w + 2 * pad, h + 2 * pad);
+  dc.drawImage(img, 0, 0);
+  dc.globalCompositeOperation = 'source-in';
+  dc.fillStyle = '#5a3450';
+  dc.fillRect(0, 0, w, h);
+  for (let i = 0; i < 8; i++) rc.drawImage(dark, pad + Math.cos(i * TAU / 8) * o, pad + Math.sin(i * TAU / 8) * o);
+  out.globalAlpha = FUR_LINE;
+  out.drawImage(ring, 0, 0);
+  out.globalAlpha = 1;
+  out.drawImage(coat, pad, pad);
+  return pair[+flip] = { canvas, pad };
+}
+const FUR_SOFT = .45, FUR_LINE = .5;
+
+function paintFur(c, px, draw) {
+  if (!plainMasks) {
+    // (the two shadow stamps of material.js pass through here too: they stay as they are)
+    plainMasks = new Set();
+    contactShadow({ drawImage: (img) => plainMasks.add(img), save() {}, restore() {}, globalAlpha: 1 }, 0, 0, 1, 1);
+  }
+  c.drawImage = (img, ...a) => {
+    if (a.length !== 4 || plainMasks.has(img) || !(img instanceof HTMLCanvasElement)) { drawImage.call(c, img, ...a); return; }
+    const { canvas, pad } = paintedFur(img, c.getTransform().a < 0, px), kx = a[2] / img.width, ky = a[3] / img.height;
+    drawImage.call(c, canvas, a[0] - pad * kx, a[1] - pad * ky, a[2] + 2 * pad * kx, a[3] + 2 * pad * ky);
+  };
+  try {
+    draw();
+  } finally {
+    delete c.drawImage;
+  }
+}
+
 // The king's crown in the painted look of this world (the shared hat drawer
 // paints it; its flat yellow fill is swapped for a gradient and round beads).
-const CROWN_STOPS = ['#f5c842', '#d4972a', '#a86820'];
+const CROWN_STOPS = ['#ffd84a', '#e9a62c', '#b06c1c'], CROWN_K = 1.42;
 const GEMS = { '#f2679b': '#d17a63', '#7cc4f0': '#fbe9b8' };
 
 function crownPath(c, r) {
@@ -1815,6 +1881,9 @@ function softCrown(c, g, draw) {
     if (style === '#ffc83d' && move && move[0] < 0) {
       const r = -move[0] / .31;
       crown = true;
+      // (a big crown pressed well down on the head; the hat drawer restores the canvas after it)
+      c.translate(0, .13 * r);
+      c.scale(CROWN_K, CROWN_K);
       crownPath(c, r);
       c.fillStyle = light(c, 0, -.5 * r, 0, .04 * r, CROWN_STOPS);
       fill.call(c);
@@ -1954,6 +2023,7 @@ class Castle {
   start() {
     const g = this.g, { W, H, area, hamR, hamsters } = g;
     const scene = g.level.w5.scene, depth = H - area.minY;
+    this.coats();
     let lead;
     if (scene === 0) for (const [i, h] of hamsters.slice(0, 2).entries()) {
       const p = this.fit(W * (i ? .32 : .70), area.minY + depth * (i ? .70 : .46), hamR);
@@ -1999,22 +2069,43 @@ class Castle {
       const draw = h.draw;
       h.draw = (c, outfit, scale = 1) => {
         const r = h.radius * scale, shy = h.type === 'straspytel' && h.state === 'sniff' && scale === 1;
-        if (GROUNDED.has(h.state)) groundShadow(c, h.x, h.y + r * .7, r * .82, r * .2, 0);
-        furBloom(c, h.x, h.y - h.lift - r * .25, r * .98, r * (h.type === 'kral' ? 1.28 : 1.13));
+        // (its shadow falls the way the furniture's does: down and to the right)
+        if (GROUNDED.has(h.state)) groundShadow(c, h.x + r * .2, h.y + r * .73, r * 1.0, r * .23, 0);
         if (shy) {
           // He trembles: quick, small, and harder right after a fright.
           const k = (g.time - (h.scaredAt ?? -9) < 2 ? 2.1 : 1.1) * g.u;
           c.save();
           c.translate(Math.sin(g.time * 47 + h.id) * k, 0);
         }
-        if (h.type === 'kral') softCrown(c, g, () => draw.call(h, c, outfit, scale));
-        else draw.call(h, c, outfit, scale);
+        this.painted(c, () => {
+          if (h.type === 'kral') softCrown(c, g, () => draw.call(h, c, outfit, scale));
+          else draw.call(h, c, outfit, scale);
+        });
         if (shy) {
           c.restore();
           this.shiver(c, h);
         }
       };
     }
+  }
+
+  // Nobody is taken for somebody else: Strašpytel is the only pale one (white with
+  // fright), the king the only golden one, the rest share the other coats in turn.
+  coats() {
+    const hs = this.g.hamsters, coat = (id) => VARIANTS.find(v => v.id === id);
+    const special = { straspytel: 'pearl', kral: 'mandarin' };
+    const rest = VARIANTS.filter(v => v.id !== 'pearl' && (v.id !== 'mandarin' || !hs.some(h => h.type === 'kral')));
+    const grey = hs.find(h => h.name === GREY_NAME);
+    let n = 0;
+    for (const h of hs) h.variant = special[h.type] ? coat(special[h.type]) : rest[n++ % rest.length];
+    // (the grey one is still the one called Semínko)
+    const now = hs.find(h => h.variant.id === GREY_VARIANT);
+    if (grey && now && grey.variant.id !== GREY_VARIANT) [grey.name, now.name] = [now.name, grey.name];
+  }
+
+  // Whatever fur `draw` puts on the canvas comes out in the painted look.
+  painted(c, draw) {
+    paintFur(c, this.g.dpr || 1, draw);
   }
 
   shiver(c, h) {
