@@ -2042,7 +2042,7 @@ class Castle {
         if (h.type === 'kral' && scale === 1 && GROUNDED.has(h.state)) {
           // His Majesty walks in a ring of gold: nobody has to look for him.
           const k = .5 + .5 * Math.sin(g.time * 3.2);
-          bloom(c, h.x, h.y + r * .7, r * (1.5 + .06 * k), r * (.44 + .02 * k), [[0, '#ffd45000'], [.5, '#ffd45028'], [.76, `rgba(255,200,48,${(.75 + .2 * k).toFixed(3)})`], [.9, '#fff0a0c0'], [1, '#ffd45000']]);
+          bloom(c, h.x, h.y + r * .7, r * (1.5 + .06 * k), r * (.44 + .02 * k), [[0, '#ffc83040'], [.52, '#ffc83058'], [.74, `rgba(255,186,20,${(.85 + .15 * k).toFixed(3)})`], [.88, '#fff6b0f0'], [.94, '#d8900c90'], [1, '#d8900c00']]);
         }
         if (shy) {
           // He trembles: quick, small, and harder right after a fright.
@@ -2720,23 +2720,9 @@ class Castle {
 
   portraitGlow(c, s) {
     // Cold light from the passage leaks round the frame: blue-white against the warm
-    // room, with slowly turning rays. It lies under everybody, so it hides nobody.
+    // room, breathing. It lies under everybody, so it hides nobody.
     const u = this.g.u, fw = FRAME_W * u, fh = FRAME_H * u, k = .5 + .5 * Math.sin(s.warn * 9);
-    c.save();
-    c.translate(s.px, s.py - 20 * u - fh / 2);
-    bloom(c, 0, 0, fw * (1.08 + .1 * k), fh * (.92 + .08 * k), [[0, 'rgba(150,190,255,.8)'], [.5, 'rgba(96,130,255,.55)'], [.8, 'rgba(84,104,240,.22)'], [1, 'rgba(84,104,240,0)']]);
-    c.rotate(s.warn * 1.5);
-    c.fillStyle = 'rgba(236,244,255,.32)';
-    for (let i = 0; i < 8; i++) {
-      c.rotate(TAU / 8);
-      c.beginPath();
-      c.moveTo(0, 0);
-      c.lineTo(fh * .8, -fh * .07);
-      c.lineTo(fh * .8, fh * .07);
-      c.closePath();
-      c.fill();
-    }
-    c.restore();
+    bloom(c, s.px, s.py - 20 * u - fh / 2, fw * (.98 + .1 * k), fh * (.86 + .08 * k), [[0, 'rgba(170,205,255,.9)'], [.5, 'rgba(104,140,255,.66)'], [.8, 'rgba(84,104,240,.26)'], [1, 'rgba(84,104,240,0)']]);
   }
 
   drawPortrait(c, s, t) {
