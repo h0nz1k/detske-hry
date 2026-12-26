@@ -9,19 +9,27 @@ const PAINT_MS = 24;
 // pictures of the level select; key may be a function, called when the job starts) are painted
 // ahead, 8 ms at a time between the frames of the title screen, so even the first visit finds
 // them ready. Leaving the title (dropAhead) leaves what still waits to the screen that opens.
+// Only while the title screen is shown and no level is being played (aheadWhile): a frame of a
+// game never shares its time with a picture painted ahead.
 const ahead = [];
-let aheadT = 0;
+let aheadT = 0, aheadOk = () => true;
+export function aheadWhile(ok) { aheadOk = ok; }
 export function paintAhead(key, size, paint) {
   if (typeof key === 'string' && (pictures.has(key) || ahead.some(job => job.key === key))) return;
   ahead.push({ key, size, paint });
   aheadT ||= later(aheadTick);
 }
-export function dropAhead() { ahead.length = 0; }
+export function dropAhead() {
+  ahead.length = 0;
+  clearTimeout(aheadT);
+  aheadT = 0;
+}
 // (not requestIdleCallback: the title hamster keeps the frames busy and leaves almost no idle time)
 const later = (f) => setTimeout(f, 24);
 function aheadTick() {
   aheadT = 0;
   if (!ahead.length) return;
+  if (!aheadOk()) { ahead.length = 0; return; }
   if (document.hidden) { aheadT = setTimeout(aheadTick, 1000); return; }
   const until = performance.now() + 8;
   do {

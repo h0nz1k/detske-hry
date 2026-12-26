@@ -11,7 +11,7 @@ import { toggleMute, isMuted, unlockAudio, playSqueek, sfx } from './audio.js';
 import { icon, hydrateIcons, drainStar } from './icons.js';
 import { mountMascot, mountTitleScene, drawHamster, drawHamsterFront, VARIANTS } from './hamster.js';
 import { drawRoomPicture, flushRooms } from './rooms.js';
-import { MenuArt, clearMenuArt, spritePicture, paintAhead, dropAhead } from './menu-art.js';
+import { MenuArt, clearMenuArt, spritePicture, paintAhead, dropAhead, aheadWhile } from './menu-art.js';
 import { canvasScale } from './quality.js';
 import { flushSprites, dropUrgent } from './fur.js';
 import { SHOP_ITEMS, outfitFrom } from './items.js';
@@ -87,6 +87,7 @@ const mascots = {
   ],
 };
 mascots.title[0].setActive(true);
+aheadWhile(() => currentScreen === 'title' && !currentGame);
 // (the world chips of the level select do not depend on progress: painted while the title waits)
 for (const room of ROOMS) { const pic = jumpPicture(room); paintAhead(pic.key, pic.size, pic.paint); }
 // (and the world pictures, at the size their cards will have; whether a world is open is read
