@@ -1792,7 +1792,7 @@ function paintedFur(img, flip, px) {
   out.drawImage(coat, pad, pad);
   return pair[+flip] = { canvas, pad };
 }
-const FUR_SOFT = .45, FUR_LINE = .5;
+const FUR_SOFT = .45, FUR_LINE = .6;
 
 function paintFur(c, px, draw) {
   if (!plainMasks) {
@@ -2031,6 +2031,11 @@ class Castle {
         const r = h.radius * scale, shy = h.type === 'straspytel' && h.state === 'sniff' && scale === 1;
         // (its shadow falls the way the furniture's does: down and to the right)
         if (GROUNDED.has(h.state)) groundShadow(c, h.x + r * .2, h.y + r * .73, r * 1.0, r * .23, 0);
+        if (h.type === 'kral' && scale === 1 && GROUNDED.has(h.state)) {
+          // His Majesty walks in a ring of gold: nobody has to look for him.
+          const k = .5 + .5 * Math.sin(g.time * 3.2);
+          bloom(c, h.x, h.y + r * .7, r * (1.5 + .06 * k), r * (.44 + .02 * k), [[0, '#ffd45000'], [.5, '#ffd45028'], [.76, `rgba(255,200,48,${(.75 + .2 * k).toFixed(3)})`], [.9, '#fff0a0c0'], [1, '#ffd45000']]);
+        }
         if (shy) {
           // He trembles: quick, small, and harder right after a fright.
           const k = (g.time - (h.scaredAt ?? -9) < 2 ? 2.1 : 1.1) * g.u;
@@ -2105,7 +2110,7 @@ class Castle {
     for (const [i, h] of free.entries()) {
       if (!spots.length) break;
       // (the king stands in the open middle of the floor, the others as far apart as they can)
-      const mid = { x: g.W / 2, y: area.minY + (area.maxY - area.minY) * .6 }, open = spots.filter(q => gap(q) > r * 2.6);
+      const mid = { x: g.W / 2, y: area.minY + (area.maxY - area.minY) * .6 }, far = spots.filter(q => gap(q) > r * 3.6), open = far.length ? far : spots.filter(q => gap(q) > r * 2.6);
       const p = h.type === 'kral' && open.length ? open.reduce((a, b) => Math.hypot(a.x - mid.x, a.y - mid.y) <= Math.hypot(b.x - mid.x, b.y - mid.y) ? a : b)
         : spots.reduce((a, b) => gap(a) >= gap(b) ? a : b);
       Object.assign(h, { x: p.x, y: p.y, vx: 0, vy: 0 });
