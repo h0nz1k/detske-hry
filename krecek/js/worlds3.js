@@ -1646,7 +1646,8 @@ export class World3 {
     const g = this.g, u = g.u, wv = this.wave, W = g.W, fy = g.floorY;
     ctx.save();
     // the wet band never moves: painted once per size into a layer of device pixels
-    const sc = Math.abs(ctx.getTransform().a), y0 = Math.floor(fy - 2 * u), y1 = Math.ceil(fy + wv.reachMax + 8 * u);
+    const transform = ctx.getTransform(), sc = Math.abs(transform.a);
+    const y0 = Math.floor(fy - 2 * u), y1 = Math.ceil(fy + wv.reachMax + 8 * u);
     let band = this._band;
     if (!band || band.sc !== sc || band.reach !== wv.reachMax || band.W !== W || band.y0 !== y0) {
       const art = document.createElement('canvas');
@@ -1664,7 +1665,23 @@ export class World3 {
       art.addEventListener('contextlost', () => { this._band = null; });
       band = this._band = { art, sc, reach: wv.reachMax, W, y0 };
     }
-    stamp(ctx, band.art, 0, y0, band.art.width / sc, band.art.height / sc);
+    const unshifted = !transform.b && !transform.c && !transform.e && !transform.f &&
+      transform.a > 0 && transform.d === sc;
+    const strip = 9 * Math.min((fy - HUD_H) / 120, (W * 0.5) / 135, u * 1.6);
+    const back = wv.fade < 1 ? 0 : strip * (1 - clamp(wv.k * 6, 0, 1));
+    const front = fy + wv.reach - back - (2 + 3 * wv.k) * u;
+    // The advancing water is opaque. Leave a margin for antialiasing and
+    // the rounding used by stamp(), and skip the wet sand it covers.
+    const covered = wv.reach > 1 && unshifted && ctx.globalAlpha === 1 && ctx.globalCompositeOperation === 'source-over'
+      ? clamp(Math.floor((front - y0) * sc) - 2, 0, band.art.height) : 0;
+    if (covered) {
+      const { width, height } = band.art, rows = height - covered;
+      if (rows) {
+        ctx.resetTransform();
+        ctx.drawImage(band.art, 0, covered, width, rows, 0, Math.round(y0 * sc) + covered, width, rows);
+        ctx.setTransform(transform);
+      }
+    } else stamp(ctx, band.art, 0, y0, band.art.width / sc, band.art.height / sc);
     if (wv.phase === 'warn') {
       const k = 1 - wv.t / 1.5, hgt = (6 + k * 20) * u;
       // the crest swells out of the sea over 0.3 s, always in the full colour of the water
@@ -1688,18 +1705,16 @@ export class World3 {
       ctx.beginPath(); ctx.moveTo(bx - d * r * 0.5, by); ctx.lineTo(bx + d * r * 0.5, by); ctx.moveTo(bx + d * r * 0.1, by - r * 0.4); ctx.lineTo(bx + d * r * 0.5, by); ctx.lineTo(bx + d * r * 0.1, by + r * 0.4); ctx.stroke();
       ctx.globalAlpha = 1;
     }
-    if (wv.reach > 1) this._drawWater(ctx, t);
+    if (wv.reach > 1) this._drawWater(ctx, t, strip, back);
     ctx.restore();
   }
 
   // The water runs out of the sea: the same turquoise, opaque (a see-through blue turns grey over the
   // orange sand), so while it comes in it grows, it does not fade. It covers the dry strip under the
   // sea too; the crest that announced it sinks into it, and at the end it all runs back to the sea.
-  _drawWater(ctx, t) {
+  _drawWater(ctx, t, strip, back) {
     const g = this.g, u = g.u, wv = this.wave, W = g.W, fy = g.floorY, st = 8 * u;
-    const strip = 9 * Math.min((fy - HUD_H) / 120, (W * 0.5) / 135, u * 1.6);   // (as wallPlaz paints it)
     const sink = 26 * u * (1 - ease(wv.fade));                                    // what is left of the crest
-    const back = wv.fade < 1 ? 0 : strip * (1 - clamp(wv.k * 6, 0, 1));
     const top = (x) => fy - Math.max(strip, sink * (0.75 + 0.25 * Math.sin(x * 0.04 + t * 4)));
     const edge = (x, k = 1) => fy - back + wv.reach * k + Math.sin(x * 0.035 + t * 3 + (1 - k) * 5) * (2 + 3 * wv.k) * u;
     const line = (f) => { ctx.beginPath(); for (let x = 0; x <= W + st; x += st) ctx.lineTo(x, f(x)); };
