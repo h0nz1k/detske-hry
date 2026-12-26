@@ -1,6 +1,47 @@
 import { frameBudget, takeUrgent } from './fur.js';
 
 const pictures = new Map();
+// painting time per frame while pictures on the screen wait (the screen is otherwise still:
+// a bigger slice fills it sooner and still leaves the frame well under a long task)
+const PAINT_MS = 24;
+
+// Pictures whose key and size are known before their screen opens (the world chips and room
+// pictures of the level select; key may be a function, called when the job starts) are painted
+// ahead, 8 ms at a time between the frames of the title screen, so even the first visit finds
+// them ready. Leaving the title (dropAhead) leaves what still waits to the screen that opens.
+const ahead = [];
+let aheadT = 0;
+export function paintAhead(key, size, paint) {
+  if (typeof key === 'string' && (pictures.has(key) || ahead.some(job => job.key === key))) return;
+  ahead.push({ key, size, paint });
+  aheadT ||= later(aheadTick);
+}
+export function dropAhead() { ahead.length = 0; }
+// (not requestIdleCallback: the title hamster keeps the frames busy and leaves almost no idle time)
+const later = (f) => setTimeout(f, 24);
+function aheadTick() {
+  aheadT = 0;
+  if (!ahead.length) return;
+  if (document.hidden) { aheadT = setTimeout(aheadTick, 1000); return; }
+  const until = performance.now() + 8;
+  do {
+    const job = ahead[0];
+    if (!job.steps) {
+      // (a key or size that is not known yet, or a picture already there: skipped)
+      if (typeof job.key === 'function') job.key = job.key();
+      const size = job.key && !pictures.has(job.key) && job.size();
+      if (!size) { ahead.shift(); continue; }
+      job.art = document.createElement('canvas');
+      [job.art.width, job.art.height] = size;
+      job.steps = job.paint(job.art);
+    }
+    if (job.steps.next().done) {
+      ahead.shift();
+      pictures.set(job.key, job.art);
+    }
+  } while (ahead.length && performance.now() < until);
+  if (ahead.length) aheadT = later(aheadTick);
+}
 
 // Artwork stays detached until all its sprites have been prepared.
 export function* spritePicture(draw, canvas) {
@@ -102,7 +143,7 @@ export class MenuArt {
     }
     const order = [...this.visible].sort((a, b) => a[1] - b[1]);
     for (const [canvas] of order) {
-      if (performance.now() - start > 10) break;
+      if (performance.now() - start > PAINT_MS) break;
       const job = this.pending.get(canvas);
       if (!job) { this.visible.delete(canvas); continue; }
       if (typeof job.key === 'function') job.key = job.key(canvas);
@@ -114,7 +155,7 @@ export class MenuArt {
           job.steps = job.paint(job.art, canvas);
         }
         let done;
-        do { done = job.steps.next().done; } while (!done && performance.now() - start < 10);
+        do { done = job.steps.next().done; } while (!done && performance.now() - start < PAINT_MS);
         if (!done) break;
         art = job.art;
         pictures.set(job.key, art);

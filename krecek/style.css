@@ -57,6 +57,8 @@ button { font-family: inherit; color: inherit; }
   z-index: 200;
 }
 .screen.active { display: flex; }
+/* laid out for one measurement in the same task, never painted (see thumbSize in main.js) */
+.screen.measure { display: flex; visibility: hidden; }
 
 .pill {
   display: inline-flex; align-items: center; gap: 6px;

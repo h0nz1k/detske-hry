@@ -11,7 +11,7 @@ import { toggleMute, isMuted, unlockAudio, playSqueek, sfx } from './audio.js';
 import { icon, hydrateIcons, drainStar } from './icons.js';
 import { mountMascot, mountTitleScene, drawHamster, drawHamsterFront, VARIANTS } from './hamster.js';
 import { drawRoomPicture, flushRooms } from './rooms.js';
-import { MenuArt, clearMenuArt, spritePicture } from './menu-art.js';
+import { MenuArt, clearMenuArt, spritePicture, paintAhead, dropAhead } from './menu-art.js';
 import { canvasScale } from './quality.js';
 import { flushSprites, dropUrgent } from './fur.js';
 import { SHOP_ITEMS, outfitFrom } from './items.js';
@@ -87,6 +87,16 @@ const mascots = {
   ],
 };
 mascots.title[0].setActive(true);
+// (the world chips of the level select do not depend on progress: painted while the title waits)
+for (const room of ROOMS) { const pic = jumpPicture(room); paintAhead(pic.key, pic.size, pic.paint); }
+// (and the world pictures, at the size their cards will have; whether a world is open is read
+// when its turn comes)
+for (const [i, room] of ROOMS.entries()) {
+  let size = null;
+  paintAhead(() => { size = thumbSize(!!roomGate(i, progress)); return size && size[0] && roomKey(room, size[0], size[1]); },
+    () => [Math.round(size[0] * canvasScale()), Math.round(size[1] * canvasScale())],
+    (art) => roomPicture(art, room, size[0], size[1]));
+}
 $('daily-name').textContent = `${daily.name} (${TYPES[daily.type].name})`;
 $('daily-fact').textContent = daily.fact;
 setMuteIcon(isMuted());
@@ -115,6 +125,7 @@ function showScreen(name) {
     for (const stop of mascots[name] || []) stop.setActive(true);
   }
   currentScreen = name;
+  if (name !== 'title') dropAhead();
   if (screens[name]) screens[name].classList.add('active');
   if (name === 'title')  $('title-coins').textContent = progress.coins;
   if (name === 'levels') return buildLevelSelect();
@@ -275,12 +286,9 @@ function* levelSelectSteps(keepScroll) {
     grid.appendChild(sec);
     // a little picture of the room
     const c = sec.querySelector('canvas');
-    menuArt.add(c, target => `room|${room.id}|${target.clientWidth}|${target.clientHeight}`, function* (art, target) {
-      const w = target.clientWidth || 340, h = target.clientHeight || 84;
-      const ctx = sizeCanvas(art, w, h);
-      if (room.id === 'dzungle') yield* jungleSteps(ctx, w, h, 0, h * .66, .55);
-      else drawRoomPicture(ctx, room.id, w, h, 0, h * .66, .55, 3);
-    }, target => [Math.round((target.clientWidth || 340) * canvasScale()), Math.round((target.clientHeight || 84) * canvasScale())]);
+    menuArt.add(c, target => roomKey(room, target.clientWidth, target.clientHeight),
+      (art, target) => roomPicture(art, room, target.clientWidth || 340, target.clientHeight || 84),
+      target => [Math.round((target.clientWidth || 340) * canvasScale()), Math.round((target.clientHeight || 84) * canvasScale())]);
     yield;
   }
 
@@ -357,14 +365,52 @@ function* buildWorldJump(current) {
     });
     bar.appendChild(btn);
     if (!secret) {
-      menuArt.add(btn.querySelector('canvas'), 'jump|' + room.id, function* (art) {
-        const s = 40, ctx = sizeCanvas(art, s, s);
-        if (room.id === 'dzungle') yield* jungleSteps(ctx, s, s, 0, s * .62, .42);
-        else drawRoomPicture(ctx, room.id, s * 2.2, s, 0, s * .62, .42, 3);
-      }, () => [Math.round(40 * canvasScale()), Math.round(40 * canvasScale())]);
+      const pic = jumpPicture(room);
+      menuArt.add(btn.querySelector('canvas'), pic.key, pic.paint, pic.size);
     }
     yield;
   }
+}
+
+// The picture at the top of a world's card (w × h CSS px)
+const roomKey = (room, w, h) => `room|${room.id}|${w}|${h}`;
+function* roomPicture(art, room, w, h) {
+  const ctx = sizeCanvas(art, w, h);
+  if (room.id === 'dzungle') yield* jungleSteps(ctx, w, h, 0, h * .66, .55);
+  else drawRoomPicture(ctx, room.id, w, h, 0, h * .66, .55, 3);
+}
+
+// The size a world's picture will have, before the level select is built: one card laid out in
+// the empty list for a moment (the same task, so it is never painted). null once the list is built.
+const thumbSizes = new Map();
+function thumbSize(locked) {
+  const grid = $('level-grid'), sig = menuSig(locked);
+  if (!thumbSizes.has(sig)) {
+    if (grid.children.length || currentScreen !== 'title') return null;
+    const sec = document.createElement('section');
+    sec.className = 'room' + (locked ? ' room-locked' : '');
+    sec.innerHTML = '<div class="room-head"><canvas class="room-thumb" width="1" height="1"></canvas></div>';
+    screens.levels.classList.add('measure');
+    grid.appendChild(sec);
+    const c = sec.querySelector('canvas');
+    thumbSizes.set(sig, [c.clientWidth, c.clientHeight]);
+    sec.remove();
+    screens.levels.classList.remove('measure');
+  }
+  return thumbSizes.get(sig);
+}
+
+// The little world picture of the jump strip (also painted ahead on the title screen, see paintAhead)
+function jumpPicture(room) {
+  return {
+    key: 'jump|' + room.id,
+    *paint(art) {
+      const s = 40, ctx = sizeCanvas(art, s, s);
+      if (room.id === 'dzungle') yield* jungleSteps(ctx, s, s, 0, s * .62, .42);
+      else drawRoomPicture(ctx, room.id, s * 2.2, s, 0, s * .62, .42, 3);
+    },
+    size: () => [Math.round(40 * canvasScale()), Math.round(40 * canvasScale())],
+  };
 }
 
 function markWorldInView() {
