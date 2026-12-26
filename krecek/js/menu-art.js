@@ -50,7 +50,7 @@ export class MenuArt {
   }
 
   schedule() {
-    if (!this.closed && !this.raf && (this.layout || this.visible.size) && !document.hidden) this.raf = requestAnimationFrame(this.tick);
+    if (!this.closed && !this.paused && !this.raf && (this.layout || this.visible.size) && !document.hidden) this.raf = requestAnimationFrame(this.tick);
   }
 
   laidOut() {
@@ -91,7 +91,7 @@ export class MenuArt {
 
   tick() {
     this.raf = 0;
-    if (document.hidden || this.closed) return;
+    if (document.hidden || this.closed || this.paused) return;
     const start = performance.now();
     if (this.layout) {
       while (performance.now() - start < 24) {
@@ -122,6 +122,18 @@ export class MenuArt {
       }
       this.show(canvas, job, art, cached);
     }
+    this.schedule();
+  }
+
+  // the screen is left but kept: no frames until it is shown again
+  pause() {
+    this.paused = true;
+    cancelAnimationFrame(this.raf);
+    this.raf = 0;
+  }
+
+  resume() {
+    this.paused = false;
     this.schedule();
   }
 

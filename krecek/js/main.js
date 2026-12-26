@@ -27,7 +27,10 @@ const canvas        = $('gameCanvas');
 const backgroundCanvas = $('game-background');
 // GPU reset (the screen blinks): every cached canvas comes back empty, so the
 // hamsters would be drawn as eyes only. Throw the caches away and render anew.
-const flushArt = () => { flushSprites(); flushRooms(); clearMenuArt(); };
+const flushArt = () => {
+  flushSprites(); flushRooms(); clearMenuArt();
+  for (const name of Object.keys(kept)) { kept[name].art.close(); delete kept[name]; }   // (their canvases are blank now)
+};
 for (const c of document.querySelectorAll('canvas')) {
   c.addEventListener('contextlost', flushArt);
   c.addEventListener('contextrestored', flushArt);
@@ -102,7 +105,9 @@ function showScreen(name) {
   backgroundCanvas.classList.remove('game-active');
   if (shop && name !== 'shop') shop.close();
 
-  menuArt?.close();
+  // the level select and the album stay built with their pictures: a later visit with the same
+  // progress shows them at once (see keptScreen)
+  menuArt?.pause();
   menuArt = null;
   if (name !== currentScreen) {
     dropUrgent();
@@ -181,14 +186,39 @@ function sizeCanvas(c, w, h) {
 }
 
 // keepScroll: stay where the list was (window resized); otherwise the current world is shown
+const kept = {};
+function keptScreen(name, sig) {
+  const k = kept[name];
+  if (k && k.sig === sig) {
+    menuArt = k.art; menuArt.resume();
+    // (painted on an earlier visit: nothing is drawn again)
+    for (const c of screens[name].querySelectorAll('canvas[data-art-ready]')) c.dataset.artCached = '';
+    return k;
+  }
+  k?.art.close();
+  menuArt = new MenuArt(screens[name]);
+  kept[name] = { sig, art: menuArt, fresh: true };
+  return null;
+}
+const menuSig = (...parts) => JSON.stringify([canvasScale(), innerWidth, innerHeight, ...parts]);
+
 function buildLevelSelect(keepScroll = null) {
-  menuArt?.close();
-  menuArt = new MenuArt(screens.levels);
+  const sig = menuSig(progress.levelStars, progress.unlockedLevel, progress.secrets, progress.equipped);
+  if (keepScroll === null && keptScreen('levels', sig)) {
+    const total = totalStars(progress);
+    $('levels-bubble').innerHTML = (total ? pick(LEVELS_HELLO) : LEVELS_HELLO_FIRST) + ` <b>${LEVELS_NEXT(nextLevelToPlay())}</b>`;
+    // the same progress and window: the current world is where it was (set before the first paint)
+    const top = kept.levels.top;
+    requestAnimationFrame(() => { if (currentScreen === 'levels' && top !== undefined) { screens.levels.scrollTop = top; markWorldInView(); } });
+    return Promise.resolve();
+  }
+  if (keepScroll !== null) { kept.levels?.art.close(); menuArt = new MenuArt(screens.levels); kept.levels = { sig, art: menuArt }; }
   const grid = $('level-grid');
   grid.innerHTML = '';
   $('world-jump').innerHTML = '';
   return menuArt.build(levelSelectSteps(keepScroll));
 }
+
 
 function* levelSelectSteps(keepScroll) {
   const grid = $('level-grid');
@@ -290,6 +320,7 @@ function* levelSelectSteps(keepScroll) {
     const top = current.offsetTop - head - 10;
     scr.scrollTop = top + current.offsetHeight > scr.clientHeight - head ? top : 0;
   } else if (keepScroll !== null) screens.levels.scrollTop = keepScroll;
+  if (kept.levels) kept.levels.top = screens.levels.scrollTop;
   markWorldInView();
 }
 
@@ -451,7 +482,8 @@ function drawCardArt(c, card, found) {
 }
 
 function buildAlbum() {
-  menuArt = new MenuArt(screens.album);
+  syncCostumes();
+  if (keptScreen('album', menuSig(progress.album))) return Promise.resolve();
   $('album-body').innerHTML = '';
   return menuArt.build(albumSteps());
 }
