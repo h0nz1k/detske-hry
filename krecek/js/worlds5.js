@@ -1634,11 +1634,17 @@ function ghostArt(c, pose) {
 
 // ── Seeds ───────────────────────────────────────────────────────────────────
 
-function sunflowerSeed(c, u) {
+function sunflowerSeed(c, u, rim = 0) {
   c.beginPath();
   c.moveTo(0, -14 * u);
   c.bezierCurveTo(-16 * u, -6 * u, -12 * u, 12 * u, 0, 13 * u);
   c.bezierCurveTo(13 * u, 12 * u, 15 * u, -4 * u, 0, -14 * u);
+  if (rim) {
+    c.strokeStyle = '#fff6d4';
+    c.lineJoin = 'round';
+    c.lineWidth = rim * 2;
+    c.stroke();
+  }
   c.fillStyle = light(c, -9 * u, -11 * u, 10 * u, 12 * u, ['#925c38', '#633a28', '#492c25', '#372321']);
   c.fill();
   c.beginPath();
@@ -1983,10 +1989,12 @@ class Castle {
     }));
     this.seedArt = layer(48 * u, 48 * u, dpr, c => {
       c.translate(24 * u, 24 * u);
-      bloom(c, 0, 0, 23 * u, 23 * u, [[0, '#ffe9a0a0'], [.6, '#ffd87c40'], [1, '#ffd87c00']]);
+      // (a collectible, not a crumb: a golden halo, a pale rim and a glint)
+      bloom(c, 0, 0, 23 * u, 23 * u, [[0, '#fff4b8f0'], [.55, '#ffdc80a0'], [.8, '#ffd06830'], [1, '#ffd06800']]);
       c.rotate(.28);
-      sunflowerSeed(c, u * 1.18);
+      sunflowerSeed(c, u * 1.18, 2.6 * u);
       oval(c, -5 * u, -7 * u, 2.2 * u, 3.6 * u, '#fff6d8c0');
+      twinkle(c, 9 * u, -12 * u, 4.6 * u);
     });
     if (this.chest) {
       const s = this.chest;
@@ -2152,8 +2160,8 @@ class Castle {
     const g = this.g, u = g.u, margin = 34 * u;
     let best, far = -Infinity, second, dim, dimmest = -1, last;
     const apart = (p, d) => ![...g.coins, ...g.foods].some(c => Math.hypot(c.x - p.x, c.y - p.y) < d * u);
-    // (out of the glow of the ghost and of a warning picture)
-    const lit = (p) => g.structures.some(s => { const d = (s.type === 'ghost' ? 84 : s.portrait ? 60 : 0) * u, q = s.bbox; return d && p.x > q.x - d && p.x < q.x + q.w + d && p.y > q.y - d && p.y < q.y + q.h + d; });
+    // (out of the glow of the ghost and of a warning picture, and not behind the open lid of the chest)
+    const lit = (p) => g.structures.some(s => { const d = (s.type === 'ghost' ? 84 : s.portrait ? 60 : s.chest ? 30 : 0) * u, q = s.visual || s.bbox; return d && p.x > q.x - d && p.x < q.x + q.w + d && p.y > q.y - d && p.y < q.y + q.h + d; });
     for (let i = 0; i < 40; i++) {
       const p = last = g._freeSpot(margin);
       // Only where the floor is pale enough to show a seed; never on another seed or a plate.
