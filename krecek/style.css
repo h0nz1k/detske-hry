@@ -35,13 +35,14 @@ button { font-family: inherit; color: inherit; }
 .ic-wrap { display: inline-flex; flex: none; font-style: normal; }
 
 /* ===== Canvas ===== */
-#gameCanvas {
+#gameCanvas, #game-background {
   position: fixed;
   top: 0; left: 0;
   touch-action: none;
   display: none;        /* hidden until game is active */
 }
-#gameCanvas.game-active { display: block; }
+#gameCanvas.game-active, #game-background.game-active { display: block; }
+#game-background { pointer-events: none; }
 
 /* ===== Screens (HTML overlays) ===== */
 .screen {

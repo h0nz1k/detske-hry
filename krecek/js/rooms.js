@@ -1516,8 +1516,13 @@ export function prepareRoomBackground(roomId, w, h, hudH, floorY, u, scale, flip
 
 // flipped: the room is drawn under an upside-down transform (secret level 1)
 export function drawRoomBackground(ctx, roomId, w, h, hudH, floorY, u, t, flipped = false, artScale = null) {
+  drawRoomScenery(ctx, roomId, w, h, hudH, floorY, u, flipped, artScale);
+  drawRoomAnimation(ctx, roomId, w, h, hudH, floorY, u, t);
+}
+
+export function drawRoomScenery(ctx, roomId, w, h, hudH, floorY, u, flipped, artScale) {
   const id = WALLS[roomId] ? roomId : 'pokoj';
-  t = t || 0; u = u || 1; hudH = hudH || 0;
+  u = u || 1; hudH = hudH || 0;
   if (!(w > 0 && h > 0)) return;
 
   // Static layer: one blit from the cache (rendered at the context's device scale)
@@ -1528,13 +1533,14 @@ export function drawRoomBackground(ctx, roomId, w, h, hudH, floorY, u, t, flippe
     cv = cachedScene(id, w, h, hudH, floorY, u, sx, sy, flipped);
   }
   if (cv) ctx.drawImage(cv, 0, 0, w, h); else drawStatic(ctx, id, w, h, hudH, floorY, u, flipped);
+}
 
-  // Animated details on top
-  const anim = ANIMS[id];
-  if (anim) {
-    const L = setLayout(w, hudH, floorY, u);
-    enterWall(ctx, w, hudH, floorY, L.d);
-    anim(ctx, L, t);
-    ctx.restore();
-  }
+export function drawRoomAnimation(ctx, roomId, w, h, hudH, floorY, u, t) {
+  const anim = ANIMS[roomId];
+  if (!anim || !(w > 0 && h > 0)) return;
+  u = u || 1; hudH = hudH || 0;
+  const L = setLayout(w, hudH, floorY, u);
+  enterWall(ctx, w, hudH, floorY, L.d);
+  anim(ctx, L, t || 0);
+  ctx.restore();
 }

@@ -49,15 +49,13 @@ function star5(ctx, cx, cy, R) {
 // Short locks grow back from the bridge of the nose. Keep their tips over
 // the moving eye, with the longer hair and socket baked into the sprite.
 let browTips, cheekTips;
-function bead(ctx, v, x, y, rx, ry, flip, angle) {
+function paintBead(ctx, v, flip) {
   if (!browTips) {
     browTips = new Path2D('M.93 -.71 Q.54 -.89 .21 -.58 L.61 -.69 L.39 -.49 Q.78 -.64 1.12 -.35 Z ' +
       'M-.17 -.96 L-.94 -.32 L-.71 -.64 L-1.09 -.29 Q-.83 -.96 -.17 -.96');
     cheekTips = new Path2D('M-1.24 .28 L-.74 .35 L-.93 .47 L-.56 .5 L-.81 .63 L-.33 .65 Q-.93 .97 -1.24 .28 ' +
       'M1.12 .36 Q.73 .42 .45 .64 L.81 .56 L.58 .73 Q1 .66 1.12 .36');
   }
-  ctx.save();
-  ctx.translate(x, y); ctx.rotate(angle); ctx.scale(flip * rx, ry);
   // One corner is tucked under the brow and the other points at the nose.
   ctx.beginPath(); ctx.moveTo(-1.06, -0.07);
   ctx.bezierCurveTo(-0.74, -0.99, 0.53, -1.21, 1.01, 0.16);
@@ -76,6 +74,27 @@ function bead(ctx, v, x, y, rx, ry, flip, angle) {
   ctx.fillStyle = v.fur; ctx.fill(browTips);
   ctx.globalAlpha *= 0.76;
   ctx.fillStyle = v.band; ctx.fill(cheekTips);
+}
+
+const beadArt = new Map();
+
+function bead(ctx, v, x, y, rx, ry, flip, angle) {
+  ctx.save();
+  ctx.translate(x, y); ctx.rotate(angle); ctx.scale(flip * rx, ry);
+  if (ctx.globalAlpha === 1 && ctx.globalCompositeOperation === 'source-over') {
+    const key = v.id + flip;
+    let art = beadArt.get(key);
+    if (!art) {
+      art = document.createElement('canvas');
+      art.width = art.height = 72;
+      const c = art.getContext('2d');
+      c.setTransform(24, 0, 0, 24, 36, 36);
+      paintBead(c, v, flip);
+      art.addEventListener('contextlost', () => beadArt.delete(key));
+      beadArt.set(key, art);
+    }
+    ctx.drawImage(art, -1.5, -1.5, 3, 3);
+  } else paintBead(ctx, v, flip);
   ctx.restore();
 }
 

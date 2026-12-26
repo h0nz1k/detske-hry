@@ -253,28 +253,44 @@ export function* jungleSteps(c, W, H, top, floor, u, scene = 0) {
   const ax = W * v.falls;
   c.fillStyle = light(c, W * .28, top - 40 * scale, W * .72, floor + 60 * scale, v.tint);
   c.fillRect(0, 0, W, floor + 20 * scale);
+  // The distant shapes share a single blur pass. Blurring each fill and
+  // stroke makes the renderer allocate and composite hundreds of surfaces.
+  const transform = c.getTransform(), dpr = Math.hypot(transform.a, transform.b);
+  const depthH = Math.min(H, floor + 50 * scale);
+  const far = layer(W, depthH, dpr, () => {});
+  const back = far.getContext('2d');
+  for (let i = 0; i < 23; i++) {
+    const x = rand() * W, s = (7 + rand() * 32) * scale;
+    trunk(back, x, top - 15, top + wall * (.51 + rand() * .4), s, (rand() - .5) * 65 * scale, true, i);
+    if (i % 3 === 2) yield;
+  }
+  for (let i = 0; i < 47; i++) {
+    const x = rand() * W, y = top + rand() * wall * .92;
+    leaf(back, x, y, (18 + rand() * 105) * scale, (10 + rand() * 30) * scale, rand() * TAU,
+      ['#e0db9d', '#bdc493', '#9aaf89', '#809a7d'], i, false);
+    if (i % 6 === 5) yield;
+  }
   c.save();
   c.beginPath();
   c.rect(0, top, W, floor - top + 36 * scale);
   c.clip();
   c.filter = `blur(${Math.max(1.4, 3.4 * scale)}px)`;
-  for (let i = 0; i < 23; i++) {
-    const x = rand() * W, s = (7 + rand() * 32) * scale;
-    trunk(c, x, top - 15, top + wall * (.51 + rand() * .4), s, (rand() - .5) * 65 * scale, true, i);
-    if (i % 3 === 2) yield;
-  }
-  for (let i = 0; i < 47; i++) {
-    const x = rand() * W, y = top + rand() * wall * .92;
-    leaf(c, x, y, (18 + rand() * 105) * scale, (10 + rand() * 30) * scale, rand() * TAU,
-      ['#e0db9d', '#bdc493', '#9aaf89', '#809a7d'], i, false);
-    if (i % 6 === 5) yield;
-  }
-  c.filter = `blur(${Math.max(.7, 1.2 * scale)}px)`;
-  // Where the parrot perches the falls would read as a hard light block.
-  if (v.shaft) lightShaft(c, ax, top, floor, scale);
-  else waterfall(c, ax, floor - 39 * scale, scale);
+  stamp(c, far, 0, 0, W, depthH);
   c.restore();
+  yield;
 
+  // Where the parrot perches the falls would read as a hard light block.
+  const lightArt = layer(W, depthH, dpr, p => {
+    if (v.shaft) lightShaft(p, ax, top, floor, scale);
+    else waterfall(p, ax, floor - 39 * scale, scale);
+  });
+  c.save();
+  c.beginPath();
+  c.rect(0, top, W, floor - top + 36 * scale);
+  c.clip();
+  c.filter = `blur(${Math.max(.7, 1.2 * scale)}px)`;
+  stamp(c, lightArt, 0, 0, W, depthH);
+  c.restore();
   yield;
   // The clearing is a continuous slope. Distant banks stay behind its contour.
   c.beginPath();
@@ -290,6 +306,7 @@ export function* jungleSteps(c, W, H, top, floor, u, scene = 0) {
   bloom(c, W * .31, floor + (H - floor) * .34, W * .7, (H - floor) * .75,
     [[0, '#fff0bd70'], [.48, '#f3d9a945'], [1, '#f3d9a900']]);
   for (let i = 0; i < 270; i++) {
+    if (i && i % 36 === 0) yield;
     const x = rand() * W, t = rand(), y = floor + (H - floor) * t;
     const size = (2 + rand() * 14) * (.48 + t) * scale;
     if (i % 3 || x < W * .19 || x > W * .78) {

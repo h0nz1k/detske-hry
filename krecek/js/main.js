@@ -24,6 +24,7 @@ import { SECRET_UI } from './texts-secrets.js';
 // ── DOM refs ──────────────────────────────────────────────────────────────────
 const $ = (id) => document.getElementById(id);
 const canvas        = $('gameCanvas');
+const backgroundCanvas = $('game-background');
 // GPU reset (the screen blinks): every cached canvas comes back empty, so the
 // hamsters would be drawn as eyes only. Throw the caches away and render anew.
 const flushArt = () => { flushSprites(); flushRooms(); clearMenuArt(); };
@@ -98,6 +99,7 @@ function showScreen(name) {
   for (const s of Object.values(screens)) s.classList.remove('active');
   hud.classList.add('hidden');
   canvas.classList.remove('game-active');
+  backgroundCanvas.classList.remove('game-active');
   if (shop && name !== 'shop') shop.close();
 
   menuArt?.close();
@@ -116,7 +118,11 @@ function showScreen(name) {
   if (name === 'draha')  courseBuilder().show();
   if (name === 'pece')   pece.show();
   // popups lie over the level, which keeps rendering behind them
-  if (name === 'game' || name === 'complete' || name === 'fail') { hud.classList.remove('hidden'); canvas.classList.add('game-active'); }
+  if (name === 'game' || name === 'complete' || name === 'fail') {
+    hud.classList.remove('hidden');
+    canvas.classList.add('game-active');
+    if (currentGame?.backgroundCanvas) backgroundCanvas.classList.add('game-active');
+  }
 }
 
 function stopGame() {
@@ -544,7 +550,10 @@ function startLevel(n) {
 
   $('level-loading').hidden = false;
   const game = currentGame = new Game(canvas, n, progress, {
-    onReady() { $('level-loading').hidden = true; },
+    onReady() {
+      $('level-loading').hidden = true;
+      if (game.backgroundCanvas) backgroundCanvas.classList.add('game-active');
+    },
     onComplete(result) { if (currentGame === game) onLevelComplete(result); },
     onFail(info) { if (currentGame === game) onLevelFail(info); },
     onCoinsChange(total) {
@@ -558,7 +567,7 @@ function startLevel(n) {
       game.foundSecrets = [...(game.foundSecrets || []), id];
       if (secretHunter()) game.newCards.push('m_tajemstvi');
     },
-  }, { deferArt: true });
+  }, { deferArt: true, backgroundCanvas });
   game.start();
   updateHud();
 

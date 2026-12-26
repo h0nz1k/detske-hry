@@ -8,7 +8,7 @@ import {
   drawCoin, drawBonus, drawTutorialArrow, homeLabelBox, drawHomeLabel, drawHint, drawPowerUpGlow, drawPowerUpBadge, FONT,
 } from './render.js';
 import { drawCat, drawVacuum, drawBall, drawToy, drawPepper, drawFood, drawBubble, bubbleBox, bubbleRect, drawCard, drawBanner, drawCombo, drawMound } from './scene.js';
-import { drawRoomBackground, prepareRoomBackground } from './rooms.js';
+import { drawRoomBackground, drawRoomScenery, drawRoomAnimation, prepareRoomBackground } from './rooms.js';
 import { drawDarkness, drawFlashlight, drawWarmGlow, drawMoonPatch, drawMoonBeam, drawOwl, drawOwlPerch, drawCar, drawBelt } from './worlds.js';
 import { drawFootprints, drawPartyDecor, drawMagpiePerch, drawMagpie, drawMagpieTarget, drawSnowman, drawCeiling, drawUfoBeam, drawDogBed, drawDog, drawToyBall, drawMoonCat, drawUfo } from './worlds2.js';
 import { createWorld3, W3_PROPS } from './worlds3.js';
@@ -49,11 +49,17 @@ export class Game {
   constructor(canvas, levelNum, progress, callbacks, opts = {}) {
     this.canvas   = canvas;
     this.sim      = opts.sim || null;
-    this.ctx      = this.sim ? null : canvas.getContext('2d', { alpha: false });
+    this.ctx      = this.sim ? null : canvas.getContext('2d');
+    this._invalidateBackground = () => { this.backgroundDirty = true; };
+    this.backgroundDirty = true;
     this.levelNum = levelNum;
     this.progress = progress;
     this.callbacks = callbacks || {}; // { onComplete, onFail, onCoinsChange, onDiscover }
     this.level    = getLevel(levelNum);
+    // Stage lighting, the domino mat and the magnifier blend with or read
+    // the scenery. Keep their source pixels on the same canvas.
+    const blend = this.level.room.id === 'podium' || ['tiny', 'domino'].includes(this.level.sx?.mode);
+    this.backgroundCanvas = blend ? null : opts.backgroundCanvas || null;
     this.timeLimit = this.level.timeLimit;
     this.extraTime = 0; this.usedExtra = false;
     this.outfit   = outfitFrom(progress.equipped);
@@ -503,6 +509,7 @@ export class Game {
     this._resize();
     this._layout();
     this.homeArt = null;
+    this.backgroundDirty = true;
     this.w4?.relayout(HUD_H, this.loading);
     if (this.loading && this.w4) this.loadingArt = this.w4.artSteps;
     for (const h of this.hamsters) {
@@ -704,6 +711,7 @@ export class Game {
     this.canvas.addEventListener('pointermove',  this._boundMove,   { passive: false });
     this.canvas.addEventListener('pointerup',    this._boundUp,     { passive: false });
     this.canvas.addEventListener('pointercancel',this._boundUp,     { passive: false });
+    this.backgroundCanvas?.addEventListener('contextrestored', this._invalidateBackground);
     this.panel = diagnostics(this.canvas);
     this.loading = true;
     const variants = new Set(this.hamsters.map(h => h.variant));
@@ -715,7 +723,7 @@ export class Game {
 
   *_openingSprites(variants) {
     dropUrgent();
-    if (!this.w4) {
+    if (!this.w4 && !this.backgroundCanvas) {
       prepareRoomBackground(this.level.room.id, this.W, this.H, HUD_H, this.floorY, this.u, this.artScale, !!this.level.upsideDown);
       yield;
     }
@@ -735,6 +743,7 @@ export class Game {
     this._resolveReady?.();
     this.loadingArt = this.loadingSprites = this._resolveReady = null;
     this.panel?.remove();
+    this.backgroundCanvas?.removeEventListener('contextrestored', this._invalidateBackground);
     this.warmQueue.length = 0;
     clearPinnedSprites();
     dropUrgent();
@@ -782,6 +791,9 @@ export class Game {
       while (performance.now() - t0 < 5) {
         if (this.loadingArt) {
           if (this.loadingArt.next().done) this.loadingArt = this.w4.artSteps = null;
+        } else if (this.backgroundCanvas && this.backgroundDirty) {
+          this._paintBackground();
+          break;
         } else if (this.loadingSprites) {
           if (this.loadingSprites.next().done) this.loadingSprites = null;
         } else {
@@ -813,7 +825,7 @@ export class Game {
       this.lastTime = now;
     }
     frameBudget(0);
-    try { this.render(); } finally { frameBudget(Infinity); }
+    try { this.renderFrame(); } finally { frameBudget(Infinity); }
     const q = this.warmQueue;
     if (q.length < 24) q.push(...takeUrgent());
     const until = performance.now() + (interval <= 24 ? 4 : 1);
@@ -2107,7 +2119,34 @@ export class Game {
 
   // ------------------------------------------------------------------ render
 
-  render() {
+  _paintBackground() {
+    const c = this.backgroundCanvas, { W, H, artScale, level } = this;
+    c.width = Math.round(W * artScale);
+    c.height = Math.round(H * artScale);
+    c.style.width = W + 'px';
+    c.style.height = H + 'px';
+    const ctx = c.getContext('2d', { alpha: false });
+    ctx.setTransform(artScale, 0, 0, artScale, 0, 0);
+    if (level.upsideDown) {
+      ctx.fillStyle = '#FFEFE6';
+      ctx.fillRect(0, 0, W, HUD_H);
+      ctx.beginPath();
+      ctx.rect(0, HUD_H, W, H - HUD_H);
+      ctx.clip();
+      ctx.translate(0, HUD_H + H);
+      ctx.scale(1, -1);
+    }
+    if (this.w4) this.w4.drawBackground(ctx);
+    else drawRoomScenery(ctx, level.room.id, W, H, HUD_H, this.floorY, this.u, !!level.upsideDown, artScale);
+    this.backgroundDirty = false;
+  }
+
+  renderFrame() {
+    if (this.backgroundCanvas && this.backgroundDirty) this._paintBackground();
+    this.render(!this.backgroundCanvas);
+  }
+
+  render(composite = true) {
     const ctx = this.ctx;
     const dpr = this.dpr;
     const W = this.W, H = this.H, u = this.u;
@@ -2118,16 +2157,20 @@ export class Game {
 
     ctx.save();
     ctx.scale(dpr, dpr);
+    if (!composite) ctx.clearRect(0, 0, W, H);
     const up = !!lv.upsideDown;
     if (up) {
       // Secret level 1: the whole room is flipped upside down below the HUD!
-      ctx.fillStyle = '#FFEFE6'; ctx.fillRect(0, 0, W, HUD_H);
+      if (composite) { ctx.fillStyle = '#FFEFE6'; ctx.fillRect(0, 0, W, HUD_H); }
       ctx.save();
       ctx.beginPath(); ctx.rect(0, HUD_H, W, H - HUD_H); ctx.clip();
       ctx.translate(0, HUD_H + H); ctx.scale(1, -1);
     }
-    if (this.w4) this.w4.drawBackground(ctx);
-    else drawRoomBackground(ctx, lv.room.id, W, H, HUD_H, this.floorY, u, t, up, this.artScale);
+    if (this.w4) {
+      if (composite) this.w4.drawBackground(ctx);
+    } else if (composite) {
+      drawRoomBackground(ctx, lv.room.id, W, H, HUD_H, this.floorY, u, t, up, this.artScale);
+    } else drawRoomAnimation(ctx, lv.room.id, W, H, HUD_H, this.floorY, u, t);
     if (this.sf) this.sf.drawBack(ctx);
     if (lv.dog === 2) drawPartyDecor(ctx, W, HUD_H, this.floorY, this.home, u, t);
     if (up) drawCeiling(ctx, W, HUD_H, this.floorY, this.home, u, t, this._bannerRegion());
