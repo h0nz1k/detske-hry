@@ -1595,25 +1595,26 @@ function ghostArt(c, pose) {
 
 // ── Seeds ───────────────────────────────────────────────────────────────────
 
-function sunflowerSeed(c, u, rim = 0) {
+function sunflowerSeed(c, u) {
   c.beginPath();
   c.moveTo(0, -14 * u);
   c.bezierCurveTo(-16 * u, -6 * u, -12 * u, 12 * u, 0, 13 * u);
   c.bezierCurveTo(13 * u, 12 * u, 15 * u, -4 * u, 0, -14 * u);
-  if (rim) {
-    c.strokeStyle = '#fff6d4';
-    c.lineJoin = 'round';
-    c.lineWidth = rim * 2;
-    c.stroke();
-  }
   c.fillStyle = light(c, -9 * u, -11 * u, 10 * u, 12 * u, ['#925c38', '#633a28', '#492c25', '#372321']);
   c.fill();
+  // (striped like a real sunflower seed: three pale stripes from tip to base)
+  c.save();
+  c.clip();
+  c.strokeStyle = '#fbe6b0';
+  c.lineCap = 'round';
+  c.lineWidth = 2.1 * u;
   c.beginPath();
-  c.moveTo(0, -10 * u);
-  c.quadraticCurveTo(-6 * u, 0, -2 * u, 9 * u);
-  c.strokeStyle = '#fadd95';
-  c.lineWidth = 2 * u;
+  for (const k of [-1, 0, 1]) {
+    c.moveTo(k * 1.2 * u, -11 * u);
+    c.quadraticCurveTo(k * 7.4 * u - 1.4 * u, 0, k * 3.4 * u, 10.5 * u);
+  }
   c.stroke();
+  c.restore();
 }
 
 function seedPlate(c, n, u) {
@@ -1946,14 +1947,13 @@ class Castle {
       c.translate(32 * u, 22 * u);
       seedPlate(c, n, u);
     }));
-    this.seedArt = layer(48 * u, 48 * u, dpr, c => {
-      c.translate(24 * u, 24 * u);
+    this.seedArt = layer(56 * u, 56 * u, dpr, c => {
+      c.translate(28 * u, 28 * u);
       // (a collectible, not a crumb: a golden halo, a pale rim and a glint)
-      bloom(c, 0, 0, 23 * u, 23 * u, [[0, '#fff4b8f0'], [.55, '#ffdc80a0'], [.8, '#ffd06830'], [1, '#ffd06800']]);
+      bloom(c, 0, 0, 27 * u, 27 * u, [[0, '#fff4b8f0'], [.55, '#ffdc80a0'], [.8, '#ffd06830'], [1, '#ffd06800']]);
       c.rotate(.28);
-      sunflowerSeed(c, u * 1.18, 2.6 * u);
-      oval(c, -5 * u, -7 * u, 2.2 * u, 3.6 * u, '#fff6d8c0');
-      twinkle(c, 9 * u, -12 * u, 4.6 * u);
+      sunflowerSeed(c, u * 1.34);
+      twinkle(c, 10 * u, -14 * u, 5 * u);
     });
     if (this.chest) {
       const s = this.chest;
@@ -2760,8 +2760,8 @@ class Castle {
 
   seed(c, seed, t) {
     const { u } = this.g, y = seed.y - 2 * u * Math.sin(t * 3 + seed.x);
-    contactShadow(c, seed.x, seed.y + 10 * u, 11 * u, 3.5 * u);
-    stamp(c, this.seedArt, seed.x - 24 * u, y - 24 * u, 48 * u, 48 * u);
+    contactShadow(c, seed.x, seed.y + 12 * u, 12 * u, 3.6 * u);
+    stamp(c, this.seedArt, seed.x - 28 * u, y - 28 * u, 56 * u, 56 * u);
   }
 
   notice(c, text, opacity, display = false) {
