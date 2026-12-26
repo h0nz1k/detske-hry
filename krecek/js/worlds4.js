@@ -1,4 +1,4 @@
-import { bloom, contactShadow, furBloom, grain, layer, light, materialRandom, oval, stamp } from './material.js';
+import { bloom, contactShadow, furBloom, grain, layer, light, materialRandom, oval, softStamp, stamp } from './material.js';
 import { hamsterRect, bubbleRect } from './scene.js';
 import { FONT, homeLabelBox } from './render.js';
 
@@ -1271,7 +1271,7 @@ function groundShadow(c, x, y, rx, ry, lift) {
   groundShadowMask ??= layer(128, 128, 1, ctx => bloom(ctx, 64, 64, 64, 64,
     [[0, 'rgba(58,36,30,.36)'], [.5, 'rgba(62,40,32,.26)'], [1, 'rgba(70,46,36,0)']]));
   const k = clamp(1 - lift * .35, .45, 1);
-  stamp(c, groundShadowMask, x - rx * k, y - ry * k, 2 * rx * k, 2 * ry * k);
+  softStamp(c, groundShadowMask, x - rx * k, y - ry * k, 2 * rx * k, 2 * ry * k);
 }
 
 // The king's crown in the painted look of the clearing: a warm gradient, a

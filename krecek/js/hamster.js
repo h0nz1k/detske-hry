@@ -1,4 +1,4 @@
-import { contactShadow } from './material.js';
+import { contactShadow, softStamp } from './material.js';
 // Hamster entity: personalities, AI states, drawing in the scene
 import { drawHamster, drawHamsterFront, VARIANTS } from './hamsterart.js';
 export { VARIANTS, drawHamster, drawHamsterFront, mountMascot, mountTitleScene, warmJobs, spriteCount, frameBudget, takeUrgent, pumpSprites } from './hamsterart.js';
@@ -1281,23 +1281,54 @@ export function drawCatchGlow(ctx, r, t, disc = 1) {
   ctx.translate(0, r * .08); ctx.scale(1, .84);
   const alpha = ctx.globalAlpha;
   ctx.globalAlpha = alpha * disc;
-  ctx.drawImage(catchHalo(Math.round(k * 16)), -R, -R, R * 2, R * 2);
-  catchStar ||= new Path2D('M0 -1 L.26 -.26 L1 0 L.26 .26 L0 1 L-.26 .26 L-1 0 L-.26 -.26 Z');
-  ctx.fillStyle = '#FFFAE0';
-  ctx.strokeStyle = '#F0A014';
-  ctx.lineJoin = 'round';
+  softStamp(ctx, catchHalo(Math.round(k * 16)), -R, -R, R * 2, R * 2);
+  const m = ctx.getTransform(), lw = Math.max(1, r * .035);
   for (let i = 0; i < 6; i++) {
     const a = t * .9 + i * Math.PI / 3, tw = .5 + .5 * Math.sin(t * 5 + i * 2.4);
-    const s = r * (.10 + .11 * tw);
-    ctx.save();
-    ctx.translate(Math.cos(a) * r * 1.42, Math.sin(a) * r * 1.42);
-    ctx.scale(s, s);
+    const s = r * (.10 + .11 * tw), x = Math.cos(a) * r * 1.42, y = Math.sin(a) * r * 1.42;
     ctx.globalAlpha = alpha * (.55 + .45 * tw);
-    ctx.lineWidth = Math.max(1, r * .035) / s;
-    ctx.fill(catchStar); ctx.stroke(catchStar);
-    ctx.restore();
+    if (m.b || m.c) {
+      ctx.save();
+      ctx.translate(x, y); ctx.scale(s, s);
+      ctx.lineWidth = lw / s;
+      paintStar(ctx);
+      ctx.restore();
+      continue;
+    }
+    // a small picture of the star at its size on the screen, laid on whole pixels
+    const art = starArt(s * Math.abs(m.a), s * Math.abs(m.d), lw / s);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.drawImage(art, Math.round(m.a * x + m.c * y + m.e - art.width / 2), Math.round(m.b * x + m.d * y + m.f - art.height / 2));
+    ctx.setTransform(m);
   }
   ctx.restore();
+}
+
+function paintStar(c) {
+  catchStar ||= new Path2D('M0 -1 L.26 -.26 L1 0 L.26 .26 L0 1 L-.26 .26 L-1 0 L-.26 -.26 Z');
+  c.fillStyle = '#FFFAE0';
+  c.strokeStyle = '#F0A014';
+  c.lineJoin = 'round';
+  c.fill(catchStar); c.stroke(catchStar);
+}
+
+const stars = new Map();
+function starArt(sx, sy, lw) {
+  const qx = Math.round(sx * 2), qy = Math.round(sy * 2), ql = Math.round(lw * 32), key = (qx * 512 + qy) * 256 + ql;
+  let art = stars.get(key);
+  if (art) return art;
+  const hx = qx / 2, hy = qy / 2, line = ql / 32;
+  art = document.createElement('canvas');
+  art.width = 2 * Math.ceil(hx * (1 + line) + 2);
+  art.height = 2 * Math.ceil(hy * (1 + line) + 2);
+  const c = art.getContext('2d');
+  c.setTransform(hx, 0, 0, hy, art.width / 2, art.height / 2);
+  c.lineWidth = line;
+  paintStar(c);
+  art.addEventListener('contextlost', () => stars.delete(key));
+  if (stars.size > 400) stars.delete(stars.keys().next().value);
+  stars.set(key, art);
+  return art;
 }
 
 export function drawDizzyStars(ctx, x, y, r, t) {

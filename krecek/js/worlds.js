@@ -2,6 +2,7 @@
 // flashlight, moonlight on the floor, the owl Hu-Hu) and the workshop (the
 // remote-control car, the conveyor belt)
 import { FONT, roundRect } from './render.js';
+import { softStamp } from './material.js';
 
 const TAU = Math.PI * 2;
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -28,7 +29,66 @@ export function drawDarkness(ctx, W, H, top, a, holes) {
     c.drawImage(lightMask(h.flat || 0), h.x - h.rx, h.y - h.ry, h.rx * 2, h.ry * 2);
   }
   c.globalAlpha = 1;
-  ctx.drawImage(darkCv, 0, 0, W, H);
+  const m = ctx.getTransform();
+  if (m.b || m.c || ctx.globalAlpha !== 1 || ctx.globalCompositeOperation !== 'source-over') { ctx.drawImage(darkCv, 0, 0, W, H); return; }
+  // The upscaled layer is one even colour away from the holes and the edges. There it is laid
+  // as a plain fill on whole device pixels; only the tiles near a light are filtered from the layer.
+  const T = 48, cols = Math.ceil(ctx.canvas.width / T), rows = Math.ceil(ctx.canvas.height / T);
+  const pad = 3 / q, x0 = Math.min(m.e, m.e + m.a * W), x1 = Math.max(m.e, m.e + m.a * W);
+  const y0 = Math.min(m.f + m.d * top, m.f + m.d * H), y1 = Math.max(m.f + m.d * top, m.f + m.d * H);
+  const boxes = [];
+  for (const h of holes) {
+    const ax = m.e + m.a * (h.x - h.rx - pad), bx = m.e + m.a * (h.x + h.rx + pad);
+    const ay = m.f + m.d * (h.y - h.ry - pad), by = m.f + m.d * (h.y + h.ry + pad);
+    boxes.push(Math.min(ax, bx), Math.max(ax, bx), Math.min(ay, by), Math.max(ay, by));
+  }
+  const edge = pad * Math.abs(m.a), rects = [[], [], []], open = [];
+  for (let r = 0; r <= rows; r++) {
+    const ty = r * T, tb = ty + T, runs = [];
+    if (r < rows && tb > y0 - edge && ty < y1 + edge) {
+      let run = -1, kind = 0;
+      for (let col = 0; col <= cols; col++) {
+        let k = 0;
+        if (col < cols) {
+          const tx = col * T, tr = tx + T;
+          if (tr > x0 - edge && tx < x1 + edge) {
+            k = tx < x0 + edge || tr > x1 - edge || ty < y0 + edge || tb > y1 - edge ? 2 : 1;
+            for (let i = 0; k === 1 && i < boxes.length; i += 4) {
+              if (tx < boxes[i + 1] && tr > boxes[i] && ty < boxes[i + 3] && tb > boxes[i + 2]) k = 2;
+            }
+          }
+        }
+        if (k !== kind) {
+          if (kind) runs.push(kind, run, col);
+          run = col; kind = k;
+        }
+      }
+    }
+    // a run that continues the same columns of the row above grows downwards
+    for (let i = open.length - 1; i >= 0; i--) {
+      const o = open[i];
+      let j = 0;
+      while (j < runs.length && !(runs[j] === o[0] && runs[j + 1] === o[1] && runs[j + 2] === o[2])) j += 3;
+      if (j < runs.length) { o[4] = r + 1; runs.splice(j, 3); continue; }
+      rects[o[0]].push(o);
+      open.splice(i, 1);
+    }
+    for (let j = 0; j < runs.length; j += 3) open.push([runs[j], runs[j + 1], runs[j + 2], r, r + 1]);
+  }
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.fillStyle = `rgba(15,13,42,${a.toFixed(3)})`;
+  for (const [, c0, c1, r0, r1] of rects[1]) ctx.fillRect(c0 * T, r0 * T, (c1 - c0) * T, (r1 - r0) * T);
+  for (const [, c0, c1, r0, r1] of rects[2]) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(c0 * T, r0 * T, (c1 - c0) * T, (r1 - r0) * T);
+    ctx.clip();
+    ctx.setTransform(m);
+    ctx.drawImage(darkCv, 0, 0, W, H);
+    ctx.restore();
+  }
+  ctx.restore();
 }
 
 const lights = new Map();
@@ -58,7 +118,7 @@ export function drawFlashlight(ctx, x, y, R) {
   const art = lights.get('flash') || radialLight('flash', .1, [
     [0, 'rgba(255,238,170,.16)'], [.7, 'rgba(255,230,150,.07)'], [1, 'rgba(255,230,150,0)'],
   ]);
-  ctx.drawImage(art, x - R, y - R, R * 2, R * 2);
+  softStamp(ctx, art, x - R, y - R, R * 2, R * 2);
 }
 
 export function drawWarmGlow(ctx, x, y, rx, ry, a) {
@@ -68,7 +128,7 @@ export function drawWarmGlow(ctx, x, y, rx, ry, a) {
   ]);
   ctx.save();
   ctx.globalAlpha *= a;
-  ctx.drawImage(art, x - rx, y - ry, rx * 2, ry * 2);
+  softStamp(ctx, art, x - rx, y - ry, rx * 2, ry * 2);
   ctx.restore();
 }
 

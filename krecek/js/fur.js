@@ -1256,7 +1256,40 @@ function* renderSteps(spec, R, seed) {
   const coatRand = mulberry(seed ^ 0x92c51ab);
   for (const L of spec.layers) yield* furLayer(g, L, R, spec.box, coatRand);
   if (spec.over) spec.over(g, R, rand);
-  return { c, R, box: spec.box, meta: spec.meta, born };
+  yield;
+  return trim({ c, R, box: spec.box, meta: spec.meta, born });
+}
+
+// The finished sprite is copied into a canvas just around its pixels: a third of
+// the box is empty, and every frame filters the whole canvas. The copy is never
+// read back, so it can stay on the GPU.
+function trim(s) {
+  const { c, R, box } = s, w = c.width, h = c.height;
+  const scan = swatch || (swatch = document.createElement('canvas'));
+  if (scan.width !== w || scan.height !== h) { scan.width = w; scan.height = h; }
+  const g = scan.getContext('2d', { willReadFrequently: true });
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.clearRect(0, 0, w, h);
+  g.drawImage(c, 0, 0);
+  const d = g.getImageData(0, 0, w, h).data;
+  const row = (y) => { for (let i = y * w * 4 + 3, end = i + w * 4; i < end; i += 4) if (d[i]) return true; return false; };
+  const col = (x, top, bottom) => { for (let y = top; y <= bottom; y++) if (d[(y * w + x) * 4 + 3]) return true; return false; };
+  let top = 0, bottom = h - 1, left = 0, right = w - 1;
+  while (top < h && !row(top)) top++;
+  if (top === h) return s;
+  while (!row(bottom)) bottom--;
+  while (!col(left, top, bottom)) left++;
+  while (!col(right, top, bottom)) right--;
+  left = Math.max(0, left - 1); top = Math.max(0, top - 1);
+  right = Math.min(w - 1, right + 1); bottom = Math.min(h - 1, bottom + 1);
+  const tw = right - left + 1, th = bottom - top + 1;
+  if (tw * th > w * h * .9) return s;
+  const t = document.createElement('canvas');
+  t.addEventListener('contextlost', flushSprites);
+  t.width = tw; t.height = th;
+  t.getContext('2d').drawImage(c, -left, -top);
+  c.width = c.height = 0;
+  return { ...s, c: t, box: [box[0] + left / R, box[1] + top / R, box[0] + (right + 1) / R, box[1] + (bottom + 1) / R] };
 }
 const finish = (it) => { for (;;) { const r = it.next(); if (r.done) return r.value; } };
 

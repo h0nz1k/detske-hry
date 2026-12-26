@@ -10,6 +10,7 @@ import { LINES } from './texts.js';
 import { W3_TEXT } from './texts3.js';
 import { bubbleRect, hamsterRect } from './scene.js';
 import { drawIcon } from './icons.js';
+import { stamp } from './material.js';
 import { HUD_H } from './game.js';   // (a live binding, read only while drawing)
 
 const TAU = Math.PI * 2;
@@ -1644,14 +1645,26 @@ export class World3 {
   _drawWave(ctx, t) {
     const g = this.g, u = g.u, wv = this.wave, W = g.W, fy = g.floorY;
     ctx.save();
-    ctx.fillStyle = 'rgba(110,75,40,0.16)';
-    ctx.beginPath(); ctx.moveTo(0, fy);
-    for (let x = 0; x <= W + 10 * u; x += 10 * u) ctx.lineTo(x, fy + wv.reachMax + Math.sin(x * 0.03) * 4 * u);
-    ctx.lineTo(W, fy); ctx.closePath(); ctx.fill();
-    ctx.setLineDash([7 * u, 6 * u]); ctx.strokeStyle = 'rgba(255,255,255,0.6)'; ctx.lineWidth = 2 * u;
-    ctx.beginPath();
-    for (let x = 0; x <= W + 10 * u; x += 10 * u) ctx.lineTo(x, fy + wv.reachMax + Math.sin(x * 0.03) * 4 * u);
-    ctx.stroke(); ctx.setLineDash([]);
+    // the wet band never moves: painted once per size into a layer of device pixels
+    const sc = Math.abs(ctx.getTransform().a), y0 = Math.floor(fy - 2 * u), y1 = Math.ceil(fy + wv.reachMax + 8 * u);
+    let band = this._band;
+    if (!band || band.sc !== sc || band.reach !== wv.reachMax || band.W !== W || band.y0 !== y0) {
+      const art = document.createElement('canvas');
+      art.width = Math.round(W * sc); art.height = Math.round((y1 - y0) * sc);
+      const c = art.getContext('2d');
+      c.setTransform(sc, 0, 0, sc, 0, -y0 * sc);
+      c.fillStyle = 'rgba(110,75,40,0.16)';
+      c.beginPath(); c.moveTo(0, fy);
+      for (let x = 0; x <= W + 10 * u; x += 10 * u) c.lineTo(x, fy + wv.reachMax + Math.sin(x * 0.03) * 4 * u);
+      c.lineTo(W, fy); c.closePath(); c.fill();
+      c.setLineDash([7 * u, 6 * u]); c.strokeStyle = 'rgba(255,255,255,0.6)'; c.lineWidth = 2 * u;
+      c.beginPath();
+      for (let x = 0; x <= W + 10 * u; x += 10 * u) c.lineTo(x, fy + wv.reachMax + Math.sin(x * 0.03) * 4 * u);
+      c.stroke();
+      art.addEventListener('contextlost', () => { this._band = null; });
+      band = this._band = { art, sc, reach: wv.reachMax, W, y0 };
+    }
+    stamp(ctx, band.art, 0, y0, band.art.width / sc, band.art.height / sc);
     if (wv.phase === 'warn') {
       const k = 1 - wv.t / 1.5, hgt = (6 + k * 20) * u;
       // the crest swells out of the sea over 0.3 s, always in the full colour of the water
@@ -1719,7 +1732,12 @@ export class World3 {
     ctx.restore();
     ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 5 * u; line(x => edge(x)); ctx.stroke();
     ctx.fillStyle = '#FFFFFF';
-    for (let i = 0; i < 22; i++) { const x = rnd(i + wv.n * 7) * W; ctx.beginPath(); ctx.arc(x, edge(x) - (6 + rnd(i + 3) * 9) * u, (1.4 + rnd(i) * 1.8) * u, 0, TAU); ctx.fill(); }
+    ctx.beginPath();
+    for (let i = 0; i < 22; i++) {
+      const x = rnd(i + wv.n * 7) * W, y = edge(x) - (6 + rnd(i + 3) * 9) * u, r = (1.4 + rnd(i) * 1.8) * u;
+      ctx.moveTo(x + r, y); ctx.arc(x, y, r, 0, TAU);
+    }
+    ctx.fill();
     // rings on the water around whoever stands in it
     ctx.strokeStyle = 'rgba(255,255,255,0.75)'; ctx.lineWidth = 2 * u;
     for (const h of g.hamsters) {

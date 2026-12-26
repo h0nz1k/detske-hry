@@ -44,11 +44,11 @@ export function contactShadow(c, x, y, rx, ry, lift = 0) {
     shadowMask([[0, 'rgba(63,34,59,.29)'], [.48, 'rgba(75,41,61,.19)'], [1, 'rgba(91,51,65,0)']]),
     shadowMask([[0, 'rgba(53,29,44,.53)'], [.48, 'rgba(56,30,44,.42)'], [1, 'rgba(65,36,49,0)']]),
   ];
-  stamp(c, shadowMasks[0], x - rx * 1.30 + lift * .25, y - ry * 1.75, rx * 3.30, ry * 4.9);
+  softStamp(c, shadowMasks[0], x - rx * 1.30 + lift * .25, y - ry * 1.75, rx * 3.30, ry * 4.9);
   if (lift > rx * .6) return;
   c.save();
   c.globalAlpha *= Math.max(0, 1 - lift / (rx * .6));
-  stamp(c, shadowMasks[1], x - rx, y - ry, rx * 2, ry * 2);
+  softStamp(c, shadowMasks[1], x - rx, y - ry, rx * 2, ry * 2);
   c.restore();
 }
 
@@ -58,7 +58,7 @@ export function furBloom(c, x, y, rx, ry) {
   const falloff = 14;
   furBloomMask ??= layer(128, 128, 1, ctx => bloom(ctx, 64, 64, 64, 64,
     [[0, '#fff3ce40'], [.57, '#fff3ce40'], [.8, '#fff3ce24'], [1, '#fff3ce00']]));
-  stamp(c, furBloomMask, x - rx - falloff, y - ry - falloff, 2 * (rx + falloff), 2 * (ry + falloff));
+  softStamp(c, furBloomMask, x - rx - falloff, y - ry - falloff, 2 * (rx + falloff), 2 * (ry + falloff));
 }
 
 const GRAIN = {
@@ -130,6 +130,61 @@ export function layer(w, h, dpr, draw) {
   return canvas;
 }
 
+// A layer drawn at its own pixel size lands on whole device pixels: the copy is
+// then a plain blit instead of a filtered resample (several times cheaper).
 export function stamp(c, canvas, x, y, w, h) {
+  const m = c.getTransform();
+  if (!m.b && !m.c && m.a > 0 && m.d > 0 && Math.abs(w * m.a - canvas.width) < 1 && Math.abs(h * m.d - canvas.height) < 1) {
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.drawImage(canvas, Math.round(x * m.a + m.e), Math.round(y * m.d + m.f));
+    c.setTransform(m);
+    return;
+  }
   c.drawImage(canvas, x, y, w, h);
+}
+
+// Soft, mirror-symmetric masks (glows, shadows) are kept at the device size they are
+// drawn at, in sizes about 1.5 % apart, and laid on whole pixels.
+const exact = new Map(), maskIds = new WeakMap();
+const EXACT_PIXELS = 6e6;
+let exactPixels = 0, exactAt = -Infinity, nextMask = 1;
+
+export function softStamp(c, mask, x, y, w, h) {
+  const m = c.getTransform();
+  if (m.b || m.c) { c.drawImage(mask, x, y, w, h); return; }
+  const dw = Math.abs(w * m.a), dh = Math.abs(h * m.d);
+  const sw = Math.max(1, Math.round(dw * .015)), sh = Math.max(1, Math.round(dh * .015));
+  const iw = Math.round(dw / sw) * sw, ih = Math.round(dh / sh) * sh;
+  if (iw < 2 || ih < 2 || iw * ih > 1.2e6) { c.drawImage(mask, x, y, w, h); return; }
+  let id = maskIds.get(mask);
+  if (!id) {
+    maskIds.set(mask, id = nextMask++);
+    mask.addEventListener?.('contextlost', () => { for (const k of [...exact.keys()]) if (k.startsWith(id + '|')) forget(k); });
+  }
+  const key = id + '|' + iw + '|' + ih;
+  let art = exact.get(key);
+  if (art) { exact.delete(key); exact.set(key, art); }
+  else {
+    // at most one new size every few ms; meanwhile the mask is resampled as before
+    const now = performance.now();
+    if (now - exactAt < 4) { c.drawImage(mask, x, y, w, h); return; }
+    exactAt = now;
+    art = document.createElement('canvas');
+    art.width = iw; art.height = ih;
+    art.getContext('2d').drawImage(mask, 0, 0, iw, ih);
+    art.addEventListener('contextlost', () => { if (exact.get(key) === art) forget(key); });
+    exact.set(key, art);
+    exactPixels += iw * ih;
+    while (exactPixels > EXACT_PIXELS) forget(exact.keys().next().value);
+  }
+  const cx = (x + w / 2) * m.a + m.e, cy = (y + h / 2) * m.d + m.f;
+  c.setTransform(1, 0, 0, 1, 0, 0);
+  c.drawImage(art, Math.round(cx - iw / 2), Math.round(cy - ih / 2));
+  c.setTransform(m);
+}
+
+function forget(key) {
+  const art = exact.get(key);
+  exactPixels -= art.width * art.height;
+  exact.delete(key);
 }
