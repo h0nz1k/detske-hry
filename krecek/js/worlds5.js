@@ -1665,7 +1665,7 @@ function castleHud() {
       }
       ${hud} .stat-timer { grid-area: 1 / 2 / 3 / 3; }
       ${hud} .stat-hamsters, ${hud} .stat-coins { grid-column: 1; padding: 1px 5px; line-height: 1; justify-content: center; }
-      ${hud} .stat-hamsters .ic, ${hud} .stat-coins .ic { width: 18px; height: 18px; }
+      ${hud} .stat-hamsters .ic, ${hud} .stat-coins .ic { width: 21px; height: 21px; }
     }
     @media (max-width: 360px) {
       ${hud} .hud-buttons .icon-btn { width: 42px; height: 42px; }
@@ -2784,9 +2784,9 @@ class Castle {
 
   buildNotice(c, text, display) {
     const { cx, cy, maxW, maxH } = this.bannerRegion();
-    const { u, dpr } = this.g;
+    const { u, dpr } = this.g, pad = (display ? 16 : 11) * u;
     c.save();
-    let size = Math.round((display ? 26 : 17) * u);
+    let size = Math.round((display ? 26 : 16) * u);
     let lines;
     for (; size >= 10; size--) {
       c.font = `800 ${size}px ${FONT}`;
@@ -2796,10 +2796,10 @@ class Castle {
         if (lines.at(-1) && c.measureText(joined).width > maxW - 34 * u) lines.push(word);
         else lines[lines.length - 1] = joined;
       }
-      if (lines.length * size * 1.2 + 16 * u <= maxH) break;
+      if (lines.length * size * 1.2 + pad <= maxH) break;
     }
     const w = Math.max(...lines.map(line => c.measureText(line).width)) + 36 * u;
-    const h = lines.length * size * 1.2 + 16 * u;
+    const h = lines.length * size * 1.2 + pad;
     c.restore();
     const aw = w * 2, ah = h + 11 * u, x = (aw - w) / 2;
     const art = layer(aw, ah, dpr, ctx => {
@@ -2814,7 +2814,8 @@ class Castle {
       ctx.textBaseline = 'middle';
       lines.forEach((line, i) => ctx.fillText(line, aw / 2, h / 2 + (i - (lines.length - 1) / 2) * size * 1.2));
     });
-    return { art, aw, ah, box: { x: cx - w / 2, y: cy - h / 2, w, h } };
+    // (a hint keeps to the top of its room, so the wall under it stays in view)
+    return { art, aw, ah, box: { x: cx - w / 2, y: display ? cy - h / 2 : this.hud + 5 * u, w, h } };
   }
 
   bannerRegion() {
