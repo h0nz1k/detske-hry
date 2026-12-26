@@ -827,20 +827,6 @@ function floorLight(c, W, H, floor, u, v) {
   c.fillRect(0, floor, W, 30 * u);
 }
 
-function mossTuft(c, x, y, r, seed) {
-  const rand = materialRandom(seed);
-  bloom(c, x, y, r * 1.5, r * .5, [[0, '#7f9450c8'], [.6, '#869a5670'], [1, '#869a5600']]);
-  for (let i = 0; i < 9; i++) {
-    const px = x + (rand() - .5) * r * 2, len = r * (.3 + rand() * .4), lean = (rand() - .5) * r * .4;
-    c.beginPath();
-    c.moveTo(px - r * .05, y);
-    c.quadraticCurveTo(px + lean * .4, y - len * .6, px + lean, y - len);
-    c.quadraticCurveTo(px + lean * .6, y - len * .4, px + r * .06, y);
-    c.fillStyle = light(c, 0, y - len, 0, y, ['#c9d488', '#8fa45c', '#5f7846']);
-    c.fill();
-  }
-}
-
 function roundRug(c, x, y, rx, ry, u, seed, rings) {
   // A round carpet or a braided mat: rings from the rim inwards, [size, colours].
   c.save();
@@ -1040,16 +1026,10 @@ function fallenLeaf(c, x, y, size, angle, tones) {
 const LEAF_TONES = [['#f6cf86', '#e0974c', '#b5603a'], ['#f1dc92', '#cfae54', '#98803e'], ['#eeb08a', '#cf6f54', '#9c4a44'], ['#d9d68e', '#a2aa5c', '#6f7c48']];
 
 function scatter(c, W, H, floor, u, v, m) {
-  // What lies about on an old floor: moss in the joints, leaves, a forgotten key.
+  // What lies about on an old floor indoors: a few leaves the wind carried in.
   const rand = materialRandom(v.seed + 21), depth = H - floor, y = (fy) => floor + depth * fy;
-  // (moss only where nobody treads: along the wall and in the far corners)
-  for (const [fx, fy, k] of [[.12, .035, 1.2], [.52, .03, 1], [.97, .2, 1.3], [.03, .5, 1.2], [.98, .66, 1.2]]) {
-    mossTuft(c, m(fx), y(fy), (15 + rand() * 7) * k * u, v.seed + 30 + fx * 100);
-  }
-  const leaves = 2;
-  for (let i = 0; i < leaves; i++) {
-    const fx = [.1, .62][i], fy = [.2, .07][i];
-    fallenLeaf(c, m(fx) + (rand() - .5) * 20 * u, y(fy) + (rand() - .5) * 8 * u, (25 + rand() * 8) * u, rand() * TAU, LEAF_TONES[i % 4]);
+  for (const [i, [fx, fy]] of [[.1, .2], [.62, .07], [.97, .62]].entries()) {
+    fallenLeaf(c, m(fx) + (rand() - .5) * 20 * u, y(fy) + (rand() - .5) * 8 * u, (i < 2 ? 25 + rand() * 8 : 19) * u, rand() * TAU, LEAF_TONES[i % 4]);
   }
 }
 
@@ -1367,8 +1347,6 @@ function chestFront(c) {
   oval(c, 58, 55.5, 1.9, 1.9, '#4a2c30');
   c.fillStyle = '#4a2c30';
   c.fillRect(57.2, 56, 1.6, 4.4);
-  // A patch of moss at the foot.
-  bloom(c, 14, 74, 12, 4, [[0, '#8fa45cc0'], [1, '#8fa45c00']]);
 }
 
 function chestLid(c) {
