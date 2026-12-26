@@ -7,6 +7,7 @@ import { hamsterRect, bubbleRect } from './scene.js';
 import { FONT, homeLabelBox } from './render.js';
 import { PERSONALITIES, VARIANTS, drawHamsterFront } from './hamster.js';
 import { GREY_NAME, GREY_VARIANT } from './texts.js';
+import { getSprite, SIDE_POSES, FRONT_POSES } from './fur.js';
 
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const TAU = Math.PI * 2;
@@ -1760,66 +1761,93 @@ function groundShadow(c, x, y, rx, ry, lift) {
 
 // ── Fur in the painted light of the castle ──────────────────────────────────
 // The hamsters are the same sprites as everywhere else, but here each sprite gets
-// the treatment the furniture has: candlelight from the upper left, plum shade low
-// on the right, a slightly softened coat and a thin painted contour. A sprite is
-// treated once (and once more mirrored, so the light keeps its side) and kept
-// beside the original; nothing extra is worked out while the game runs.
+// the treatment the furniture has: candlelight from above, plum shade below, a
+// slightly softened coat and a thin painted contour. A sprite is treated once and
+// kept beside the original. The work is rationed: a little each frame, the walking
+// and running frames ahead of time while everybody still stands about, and a
+// sprite that turns up untreated is drawn plain for that one frame.
 
-const paintedSprites = new WeakMap();
+const paintedSprites = new Map(), pendingSprites = new Set();
 const { drawImage } = globalThis.CanvasRenderingContext2D?.prototype || {};
-let plainMasks;
+const FUR_SOFT = .45, FUR_LINE = .72, PAINT_KEEP = 8e6;
+let plainMasks, scratch, paintedPixels = 0, paintSpent = 0;
 
-function paintedFur(img, flip, px) {
-  let pair = paintedSprites.get(img);
-  if (!pair) paintedSprites.set(img, pair = []);
-  if (pair[+flip]) return pair[+flip];
-  const w = img.width, h = img.height, o = 1.25 * px, pad = Math.ceil(o) + 1;
-  const sheet = (cw, ch) => { const k = document.createElement('canvas'); k.width = cw; k.height = ch; return [k, k.getContext('2d')]; };
-  // The coat: a little softer, then lit like the room.
-  const [coat, cc] = sheet(w, h), [small, sc] = sheet(Math.ceil(w / 2), Math.ceil(h / 2));
-  cc.drawImage(img, 0, 0);
-  sc.drawImage(img, 0, 0, small.width, small.height);
-  cc.globalCompositeOperation = 'source-atop';
-  cc.globalAlpha = FUR_SOFT;
-  cc.drawImage(small, 0, 0, w, h);
-  cc.globalAlpha = 1;
-  const x0 = flip ? w : 0, x1 = flip ? 0 : w;
-  cc.fillStyle = 'rgba(255,208,140,.1)';
-  cc.fillRect(0, 0, w, h);
-  cc.fillStyle = light(cc, x0, 0, x0 + (x1 - x0) * .62, h * .7, ['rgba(255,232,180,.3)', 'rgba(255,226,170,.08)', 'rgba(255,226,170,0)']);
-  cc.fillRect(0, 0, w, h);
-  cc.fillStyle = light(cc, x0 + (x1 - x0) * .3, h * .2, x1, h, ['rgba(96,58,124,0)', 'rgba(96,58,124,.1)', 'rgba(88,50,116,.4)']);
-  cc.fillRect(0, 0, w, h);
-  // The contour: the silhouette in plum, peeping out all round.
-  const [dark, dc] = sheet(w, h), [ring, rc] = sheet(w + 2 * pad, h + 2 * pad), [canvas, out] = sheet(w + 2 * pad, h + 2 * pad);
-  dc.drawImage(img, 0, 0);
-  dc.globalCompositeOperation = 'source-in';
-  dc.fillStyle = '#5a3450';
-  dc.fillRect(0, 0, w, h);
-  for (let i = 0; i < 8; i++) rc.drawImage(dark, pad + Math.cos(i * TAU / 8) * o, pad + Math.sin(i * TAU / 8) * o);
-  out.globalAlpha = FUR_LINE;
-  out.drawImage(ring, 0, 0);
-  out.globalAlpha = 1;
-  out.drawImage(coat, pad, pad);
-  return pair[+flip] = { canvas, pad };
+function paintedFur(img, px, limit = Infinity) {
+  const done = paintedSprites.get(img);
+  if (done) return done;
+  if (paintSpent >= limit) { pendingSprites.add(img); return null; }
+  const t0 = performance.now();
+  const w = img.width, h = img.height, o = 1.25 * px, pad = Math.ceil(o) + 1, W = w + 2 * pad, H = h + 2 * pad;
+  const canvas = document.createElement('canvas');
+  canvas.width = W;
+  canvas.height = H;
+  const c = canvas.getContext('2d');
+  // The contour first: the silhouette six times round, turned plum.
+  for (let i = 0; i < 6; i++) c.drawImage(img, pad + Math.cos(i * TAU / 6) * o, pad + Math.sin(i * TAU / 6) * o);
+  c.globalCompositeOperation = 'source-in';
+  c.fillStyle = '#5a3450';
+  c.fillRect(0, 0, W, H);
+  c.globalCompositeOperation = 'destination-in';
+  c.fillStyle = `rgba(0,0,0,${FUR_LINE})`;
+  c.fillRect(0, 0, W, H);
+  // The coat over it, a little softer (its own half-size copy laid back over it) ...
+  c.globalCompositeOperation = 'source-over';
+  c.drawImage(img, pad, pad);
+  const sw = Math.ceil(w / 2), sh = Math.ceil(h / 2);
+  if (!scratch || scratch.width < sw || scratch.height < sh) {
+    scratch = document.createElement('canvas');
+    scratch.width = sw + 32;
+    scratch.height = sh + 32;
+  }
+  const sc = scratch.getContext('2d');
+  sc.clearRect(0, 0, sw, sh);
+  sc.drawImage(img, 0, 0, sw, sh);
+  c.globalCompositeOperation = 'source-atop';
+  c.globalAlpha = FUR_SOFT;
+  c.drawImage(scratch, 0, 0, sw, sh, pad, pad, w, h);
+  c.globalAlpha = 1;
+  // ... and lit like the room (the contour takes the light too).
+  c.fillStyle = light(c, 0, 0, 0, H, ['rgba(255,226,166,.34)', 'rgba(255,214,150,.14)', 'rgba(150,110,140,.12)', 'rgba(88,50,116,.36)']);
+  c.fillRect(0, 0, W, H);
+  // (the oldest go when there are too many: they are made again if they come back)
+  paintedPixels += W * H;
+  for (const [old, art] of paintedSprites) {
+    if (paintedPixels <= PAINT_KEEP) break;
+    paintedSprites.delete(old);
+    paintedPixels -= art.canvas.width * art.canvas.height;
+  }
+  const art = { canvas, pad };
+  paintedSprites.set(img, art);
+  pendingSprites.delete(img);
+  paintSpent += performance.now() - t0;
+  return art;
 }
-const FUR_SOFT = .45, FUR_LINE = .72;
 
-function paintFur(c, px, draw) {
+function paintFur(c, px, draw, limit) {
   if (!plainMasks) {
     // (the two shadow stamps of material.js pass through here too: they stay as they are)
     plainMasks = new Set();
     contactShadow({ drawImage: (img) => plainMasks.add(img), save() {}, restore() {}, globalAlpha: 1 }, 0, 0, 1, 1);
   }
   c.drawImage = (img, ...a) => {
-    if (a.length !== 4 || plainMasks.has(img) || !(img instanceof HTMLCanvasElement)) { drawImage.call(c, img, ...a); return; }
-    const { canvas, pad } = paintedFur(img, c.getTransform().a < 0, px), kx = a[2] / img.width, ky = a[3] / img.height;
+    const art = a.length === 4 && !plainMasks.has(img) && img instanceof HTMLCanvasElement && paintedFur(img, px, limit);
+    if (!art) { drawImage.call(c, img, ...a); return; }
+    const { canvas, pad } = art, kx = a[2] / img.width, ky = a[3] / img.height;
     drawImage.call(c, canvas, a[0] - pad * kx, a[1] - pad * ky, a[2] + 2 * pad * kx, a[3] + 2 * pad * ky);
   };
   try {
     draw();
   } finally {
     delete c.drawImage;
+  }
+}
+
+// The sprites everybody will need first, in the order they will be needed.
+function* furAhead(variants, R) {
+  const list = [['side', 'idle'], ['front', 'sit'], ['side', 'walk'], ['side', 'run'], ['side', 'freeze'], ['side', 'sniff']];
+  for (const [view, pose] of list) {
+    const n = (view === 'side' ? SIDE_POSES : FRONT_POSES)[pose].n;
+    for (let f = 0; f < n; f++) for (const v of variants) yield [view, v, pose, (f + .5) / n, view === 'side' ? R : R * .86];
   }
 }
 
@@ -1926,6 +1954,7 @@ class Castle {
         x, y: floorY + 14 * wall - 108 * s, r: 36 * s, s, px: x, py: floorY + 14 * wall };
     } else this.clock = null;
     for (const h of g.hamsters || []) h.passage = null;
+    this.ahead = null;
     this.blocks = [this.homeBounds, ...this.keepOut()];
     this.probe = null;
     if (g.sim) return;
@@ -2096,7 +2125,29 @@ class Castle {
 
   // Whatever fur `draw` puts on the canvas comes out in the painted look.
   painted(c, draw) {
-    paintFur(c, this.g.dpr || 1, draw);
+    paintFur(c, this.g.dpr || 1, draw, 3);
+  }
+
+  // A little of the fur painting each frame: first whatever was drawn plain a moment
+  // ago, then the frames that will be wanted soon (more of it while the level opens
+  // and nobody runs yet).
+  paintAhead() {
+    const g = this.g, px = g.dpr || 1, budget = g.levelTime < 3 ? 3 : 1.2;
+    paintSpent = 0;
+    for (const img of pendingSprites) {
+      if (paintSpent >= budget) return;
+      paintedFur(img, px);
+    }
+    this.ahead ??= { todo: [...furAhead([...new Set(g.hamsters.map(h => h.variant))], g.hamR * px)].map(item => ({ item, tries: 0 })), seen: new Set() };
+    const { todo, seen } = this.ahead;
+    for (let i = 0; todo.length && i < 12 && paintSpent < budget; i++) {
+      const job = todo.shift(), [view, v, pose, k, R] = job.item;
+      const s = getSprite(view, v, pose, k, { cheeks: 0, mouth: 0 }, R);
+      // (not rendered yet: the game hands out a stand-in we have met already; ask again later)
+      if (!s || seen.has(s)) { if (++job.tries < 4) todo.push(job); continue; }
+      seen.add(s);
+      paintedFur(s.c, px);
+    }
   }
 
   shiver(c, h) {
@@ -2575,6 +2626,7 @@ class Castle {
       stamp(c, this.seedPlates[Math.min(3, f.amount) - 1], f.x - 32 * u, f.y - 22 * u, 64 * u, 44 * u);
     }
     if (this.clock) this.drawClock(c, t);
+    this.paintAhead();
     for (const s of this.portraits) if (s.warn > 0) this.portraitGlow(c, s);
     for (const s of g.structures) {
       if (s.type === 'ghost' && !s.draw) s.draw = (ctx, game, time) => this.drawGhost(ctx, time);
