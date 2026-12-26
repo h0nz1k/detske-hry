@@ -32,13 +32,13 @@ export const CASTLE_LEVELS = [
 const SCENES = [
   { kind: 'hall', floor: 'flag', seed: 5101, chest: [.31, .47], lowChest: [.22, .40] },
   { kind: 'gallery', floor: 'plank', seed: 5202, mirror: true, chest: [.29, .42], lowChest: [.30, .40],
-    portraits: [['lean', .16, 44], ['easel', .76, .50]], lowPortraits: [['lean', .08, 90], ['easel', .62, .80]] },
+    portraits: [['lean', .24, 44], ['easel', .78, .50]], lowPortraits: [['lean', .08, 90], ['easel', .62, .80]] },
   { kind: 'kitchen', floor: 'tile', seed: 5303, chest: [.22, .56], lowChest: [.15, .40], ghost: [.47, .31], lowGhost: [.42, .66] },
   { kind: 'library', floor: 'plank', seed: 5404, mirror: true, ghost: [.46, .34], lowGhost: [.36, .70],
-    portraits: [['lean', .16, 44], ['easel', .76, .56]], lowPortraits: [['lean', .08, 90], ['easel', .62, .80]] },
-  { kind: 'tower', floor: 'plank', seed: 5505, chest: [.26, .52], lowChest: [.36, .46], clock: .21, armour: [.47, 30], lowArmour: [.52, 30] },
+    portraits: [['lean', .24, 44], ['easel', .78, .56]], lowPortraits: [['lean', .08, 90], ['easel', .62, .80]] },
+  { kind: 'tower', floor: 'plank', seed: 5505, chest: [.26, .52], lowChest: [.36, .46], clock: .17, armour: [.41, 30], lowArmour: [.5, 30] },
   { kind: 'throne', floor: 'flag', seed: 5606, chest: [.24, .62], lowChest: [.24, .40], ghost: [.49, .30], lowGhost: [.43, .70],
-    portraits: [['lean', .14, 44], ['easel', .78, .57]], lowPortraits: [['lean', .07, 90], ['easel', .62, .80]] },
+    portraits: [['lean', .22, 44], ['easel', .8, .57]], lowPortraits: [['lean', .09, 90], ['easel', .62, .80]] },
 ];
 
 const WALLS = {
@@ -255,43 +255,6 @@ function flame(c, x, y, r) {
   c.fillStyle = light(c, 0, y - r * 3.4, 0, y, ['#fff7d2', '#ffd978', '#f6983a']);
   c.fill();
   oval(c, x, y - r * .95, r * .4, r * .78, '#fffdf0');
-}
-
-function banner(c, x, y, w, h, tones = VELVET, emblem = true) {
-  // A heraldic cloth with a swallow tail and our own crest: a sunflower seed.
-  c.fillStyle = light(c, 0, y - h * .03, 0, y + h * .03, ['#f3d48a', '#a87a36']);
-  c.beginPath();
-  c.roundRect(x - w * .62, y - h * .03, w * 1.24, h * .055, h * .02);
-  c.fill();
-  c.beginPath();
-  c.moveTo(x - w / 2, y);
-  c.lineTo(x + w / 2, y);
-  c.lineTo(x + w / 2, y + h);
-  c.lineTo(x, y + h * .82);
-  c.lineTo(x - w / 2, y + h);
-  c.closePath();
-  c.fillStyle = light(c, x - w / 2, y, x + w / 2, y + h, [tones[0], tones[1], tones[2], tones[3]]);
-  c.fill();
-  c.save();
-  c.clip();
-  for (let i = 0; i < 4; i++) {
-    const px = x - w / 2 + w * (i + .5) / 4;
-    c.fillStyle = light(c, px - w * .12, 0, px + w * .12, 0, ['#2a103000', '#2a103040', '#fff0d02c', '#2a103000']);
-    c.fillRect(px - w * .12, y, w * .24, h);
-  }
-  grain(c, x - w / 2, y, w, h, 'felt', 77, 1.2);
-  c.restore();
-  c.strokeStyle = light(c, 0, y, 0, y + h, [GOLD[0], GOLD[1], GOLD[2]]);
-  c.lineWidth = Math.max(.6, w * .045);
-  c.lineJoin = 'round';
-  c.beginPath();
-  c.moveTo(x - w * .4, y + h * .05);
-  c.lineTo(x - w * .4, y + h * .86);
-  c.lineTo(x, y + h * .7);
-  c.lineTo(x + w * .4, y + h * .86);
-  c.lineTo(x + w * .4, y + h * .05);
-  c.stroke();
-  if (emblem) seedShape(c, x, y + h * .36, w * .22, GOLD);
 }
 
 function seedShape(c, x, y, r, tones) {
@@ -602,7 +565,7 @@ function contactShadowLite(c, x, y, w, h) {
 
 function hearth(c, x, floor, s) {
   // The kitchen fireplace: a stone arch, a bed of embers and a kettle on its hook.
-  const w = 132 * s, h = 126 * s;
+  const w = 128 * s, h = 104 * s;
   glow(c, x, floor - h * .4, w * 1.15, h * 1.0, [[0, '#ffc97a70'], [.5, '#f0985a2c'], [1, '#f0985a00']]);
   c.beginPath();
   c.roundRect(x - w / 2, floor - h, w, h + 2 * s, [14 * s, 14 * s, 0, 0]);
@@ -814,8 +777,8 @@ function throne(c, x, floor, s) {
 
 const PAVING = {
   flag: { ground: ['#cfa873', '#c0986c', '#ab866a'], face: ['#f3d7a0', '#e9c890', '#dcb682', '#cba47c'], row: [30, 92], wide: [.9, 1.6], joint: 1.7, round: 8, grain: 'felt' },
-  tile: { ground: ['#b98a6a', '#aa7c62', '#96705e'], face: ['#f6d0a8', '#eebf96', '#e0ac86', '#cf9c7c'], row: [22, 64], wide: [1.15, 1.15], joint: 1.4, round: 3, grain: 'felt', grid: true },
-  plank: { ground: ['#a47850', '#946a4a', '#825c48'], face: ['#f1d09a', '#e6bf88', '#d8ac78', '#c79a70'], row: [16, 44], wide: [2.4, 4.6], joint: .9, round: 1.5, grain: 'straw' },
+  tile: { ground: ['#d2a482', '#c39478', '#ad8470'], face: ['#f6d0a8', '#eebf96', '#e0ac86', '#cf9c7c'], row: [22, 64], wide: [1.15, 1.15], joint: 1.4, round: 3, grain: 'felt', grid: true },
+  plank: { ground: ['#c79c6c', '#b78c62', '#a27a5c'], face: ['#f1d09a', '#e6bf88', '#d8ac78', '#c79a70'], row: [16, 44], wide: [2.4, 4.6], joint: .9, round: 1.5, grain: 'straw' },
 };
 
 function roundPoly(c, points, r) {
@@ -901,61 +864,45 @@ function mossTuft(c, x, y, r, seed) {
   }
 }
 
-function runner(c, x0, y0, x1, y1, w0, w1, u, tones, seed) {
-  // A faded carpet running into the room: pale enough for seeds and shadows to read on it.
-  const edge = (k) => poly(c, [[x0 - w0 / 2 * k, y0], [x0 + w0 / 2 * k, y0], [x1 + w1 / 2 * k, y1], [x1 - w1 / 2 * k, y1]]);
-  bloom(c, (x0 + x1) / 2, y1, w1 * .7, 12 * u, [[0, 'rgba(70,44,70,.3)'], [1, 'rgba(70,44,70,0)']]);
-  edge(1);
-  c.fillStyle = light(c, x0 - w0 / 2, y0, x1 + w1 / 2, y1, tones);
-  c.fill();
+function roundRug(c, x, y, rx, ry, u, seed, rings) {
+  // A round carpet or a braided mat: rings from the rim inwards, [size, colours].
   c.save();
-  c.clip();
-  grain(c, Math.min(x0 - w0 / 2, x1 - w1 / 2), y0, Math.max(w0, w1) + Math.abs(x1 - x0), y1 - y0, 'felt', seed, 1.3);
-  bloom(c, x0, y0 + (y1 - y0) * .3, w1 * .6, (y1 - y0) * .4, [[0, '#fff6dc50'], [1, '#fff6dc00']]);
+  c.filter = `blur(${(5 * u).toFixed(1)}px)`;
+  oval(c, x + 5 * u, y + 7 * u, rx * 1.01, ry * 1.02, 'rgba(76,44,80,.46)');
   c.restore();
-  c.lineJoin = 'round';
-  edge(.84);
-  c.strokeStyle = '#c0895cb0';
-  c.lineWidth = 3.2 * u;
-  c.stroke();
-  edge(.72);
-  c.strokeStyle = '#fff1cc90';
-  c.lineWidth = 1.3 * u;
-  c.stroke();
-  // Fringe at the near end.
-  c.strokeStyle = '#f0dcb4d0';
-  c.lineWidth = 1.2 * u;
-  c.beginPath();
-  for (let x = x1 - w1 / 2 + 2 * u; x < x1 + w1 / 2; x += 4.6 * u) {
-    c.moveTo(x, y1);
-    c.lineTo(x + (x - x1) * .02, y1 + 8 * u);
+  for (const [k, tones] of rings) {
+    oval(c, x, y, rx * k, ry * k, light(c, x - rx, y - ry, x + rx, y + ry, tones));
   }
-  c.stroke();
-}
-
-function roundRug(c, x, y, rx, ry, u, seed) {
-  bloom(c, x + rx * .05, y + ry * .2, rx * 1.12, ry * 1.2, [[0, 'rgba(70,44,70,.26)'], [.8, 'rgba(70,44,70,.2)'], [1, 'rgba(70,44,70,0)']]);
-  oval(c, x, y, rx, ry, light(c, x - rx, y - ry, x + rx, y + ry, ['#f3d2bc', '#e8bfa8', '#d7aa98', '#c2988e']));
   c.save();
   c.beginPath();
   c.ellipse(x, y, rx, ry, 0, 0, TAU);
   c.clip();
-  grain(c, x - rx, y - ry, rx * 2, ry * 2, 'felt', seed, 1.3);
-  c.restore();
-  for (const [k, col, lw] of [[.86, '#b98a6cb0', 3], [.7, '#fff1ccb0', 1.4], [.36, '#b98a6c80', 1.6]]) {
-    c.beginPath();
-    c.ellipse(x, y, rx * k, ry * k, 0, 0, TAU);
-    c.strokeStyle = col;
-    c.lineWidth = lw * u;
-    c.stroke();
+  const rand = materialRandom(seed);
+  for (let i = 0; i < 5; i++) {
+    bloom(c, x + (rand() - .5) * rx * 1.3, y + (rand() - .5) * ry * 1.3, (34 + rand() * 30) * u, (14 + rand() * 12) * u, [[0, '#fff6e24a'], [.6, '#fff6e220'], [1, '#fff6e200']]);
   }
+  bloom(c, x + rx * .5, y + ry * .6, rx * .7, ry * .6, [[0, '#6a3c7030'], [1, '#6a3c7000']]);
+  grain(c, x - rx, y - ry, rx * 2, ry * 2, 'felt', seed, 1.6);
+  c.restore();
 }
 
-function rug(c, cx, y0, y1, w0, w1, u, seed) {
+const RUGS = {
+  hall: { border: ['#c9697c', '#b25670', '#994866', '#843f60'], band: ['#8d86b8', '#756ca4', '#625a92'], field: ['#fbe0bc', '#f4cfaa', '#eabd9e', '#dba894'], accent: '#b9566f' },
+  gallery: { border: ['#8398bc', '#6c80aa', '#596b98', '#4d5c88'], band: ['#c9697c', '#b25670', '#994866'], field: ['#fbe7c6', '#f4d8b2', '#e9c7a4', '#dab396'], accent: '#6c80aa' },
+  throne: { border: ['#cc5a6c', '#b04660', '#943a58', '#7c3052'], band: ['#e9b95e', '#d19c46', '#b07e38'], field: ['#fbdcc2', '#f5cab0', '#ebb8a2', '#dca698'], accent: '#b04660' },
+};
+
+const ROUND = {
+  library: [[1, RUGS.gallery.border], [.92, ['#f6dca0', '#e6c080', '#cfa26c']], [.88, RUGS.hall.border], [.8, RUGS.hall.field], [.42, ['#c9697c90', '#b2567090']], [.36, ['#f6dca0', '#e6c080']], [.31, RUGS.hall.field]],
+  kitchen: [[1, ['#d9a070', '#c58a60', '#ad7654']], [.93, ['#f6e0aa', '#ecd094', '#dcbc84']], [.82, ['#e8c890', '#dcb67e', '#caa270']], [.71, ['#f6e0aa', '#ecd094', '#dcbc84']], [.6, ['#d9a070', '#c58a60', '#ad7654']], [.52, ['#f6e0aa', '#ecd094', '#dcbc84']], [.4, ['#e8c890', '#dcb67e', '#caa270']], [.28, ['#f6e0aa', '#ecd094', '#dcbc84']], [.15, ['#e8c890', '#dcb67e']]],
+  tower: [[1, ['#8d86b8', '#756ca4', '#625a92']], [.93, ['#f6dca0', '#e6c080', '#cfa26c']], [.88, ['#fbe6cc', '#f2d6b8', '#e4c2a8']], [.5, ['#f6dca0c0', '#e6c080c0']], [.46, ['#fbe6cc', '#f2d6b8']]],
+};
+
+function rug(c, cx, y0, y1, w0, w1, u, seed, look = RUGS.hall, cx1 = cx, medallions = 1) {
   // The great carpet of the room, seen in the same perspective as the slabs:
   // a faded border, a pale field and one medallion with our seed crest.
   const rand = materialRandom(seed), h = y1 - y0;
-  const X = (k, t) => cx + k * (w0 + (w1 - w0) * t) / 2, Y = (t) => y0 + h * t;
+  const X = (k, t) => cx + (cx1 - cx) * t + k * (w0 + (w1 - w0) * t) / 2, Y = (t) => y0 + h * t;
   const quad = (k, t0, t1) => poly(c, [[X(-k, t0), Y(t0)], [X(k, t0), Y(t0)], [X(k, t1), Y(t1)], [X(-k, t1), Y(t1)]]);
   // It lies on the stone: a soft shade all round, deeper below and to the right.
   c.save();
@@ -978,7 +925,7 @@ function rug(c, cx, y0, y1, w0, w1, u, seed) {
     }
   }
   quad(1, 0, 1);
-  c.fillStyle = light(c, X(-1, 0), y0, X(1, 1), y1, ['#c9697c', '#b25670', '#994866', '#843f60']);
+  c.fillStyle = light(c, X(-1, 0), y0, X(1, 1), y1, look.border);
   c.fill();
   c.save();
   c.clip();
@@ -986,10 +933,10 @@ function rug(c, cx, y0, y1, w0, w1, u, seed) {
   c.fillStyle = light(c, X(-1, 0), y0, X(1, 1), y1, ['#f6dca0', '#e6c080', '#cfa26c']);
   c.fill();
   quad(.905, .03, .97);
-  c.fillStyle = light(c, X(-1, 0), y0, X(1, 1), y1, ['#8d86b8', '#756ca4', '#625a92']);
+  c.fillStyle = light(c, X(-1, 0), y0, X(1, 1), y1, look.band);
   c.fill();
   quad(.85, .048, .952);
-  c.fillStyle = light(c, X(-1, 0), y0, X(1, 1), y1, ['#fbe0bc', '#f4cfaa', '#eabd9e', '#dba894']);
+  c.fillStyle = light(c, X(-1, 0), y0, X(1, 1), y1, look.field);
   c.fill();
   // Small pale blossoms along the blue band.
   for (let i = 0; i < 9; i++) for (const k of [-.878, .878]) {
@@ -999,37 +946,43 @@ function rug(c, cx, y0, y1, w0, w1, u, seed) {
   for (let i = 0; i < 7; i++) for (const t of [.039, .961]) {
     oval(c, X(-.72 + i * .24, t), Y(t), 2.6 * u, 1.7 * u, '#fbe6c0d0');
   }
-  // The medallion: flattened by the same perspective as everything else.
-  const mw = (w0 + w1) / 2 * .56, mh = h * .2, my = Y(.5);
-  for (const [k, col] of [[1, '#b9566fb8'], [.86, '#f6dca0e0'], [.8, '#8d86b8c8'], [.7, '#fbe3c4f0']]) {
-    c.beginPath();
-    for (let i = 0; i <= 48; i++) {
-      const a = i / 48 * TAU, lobe = 1 + .06 * Math.cos(a * 8);
-      c.lineTo(cx + Math.cos(a) * mw / 2 * k * lobe, my + Math.sin(a) * mh * k * lobe);
+  // Medallions, flattened by the same perspective as everything else.
+  const narrow = (w0 + w1) / 2 < h * .5;
+  for (let j = 0; j < medallions; j++) {
+    const t = (j + .5) / medallions, wide = w0 + (w1 - w0) * t;
+    const mw = wide * (narrow ? .62 : .56), mh = Math.min(h * .2, mw * .36) * (.8 + .2 * t), mx = X(0, t), my = Y(t);
+    for (const [k, col] of [[1, look.accent + 'b8'], [.86, '#f6dca0e0'], [.8, look.band[0] + 'c8'], [.7, '#fbe3c4f0']]) {
+      c.beginPath();
+      for (let i = 0; i <= 48; i++) {
+        const a = i / 48 * TAU, lobe = 1 + .06 * Math.cos(a * 8);
+        c.lineTo(mx + Math.cos(a) * mw / 2 * k * lobe, my + Math.sin(a) * mh * k * lobe);
+      }
+      c.closePath();
+      c.fillStyle = col;
+      c.fill();
     }
-    c.closePath();
-    c.fillStyle = col;
-    c.fill();
-  }
-  for (let i = 0; i < 8; i++) {
-    const a = i / 8 * TAU;
+    for (let i = 0; i < 8; i++) {
+      const a = i / 8 * TAU;
+      c.beginPath();
+      c.ellipse(mx + Math.cos(a) * mw * .13, my + Math.sin(a) * mh * .26, mw * .075, mh * .13, 0, 0, TAU);
+      c.fillStyle = i % 2 ? look.band[0] + 'b0' : look.accent + 'a8';
+      c.fill();
+    }
     c.beginPath();
-    c.ellipse(cx + Math.cos(a) * mw * .13, my + Math.sin(a) * mh * .26, mw * .075, mh * .13, 0, 0, TAU);
-    c.fillStyle = i % 2 ? '#8d86b8b0' : '#c9697ca8';
+    c.ellipse(mx, my, mw * .07, mh * .14, 0, 0, TAU);
+    c.fillStyle = '#f6dca0';
     c.fill();
   }
-  c.beginPath();
-  c.ellipse(cx, my, mw * .07, mh * .14, 0, 0, TAU);
-  c.fillStyle = '#f6dca0';
-  c.fill();
+  const mw = (w0 + w1) / 2 * .56, mh = Math.min(h * .2, mw * .36);
   // Quarter ornaments in the corners of the field.
   for (const d of [-1, 1]) for (const t of [.048, .952]) {
     const x = X(d * .85, t), y = Y(t), far = t < .5;
+    if (narrow) continue;
     c.save();
     c.beginPath();
     quad(.85, .048, .952);
     c.clip();
-    for (const [k, col] of [[1, '#b9566fa8'], [.8, '#f6dca0d0'], [.66, '#fbe3c4f0']]) {
+    for (const [k, col] of [[1, look.accent + 'a8'], [.8, '#f6dca0d0'], [.66, '#fbe3c4f0']]) {
       c.beginPath();
       c.ellipse(x, y, mw * .34 * k * (far ? .84 : 1), mh * .62 * k * (far ? .84 : 1), 0, 0, TAU);
       c.fillStyle = col;
@@ -1140,74 +1093,20 @@ function fatCandle(c, x, y, r, h) {
   flame(c, x, y - h - r * .1, r * .62);
 }
 
+// Where the candles of the foreground stand (the hamsters keep off them).
+function candleSpot(W, H, u, mirror) {
+  const k = H < 500 ? .8 : clamp(W / (390 * u), 1, 1.3), fx = W > H ? .08 : .17;
+  return { x: W * (mirror ? 1 - fx : fx), y: H - 34 * u, k };
+}
+
 function foreground(c, W, H, u, v, m) {
-  // The near edge of the room closes the picture: candles burning low on one
-  // side, a few forgotten things on the other, and the evening in the corners.
-  const k = H < 500 ? .8 : clamp(W / (390 * u), 1, 1.3);
-  const lx = W > H ? m(.08) : m(.17), ly = H - 34 * u;
+  // The near edge of the room closes the picture: candles burning low in one corner.
+  const { x: lx, y: ly, k } = candleSpot(W, H, u, m(0) > 0);
   glow(c, lx, ly - 40 * u * k, 120 * u * k, 96 * u * k, [[0, '#ffdf9c70'], [.3, '#ffc06c34'], [.65, '#f0985010'], [1, '#f0985000']]);
   bloom(c, lx, ly + 2 * u, 62 * u * k, 12 * u * k, [[0, 'rgba(70,40,76,.4)'], [1, 'rgba(70,40,76,0)']]);
   oval(c, lx, ly, 46 * u * k, 10 * u * k, light(c, lx - 50 * u * k, ly - 10 * u, lx + 50 * u * k, ly + 10 * u, ['#b9b6ca', '#807e9c', '#55536f']));
   oval(c, lx, ly - 2 * u * k, 40 * u * k, 7.6 * u * k, light(c, lx - 44 * u * k, 0, lx + 44 * u * k, 0, ['#8d8ba5', '#b9b6ca', '#6c6a88']));
   for (const [dx, r, h] of [[-24, 9, 38], [21, 8, 26], [-1, 10.5, 54]]) fatCandle(c, lx + dx * u * k, ly - 2 * u * k, r * u * k, h * u * k);
-}
-
-function candelabra(c, x, y, u) {
-  // Three candles on a low iron foot: the warm corner of the foreground.
-  glow(c, x, y - 50 * u, 110 * u, 96 * u, CANDLE);
-  contactShadow(c, x, y, 22 * u, 5 * u);
-  const iron = light(c, x - 20 * u, 0, x + 20 * u, 0, ['#a9a6bc', '#6d6a8a', '#45435f']);
-  oval(c, x, y - 2 * u, 19 * u, 5.5 * u, iron);
-  c.strokeStyle = iron;
-  c.lineCap = 'round';
-  c.lineWidth = 4 * u;
-  c.beginPath();
-  c.moveTo(x, y - 3 * u);
-  c.lineTo(x, y - 30 * u);
-  c.moveTo(x - 19 * u, y - 36 * u);
-  c.quadraticCurveTo(x - 18 * u, y - 24 * u, x, y - 24 * u);
-  c.quadraticCurveTo(x + 18 * u, y - 24 * u, x + 19 * u, y - 36 * u);
-  c.stroke();
-  for (const [dx, dy, h] of [[-19, -36, 15], [0, -31, 21], [19, -36, 13]]) {
-    oval(c, x + dx * u, y + dy * u, 6 * u, 2.2 * u, iron);
-    candle(c, x + dx * u, y + (dy - 1) * u, 3.3 * u, h * u);
-  }
-}
-
-function bookPile(c, x, y, u, seed) {
-  const rand = materialRandom(seed);
-  contactShadow(c, x, y, 26 * u, 5 * u);
-  const tones = [['#c9737a', '#8a3a52'], ['#7f9fb8', '#4a628a'], ['#d1ae70', '#93703e']];
-  for (let i = 0; i < 3; i++) {
-    const w = (44 - i * 5) * u, h = 10 * u, px = x + (rand() - .5) * 8 * u, py = y - i * 10 * u;
-    c.save();
-    c.translate(px, py);
-    c.rotate((rand() - .5) * .12);
-    c.beginPath();
-    c.roundRect(-w / 2, -h, w, h, 2 * u);
-    c.fillStyle = light(c, 0, -h, 0, 0, [tones[i][0], tones[i][1]]);
-    c.fill();
-    c.fillStyle = '#fff5dcd0';
-    c.fillRect(-w / 2 + 2 * u, -h + 2.4 * u, w * .1, h - 4.8 * u);
-    c.fillStyle = '#f1d792a0';
-    c.fillRect(w * .1, -h + 1.5 * u, 2 * u, h - 3 * u);
-    c.restore();
-  }
-}
-
-function goblet(c, x, y, u) {
-  contactShadow(c, x, y, 12 * u, 3.4 * u);
-  const g = light(c, x - 9 * u, 0, x + 9 * u, 0, [GOLD[0], GOLD[1], GOLD[2], GOLD[3]]);
-  oval(c, x, y - 1.5 * u, 9 * u, 3 * u, g);
-  c.fillStyle = g;
-  c.fillRect(x - 1.8 * u, y - 14 * u, 3.6 * u, 13 * u);
-  c.beginPath();
-  c.moveTo(x - 9 * u, y - 28 * u);
-  c.bezierCurveTo(x - 9 * u, y - 14 * u, x + 9 * u, y - 14 * u, x + 9 * u, y - 28 * u);
-  c.closePath();
-  c.fill();
-  oval(c, x, y - 28 * u, 9 * u, 2.8 * u, light(c, 0, y - 31 * u, 0, y - 25 * u, ['#8a5a4a', '#c79a62']));
-  oval(c, x - 4 * u, y - 23 * u, 1.6 * u, 3.4 * u, '#fffbe8b0');
 }
 
 // The whole room: wall, its furniture, the floor and the foreground. Also the
@@ -1220,14 +1119,13 @@ export function drawCastle(c, W, H, top, floor, u, scene = 0) {
     duskWindow(c, m(.27), floor - 16 * s, 76 * s, 98 * s, 11);
     sconce(c, m(.46), floor - 52 * s, s * 1.1);
   } else if (v.kind === 'gallery') {
-    woodWall(c, W, top, floor, s, v, .58);
-    for (const [i, fx] of [.1, .3, .5, .7, .9].entries()) smallPicture(c, m(fx), floor - (118 - (i % 2) * 8) * s, (i % 2 ? 44 : 54) * s, (i % 2 ? 50 : 40) * s, 20 + i);
-    sconce(c, m(.4), floor - 92 * s, s);
-    sconce(c, m(.8), floor - 92 * s, s);
+    woodWall(c, W, top, floor, s, v, .66);
+    for (const [i, fx] of [.34, .52, .7, .9].entries()) smallPicture(c, m(fx), floor - (102 - (i % 2) * 6) * s, (i % 2 ? 40 : 50) * s, (i % 2 ? 46 : 36) * s, 20 + i);
+    sconce(c, m(.43), floor - 64 * s, s);
+    sconce(c, m(.8), floor - 64 * s, s);
   } else if (v.kind === 'kitchen') {
-    hearth(c, m(.3), floor, s);
-    potRack(c, m(.68), floor - 128 * s, s);
-    duskWindow(c, m(.9), floor - 30 * s, 46 * s, 80 * s, 13, false);
+    hearth(c, m(.27), floor, s);
+    potRack(c, m(.72), floor - 104 * s, s * .8);
   } else if (v.kind === 'library') {
     for (const [x0, x1] of [[-.02, .34], [.52, 1.02]]) {
       const xa = Math.min(m(x0), m(x1)), w = Math.abs(m(x1) - m(x0));
@@ -1235,12 +1133,11 @@ export function drawCastle(c, W, H, top, floor, u, scene = 0) {
       c.fillRect(xa - 4 * s, top, w + 8 * s, wall);
       for (let k = 0; k < 5; k++) books(c, xa, floor - (6 + k * 38) * s, w, 31 * s, 300 + k * 7 + x0 * 100);
     }
-    duskWindow(c, m(.43), floor - 24 * s, 54 * s, 122 * s, 14);
-    sconce(c, m(.55), floor - 150 * s, s * .8);
+    duskWindow(c, m(.43), floor - 20 * s, 58 * s, 96 * s, 14);
   } else if (v.kind === 'tower') {
-    duskWindow(c, m(.82), floor - 40 * s, 50 * s, 96 * s, 15);
+    duskWindow(c, m(.86), floor - 40 * s, 50 * s, 96 * s, 15);
     // Two slow cogwheels behind the clock.
-    for (const [fx, dy, r] of [[.36, 128, 26], [.44, 96, 17]]) {
+    for (const [fx, dy, r] of [[.33, 96, 20], [.4, 72, 13]]) {
       const x = m(fx), y = floor - dy * s;
       c.save();
       c.translate(x, y);
@@ -1256,15 +1153,12 @@ export function drawCastle(c, W, H, top, floor, u, scene = 0) {
       oval(c, 0, 0, r * s * .16, r * s * .16, '#a8823e');
       c.restore();
     }
-    clockCase(c, m(v.clock), floor + 14 * s, s);
-    sconce(c, m(.62), floor - 96 * s, s);
+    clockCase(c, m(v.clock), floor + 14 * s, s * CLOCK_K);
+    sconce(c, m(.56), floor - 96 * s, s);
   } else if (v.kind === 'throne') {
-    banner(c, m(.12), floor - 150 * s, 40 * s, 112 * s);
-    banner(c, m(.6), floor - 150 * s, 40 * s, 112 * s, ['#8f8fd0', '#5f5aa8', '#403a80', '#2a2660']);
     duskWindow(c, m(.86), floor - 22 * s, 56 * s, 128 * s, 16);
-    throne(c, m(.36), floor + 8 * s, s);
-    sconce(c, m(.2), floor - 60 * s, s * .9);
-    sconce(c, m(.52), floor - 60 * s, s * .9);
+    throne(c, m(.4), floor + 8 * s, s * .82);
+    sconce(c, m(.56), floor - 104 * s, s * .9);
   }
   cobweb(c, v.mirror ? W : 0, top, 70 * s, v.mirror ? -1 : 1);
   // The foot of the wall: one pale course of stone.
@@ -1273,22 +1167,28 @@ export function drawCastle(c, W, H, top, floor, u, scene = 0) {
 
   paving(c, W, H, floor, u, v);
   const depth = H - floor;
-  if (v.kind === 'throne') runner(c, m(.36), floor + 4 * u, m(.42), floor + depth * .995, 96 * s, Math.min(W * .5, 190 * u), u, ['#f2cdb8', '#e8bba8', '#d9a898', '#c79890'], 81);
-  if (v.kind === 'gallery') runner(c, m(.5), floor + 4 * u, m(.5), floor + depth * .995, Math.min(W * .42, 150 * u), Math.min(W * .6, 230 * u), u, ['#f0d5b8', '#e5c3a6', '#d4b096', '#c09f8c'], 82);
-  if (v.kind === 'library') roundRug(c, m(.5), floor + depth * .56, Math.min(W * .4, 150 * u), Math.min(depth * .3, 80 * u), u, 83);
   // On a wide screen the bed stands beside the play floor: carpets keep to the free part.
   const beside = W > H, free = beside ? W - Math.min(W * .44, 178 * u) - 44 * u : W, mid = v.mirror ? W - free / 2 : free / 2;
   if (v.kind === 'hall') {
     const wide = Math.min(free * .94, 560 * u), t0 = beside ? .16 : .23, t1 = .86;
     rug(c, mid, floor + depth * t0, floor + depth * t1, wide * nearness(floor + depth * t0, floor, H), wide * nearness(floor + depth * t1, floor, H), u, 84);
+  } else if (v.kind === 'gallery' || v.kind === 'throne') {
+    // A long runner; in the throne room it starts at the steps of the throne.
+    const royal = v.kind === 'throne', t0 = royal ? .015 : beside ? .14 : .3, t1 = royal ? .93 : .9;
+    const wide = royal ? Math.min(free * .5, 250 * u) : Math.min(free * .62, 330 * u);
+    const x0 = royal ? m(.4) : mid, n0 = nearness(floor + depth * t0, floor, H), n1 = nearness(floor + depth * t1, floor, H);
+    rug(c, x0, floor + depth * t0, floor + depth * t1, wide * n0, wide * n1, u, 85, RUGS[v.kind], royal ? W / 2 + (x0 - W / 2) * n1 / n0 : x0, royal ? 3 : 2);
+  } else {
+    const rx = Math.min(free * .43, 250 * u), ry = Math.min(depth * (beside ? .3 : .21), rx * .62);
+    roundRug(c, mid, floor + depth * (beside ? .55 : .52), rx, ry, u, 86, ROUND[v.kind]);
   }
   floorLight(c, W, H, floor, u, v);
   debris(c, W, H, floor, u, v.seed + 17);
   scatter(c, W, H, floor, u, v, m);
   // The fire and the windows lay their light on the floor.
-  if (v.kind === 'kitchen') glow(c, m(.3), floor + 22 * u, 120 * s, 60 * u, [[0, '#ffbe6c66'], [.6, '#ffa85c20'], [1, '#ffa85c00']]);
+  if (v.kind === 'kitchen') glow(c, m(.27), floor + 22 * u, 120 * s, 60 * u, [[0, '#ffbe6c66'], [.6, '#ffa85c20'], [1, '#ffa85c00']]);
 
-  curtain(c, v.mirror ? W : 0, top, floor + 46 * u, 34 * s + 6 * u, dir, v.seed + 50);
+  if (v.kind !== 'tower' && v.kind !== 'kitchen') curtain(c, v.mirror ? W : 0, top, floor + 46 * u, 34 * s + 6 * u, dir, v.seed + 50);
   if (H > 200) foreground(c, W, H, u, v, m);
 }
 
@@ -1987,6 +1887,7 @@ function overlaps(a, b) {
 // Strašpytel keeps close behind somebody braver (see Castle.shy).
 PERSONALITIES.straspytel = (h, dt) => !!h.g.w4?.shy && h.g.w4.shy(h, dt);
 
+const CLOCK_K = .8;
 const PASSAGE_TIME = 3.0, PASSAGE_WARN = 1.3, GHOST_WARN = 1.3, CLOCK_TELL = 1.15, STROKES = 12;
 
 class Castle {
@@ -2017,12 +1918,14 @@ class Castle {
     const stand = g.structures.find(s => s.type === 'armour');
     this.armour = stand || null;
     if (config.clock) {
-      const s = clamp((floorY - hud) / 169, .14, 1.5), x = W * (mirror ? 1 - v.clock : v.clock);
+      const wall = clamp((floorY - hud) / 169, .14, 1.5), s = wall * CLOCK_K, x = W * (mirror ? 1 - v.clock : v.clock);
       this.clock = { ...(this.clock || { phase: 'tick', since: g.time, next: g.time + 2.5, strokes: 0, tells: 0, dances: 0 }),
-        x, y: floorY + 14 * s - 108 * s, r: 36 * s, s, px: x, py: floorY + 14 * s };
+        x, y: floorY + 14 * wall - 108 * s, r: 36 * s, s, px: x, py: floorY + 14 * wall };
     } else this.clock = null;
     for (const h of g.hamsters || []) h.passage = null;
-    this.blocks = [this.homeBounds, ...this.keepOut()];
+    const fire = candleSpot(W, H, u, mirror);
+    this.candles = { x: fire.x - 44 * u * fire.k, y: fire.y - 62 * u * fire.k, w: 88 * u * fire.k, h: 70 * u * fire.k };
+    this.blocks = [this.homeBounds, this.candles, ...this.keepOut()];
     if (g.sim) return;
     castleHud();
     this.notices = new Map();
@@ -2393,7 +2296,7 @@ class Castle {
       Object.assign(k, { phase: 'strike', since: g.time, told: at });
       k.strokes++;
       g.sfx('beep');
-      g.fx.text(k.x, k.y - k.r * 1.5, k.strokes % 2 ? 'Bim!' : 'Bam!', { col: '#8a5a1e', size: 24 * u, life: 1.1, rise: 12 });
+      g.fx.text(k.x, k.y + k.r * .2, k.strokes % 2 ? 'Bim!' : 'Bam!', { col: '#8a4a1e', size: 26 * u, life: 1.1, rise: 10 });
       g.fx.shake(1.5 * u, .12);
       let n = 0;
       for (const h of g.hamsters) {
