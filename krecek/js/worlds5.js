@@ -1302,13 +1302,44 @@ function homePlaque(c, { w, h, fs }) {
 const CHEST_TOP = 52;
 
 function chestBack(c) {
-  // The dark inside shows when the lid lifts.
-  c.beginPath();
-  c.roundRect(10, -16, 96, 60, 10);
-  c.fillStyle = light(c, 0, -16, 0, 44, ['#3a2230', '#6a3c34', '#9a6238']);
+  // The lid stands open on its two back hinges: we look into its velvet lining.
+  const arch = (x, top, r) => {
+    c.beginPath();
+    c.moveTo(x, 38);
+    c.lineTo(x, top + r);
+    c.bezierCurveTo(x, top - r * .1, 58 - (58 - x) * .5, top, 58, top);
+    c.bezierCurveTo(58 + (58 - x) * .5, top, 116 - x, top - r * .1, 116 - x, top + r);
+    c.lineTo(116 - x, 38);
+    c.closePath();
+  };
+  arch(7, -25, 26);
+  c.fillStyle = light(c, 20, -25, 96, 38, ['#c9956c', '#9a6a4e', '#744c3c', '#553832']);
   c.fill();
+  arch(13, -19, 22);
+  c.fillStyle = light(c, 0, -19, 0, 38, ['#8a3050', VELVET[2], VELVET[3], '#3c1630']);
+  c.fill();
+  c.save();
+  c.clip();
+  // (quilted: a few soft folds and buttons)
+  c.strokeStyle = 'rgba(40,14,34,.3)';
+  c.lineWidth = 1;
+  c.beginPath();
+  for (const x of [35, 58, 81]) { c.moveTo(x, -19); c.quadraticCurveTo(x + (x - 58) * .08, 10, x, 38); }
+  c.stroke();
+  for (const x of [35, 58, 81]) oval(c, x, -5, 1.6, 1.6, GOLD[1]);
+  bloom(c, 30, -8, 30, 16, [[0, '#ff9ab040'], [1, '#ff9ab000']]);
   // Something golden glimmers down there and lights whoever looks out.
-  bloom(c, 58, 30, 44, 30, [[0, '#ffdf8ae0'], [.5, '#ffc05c70'], [1, '#ffc05c00']]);
+  bloom(c, 58, 36, 46, 26, [[0, '#ffdf8ae0'], [.5, '#ffc05c70'], [1, '#ffc05c00']]);
+  c.restore();
+  // The hinges: an iron strap up the lining and a barrel on the rim of the box.
+  for (const x of [20, 87]) {
+    ironBand(c, x, 12, 9, 24);
+    c.beginPath();
+    c.roundRect(x - 2.5, 28.5, 14, 7, 3.5);
+    c.fillStyle = light(c, 0, 28.5, 0, 35.5, ['#e2dfee', '#8d8ba5', '#4c4a68']);
+    c.fill();
+    oval(c, x + 4.5, 32, 1.4, 1.4, '#3f3d5a');
+  }
 }
 
 function ironBand(c, x, y, w, h) {
@@ -2645,29 +2676,31 @@ class Castle {
 
   drawHouse(c, s, occupants, t, outfit) {
     if (s.portrait) { this.drawPortrait(c, s, t); return; }
-    const b = s.visual, u = this.g.u, k = s.open;
+    const b = s.visual, u = this.g.u, k = s.open, ease = k * k * (3 - 2 * k), rim = (CHEST_TOP + 38) * u;
     const sway = Math.sin(t * 40) * Math.max(0, s.wob) * 5;
     if (k > .01) {
+      // The lid swings up on its back hinges and stands behind whoever looks out.
       c.save();
-      c.globalAlpha = Math.min(1, k * 5);
-      stamp(c, s.back, b.x, b.y, b.w, b.h);
+      c.translate(b.x, b.y + rim);
+      c.scale(1, ease);
+      stamp(c, s.back, 0, -rim, b.w, b.h);
       c.restore();
     }
     for (const h of occupants) if (h.peekTimer > 0) {
       c.save();
       c.translate(s.px, s.py - s.h * .74 + (1 - k) * 22 * u);
-      furBloom(c, 0, -h.radius * .15, h.radius * .7, h.radius * .64);
-      h.drawPeek(c, outfit, h.radius * .78, t);
+      this.painted(c, () => h.drawPeek(c, outfit, h.radius * .78, t));
       c.restore();
     }
     stamp(c, s.front, b.x, b.y, b.w, b.h);
-    // The lid rises on its back hinges: up, a little askew, and flatter.
-    const ease = k * k * (3 - 2 * k), hx = b.x + 110 * u, hy = b.y + (CHEST_TOP + 39) * u;
+    if (k > .99) return;
+    // Shut, we see the lid from the front; on the way up it tips back out of sight.
     c.save();
-    c.translate(hx + sway, hy - ease * 43 * u);
-    c.rotate(-ease * .1 + sway * .01);
-    c.scale(1, 1 - ease * .42);
-    stamp(c, s.lid, -110 * u, -(CHEST_TOP + 39) * u, b.w, b.h);
+    c.globalAlpha = Math.min(1, (1 - ease) * 2.5);
+    c.translate(b.x + b.w / 2 + sway, b.y + rim - ease * 30 * u);
+    c.rotate(sway * .01);
+    c.scale(1, 1 - ease * .8);
+    stamp(c, s.lid, -b.w / 2, -rim, b.w, b.h);
     c.restore();
   }
 
