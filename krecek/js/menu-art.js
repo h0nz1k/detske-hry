@@ -14,6 +14,7 @@ export function* spritePicture(draw, canvas) {
 
 export class MenuArt {
   constructor(root) {
+    this.root = root;
     this.pending = new Map();
     this.visible = new Set();
     this.raf = 0;
@@ -34,14 +35,32 @@ export class MenuArt {
     this.observer.observe(canvas);
   }
 
+  build(steps) {
+    this.finish?.();
+    delete this.root.dataset.artLayout;
+    this.layout = steps;
+    const ready = new Promise(resolve => { this.finish = resolve; });
+    this.schedule();
+    return ready;
+  }
+
   schedule() {
-    if (!this.raf && this.visible.size && !document.hidden) this.raf = requestAnimationFrame(this.tick);
+    if (!this.raf && (this.layout || this.visible.size) && !document.hidden) this.raf = requestAnimationFrame(this.tick);
   }
 
   tick() {
     this.raf = 0;
     if (document.hidden) return;
     const end = performance.now() + 4;
+    while (this.layout && performance.now() < end) {
+      if (this.layout.next().done) {
+        this.layout = null;
+        this.root.dataset.artLayout = '';
+        this.finish?.();
+        this.finish = null;
+      }
+    }
+    if (this.layout) { this.schedule(); return; }
     for (const canvas of this.visible) {
       const job = this.pending.get(canvas);
       if (!job) continue;
@@ -50,6 +69,7 @@ export class MenuArt {
         job.keyResolved = true;
       }
       let art = pictures.get(job.key);
+      const cached = !!art;
       if (!art) {
         if (!job.steps) {
           job.art = document.createElement('canvas');
@@ -66,6 +86,7 @@ export class MenuArt {
       canvas.height = art.height;
       canvas.getContext('2d').drawImage(art, 0, 0);
       canvas.dataset.artReady = '';
+      if (cached) canvas.dataset.artCached = '';
       this.pending.delete(canvas);
       this.visible.delete(canvas);
       this.observer.unobserve(canvas);
@@ -79,6 +100,8 @@ export class MenuArt {
     this.raf = 0;
     document.removeEventListener('visibilitychange', this.onVisibility);
     this.observer.disconnect();
+    this.finish?.();
+    this.finish = this.layout = null;
     this.pending.clear();
     this.visible.clear();
   }

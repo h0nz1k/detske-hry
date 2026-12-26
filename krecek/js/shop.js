@@ -12,7 +12,7 @@ export class Shop {
     this.previewCanvas = previewCanvas;
     this.progress = progress;
     this.onClose = onClose;
-    this._previewLoop = screenAnimation(previewCanvas, (now, w, h) => this._drawPreview(now / 1000, w, h));
+    this._previewLoop = screenAnimation(previewCanvas, (now, w, h) => this._drawPreview(now / 1000, w, h), 30);
     this._list = null;
     this._sel = null;        // id of an item being tried on (not bought yet)
     this._onResize = () => this._updateCue();
@@ -20,9 +20,10 @@ export class Shop {
 
   open() {
     this._sel = null;
-    this._build();
-    this._previewLoop.setActive(true);
+    const ready = this._build();
+    ready.then(() => { if (this.el.classList.contains('active')) this._previewLoop.setActive(true); });
     window.addEventListener('resize', this._onResize);
+    return ready;
   }
 
   close() {
@@ -77,14 +78,19 @@ export class Shop {
     body.appendChild(wrap);
     this.el.appendChild(body);
 
-    this._renderList();
+    this._art = new MenuArt(list);
+    return this._art.build(this._listSteps(0));
   }
 
   _renderList() {
+    const scroll = this._list.scrollTop;
+    this._art.close();
+    this._art = new MenuArt(this._list);
+    for (const step of this._listSteps(scroll)) { /* refresh after changing an item */ }
+  }
+
+  *_listSteps(scroll) {
     const list = this._list;
-    const scroll = list.scrollTop;
-    this._art?.close();
-    this._art = new MenuArt(list);
     list.innerHTML = '';
     const p = this.progress;
 
@@ -98,6 +104,7 @@ export class Shop {
 
       const sec = document.createElement('div');
       sec.className = 'shop-section';
+      list.appendChild(sec);
       for (const item of items) {
         const owned = p.owned.includes(item.id);
         const equipped = p.equipped[slot] === item.id;
@@ -123,7 +130,7 @@ export class Shop {
             (poor ? `<button class="item-action none" disabled>Chybí ${icon('coin', 16)}${item.price - p.coins}</button>`
                   : `<button class="item-action buy" data-do="buy">Koupit za ${icon('coin', 16)}${item.price}</button>`);
         }
-        btn.innerHTML = `<canvas class="item-thumb"></canvas><span class="item-name">${item.name}</span>${status}<span class="item-actions">${actions}</span>`;
+        btn.innerHTML = `<canvas class="item-thumb" width="1" height="1"></canvas><span class="item-name">${item.name}</span>${status}<span class="item-actions">${actions}</span>`;
         btn.addEventListener('click', (e) => {
           const b = e.target.closest('button');
           if (b && b.disabled) return;
@@ -132,8 +139,8 @@ export class Shop {
         });
         sec.appendChild(btn);
         this._art.add(btn.querySelector('canvas'), 'shop|' + item.id, art => spritePicture(c => this._drawThumb(c, item), art));
+        yield;
       }
-      list.appendChild(sec);
     }
 
     // Reset
@@ -229,9 +236,9 @@ export class Shop {
 
   // Small picture of a hamster wearing just this item
   _drawThumb(c, item) {
-    const w = 104, h = 84, dpr = canvasScale();
+    const w = 104, h = 84, dpr = Math.min(1.5, canvasScale());
     c.style.width = w + 'px'; c.style.height = h + 'px';
-    c.width = w * dpr; c.height = h * dpr;
+    c.width = Math.round(w * dpr); c.height = Math.round(h * dpr);
     const ctx = c.getContext('2d');
     ctx.scale(dpr, dpr);
     const tall = item.slot === 'hat' || item.slot === 'costume';
@@ -242,7 +249,7 @@ export class Shop {
 
   _drawPreview(t, W, H) {
     const c = this.previewCanvas;
-    const dpr = canvasScale();
+    const dpr = Math.min(1.25, canvasScale());
     if (c.width !== Math.round(W * dpr) || c.height !== Math.round(H * dpr)) {
       c.width = Math.round(W * dpr); c.height = Math.round(H * dpr);
     }

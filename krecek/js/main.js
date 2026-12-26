@@ -13,7 +13,7 @@ import { mountMascot, mountTitleScene, drawHamster, drawHamsterFront, VARIANTS }
 import { drawRoomBackground, flushRooms } from './rooms.js';
 import { MenuArt, clearMenuArt, spritePicture } from './menu-art.js';
 import { canvasScale } from './quality.js';
-import { flushSprites } from './fur.js';
+import { flushSprites, dropUrgent } from './fur.js';
 import { SHOP_ITEMS, outfitFrom } from './items.js';
 import {
   TYPES, MOMENTS, COAT_FACTS, ALBUM_HINTS, FACTS, WIN_TITLES, WIN_LINES, FAIL_TITLE, FAIL_LINES,
@@ -103,15 +103,16 @@ function showScreen(name) {
   menuArt?.close();
   menuArt = null;
   if (name !== currentScreen) {
+    dropUrgent();
     for (const stop of mascots[currentScreen] || []) stop();
     for (const stop of mascots[name] || []) stop.setActive(true);
   }
   currentScreen = name;
   if (screens[name]) screens[name].classList.add('active');
   if (name === 'title')  $('title-coins').textContent = progress.coins;
-  if (name === 'levels') buildLevelSelect();
-  if (name === 'shop')   openShop();
-  if (name === 'album')  buildAlbum();
+  if (name === 'levels') return buildLevelSelect();
+  if (name === 'shop') return openShop();
+  if (name === 'album') return buildAlbum();
   if (name === 'draha')  courseBuilder().show();
   if (name === 'pece')   pece.show();
   // popups lie over the level, which keeps rendering behind them
@@ -152,9 +153,9 @@ const nextLevelToPlay = () => nextLevel(progress);
 $('btn-play').addEventListener('click', () => { unlockAudio(); startLevel(nextLevelToPlay()); });
 $('btn-draha').addEventListener('click', () => showScreen('draha'));
 $('btn-pece').addEventListener('click', () => showScreen('pece'));
-$('btn-levels').addEventListener('click', () => { unlockAudio(); showScreen('levels'); });
-$('btn-album').addEventListener('click', () => { unlockAudio(); showScreen('album'); });
-$('btn-shop-title').addEventListener('click', () => { unlockAudio(); showScreen('shop'); });
+$('btn-levels').addEventListener('click', () => showScreen('levels'));
+$('btn-album').addEventListener('click', () => showScreen('album'));
+$('btn-shop-title').addEventListener('click', () => showScreen('shop'));
 
 // ── Level select: one block per room ──────────────────────────────────────────
 $('btn-back-levels').addEventListener('click', () => showScreen('title'));
@@ -166,7 +167,7 @@ function starsHtml(n, size) {
 }
 
 function sizeCanvas(c, w, h) {
-  const dpr = canvasScale();
+  const dpr = Math.min(1.5, canvasScale());
   c.width = Math.round(w * dpr); c.height = Math.round(h * dpr);
   const ctx = c.getContext('2d');
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -179,12 +180,19 @@ function buildLevelSelect(keepScroll = null) {
   menuArt = new MenuArt(screens.levels);
   const grid = $('level-grid');
   grid.innerHTML = '';
+  $('world-jump').innerHTML = '';
+  return menuArt.build(levelSelectSteps(keepScroll));
+}
+
+function* levelSelectSteps(keepScroll) {
+  const grid = $('level-grid');
+  grid.innerHTML = '';
   const total = totalStars(progress);
   $('levels-stars').textContent = total;
   const nextN = nextLevelToPlay();
   $('levels-bubble').innerHTML = (total ? pick(LEVELS_HELLO) : LEVELS_HELLO_FIRST) + ` <b>${LEVELS_NEXT(nextN)}</b>`;
   let current = null;
-  ROOMS.forEach((room, ri) => {
+  for (const [ri, room] of ROOMS.entries()) {
     const first = ri * LEVELS_PER_ROOM + 1;
     const gate = roomGate(ri, progress), open = !gate;
     const got = Array.from({ length: LEVELS_PER_ROOM }, (_, i) => progress.levelStars[first + i] || 0).reduce((a, b) => a + b, 0);
@@ -202,7 +210,7 @@ function buildLevelSelect(keepScroll = null) {
       : `<small class="room-gate-first">${LEVELS_FIRST(gate.level)}</small>`;
     const lock = open ? '' : `<div class="room-gate"><span class="room-gate-lock">${icon('lock', 30)}</span>` +
       `<span class="room-gate-text"><b>${LEVELS_WAIT}</b>${how}</span></div>`;
-    sec.innerHTML = `<div class="room-head"><canvas class="room-thumb" aria-hidden="true"></canvas><h3>${room.name}</h3>${badge}${lock}</div>` +
+    sec.innerHTML = `<div class="room-head"><canvas class="room-thumb" width="1" height="1" aria-hidden="true"></canvas><h3>${room.name}</h3>${badge}${lock}</div>` +
       (open ? '<div class="room-levels"></div>' : '');
     const row = sec.querySelector('.room-levels');
     if (nextN >= first && nextN < first + LEVELS_PER_ROOM) current = sec;
@@ -234,7 +242,8 @@ function buildLevelSelect(keepScroll = null) {
       if (room.id === 'dzungle') yield* jungleSteps(ctx, w, h, 0, h * .66, .55);
       else drawRoomBackground(ctx, room.id, w, h, 0, h * .66, .55, 3);
     });
-  });
+    yield;
+  }
 
   // The sparkly secret bonus levels at the bottom of the list (compact cards: twelve fit a phone)
   const secBox = document.createElement('div');
@@ -268,7 +277,7 @@ function buildLevelSelect(keepScroll = null) {
   grid.appendChild(secBox);
 
   grid.insertAdjacentHTML('beforeend', `<p class="rooms-soon">${LEVELS_SOON(ROOMS.length, PLANNED_ROOMS.length > 0)}</p>`);
-  buildWorldJump(current);
+  yield* buildWorldJump(current);
   // the world with the level to play next is the one on the screen
   if (current && keepScroll === null) {
     const scr = screens.levels, head = scr.querySelector('.screen-header').offsetHeight;
@@ -280,11 +289,11 @@ function buildLevelSelect(keepScroll = null) {
 
 // A strip of little world pictures under the title: one tap jumps to that world,
 // so even twenty worlds never mean a long scroll. The world in view is marked.
-function buildWorldJump(current) {
+function* buildWorldJump(current) {
   const bar = $('world-jump');
   bar.innerHTML = '';
   const targets = [...$('level-grid').querySelectorAll('.room'), $('level-grid').querySelector('.secrets-box')];
-  targets.forEach((sec, i) => {
+  for (const [i, sec] of targets.entries()) {
     const secret = i === ROOMS.length, room = ROOMS[i];
     const btn = document.createElement('button');
     btn.type = 'button';
@@ -298,7 +307,7 @@ function buildWorldJump(current) {
       const got = Array.from({ length: LEVELS_PER_ROOM }, (_, k) => progress.levelStars[first + k] || 0).reduce((a, b) => a + b, 0);
       const full = got === LEVELS_PER_ROOM * 3;
       if (gate) btn.classList.add('wj-locked');
-      btn.innerHTML = `<canvas class="wj-pic" aria-hidden="true"></canvas><b>${i + 1}</b>` +
+      btn.innerHTML = `<canvas class="wj-pic" width="1" height="1" aria-hidden="true"></canvas><b>${i + 1}</b>` +
         (gate ? `<span class="wj-badge">${icon('lock', 13)}</span>` : full ? `<span class="wj-badge wj-full">${icon('star', 13)}</span>` : '');
       btn.setAttribute('aria-label', `Svět ${i + 1}: ${room.name}${gate ? ', zamčeno' : `, hvězdičky ${got} z ${LEVELS_PER_ROOM * 3}`}`);
     }
@@ -314,7 +323,8 @@ function buildWorldJump(current) {
         else drawRoomBackground(ctx, room.id, s * 2.2, s, 0, s * .62, .42, 3);
       });
     }
-  });
+    yield;
+  }
 }
 
 function markWorldInView() {
@@ -436,6 +446,11 @@ function drawCardArt(c, card, found) {
 
 function buildAlbum() {
   menuArt = new MenuArt(screens.album);
+  $('album-body').innerHTML = '';
+  return menuArt.build(albumSteps());
+}
+
+function* albumSteps() {
   syncCostumes();
   const body = $('album-body');
   body.innerHTML = '';
@@ -457,9 +472,10 @@ function buildAlbum() {
     const el = document.createElement('div');
     el.className = 'album-card' + (found ? ' found' : '');
     el.dataset.id = card.id;
-    el.innerHTML = `<canvas aria-hidden="true"></canvas><b>${found ? card.name : '???'}</b><span>${found ? card.fact : card.hint}</span>`;
+    el.innerHTML = `<canvas width="1" height="1" aria-hidden="true"></canvas><b>${found ? card.name : '???'}</b><span>${found ? card.fact : card.hint}</span>`;
     grid.appendChild(el);
     menuArt.add(el.querySelector('canvas'), `album|${card.id}|${found}`, art => spritePicture(c => drawCardArt(c, card, found), art));
+    yield;
   }
 }
 
@@ -661,7 +677,7 @@ function openShop() {
   } else {
     shop.progress = progress;
   }
-  shop.open();
+  return shop.open();
 }
 
 // ── HUD controls + pause menu ─────────────────────────────────────────────────
@@ -705,7 +721,7 @@ window.__krecek = {
   startLevel(n) { startLevel(n); return currentGame.ready; },
   forceWin()    { if (currentGame) currentGame.forceWin(); },
   getProgress() { return progress; },
-  show(name)    { stopGame(); showScreen(name); },
+  show(name)    { stopGame(); return showScreen(name); },
   isUnlocked(n) { return isUnlocked(n, progress); },
 };
 

@@ -490,6 +490,10 @@ button { font-family: inherit; color: inherit; }
 /* the level to play next: the one tile with a pulsing ring and a bobbing arrow tag (the palette stays normal) */
 .level-btn.next {
   position: relative; z-index: 1; border-color: var(--pink); color: #C2255C;
+}
+.level-btn.next::before {
+  content: ''; pointer-events: none; position: absolute; inset: -2px;
+  border-radius: inherit; outline: 5px solid #E94580;
   animation: nextRing 1.4s ease-out infinite;
 }
 /* the "Hraj!" tag sits on the top edge, so the tile keeps its number and its three star slots */
@@ -504,11 +508,11 @@ button { font-family: inherit; color: inherit; }
   border: 6px solid transparent; border-bottom: 0; border-top-color: var(--pink);
 }
 @keyframes nextRing {
-  0% { box-shadow: 0 4px 0 #E88FAB, 0 0 0 0 rgba(233,69,128,0.65); }
-  80%, 100% { box-shadow: 0 4px 0 #E88FAB, 0 0 0 11px rgba(233,69,128,0); }
+  0% { transform: scale(.93); opacity: .65; }
+  80%, 100% { transform: scale(1.13); opacity: 0; }
 }
 @keyframes nextBob { 0%, 100% { transform: translate(-50%, 0); } 50% { transform: translate(-50%, -4px); } }
-@media (prefers-reduced-motion: reduce) { .level-btn.next, .lvl-go { animation: none; } .level-btn.next { box-shadow: 0 4px 0 #E88FAB, 0 0 0 4px rgba(233,69,128,0.45); } }
+@media (prefers-reduced-motion: reduce) { .level-btn.next::before, .lvl-go { animation: none; } .level-btn.next::before { opacity: .45; } }
 .lvl-num { font-size: 21px; line-height: 1; }
 .lvl-stars { display: flex; gap: 0; }
 .lvl-stars .ic { width: 15px; height: 15px; display: block; }
