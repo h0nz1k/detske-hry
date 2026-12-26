@@ -6,6 +6,8 @@ import { drawHamster, drawHamsterFront, VARIANTS, frameBudget, pumpSprites } fro
 import { saveProgress, resetProgress } from './storage.js';
 import { icon } from './icons.js';
 
+const SHOP_PAINT_MS = 12;
+
 export class Shop {
   constructor(el, previewCanvas, progress, onClose) {
     this.el = el;
@@ -18,26 +20,51 @@ export class Shop {
     this._onResize = () => this._updateCue();
   }
 
-  open() {
-    this.close();
+  open(viewEpoch) {
+    this.close(true);
+    const { coins, owned, equipped } = this.progress;
+    const sig = JSON.stringify([coins, owned, equipped, canvasScale(), viewEpoch]);
+    const cached = this._art && this._sel === null && this._builtFor === sig;
     this._sel = null;
-    const ready = this._build(), art = this._art;
+    this._builtFor = sig;
+    const ready = cached ? this._resume() : this._build(), art = this._art;
     ready.then(() => {
-      if (this._art === art && this.el.classList.contains('active')) this._previewLoop.setActive(true);
+      if (this._art === art && this.el.classList.contains('active')) {
+        this.el.dataset.artLayout = '';
+        this._previewLoop.setActive(true);
+      }
     });
     window.addEventListener('resize', this._onResize);
     return ready;
   }
 
-  close() {
+  close(keep = false) {
     this._previewLoop();
-    this._art?.close();
-    this._art = null;
+    if (keep && this._list?.hasAttribute('data-art-layout')) this._art?.pause();
+    else {
+      this._art?.close();
+      this._art = null;
+      delete this.el.dataset.artLayout;
+    }
     this._barObserver?.disconnect();
     window.removeEventListener('resize', this._onResize);
   }
 
+  invalidate() { this._builtFor = null; }
+
+  _resume() {
+    for (const canvas of this._list.querySelectorAll('canvas[data-art-ready]:not([data-art-cached])')) canvas.dataset.artCached = '';
+    this._art.resume();
+    this._barObserver.observe(this._bar);
+    if (this._listTop) requestAnimationFrame(() => {
+      if (this.el.classList.contains('active')) this._list.scrollTop = 0;
+    });
+    return Promise.resolve();
+  }
+
   _build() {
+    this._art?.close();
+    delete this.el.dataset.artLayout;
     this.el.innerHTML = '';
 
     // Header
@@ -86,14 +113,14 @@ export class Shop {
     body.appendChild(wrap);
     this.el.appendChild(body);
 
-    this._art = new MenuArt(list);
+    this._art = new MenuArt(list, SHOP_PAINT_MS);
     return this._art.build(this._listSteps(0));
   }
 
   _renderList() {
     const scroll = this._list.scrollTop;
     this._art.close();
-    this._art = new MenuArt(this._list);
+    this._art = new MenuArt(this._list, SHOP_PAINT_MS);
     for (const step of this._listSteps(scroll)) { /* refresh after changing an item */ }
   }
 
@@ -146,8 +173,7 @@ export class Shop {
           this._onItemClick(item);
         });
         sec.appendChild(btn);
-        this._art.add(btn.querySelector('canvas'), 'shop|' + item.id, art => spritePicture(c => this._drawThumb(c, item), art),
-          () => [Math.round(104 * canvasScale()), Math.round(84 * canvasScale())]);
+        this._art.add(btn.querySelector('canvas'), 'shop|' + item.id, art => spritePicture(c => this._drawThumb(c, item), art));
         yield;
       }
     }
@@ -185,7 +211,8 @@ export class Shop {
   _updateCue() {
     const l = this._list;
     if (!l || !this._cue) return;
-    const more = l.scrollHeight - l.scrollTop - l.clientHeight > 12;
+    this._listTop = l.scrollTop;
+    const more = l.scrollHeight - this._listTop - l.clientHeight > 12;
     this._cue.parentElement.classList.toggle('has-more', more);
   }
 

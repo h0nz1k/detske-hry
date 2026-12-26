@@ -29,6 +29,7 @@ const backgroundCanvas = $('game-background');
 // hamsters would be drawn as eyes only. Throw the caches away and render anew.
 const flushArt = () => {
   flushSprites(); flushRooms(); clearMenuArt();
+  shop?.invalidate();
   for (const name of Object.keys(kept)) { kept[name].art.close(); delete kept[name]; }   // (their canvases are blank now)
 };
 for (const c of document.querySelectorAll('canvas')) {
@@ -100,11 +101,14 @@ function showScreen(name) {
     progress = loadProgress();
     setMuteIcon(isMuted());
   }
+  if (currentScreen === 'levels' && name !== 'levels' && kept.levels) {
+    kept.levels.lastTop = screens.levels.scrollTop;
+  }
   for (const s of Object.values(screens)) s.classList.remove('active');
   hud.classList.add('hidden');
   canvas.classList.remove('game-active');
   backgroundCanvas.classList.remove('game-active');
-  if (shop && name !== 'shop') shop.close();
+  if (shop && name !== 'shop') shop.close(name === 'title');
 
   // the level select and the album stay built with their pictures: a later visit with the same
   // progress shows them at once (see keptScreen)
@@ -194,7 +198,7 @@ function keptScreen(name, sig) {
   if (k && k.sig === sig) {
     menuArt = k.art; menuArt.resume();
     // (painted on an earlier visit: nothing is drawn again)
-    for (const c of screens[name].querySelectorAll('canvas[data-art-ready]')) c.dataset.artCached = '';
+    for (const c of screens[name].querySelectorAll('canvas[data-art-ready]:not([data-art-cached])')) c.dataset.artCached = '';
     return k;
   }
   k?.art.close();
@@ -209,12 +213,15 @@ const menuSig = (...parts) => JSON.stringify([canvasScale(), viewEpoch, ...parts
 
 function buildLevelSelect(keepScroll = null) {
   const sig = menuSig(progress.levelStars, progress.unlockedLevel, progress.secrets, progress.equipped);
-  if (keepScroll === null && keptScreen('levels', sig)) {
+  const cached = keepScroll === null && keptScreen('levels', sig);
+  if (cached) {
     const total = totalStars(progress);
     $('levels-bubble').innerHTML = (total ? pick(LEVELS_HELLO) : LEVELS_HELLO_FIRST) + ` <b>${LEVELS_NEXT(nextLevelToPlay())}</b>`;
     // the same progress and window: the current world is where it was (set before the first paint)
-    const top = kept.levels.top;
-    requestAnimationFrame(() => { if (currentScreen === 'levels' && top !== undefined) { screens.levels.scrollTop = top; markWorldInView(); } });
+    const { top, lastTop } = cached;
+    if (top !== undefined && top !== lastTop) requestAnimationFrame(() => {
+      if (currentScreen === 'levels') screens.levels.scrollTop = top;
+    });
     return Promise.resolve();
   }
   if (keepScroll !== null) { kept.levels?.art.close(); menuArt = new MenuArt(screens.levels); kept.levels = { sig, art: menuArt }; }
@@ -278,8 +285,7 @@ function* levelSelectSteps(keepScroll) {
     // a little picture of the room
     const c = sec.querySelector('canvas');
     menuArt.add(c, target => roomKey(room, target.clientWidth, target.clientHeight),
-      (art, target) => roomPicture(art, room, target.clientWidth || 340, target.clientHeight || 84),
-      target => [Math.round((target.clientWidth || 340) * canvasScale()), Math.round((target.clientHeight || 84) * canvasScale())]);
+      (art, target) => roomPicture(art, room, target.clientWidth || 340, target.clientHeight || 84));
     yield;
   }
 
@@ -289,7 +295,7 @@ function* levelSelectSteps(keepScroll) {
   const found = SECRET_LEVELS.filter(s => isSecretUnlocked(s.id, progress)).length;
   secBox.innerHTML = `<div class="secrets-head">${icon('star', 20)}<h3>Tajné úrovně</h3><span class="secrets-count">${SECRET_UI.count(found, SECRET_LEVELS.length)}</span></div><div class="secrets-list"></div>`;
   const sList = secBox.querySelector('.secrets-list');
-  SECRET_LEVELS.forEach((s, idx) => {
+  for (const [idx, s] of SECRET_LEVELS.entries()) {
     const open = isSecretUnlocked(s.id, progress);
     const stars = progress.levelStars[s.id] || 0;
     const card = document.createElement(open ? 'button' : 'div');
@@ -311,7 +317,8 @@ function* levelSelectSteps(keepScroll) {
       card.setAttribute('aria-label', `${SECRET_UI.locked(idx + 1)}, zamčeno. ${s.riddle}`);
     }
     sList.appendChild(card);
-  });
+    if (idx % 3 === 2) yield;
+  }
   grid.appendChild(secBox);
 
   grid.insertAdjacentHTML('beforeend', `<p class="rooms-soon">${LEVELS_SOON(ROOMS.length, PLANNED_ROOMS.length > 0)}</p>`);
@@ -357,7 +364,7 @@ function* buildWorldJump(current) {
     bar.appendChild(btn);
     if (!secret) {
       const pic = jumpPicture(room);
-      menuArt.add(btn.querySelector('canvas'), pic.key, pic.paint, pic.size);
+      menuArt.add(btn.querySelector('canvas'), pic.key, pic.paint);
     }
     yield;
   }
@@ -405,6 +412,7 @@ function jumpPicture(room) {
 }
 
 function markWorldInView() {
+  if (currentScreen !== 'levels') return;
   const scr = screens.levels, bar = $('world-jump');
   if (!bar || !bar.children.length) return;
   const head = scr.querySelector('.screen-header').offsetHeight;
@@ -587,7 +595,7 @@ function* albumSteps() {
     el.dataset.id = card.id;
     el.innerHTML = `<canvas width="1" height="1" aria-hidden="true"></canvas><b>${found ? card.name : '???'}</b><span>${found ? card.fact : card.hint}</span>`;
     grid.appendChild(el);
-    menuArt.add(el.querySelector('canvas'), `album|${card.id}|${found}`, art => spritePicture(c => drawCardArt(c, card, found), art), albumSize);
+    menuArt.add(el.querySelector('canvas'), `album|${card.id}|${found}`, art => spritePicture(c => drawCardArt(c, card, found), art));
     yield;
   }
 }
@@ -795,7 +803,7 @@ function openShop() {
   } else {
     shop.progress = progress;
   }
-  return shop.open();
+  return shop.open(viewEpoch);
 }
 
 // ── HUD controls + pause menu ─────────────────────────────────────────────────

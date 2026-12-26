@@ -1,9 +1,11 @@
 import { frameBudget, takeUrgent } from './fur.js';
+import { settle } from './material.js';
 
 const pictures = new Map();
 // painting time per frame while pictures on the screen wait (the screen is otherwise still:
 // a bigger slice fills it sooner and still leaves the frame well under a long task)
-const PAINT_MS = 24;
+const PAINT_MS = 16;
+const LAYOUT_MS = 12;
 
 // Pictures whose key and size are known before their screen opens (the world chips and room
 // pictures of the level select; key may be a function, called when the job starts) are painted
@@ -47,6 +49,7 @@ function aheadTick() {
       job.steps = job.paint(job.art);
     }
     if (job.steps.next().done) {
+      settle(job.art);
       ahead.shift();
       pictures.set(job.key, job.art);
     }
@@ -66,11 +69,12 @@ export function* spritePicture(draw, canvas) {
 
 // Pictures of a menu screen: the page is built in a few large slices, then the
 // pictures that are on the screen are painted top first, a few milliseconds a
-// frame, and kept for the next visit. A placeholder canvas gets its final pixel
-// size before it is painted, so filling it in never lays the page out again.
+// frame, and kept for the next visit. The canvases have CSS sizes, so their
+// pixel buffers can be allocated when each picture becomes visible.
 export class MenuArt {
-  constructor(root) {
+  constructor(root, paintMs = PAINT_MS) {
     this.root = root;
+    this.paintMs = paintMs;
     this.pending = new Map();
     this.visible = new Map();
     this.raf = 0;
@@ -86,9 +90,8 @@ export class MenuArt {
     document.addEventListener('visibilitychange', this.onVisibility);
   }
 
-  // size(canvas) → [width, height] in device pixels, read once the page is laid out
-  add(canvas, key, paint, size = null) {
-    this.pending.set(canvas, { key, paint, size });
+  add(canvas, key, paint) {
+    this.pending.set(canvas, { key, paint });
     if (!this.layout) this.observer.observe(canvas);
   }
 
@@ -107,35 +110,27 @@ export class MenuArt {
 
   laidOut() {
     this.layout = null;
-    // all reads first, then all writes: one layout for every placeholder
-    const sizes = [];
-    for (const [canvas, job] of this.pending) {
-      sizes.push(job.size?.(canvas));
-      if (typeof job.key === 'function') job.key = job.key(canvas);
-      const art = pictures.get(job.key);
-      job.cached = art;
-    }
-    let i = 0;
-    for (const [canvas, job] of this.pending) {
-      const size = job.cached ? [job.cached.width, job.cached.height] : sizes[i];
-      i++;
-      if (size && (canvas.width !== size[0] || canvas.height !== size[1])) { canvas.width = size[0]; canvas.height = size[1]; }
-      // already painted on an earlier visit: shown at once
-      if (job.cached) this.show(canvas, job, job.cached, true);
-      else this.observer.observe(canvas);
-    }
+    for (const canvas of this.pending.keys()) this.observer.observe(canvas);
     this.root.dataset.artLayout = '';
     this.finish?.();
     this.finish = null;
   }
 
-  show(canvas, job, art, cached) {
-    if (canvas.width !== art.width || canvas.height !== art.height) { canvas.width = art.width; canvas.height = art.height; }
-    const c = canvas.getContext('2d');
-    c.clearRect(0, 0, art.width, art.height);
-    c.drawImage(art, 0, 0);
-    canvas.dataset.artReady = '';
-    if (cached) canvas.dataset.artCached = '';
+  show(canvas, art, cached) {
+    let image = canvas;
+    if (art.isConnected) {
+      canvas.width = art.width;
+      canvas.height = art.height;
+      canvas.getContext('2d').drawImage(art, 0, 0);
+    } else {
+      for (const { name, value } of canvas.attributes) {
+        if (name !== 'width' && name !== 'height') art.setAttribute(name, value);
+      }
+      canvas.replaceWith(art);
+      image = art;
+    }
+    image.dataset.artReady = '';
+    if (cached) image.dataset.artCached = '';
     this.pending.delete(canvas);
     this.visible.delete(canvas);
     this.observer.unobserve(canvas);
@@ -146,15 +141,16 @@ export class MenuArt {
     if (document.hidden || this.closed || this.paused) return;
     const start = performance.now();
     if (this.layout) {
-      while (performance.now() - start < 24) {
+      while (performance.now() - start < LAYOUT_MS) {
         if (this.layout.next().done) { this.laidOut(); break; }
       }
       this.schedule();
       return;
     }
     const order = [...this.visible].sort((a, b) => a[1] - b[1]);
+    let shown = 0;
     for (const [canvas] of order) {
-      if (performance.now() - start > PAINT_MS) break;
+      if (shown >= 8 || performance.now() - start > this.paintMs) break;
       const job = this.pending.get(canvas);
       if (!job) { this.visible.delete(canvas); continue; }
       if (typeof job.key === 'function') job.key = job.key(canvas);
@@ -172,7 +168,8 @@ export class MenuArt {
         pictures.set(job.key, art);
         if (pictures.size > 240) pictures.delete(pictures.keys().next().value);
       }
-      this.show(canvas, job, art, cached);
+      this.show(canvas, art, cached);
+      shown++;
     }
     this.schedule();
   }
