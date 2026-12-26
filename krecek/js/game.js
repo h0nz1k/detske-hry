@@ -1,6 +1,6 @@
 // Game loop — manages one level from start to completion
 import { getLevel } from './levels.js';
-import { Hamster, VARIANTS, HAM_BASE, frameBudget, takeUrgent } from './hamster.js';
+import { Hamster, VARIANTS, HAM_BASE, frameBudget, takeUrgent, catchGlowSteps } from './hamster.js';
 import { outfitFrom } from './items.js';
 import {
   drawRug, drawHomeBack, drawHomeFront, homeSlotPos, rocketHome, homeBounds,
@@ -754,6 +754,7 @@ export class Game {
       const front = yield* spriteSteps('front', variant, 'sit', 0, {}, R * .86);
       pinRestingSprite('front', variant, front);
     }
+    if (!this.w4) for (const r of new Set(this.hamsters.map(h => h.radius))) yield* catchGlowSteps(r, this.dpr);
   }
 
   stop() {
@@ -840,6 +841,8 @@ export class Game {
       this.dpr = scale;
       this.canvas.width = Math.round(this.W * scale);
       this.canvas.height = Math.round(this.H * scale);
+      // the glows at the new size are made between the frames
+      if (!this.w4) for (const r of new Set(this.hamsters.map(h => h.radius))) this.warmQueue.unshift(catchGlowSteps(r, scale));
     }
     if (!this.paused && interval !== 0) {
       const dt = Math.max(0, Math.min((now - this.lastTime) / 1000, 0.1));

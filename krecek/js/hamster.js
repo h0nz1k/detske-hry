@@ -1,4 +1,4 @@
-import { contactShadow, softStamp } from './material.js';
+import { contactShadow, softStamp, warmSoftStamps } from './material.js';
 // Hamster entity: personalities, AI states, drawing in the scene
 import { drawHamster, drawHamsterFront, VARIANTS } from './hamsterart.js';
 export { VARIANTS, drawHamster, drawHamsterFront, mountMascot, mountTitleScene, warmJobs, spriteCount, frameBudget, takeUrgent, pumpSprites } from './hamsterart.js';
@@ -1296,7 +1296,7 @@ export function drawCatchGlow(ctx, r, t, disc = 1) {
       continue;
     }
     // a small picture of the star at its size on the screen, laid on whole pixels
-    const art = starArt(s * Math.abs(m.a), s * Math.abs(m.d), lw / s);
+    const art = starArt(s * Math.abs(m.a), s * Math.abs(m.d), lw * Math.abs(m.a));
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.drawImage(art, Math.round(m.a * x + m.c * y + m.e - art.width / 2), Math.round(m.b * x + m.d * y + m.f - art.height / 2));
     ctx.setTransform(m);
@@ -1313,11 +1313,12 @@ function paintStar(c) {
 }
 
 const stars = new Map();
+// sx, sy: half size of the star in device pixels, lw: its outline in device pixels
 function starArt(sx, sy, lw) {
-  const qx = Math.round(sx * 2), qy = Math.round(sy * 2), ql = Math.round(lw * 32), key = (qx * 512 + qy) * 256 + ql;
+  const qx = Math.round(sx * 2), qy = Math.round(sy * 2), ql = Math.round(lw * 4), key = (qx * 512 + qy) * 256 + ql;
   let art = stars.get(key);
   if (art) return art;
-  const hx = qx / 2, hy = qy / 2, line = ql / 32;
+  const hx = qx / 2, hy = qy / 2, line = ql / 4 / Math.max(.5, hx);
   art = document.createElement('canvas');
   art.width = 2 * Math.ceil(hx * (1 + line) + 2);
   art.height = 2 * Math.ceil(hy * (1 + line) + 2);
@@ -1329,6 +1330,27 @@ function starArt(sx, sy, lw) {
   if (stars.size > 400) stars.delete(stars.keys().next().value);
   stars.set(key, art);
   return art;
+}
+
+// While a level loads: the halo of every breath and the sparkles of every twinkle at the
+// sizes the level will draw them (r: radius of a hamster, sc: device pixels per unit)
+export function* catchGlowSteps(r, sc) {
+  const c = document.createElement('canvas').getContext('2d');
+  warmSoftStamps(true);
+  try {
+    for (let i = 0; i <= 16; i++) {
+      const R = r * (1.62 + .12 * i / 16);
+      c.setTransform(sc, 0, 0, sc * .84, 0, 0);
+      softStamp(c, catchHalo(i), -R, -R, R * 2, R * 2);
+      if (i % 4 === 3) yield;
+    }
+  } finally { warmSoftStamps(false); }
+  const lw = Math.max(1, r * .035) * sc;
+  for (let i = 0; i <= 24; i++) {
+    const s = r * (.10 + .11 * i / 24);
+    starArt(s * sc, s * sc * .84, lw);
+  }
+  yield;
 }
 
 export function drawDizzyStars(ctx, x, y, r, t) {

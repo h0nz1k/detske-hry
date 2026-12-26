@@ -26,7 +26,7 @@ export function drawDarkness(ctx, W, H, top, a, holes) {
   c.globalCompositeOperation = 'destination-out';
   for (const h of holes) {
     c.globalAlpha = h.k;
-    c.drawImage(lightMask(h.flat || 0), h.x - h.rx, h.y - h.ry, h.rx * 2, h.ry * 2);
+    softStamp(c, lightMask(h.flat || 0), h.x - h.rx, h.y - h.ry, h.rx * 2, h.ry * 2);
   }
   c.globalAlpha = 1;
   const m = ctx.getTransform();

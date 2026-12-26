@@ -147,7 +147,10 @@ export function stamp(c, canvas, x, y, w, h) {
 // drawn at, in sizes about 1.5 % apart, and laid on whole pixels.
 const exact = new Map(), maskIds = new WeakMap();
 const EXACT_PIXELS = 6e6;
-let exactPixels = 0, exactAt = -Infinity, nextMask = 1;
+let exactPixels = 0, exactAt = -Infinity, nextMask = 1, exactWarm = false;
+
+// while a level loads, every new size is made at once
+export function warmSoftStamps(on) { exactWarm = on; }
 
 export function softStamp(c, mask, x, y, w, h) {
   const m = c.getTransform();
@@ -167,7 +170,7 @@ export function softStamp(c, mask, x, y, w, h) {
   else {
     // at most one new size every few ms; meanwhile the mask is resampled as before
     const now = performance.now();
-    if (now - exactAt < 4) { c.drawImage(mask, x, y, w, h); return; }
+    if (!exactWarm && now - exactAt < 4) { c.drawImage(mask, x, y, w, h); return; }
     exactAt = now;
     art = document.createElement('canvas');
     art.width = iw; art.height = ih;
