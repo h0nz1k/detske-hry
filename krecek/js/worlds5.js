@@ -2388,7 +2388,8 @@ class Castle {
       Object.assign(k, { phase: 'strike', since: g.time, told: at });
       k.strokes++;
       g.sfx('beep');
-      g.fx.text(k.x + 6 * u, g.floorY + 44 * u, k.strokes % 2 ? 'Bim!' : 'Bam!', { col: '#7a3a1e', size: 30 * u, life: 1.1, rise: 10 });
+      // (the clock says it itself, in a bubble at its foot; rings of sound leave the dial)
+      g.sayAt(k.x + 8 * u, k.py + 34 * u, k.strokes % 2 ? 'Bim!' : 'Bam!');
       g.fx.shake(1.5 * u, .12);
       let n = 0;
       for (const h of g.hamsters) {
@@ -2608,6 +2609,21 @@ class Castle {
       c.save();
       c.globalAlpha = a;
       glow(c, k.x, k.y, k.r * 1.9, k.r * 1.9, [[0, '#fff0b8'], [.55, '#ffd27c80'], [1, '#ffd27c00']]);
+      c.restore();
+    }
+    if (k.phase === 'strike' && at < .8) {
+      c.save();
+      c.lineCap = 'round';
+      c.lineWidth = 2.6 * s;
+      for (let i = 0; i < 3; i++) {
+        const r = k.r * (1.2 + i * .3 + at * .6);
+        c.strokeStyle = `rgba(255,233,160,${((1 - at / .8) * (.9 - i * .22)).toFixed(3)})`;
+        for (const a of [0, Math.PI]) {
+          c.beginPath();
+          c.arc(k.x, k.y, r, a - .5, a + .5);
+          c.stroke();
+        }
+      }
       c.restore();
     }
     const shake = k.phase === 'strike' ? Math.sin(at * 60) * Math.max(0, .5 - at) * 3 * s : 0;
