@@ -34,13 +34,13 @@ export const CASTLE_LEVELS = [
 // have their own places where the upright ones would wall a corner off.
 const SCENES = [
   { kind: 'hall', floor: 'flag', seed: 5101, chest: [.3, .54], lowChest: [.22, .52] },
-  { kind: 'gallery', floor: 'plank', seed: 5202, mirror: true, chest: [.2, .72], lowChest: [.32, .52],
-    portraits: [['easel', .24, 44], ['easel', .8, .5]], lowPortraits: [['easel', .08, 90], ['easel', .62, .56]] },
-  { kind: 'kitchen', floor: 'tile', seed: 5303, chest: [.2, .72], lowChest: [.2, .52], ghost: [.5, .38], wideGhost: [.62, .38], lowGhost: [.5, .5] },
+  { kind: 'gallery', floor: 'plank', seed: 5202, mirror: true, chest: [.16, .72], lowChest: [.32, .52],
+    portraits: [['easel', .24, 44], ['easel', .78, .5]], lowPortraits: [['easel', .08, 90], ['easel', .62, .56]] },
+  { kind: 'kitchen', floor: 'tile', seed: 5303, chest: [.2, .87], lowChest: [.2, .52], ghost: [.5, .38], wideGhost: [.62, .38], lowGhost: [.5, .5] },
   { kind: 'library', floor: 'plank', seed: 5404, mirror: true, ghost: [.34, .36], lowGhost: [.36, .5],
     portraits: [['easel', .24, 44], ['easel', .8, .7]], widePortraits: [['easel', .24, 44], ['easel', .86, .515]],
     lowPortraits: [['easel', .08, 90], ['easel', .64, .56]] },
-  { kind: 'tower', floor: 'plank', seed: 5505, chest: [.2, .72], lowChest: [.62, .52], clock: .17, armour: [.385, 30], lowArmour: [.5, 30] },
+  { kind: 'tower', floor: 'plank', seed: 5505, chest: [.2, .87], lowChest: [.62, .52], clock: .17, armour: [.385, 30], lowArmour: [.5, 30] },
   { kind: 'throne', floor: 'flag', seed: 5606, chest: [.2, .72], lowChest: [.3, .52], ghost: [.5, .38], wideGhost: [.62, .38], lowGhost: [.52, .5],
     portraits: [['easel', .22, 44], ['easel', .86, .515]], widePortraits: [['easel', .22, 44], ['easel', .86, .47]],
     lowPortraits: [['easel', .08, 90], ['easel', .76, .56]] },
@@ -1077,12 +1077,12 @@ export function drawCastle(c, W, H, top, floor, u, scene = 0) {
   // On a wide screen the bed stands beside the play floor: carpets keep to the free part.
   const beside = W > H, free = beside ? W - Math.min(W * .44, 178 * u) - 44 * u : W, mid = v.mirror ? W - free / 2 : free / 2;
   if (v.kind === 'hall') {
-    const wide = Math.min(free * .94, 560 * u), t0 = beside ? .16 : .2, t1 = beside ? .86 : .8;
+    const wide = Math.min(free * .94, 560 * u), t0 = beside ? .16 : .2, t1 = .87;
     rug(c, mid, floor + depth * t0, floor + depth * t1, wide * nearness(floor + depth * t0, floor, H), wide * nearness(floor + depth * t1, floor, H), u, 84);
   } else if (v.kind === 'gallery' || v.kind === 'throne') {
     // A long runner, seen head-on like the bed; in the throne room it starts at the steps of the throne.
-    const royal = v.kind === 'throne', t0 = royal ? .015 : beside ? .14 : .3, t1 = beside ? .9 : .835;
-    const wide = royal ? Math.min(free * .5, 250 * u) : Math.min(free * .48, 330 * u);
+    const royal = v.kind === 'throne', t0 = royal ? .015 : beside ? .14 : .3, t1 = royal ? .93 : .9;
+    const wide = royal ? Math.min(free * .5, 250 * u) : Math.min(free * .44, 330 * u);
     const x0 = royal ? m(.4) : mid, n0 = nearness(floor + depth * t0, floor, H), n1 = nearness(floor + depth * t1, floor, H);
     rug(c, x0, floor + depth * t0, floor + depth * t1, wide * n0, wide * n1, u, 85, RUGS[v.kind], x0, royal ? 3 : 2);
   } else {
@@ -2128,7 +2128,7 @@ class Castle {
     for (let j = 0; j <= 14; j++) for (let i = 0; i <= 10; i++) {
       const x = area.minX + (area.maxX - area.minX) * i / 10, y = area.minY + (area.maxY - area.minY) * j / 14, p = this.fit(x, y, r);
       // (not on the very edge of the floor: the opening picture keeps a margin all round)
-      if (p.x === x && p.y === y && y <= area.maxY - r * .75 && x >= area.minX + r * .3 && x <= area.maxX - r * .3) spots.push(p);
+      if (p.x === x && p.y === y && y <= area.maxY - r * .75 && y >= area.minY + r * .6 && x >= area.minX + r * .3 && x <= area.maxX - r * .3) spots.push(p);
     }
     const gap = (p) => Math.min(...taken.map(q => Math.hypot(q.x - p.x, (q.y - p.y) * 1.2)));
     const acts = ['sniff', 'wash', 'stand', 'sniff', 'nibble', 'scratch'];
