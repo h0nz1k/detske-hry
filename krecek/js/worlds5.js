@@ -2440,9 +2440,11 @@ class Castle {
     for (const turn of [0, .7, -.7, 1.3, -1.3]) {
       const cos = Math.cos(turn), sin = Math.sin(turn), ax = (dx * cos - dy * sin) / d, ay = (dx * sin + dy * cos) / d;
       const want = { x: brave.x + ax * r * 3.0, y: brave.y + ay * r * 2.3 }, q = h._fit(want.x, want.y);
-      p ??= q;
+      // (a place that keeps a whole body between them, or the nearest thing to it)
       if (Math.hypot(q.x - want.x, q.y - want.y) < 2) { p = q; break; }
+      if (!p && Math.hypot(q.x - brave.x, q.y - brave.y) > r * 2.5) p = q;
     }
+    if (!p) return false;
     const gap = Math.hypot(p.x - h.x, p.y - h.y);
     // (after a long while without luck he simply ducks beside whoever is near)
     h.shyWait = (h.shyWait ?? 0) + dt;
