@@ -1253,15 +1253,29 @@ function bedFront(c, w, h, u) {
 }
 
 function homePlaque(c, { w, h, fs }) {
+  // A brass plate screwed to the footboard: part of the bed, not a label laid over it.
   c.beginPath();
-  c.roundRect(0, 0, w, h, h / 2);
-  c.fillStyle = light(c, 0, 0, w, h, ['#ffedbc', '#efcea1', '#dab68d']);
+  c.roundRect(0, 0, w, h, h * .28);
+  c.fillStyle = '#7a5226';
   c.fill();
-  c.fillStyle = '#533b2d';
+  c.beginPath();
+  c.roundRect(1, 1, w - 2, h - 2.6, h * .26);
+  c.fillStyle = light(c, 0, 0, w * .3, h, ['#fff3c0', '#f3d27e', '#dcae54']);
+  c.fill();
+  c.beginPath();
+  c.roundRect(3.2, 3, w - 6.4, h - 6.6, h * .2);
+  c.strokeStyle = '#b5863c90';
+  c.lineWidth = 1;
+  c.stroke();
+  for (const x of [h * .34, w - h * .34]) {
+    oval(c, x, h / 2 - .3, h * .09, h * .09, '#8a6026');
+    oval(c, x - h * .02, h / 2 - .3 - h * .02, h * .04, h * .04, '#fff6d0');
+  }
+  c.fillStyle = '#4c3020';
   c.font = `800 ${fs}px ${FONT}`;
   c.textAlign = 'center';
   c.textBaseline = 'middle';
-  c.fillText('Domov', w / 2, h / 2 + 1);
+  c.fillText('Domov', w / 2, h / 2 + .6);
 }
 
 // ── The chest (units: 116 wide, 76 tall, plus a margin above for the lid) ────
@@ -1661,7 +1675,8 @@ function castleHud() {
       }
       ${hud} .stat-timer { grid-area: 1 / 2 / 3 / 3; }
       ${hud} .stat-hamsters, ${hud} .stat-coins { grid-column: 1; padding: 1px 5px; line-height: 1; justify-content: center; }
-      ${hud} .stat-hamsters .ic, ${hud} .stat-coins .ic { width: 21px; height: 21px; }
+      ${hud} .stat-hamsters .ic { width: 25px; height: 25px; margin: -2px 0; }
+      ${hud} .stat-coins .ic { width: 21px; height: 21px; }
     }
     @media (max-width: 360px) {
       ${hud} .hud-buttons .icon-btn { width: 42px; height: 42px; }
