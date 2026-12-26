@@ -764,7 +764,9 @@ button { font-family: inherit; color: inherit; }
   z-index: 4; width: max-content; max-width: 90vw; padding: 14px 20px;
   color: #694451; background: #fff8f1; border: 2px solid #efb6c8;
   border-radius: 16px; font-weight: 800;
+  opacity: 0; animation: levelLoading 120ms step-end forwards;
 }
+@keyframes levelLoading { to { opacity: 1; } }
 .performance-panel {
   position: fixed; bottom: 8px; right: 8px; z-index: 20;
   padding: 6px 9px; border-radius: 6px; background: #20192bee; color: white;

@@ -1190,10 +1190,11 @@ function compactTimer() {
   document.head.append(style);
 }
 
-function drawRain(c, w, h, u) {
+function* drawRain(c, w, h, u) {
   const rnd = materialRandom(450);
   c.lineWidth = 1;
   for (let i = 0; i < w * h / 1600; i++) {
+    if (i && i % 24 === 0) yield;
     const x = rnd() * w, y = rnd() * h, len = (5 + rnd() * 15) * u;
     c.strokeStyle = light(c, x, y, x - len * .24, y + len, ['#edf7e500', '#edf7e567', '#eef8e7ae']);
     c.beginPath(); c.moveTo(x, y); c.lineTo(x - len * .24, y + len); c.stroke();
@@ -1415,12 +1416,32 @@ class Jungle {
       leaf(c, 4, 3, 11, 6, .95, LEAVES[1], 846);
     });
     if (this.puddles.length) {
-      this.rainFloor = layer(W, H, dpr, c => {
+      const xs = this.puddles.flatMap(p => [p.x - p.rx * 1.4 - 4, p.x + p.rx * 1.4 + 4]);
+      const ys = this.puddles.flatMap(p => [p.y - p.ry * 1.4 - 4, p.y + p.ry * 1.4 + 4]);
+      for (const s of this.shelters) {
+        xs.push(s.x - 78 * u, s.x + 78 * u);
+        ys.push(s.y - 62 * u, s.y + 32 * u);
+      }
+      const x = Math.max(0, Math.floor(Math.min(...xs))), y = Math.max(0, Math.floor(Math.min(...ys)));
+      const w = Math.min(W, Math.ceil(Math.max(...xs))) - x;
+      const h = Math.min(H, Math.ceil(Math.max(...ys))) - y;
+      const art = layer(w, h, dpr, c => {
+        c.translate(-x, -y);
         for (const p of this.puddles) drawPuddle(c, p);
         for (const s of this.shelters) umbrella(c, s.x, s.y, u, s.dir);
       });
+      this.rainFloor = { art, x, y, w, h };
+      const clip = new Path2D();
+      clip.rect(0, hud, W, H - hud);
+      for (const s of this.shelters) {
+        const cx = s.x - s.dir * 8 * u, cy = s.y - 7 * u;
+        clip.moveTo(cx + 47 * u, cy);
+        clip.ellipse(cx, cy, 47 * u, 42 * u, 0, 0, TAU);
+      }
+      this.rainClip = clip;
       yield;
-      this.rainFilm = layer(W, H - hud, dpr, c => drawRain(c, W, H - hud, u));
+      this.rainFilm = layer(W, H - hud, dpr, () => {});
+      yield* drawRain(this.rainFilm.getContext('2d'), W, H - hud, u);
     }
     yield;
     for (const s of g.structures) {
@@ -1930,16 +1951,11 @@ class Jungle {
   drawFloor(c, t) {
     const { W, H, u } = this.g;
     if (this.raining) {
-      stamp(c, this.rainFloor, 0, 0, W, H);
+      const { art, x, y, w, h: groundHeight } = this.rainFloor;
+      stamp(c, art, x, y, w, groundHeight);
       const h = H - this.hud, shift = t * 238 % h;
       c.save();
-      c.beginPath();
-      c.rect(0, this.hud, W, h);
-      for (const s of this.shelters) {
-        c.moveTo(s.x + 45 * u, s.y - 7 * u);
-        c.ellipse(s.x - s.dir * 8 * u, s.y - 7 * u, 47 * u, 42 * u, 0, 0, TAU);
-      }
-      c.clip('evenodd');
+      c.clip(this.rainClip, 'evenodd');
       stamp(c, this.rainFilm, 0, this.hud + shift, W, h);
       stamp(c, this.rainFilm, 0, this.hud + shift - h, W, h);
       c.restore();

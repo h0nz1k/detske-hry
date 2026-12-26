@@ -2,7 +2,7 @@ const KEY = 'krecek_vykon_dpr';
 const STEPS = [2, 1.5, 1.25, 1];
 let step = STEPS[0];
 try {
-  const saved = Number(localStorage.getItem(KEY));
+  const saved = typeof window === 'undefined' ? 0 : Number(window.localStorage.getItem(KEY));
   if (STEPS.includes(saved)) step = saved;
 } catch { /* storage can be disabled */ }
 
@@ -47,7 +47,7 @@ export function diagnostics(canvas) {
   panel.className = 'performance-panel';
   panel.hidden = true;
   document.body.append(panel);
-  const times = new Float64Array(512), intervals = new Float32Array(512);
+  const times = new Float64Array(1024), intervals = new Float32Array(1024);
   let length = 0, index = 0, lastPaint = -Infinity;
   return {
     remove() { panel.remove(); },
@@ -74,8 +74,8 @@ export function diagnostics(canvas) {
 }
 
 // Observe canvas dimensions only while active. A hidden tab has no pending frame.
-export function screenAnimation(canvas, paint) {
-  let active = false, raf = 0, w = 0, h = 0;
+export function screenAnimation(canvas, paint, minInterval = 0) {
+  let active = false, raf = 0, w = 0, h = 0, last = -Infinity;
   const observer = new ResizeObserver(([entry]) => {
     w = entry.contentRect.width;
     h = entry.contentRect.height;
@@ -83,7 +83,10 @@ export function screenAnimation(canvas, paint) {
   const frame = now => {
     if (!active || document.hidden) { raf = 0; return; }
     raf = requestAnimationFrame(frame);
-    if (w && h) paint(now, w, h);
+    if (w && h && now - last >= minInterval) {
+      last = now;
+      paint(now, w, h);
+    }
   };
   const sync = () => {
     if (active && !document.hidden) {

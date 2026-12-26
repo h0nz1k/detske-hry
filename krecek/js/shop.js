@@ -19,9 +19,12 @@ export class Shop {
   }
 
   open() {
+    this.close();
     this._sel = null;
-    const ready = this._build();
-    ready.then(() => { if (this.el.classList.contains('active')) this._previewLoop.setActive(true); });
+    const ready = this._build(), art = this._art;
+    ready.then(() => {
+      if (this._art === art && this.el.classList.contains('active')) this._previewLoop.setActive(true);
+    });
     window.addEventListener('resize', this._onResize);
     return ready;
   }
@@ -29,6 +32,8 @@ export class Shop {
   close() {
     this._previewLoop();
     this._art?.close();
+    this._art = null;
+    this._barObserver?.disconnect();
     window.removeEventListener('resize', this._onResize);
   }
 
@@ -59,6 +64,9 @@ export class Shop {
     // Try on first, buy on purpose: the buy bar shows up under the preview
     const bar = this._bar = document.createElement('div');
     bar.className = 'shop-buy-bar';
+    this._barHeight = 0;
+    this._barObserver = new ResizeObserver(() => { this._barHeight = bar.offsetHeight; });
+    this._barObserver.observe(bar);
     preview.appendChild(bar);
     body.appendChild(preview);
 
@@ -164,6 +172,7 @@ export class Shop {
     const shown = sel || worn;
     this._cap.textContent = shown ? (shown.perk ? `${shown.name}: ${shown.perk}` : shown.name) : 'Tvůj křeček';
     this._renderBuyBar(sel);
+    this._previewOutfit = outfitFrom(sel ? { ...p.equipped, [sel.slot]: sel.id } : p.equipped);
 
     list.scrollTop = scroll;
     const coins = this.el.querySelector('#shop-coins');
@@ -259,7 +268,7 @@ export class Shop {
 
     // Hamster 3–4× the in-game size; leave head-room for tall hats and wings
     // while trying something on, keep the hamster above the buy bar
-    const barH = this._sel && this._bar ? this._bar.offsetHeight + 16 : 0;
+    const barH = this._sel ? this._barHeight + 16 : 0;
     const Hs = H - barH;
     const r = Math.min(W / 2.7, Hs / 2.75, 160);
     const cx = W / 2, cy = Hs * 0.5 + r * 0.42;
@@ -279,8 +288,7 @@ export class Shop {
     ctx.translate(cx, cy - hop + r * 0.68);
     ctx.scale(1 / sq, sq);
     ctx.translate(0, -r * 0.68);
-    const sel = this._sel && SHOP_ITEMS.find(i => i.id === this._sel);
-    const outfit = outfitFrom(sel ? { ...this.progress.equipped, [sel.slot]: sel.id } : this.progress.equipped);
+    const outfit = this._previewOutfit;
     // shows the outfit from the side, then turns to face us (and has a look around)
     // (big sprites: a pose not painted yet is stood in for by the resting one for a moment)
     const turn = t % 9;

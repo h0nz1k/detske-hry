@@ -494,11 +494,13 @@ function updateHud() {
     hudTimerWrap.classList.toggle('low', remaining <= 10);
     // …but it warms up before that, so a hard level feels like a race
     hudTimerWrap.classList.toggle('warn', remaining > 10 && remaining <= Math.max(20, st.timeLimit * 0.3));
-    hudTimerWrap.title = `Zbývající čas · 3 hvězdy za méně než ${mmss(st.s3)}, 2 hvězdy za méně než ${mmss(st.s2)}`;
+    const tip = `Zbývající čas · 3 hvězdy za méně než ${mmss(st.s3)}, 2 hvězdy za méně než ${mmss(st.s2)}`;
+    if (hudTimerWrap.title !== tip) hudTimerWrap.title = tip;
   } else {
     // no limit: a calm stopwatch counting up (the stars still depend on the time)
     setText(hudTimer, mmss(Math.max(0, Math.floor(st.levelTime))));
-    hudTimerWrap.title = `Čas · 3 hvězdy za méně než ${mmss(st.s3)}, 2 hvězdy za méně než ${mmss(st.s2)}`;
+    const tip = `Čas · 3 hvězdy za méně než ${mmss(st.s3)}, 2 hvězdy za méně než ${mmss(st.s2)}`;
+    if (hudTimerWrap.title !== tip) hudTimerWrap.title = tip;
   }
   // the stars still to be won: the last one empties as its target time comes
   // closer, a missed one turns grey; next to them the time it lasts until

@@ -139,7 +139,7 @@ function* furLayer(ctx, L, R, box, rand) {
       return col < 0 || row < 0 || col >= w || row >= h ? -1 : (row * w + col) * 4;
     };
     for (let i = 0; i < count; i++) {
-      if (i && i % 600 === 0) yield;
+      if (i && i % 256 === 0) yield;
       let x = left + rand() * (right - left), y = top + rand() * (bottom - top);
       const turn = rand(), tone = rand(), size = rand(), glint = rand();
       if (L.warp) [x, y] = L.warp(x, y);
@@ -170,6 +170,7 @@ function* furLayer(ctx, L, R, box, rand) {
     const sign = Math.sign(area);
     let offset = 0;
     for (let i = 0; i < path.length; i++) {
+      if (i && i % 48 === 0) yield;
       const [x, y] = path[i], q = path[(i + 1) % path.length];
       const dx = q[0] - x, dy = q[1] - y, dist = Math.hypot(dx, dy);
       if (!dist) continue;
@@ -1225,6 +1226,13 @@ const cache = new Map();
 let gen = 0;               // bumped by flushSprites
 const MAX_PIXELS = 18e6;   // about 72 MB of sprites; the oldest go first
 let pixels = 0;
+const pinned = new Map();
+
+export function pinRestingSprite(view, variant, sprite) {
+  pinned.set(view + variant.id, sprite);
+}
+
+export function clearPinnedSprites() { pinned.clear(); }
 const SEEDS = {};
 const seedOf = (s) => { if (!(s in SEEDS)) { let h = 7; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; SEEDS[s] = h; } return SEEDS[s]; };
 
@@ -1242,7 +1250,7 @@ function* renderSteps(spec, R, seed) {
   g.setTransform(R, 0, 0, R, -x0 * R, -y0 * R);
   g.lineJoin = 'round'; g.lineCap = 'round';
   const rand = mulberry(seed), born = gen;
-  if (spec.under) spec.under(g, R, rand);
+  if (spec.under) { spec.under(g, R, rand); yield; }
   // Keep the roots stable even if a different stride changes the number
   // of strokes on the paws underneath the coat.
   const coatRand = mulberry(seed ^ 0x92c51ab);
@@ -1262,7 +1270,7 @@ let budget = Infinity;
 export function frameBudget(n) { budget = n; }
 const urgent = [], asked = new Set();   // asked: already handed out, still being rendered
 export function takeUrgent() { return urgent.splice(0); }
-export function dropUrgent() { urgent.length = 0; asked.clear(); }
+export function dropUrgent() { urgent.length = 0; pumpQ.length = 0; asked.clear(); }
 // For screens without a queue of their own: render what was asked for, a few ms at a time
 const pumpQ = [];
 export function pumpSprites(ms = 7) {
@@ -1285,7 +1293,7 @@ function resting(view, v, b) {
     const s = hit(key, b + d) || hit(key, b - d);
     if (s) return s;
   }
-  return null;
+  return pinned.get(view + v.id) || null;
 }
 
 // What to draw for a request: cache key, size bucket and the steps that render it
@@ -1309,7 +1317,7 @@ function plan(view, v, pose, k, o, Rdev) {
 function store(key, s) {
   if (s.born !== gen) return s;   // begun before a GPU reset: may be blank, do not keep
   pixels += s.c.width * s.c.height;
-  if (pixels > MAX_PIXELS) for (const [k2, old] of cache) { cache.delete(k2); pixels -= old.c.width * old.c.height; if (pixels < MAX_PIXELS * 0.7) break; }
+  if (pixels > MAX_PIXELS) for (const [k2, old] of cache) { cache.delete(k2); pixels -= old.c.width * old.c.height; if (pixels <= MAX_PIXELS) break; }
   cache.set(key, s);
   return s;
 }
@@ -1382,8 +1390,8 @@ export function warmJobs(variants, R, cheeks = [0]) {
 // the cache but are empty, and only what is drawn straight onto the game canvas
 // (eyes, shadows) is left. Forget them all; they are rendered again on demand.
 export function flushSprites() {
-  cache.clear(); pixels = 0; gen++;
-  dropUrgent(); pumpQ.length = 0;
+  cache.clear(); clearPinnedSprites(); pixels = 0; gen++;
+  dropUrgent();
 }
 
 export const spriteCount = () => cache.size;

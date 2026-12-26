@@ -1474,7 +1474,7 @@ function drawStatic(c, id, w, h, hudH, floorY, u, flipped) {
 
 // Small LRU cache of pre-rendered static scenes (game view + a few menu thumbnails)
 const CACHE = [];
-const CACHE_MAX = 8;
+const CACHE_MAX = 8, CACHE_PIXELS = 12e6;
 let cacheTick = 0;
 
 function cachedScene(id, w, h, hudH, floorY, u, sx, sy, flipped) {
@@ -1484,12 +1484,20 @@ function cachedScene(id, w, h, hudH, floorY, u, sx, sy, flipped) {
       e.tick = ++cacheTick; return e.cv;
     }
   }
-  let e;
-  if (CACHE.length < CACHE_MAX) { e = { cv: document.createElement('canvas') }; CACHE.push(e); }
-  else { e = CACHE[0]; for (const o of CACHE) if (o.tick < e.tick) e = o; }
-  e.id = id; e.flipped = flipped; e.w = w; e.h = h; e.hudH = hudH; e.floorY = floorY; e.u = u; e.sx = sx; e.sy = sy; e.tick = ++cacheTick;
-  e.cv.width = Math.max(1, Math.ceil(w * sx)); e.cv.height = Math.max(1, Math.ceil(h * sy));
-  const c = e.cv.getContext('2d');
+  const width = Math.max(1, Math.ceil(w * sx)), height = Math.max(1, Math.ceil(h * sy));
+  let pixels = CACHE.reduce((sum, entry) => sum + entry.cv.width * entry.cv.height, width * height);
+  while (CACHE.length && (CACHE.length >= CACHE_MAX || pixels > CACHE_PIXELS)) {
+    let oldest = 0;
+    for (let i = 1; i < CACHE.length; i++) if (CACHE[i].tick < CACHE[oldest].tick) oldest = i;
+    const [entry] = CACHE.splice(oldest, 1);
+    pixels -= entry.cv.width * entry.cv.height;
+  }
+  const cv = document.createElement('canvas');
+  const e = { id, flipped, w, h, hudH, floorY, u, sx, sy, cv, tick: ++cacheTick };
+  CACHE.push(e);
+  cv.width = width;
+  cv.height = height;
+  const c = e.cv.getContext('2d', { alpha: false });
   c.setTransform(e.cv.width / w, 0, 0, e.cv.height / h, 0, 0);
   drawStatic(c, id, w, h, hudH, floorY, u, flipped);
   return e.cv;
@@ -1500,8 +1508,14 @@ export function flushRooms() { CACHE.length = 0; }
 
 const quant = (s) => Math.min(4, Math.max(1, Math.ceil(s * 2 - 0.01) / 2));
 
+export function prepareRoomBackground(roomId, w, h, hudH, floorY, u, scale, flipped) {
+  if (w > 0 && h > 0 && w * h < 6e6) {
+    cachedScene(WALLS[roomId] ? roomId : 'pokoj', w, h, hudH, floorY, u, scale, scale, flipped);
+  }
+}
+
 // flipped: the room is drawn under an upside-down transform (secret level 1)
-export function drawRoomBackground(ctx, roomId, w, h, hudH, floorY, u, t, flipped = false) {
+export function drawRoomBackground(ctx, roomId, w, h, hudH, floorY, u, t, flipped = false, artScale = null) {
   const id = WALLS[roomId] ? roomId : 'pokoj';
   t = t || 0; u = u || 1; hudH = hudH || 0;
   if (!(w > 0 && h > 0)) return;
@@ -1509,8 +1523,9 @@ export function drawRoomBackground(ctx, roomId, w, h, hudH, floorY, u, t, flippe
   // Static layer: one blit from the cache (rendered at the context's device scale)
   let cv = null;
   if (typeof document !== 'undefined' && ctx.getTransform && w * h < 6e6) {
-    const m = ctx.getTransform();
-    cv = cachedScene(id, w, h, hudH, floorY, u, quant(Math.hypot(m.a, m.b)), quant(Math.hypot(m.c, m.d)), flipped);
+    const m = artScale ? null : ctx.getTransform();
+    const sx = artScale || quant(Math.hypot(m.a, m.b)), sy = artScale || quant(Math.hypot(m.c, m.d));
+    cv = cachedScene(id, w, h, hudH, floorY, u, sx, sy, flipped);
   }
   if (cv) ctx.drawImage(cv, 0, 0, w, h); else drawStatic(ctx, id, w, h, hudH, floorY, u, flipped);
 

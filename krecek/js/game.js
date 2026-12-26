@@ -8,14 +8,14 @@ import {
   drawCoin, drawBonus, drawTutorialArrow, homeLabelBox, drawHomeLabel, drawHint, drawPowerUpGlow, drawPowerUpBadge, FONT,
 } from './render.js';
 import { drawCat, drawVacuum, drawBall, drawToy, drawPepper, drawFood, drawBubble, bubbleBox, bubbleRect, drawCard, drawBanner, drawCombo, drawMound } from './scene.js';
-import { drawRoomBackground } from './rooms.js';
+import { drawRoomBackground, prepareRoomBackground } from './rooms.js';
 import { drawDarkness, drawFlashlight, drawWarmGlow, drawMoonPatch, drawMoonBeam, drawOwl, drawOwlPerch, drawCar, drawBelt } from './worlds.js';
 import { drawFootprints, drawPartyDecor, drawMagpiePerch, drawMagpie, drawMagpieTarget, drawSnowman, drawCeiling, drawUfoBeam, drawDogBed, drawDog, drawToyBall, drawMoonCat, drawUfo } from './worlds2.js';
 import { createWorld3, W3_PROPS } from './worlds3.js';
 import { createFinder, wrapSecret } from './secrets3.js';
 import { createJungle, jungleLayout } from './worlds4.js';
 import { canvasScale, FrameQuality, diagnostics } from './quality.js';
-import { spriteSteps, dropUrgent } from './fur.js';
+import { spriteSteps, dropUrgent, pinRestingSprite, clearPinnedSprites } from './fur.js';
 import { layer, stamp } from './material.js';
 import { Fx } from './fx.js';
 import { LINES, HAMSTER_NAMES, GREY_NAME, GREY_VARIANT, pick } from './texts.js';
@@ -65,6 +65,7 @@ export class Game {
     this.renderItems = [];
 
     this.dpr = this.sim ? 1 : canvasScale();
+    this.artScale = this.dpr;
     this.deferArt = opts.deferArt;
     this.quality = new FrameQuality();
     this._boundLoop = this._loop.bind(this);
@@ -714,10 +715,16 @@ export class Game {
 
   *_openingSprites(variants) {
     dropUrgent();
+    if (!this.w4) {
+      prepareRoomBackground(this.level.room.id, this.W, this.H, HUD_H, this.floorY, this.u, this.artScale, !!this.level.upsideDown);
+      yield;
+    }
     const R = this.hamR * this.dpr;
     for (const variant of variants) {
-      yield* spriteSteps('side', variant, 'idle', 0, {}, R);
-      yield* spriteSteps('front', variant, 'sit', 0, {}, R * .86);
+      const side = yield* spriteSteps('side', variant, 'idle', 0, {}, R);
+      pinRestingSprite('side', variant, side);
+      const front = yield* spriteSteps('front', variant, 'sit', 0, {}, R * .86);
+      pinRestingSprite('front', variant, front);
     }
   }
 
@@ -729,6 +736,7 @@ export class Game {
     this.loadingArt = this.loadingSprites = this._resolveReady = null;
     this.panel?.remove();
     this.warmQueue.length = 0;
+    clearPinnedSprites();
     dropUrgent();
     this.canvas.removeEventListener('pointerdown',  this._boundDown);
     this.canvas.removeEventListener('pointermove',  this._boundMove);
@@ -2119,7 +2127,7 @@ export class Game {
       ctx.translate(0, HUD_H + H); ctx.scale(1, -1);
     }
     if (this.w4) this.w4.drawBackground(ctx);
-    else drawRoomBackground(ctx, lv.room.id, W, H, HUD_H, this.floorY, u, t, up);
+    else drawRoomBackground(ctx, lv.room.id, W, H, HUD_H, this.floorY, u, t, up, this.artScale);
     if (this.sf) this.sf.drawBack(ctx);
     if (lv.dog === 2) drawPartyDecor(ctx, W, HUD_H, this.floorY, this.home, u, t);
     if (up) drawCeiling(ctx, W, HUD_H, this.floorY, this.home, u, t, this._bannerRegion());
