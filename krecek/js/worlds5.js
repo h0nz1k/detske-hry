@@ -1071,6 +1071,9 @@ export function drawCastle(c, W, H, top, floor, u, scene = 0) {
 
   paving(c, W, H, floor, u, v);
   const depth = H - floor;
+  // (a tone deeper than the palest fur, so white bellies and cream coats stand clear of the floor)
+  c.fillStyle = 'rgba(146,88,66,.2)';
+  c.fillRect(0, floor, W, depth);
   // On a wide screen the bed stands beside the play floor: carpets keep to the free part.
   const beside = W > H, free = beside ? W - Math.min(W * .44, 178 * u) - 44 * u : W, mid = v.mirror ? W - free / 2 : free / 2;
   if (v.kind === 'hall') {
@@ -1755,7 +1758,7 @@ function paintedFur(img, flip, px) {
   let pair = paintedSprites.get(img);
   if (!pair) paintedSprites.set(img, pair = []);
   if (pair[+flip]) return pair[+flip];
-  const w = img.width, h = img.height, o = 1.05 * px, pad = Math.ceil(o) + 1;
+  const w = img.width, h = img.height, o = 1.25 * px, pad = Math.ceil(o) + 1;
   const sheet = (cw, ch) => { const k = document.createElement('canvas'); k.width = cw; k.height = ch; return [k, k.getContext('2d')]; };
   // The coat: a little softer, then lit like the room.
   const [coat, cc] = sheet(w, h), [small, sc] = sheet(Math.ceil(w / 2), Math.ceil(h / 2));
@@ -1785,7 +1788,7 @@ function paintedFur(img, flip, px) {
   out.drawImage(coat, pad, pad);
   return pair[+flip] = { canvas, pad };
 }
-const FUR_SOFT = .45, FUR_LINE = .6;
+const FUR_SOFT = .45, FUR_LINE = .72;
 
 function paintFur(c, px, draw) {
   if (!plainMasks) {
@@ -2152,8 +2155,8 @@ class Castle {
     return best || second || dim || last;
   }
 
-  // Is the floor here light enough for a dark seed to read on it? (the carpets
-  // have deep borders and the corners lie in the evening shade)
+  // Is the floor here light enough for the dark seed on the coin to read against it?
+  // (the carpets have deep borders and the corners lie in the evening shade)
   pale(p, graded = false) {
     const g = this.g;
     if (g.sim) return true;
@@ -2169,11 +2172,11 @@ class Castle {
       const lum = [.2126, .7152, .0722].reduce((a, w, j) => { const c = d[i + j] / 255; return a + w * (c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4); }, 0);
       sum += lum;
       count++;
-      if (lum < .4) dark++;
+      if (lum < .28) dark++;
       // (and nothing dark right under the seed itself)
-      if (lum < .46 && Math.abs(x - span / 2) < span * .3 && Math.abs(y - span / 2) < span * .3) return graded ? lum * .5 : false;
+      if (lum < .3 && Math.abs(x - span / 2) < span * .3 && Math.abs(y - span / 2) < span * .3) return graded ? lum * .5 : false;
     }
-    const ok = sum / count >= .55 && dark <= count * .12;
+    const ok = sum / count >= .4 && dark <= count * .12;
     return graded ? (ok ? 1 : Math.min(.99, sum / count)) : ok;
   }
 
