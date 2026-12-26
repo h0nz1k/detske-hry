@@ -1508,10 +1508,27 @@ export function flushRooms() { CACHE.length = 0; }
 
 const quant = (s) => Math.min(4, Math.max(1, Math.ceil(s * 2 - 0.01) / 2));
 
-export function prepareRoomBackground(roomId, w, h, hudH, floorY, u, scale, flipped) {
-  if (w > 0 && h > 0 && w * h < 6e6) {
-    cachedScene(WALLS[roomId] ? roomId : 'pokoj', w, h, hudH, floorY, u, scale, scale, flipped);
+// The same, painted into the cache a band of rows at a time (a generator, one band a step)
+export function* prepareRoomBackgroundSteps(roomId, w, h, hudH, floorY, u, scale, flipped) {
+  if (!(w > 0 && h > 0 && w * h < 6e6)) return;
+  const id = WALLS[roomId] ? roomId : 'pokoj';
+  const ready = () => CACHE.some(e => e.id === id && e.flipped === flipped && e.w === w && e.h === h && e.hudH === hudH && e.floorY === floorY && e.u === u && e.sx === scale && e.sy === scale);
+  if (ready()) return;
+  const cv = document.createElement('canvas');
+  cv.width = Math.max(1, Math.ceil(w * scale)); cv.height = Math.max(1, Math.ceil(h * scale));
+  const c = cv.getContext('2d', { alpha: false });
+  c.setTransform(cv.width / w, 0, 0, cv.height / h, 0, 0);
+  yield* roomSceneryBands(c, id, w, h, hudH, floorY, u, flipped, 4);
+  if (ready()) return; // a frame painted it meanwhile
+  // only the finished scene joins the cache (cachedScene finds it there)
+  let pixels = CACHE.reduce((sum, entry) => sum + entry.cv.width * entry.cv.height, cv.width * cv.height);
+  while (CACHE.length && (CACHE.length >= CACHE_MAX || pixels > CACHE_PIXELS)) {
+    let oldest = 0;
+    for (let i = 1; i < CACHE.length; i++) if (CACHE[i].tick < CACHE[oldest].tick) oldest = i;
+    const [entry] = CACHE.splice(oldest, 1);
+    pixels -= entry.cv.width * entry.cv.height;
   }
+  CACHE.push({ id, flipped, w, h, hudH, floorY, u, sx: scale, sy: scale, cv, tick: ++cacheTick });
 }
 
 // flipped: the room is drawn under an upside-down transform (secret level 1)

@@ -8,7 +8,7 @@ import {
   drawCoin, drawBonus, drawTutorialArrow, homeLabelBox, drawHomeLabel, drawHint, drawPowerUpGlow, drawPowerUpBadge, FONT,
 } from './render.js';
 import { drawCat, drawVacuum, drawBall, drawToy, drawPepper, drawFood, drawBubble, bubbleBox, bubbleRect, drawCard, drawBanner, drawCombo, drawMound } from './scene.js';
-import { drawRoomBackground, drawRoomScenery, drawRoomAnimation, prepareRoomBackground, roomSceneryBands } from './rooms.js';
+import { drawRoomBackground, drawRoomScenery, drawRoomAnimation, prepareRoomBackgroundSteps, roomSceneryBands } from './rooms.js';
 import { drawDarkness, drawFlashlight, drawWarmGlow, drawMoonPatch, drawMoonBeam, drawOwl, drawOwlPerch, drawCar, drawBelt } from './worlds.js';
 import { drawFootprints, drawPartyDecor, drawMagpiePerch, drawMagpie, drawMagpieTarget, drawSnowman, drawCeiling, drawUfoBeam, drawDogBed, drawDog, drawToyBall, drawMoonCat, drawUfo } from './worlds2.js';
 import { createWorld3, W3_PROPS } from './worlds3.js';
@@ -744,8 +744,7 @@ export class Game {
   *_openingSprites(variants) {
     dropUrgent();
     if (!this.w4 && !this.backgroundCanvas) {
-      prepareRoomBackground(this.level.room.id, this.W, this.H, HUD_H, this.floorY, this.u, this.artScale, !!this.level.upsideDown);
-      yield;
+      yield* prepareRoomBackgroundSteps(this.level.room.id, this.W, this.H, HUD_H, this.floorY, this.u, this.artScale, !!this.level.upsideDown);
     }
     const R = this.hamR * this.dpr;
     for (const variant of variants) {
