@@ -2576,6 +2576,7 @@ class Castle {
       stamp(c, this.seedPlates[Math.min(3, f.amount) - 1], f.x - 32 * u, f.y - 22 * u, 64 * u, 44 * u);
     }
     if (this.clock) this.drawClock(c, t);
+    for (const s of this.portraits) if (s.warn > 0) this.portraitGlow(c, s);
     for (const s of g.structures) {
       if (s.type === 'ghost' && !s.draw) s.draw = (ctx, game, time) => this.drawGhost(ctx, time);
       if (s.type === 'armour' && !s.draw) s.draw = (ctx, game, time) => this.drawArmour(ctx, time);
@@ -2723,6 +2724,27 @@ class Castle {
     c.restore();
   }
 
+  portraitGlow(c, s) {
+    // Cold light from the passage leaks round the frame: blue-white against the warm
+    // room, with slowly turning rays. It lies under everybody, so it hides nobody.
+    const u = this.g.u, fw = FRAME_W * u, fh = FRAME_H * u, k = .5 + .5 * Math.sin(s.warn * 9);
+    c.save();
+    c.translate(s.px, s.py - 20 * u - fh / 2);
+    bloom(c, 0, 0, fw * (1.08 + .1 * k), fh * (.92 + .08 * k), [[0, 'rgba(150,190,255,.8)'], [.5, 'rgba(96,130,255,.55)'], [.8, 'rgba(84,104,240,.22)'], [1, 'rgba(84,104,240,0)']]);
+    c.rotate(s.warn * 1.5);
+    c.fillStyle = 'rgba(236,244,255,.42)';
+    for (let i = 0; i < 8; i++) {
+      c.rotate(TAU / 8);
+      c.beginPath();
+      c.moveTo(0, 0);
+      c.lineTo(fh * .8, -fh * .07);
+      c.lineTo(fh * .8, fh * .07);
+      c.closePath();
+      c.fill();
+    }
+    c.restore();
+  }
+
   drawPortrait(c, s, t) {
     const u = this.g.u, warn = s.warn > 0;
     const fw = FRAME_W * u, fh = FRAME_H * u, base = s.py - 20 * u;
@@ -2732,24 +2754,7 @@ class Castle {
     c.translate(s.px, base);
     c.rotate(wobble);
     if (warn) {
-      // Cold light from the passage leaks round the frame: blue-white against the
-      // warm room, with slowly turning rays, so it never melts into the floor.
-      const k = .5 + .5 * Math.sin(s.warn * 9), cy = -fh / 2;
-      bloom(c, 0, cy, fw * (1.08 + .1 * k), fh * (.92 + .08 * k), [[0, 'rgba(150,190,255,.8)'], [.5, 'rgba(96,130,255,.55)'], [.8, 'rgba(84,104,240,.22)'], [1, 'rgba(84,104,240,0)']]);
-      c.save();
-      c.translate(0, cy);
-      c.rotate(s.warn * 1.5 - wobble);
-      c.fillStyle = 'rgba(236,244,255,.5)';
-      for (let i = 0; i < 8; i++) {
-        c.rotate(TAU / 8);
-        c.beginPath();
-        c.moveTo(0, 0);
-        c.lineTo(fh * .96, -fh * .085);
-        c.lineTo(fh * .96, fh * .085);
-        c.closePath();
-        c.fill();
-      }
-      c.restore();
+      const k = .5 + .5 * Math.sin(s.warn * 9);
       c.beginPath();
       c.roundRect(-fw / 2 - 2.5 * u, -fh - 2.5 * u, fw + 5 * u, fh + 5 * u, 6 * u);
       c.fillStyle = `rgba(255,255,255,${(.75 + .25 * k).toFixed(3)})`;
