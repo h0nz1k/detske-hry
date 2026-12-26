@@ -14,7 +14,7 @@ const TAU = Math.PI * 2;
 
 export const CASTLE_ROOM = { id: 'hrad', name: 'Strašidelný hrad', stars: 40, home: 'bed', hide: 'chest', hideName: 'truhlu' };
 export const CASTLE_LEVELS = [
-  { ham: ['obyc', 'zvedavec', 'spac'], speed: .94, structs: ['hide'], w5: { scene: 0 },
+  { ham: ['obyc', 'zvedavec', 'spac'], speed: .94, structs: ['hide'], w5: { scene: 0, hintTill: 'lid' },
     hint: 'Ťukni na truhlu. Víko se zvedne a křeček vykoukne!', tip: 'Ťukni na truhlu, počkej na víko a chyť křečka, až vykoukne.', times: [65, 13, 27] },
   { ham: ['obyc', 'zvedavec', 'sprinter', 'spac'], speed: 1.0, structs: ['hide'], w5: { scene: 1, portraits: true },
     hint: 'Křeček zmizí za obrazem. Vyleze z toho, který se rozzáří!', tip: 'Když se obraz kývá a koulí očima, počkej u něj. Křeček vyleze právě tam.', times: [70, 17, 33] },
@@ -856,10 +856,22 @@ const RUGS = {
   throne: { border: ['#cc5a6c', '#b04660', '#943a58', '#7c3052'], band: ['#e9b95e', '#d19c46', '#b07e38'], field: ['#f0c4a8', '#e5b098', '#d89e8c', '#c88c82'], accent: '#b04660' },
 };
 
+// The pale fields a good tone deeper and a touch richer (lightness x .86, saturation
+// + 5 points): pale coats and white bellies stand clear of them.
+function deeper(hex) {
+  const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255), max = Math.max(r, g, b), min = Math.min(r, g, b);
+  const l0 = (max + min) / 2, d = max - min, s0 = d ? d / (1 - Math.abs(2 * l0 - 1)) : 0;
+  const hue = !d ? 0 : max === r ? ((g - b) / d + 6) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  const l = l0 * .86, s = Math.min(1, s0 + .05), k = s * (1 - Math.abs(2 * l - 1)), x = k * (1 - Math.abs(hue % 2 - 1)), m = l - k / 2;
+  const rgb = [[k, x, 0], [x, k, 0], [0, k, x], [0, x, k], [x, 0, k], [k, 0, x]][Math.floor(hue) % 6];
+  return '#' + rgb.map(v => Math.round((v + m) * 255).toString(16).padStart(2, '0')).join('') + hex.slice(7);
+}
+for (const look of Object.values(RUGS)) look.field = look.field.map(deeper);
+
 const ROUND = {
   library: [[1, RUGS.gallery.border], [.92, ['#f6dca0', '#e6c080', '#cfa26c']], [.88, RUGS.hall.border], [.8, RUGS.hall.field], [.42, ['#c9697c90', '#b2567090']], [.36, ['#f6dca0', '#e6c080']], [.31, RUGS.hall.field]],
   kitchen: [[1, ['#d9a070', '#c58a60', '#ad7654']], [.93, ['#f6e0aa', '#ecd094', '#dcbc84']], [.82, ['#e8c890', '#dcb67e', '#caa270']], [.71, ['#f6e0aa', '#ecd094', '#dcbc84']], [.6, ['#d9a070', '#c58a60', '#ad7654']], [.52, ['#f6e0aa', '#ecd094', '#dcbc84']], [.4, ['#e8c890', '#dcb67e', '#caa270']], [.28, ['#f6e0aa', '#ecd094', '#dcbc84']], [.15, ['#e8c890', '#dcb67e']]],
-  tower: [[1, ['#8d86b8', '#756ca4', '#625a92']], [.93, ['#f6dca0', '#e6c080', '#cfa26c']], [.88, ['#f0cdb0', '#e4bc9e', '#d6a890']], [.5, ['#f6dca0c0', '#e6c080c0']], [.46, ['#f0cdb0', '#e4bc9e']]],
+  tower: [[1, ['#8d86b8', '#756ca4', '#625a92']], [.93, ['#f6dca0', '#e6c080', '#cfa26c']], [.88, ['#f0cdb0', '#e4bc9e', '#d6a890'].map(deeper)], [.5, ['#f6dca0c0', '#e6c080c0']], [.46, ['#f0cdb0', '#e4bc9e'].map(deeper)]],
 };
 
 function rug(c, cx, y0, y1, w0, w1, u, seed, look = RUGS.hall, cx1 = cx, medallions = 1) {
@@ -1669,6 +1681,8 @@ function castleHud() {
     ${hud} .timer-stars { grid-area: 1 / 3; justify-self: start; margin: 0 0 0 3px; gap: 0; }
     ${hud} .timer-stars .ic { width: 19px; height: 19px; margin: 0; }
     ${hud} .timer-next { display: none; }
+    ${hud} .hud-level { padding-left: 4px; margin-right: 2px; }
+    ${hud} .hud-level small { font-size: 10px; letter-spacing: 0; }
     @media (max-width: 430px) {
       ${hud} .hud-stats {
         display: grid; grid-template-columns: auto auto; grid-template-rows: auto auto;
@@ -1769,7 +1783,7 @@ function groundShadow(c, x, y, rx, ry, lift) {
 
 const paintedSprites = new Map(), pendingSprites = new Set();
 const { drawImage } = globalThis.CanvasRenderingContext2D?.prototype || {};
-const FUR_SOFT = .45, FUR_LINE = .72, PAINT_KEEP = 8e6;
+const FUR_SOFT = .45, FUR_LINE = .72, FUR_EDGE = .88, PAINT_KEEP = 8e6, FAR_SMALLER = .16;
 let plainMasks, scratch, paintedPixels = 0, paintSpent = 0;
 
 function paintedFur(img, px, limit = Infinity) {
@@ -1777,7 +1791,7 @@ function paintedFur(img, px, limit = Infinity) {
   if (done) return done;
   if (paintSpent >= limit) { pendingSprites.add(img); return null; }
   const t0 = performance.now();
-  const w = img.width, h = img.height, o = 1.25 * px, pad = Math.ceil(o) + 1, W = w + 2 * pad, H = h + 2 * pad;
+  const w = img.width, h = img.height, o = FUR_EDGE * px, pad = Math.ceil(o) + 1, W = w + 2 * pad, H = h + 2 * pad;
   const canvas = document.createElement('canvas');
   canvas.width = W;
   canvas.height = H;
@@ -2044,7 +2058,8 @@ class Castle {
       const p = this.fit(W * (i ? .32 : .70), area.minY + depth * (i ? .70 : .46), hamR);
       Object.assign(h, p);
       // A gentle start: both look about for a while before they wander off.
-      h._idle(i ? 4.8 : 4.4, i ? 'wash' : 'sniff');
+      // (the near one stands side on, the far one sits up: the bigger shape is in front)
+      h._idle(i ? 4.8 : 4.4, i ? 'sniff' : 'wash');
       lead ??= h;
       if (i) this.witness = h;
     }
@@ -2072,7 +2087,9 @@ class Castle {
     const last = hamsters.at(-1);
     if (last && this.chest && last !== lead) {
       const s = this.chest;
-      Object.assign(last, { state: 'hiding', inHouse: s, x: s.doorX, y: s.doorY, stateTimer: 8.5, bushPeekAt: g.time + 3.3 });
+      // (where the hint is about the chest, the lid waits until the hint has been up long enough to read)
+      const wait = g.level.w5.hintTill === 'lid' && g.banner ? 6.2 : 3.3;
+      Object.assign(last, { state: 'hiding', inHouse: s, x: s.doorX, y: s.doorY, stateTimer: wait + 5.2, bushPeekAt: g.time + wait });
     }
     this.spreadStarts(lead);
     // Plates of seeds lie in the open, not under somebody's paws.
@@ -2084,6 +2101,15 @@ class Castle {
       const draw = h.draw;
       h.draw = (c, outfit, scale = 1) => {
         const r = h.radius * scale, shy = h.type === 'straspytel' && h.state === 'sniff' && scale === 1;
+        // (the floor runs away from us: whoever stands further back is drawn a little smaller)
+        const far = scale === 1 ? this.farScale(h.y) : 1;
+        if (far < 1) {
+          const fy = h.y + r * .68;
+          c.save();
+          c.translate(h.x, fy);
+          c.scale(far, far);
+          c.translate(-h.x, -fy);
+        }
         // (its shadow falls the way the furniture's does: down and to the right)
         if (GROUNDED.has(h.state)) groundShadow(c, h.x + r * .2, h.y + r * .73, r * 1.0, r * .23, 0);
         if (h.type === 'kral' && scale === 1 && GROUNDED.has(h.state)) {
@@ -2105,8 +2131,16 @@ class Castle {
           c.restore();
           this.shiver(c, h);
         }
+        if (far < 1) c.restore();
       };
     }
+  }
+
+  // How much smaller a hamster is drawn at this depth of the floor (1 at the near edge).
+  farScale(y) {
+    const a = this.g.area, span = a.maxY - a.minY;
+    if (span <= 0) return 1;
+    return 1 - Math.min(FAR_SMALLER, FAR_SMALLER * span / (480 * this.g.u)) * clamp((a.maxY - y) / span, 0, 1);
   }
 
   // Nobody is taken for somebody else: Strašpytel is the only pale one (white with
@@ -2197,6 +2231,11 @@ class Castle {
       // (nobody turns round in the first moments: the opening picture stays calm)
       h._idle(4.5 + i * .45, acts[(i + h.id) % acts.length]);
     }
+    // Whoever sits up facing us is a smaller shape than one standing side on: those
+    // poses go to the back of the room, so nobody in front looks smaller than one behind.
+    const side = (act) => ['wash', 'stand', 'nibble'].includes(act) ? 0 : 1;
+    const poses = free.map(h => [h.stateTimer, h.act]).sort((p, q) => side(p[1]) - side(q[1]));
+    for (const [i, h] of [...free].sort((p, q) => p.y - q.y).entries()) h._idle(...poses[i]);
   }
 
   seedSpot() {
@@ -2257,9 +2296,10 @@ class Castle {
     if (this.chest) {
       // The lid lifts first: before a knock is answered and before somebody climbs out.
       const s = this.chest, inside = g.hamsters.filter(h => h.state === 'hiding' && h.inHouse === s);
-      const up = inside.some(h => h.peekTimer > 0 || h.bushPeekAt || h.stateTimer < .45);
+      const up = inside.some(h => h.peekTimer > 0 || h.bushPeekAt && h.bushPeekAt - g.time < .4 || h.stateTimer < .45);
       if (up && s.open < .02) g.sfx('lid');
       s.open = clamp(s.open + (up ? dt * 5 : -dt * 4), 0, 1);
+      this.lidSeen = Math.max(this.lidSeen || 0, s.open);
     }
     if (this.portraits.length) this.updatePassage(dt, frozen);
     if (frozen) return;
@@ -2336,6 +2376,11 @@ class Castle {
     const g = this.g, r = h.radius, door = h._fit(s.doorX, s.py + r * .5);
     for (const o of g.hamsters) {
       if (o === h || !(o.free || ['sleep', 'eat', 'pant', 'dizzy'].includes(o.state)) || o.held) continue;
+      // (and whoever is on the way there turns off into the room, or the two would lean on each other for good)
+      if (o.state === 'wander' && Math.hypot(o.targetX - door.x, (o.targetY - door.y) * 1.5) < r * 3.2) {
+        const p = o._fit(door.x + (door.x < g.W / 2 ? 1 : -1) * r * 4.5, door.y + r * 3.2);
+        Object.assign(o, { targetX: p.x, targetY: p.y, nextTarget: null });
+      }
       const dx = o.x - door.x || 1, dy = (o.y - door.y) * 1.5, d = Math.hypot(dx, dy);
       if (d >= r * 2.5) continue;
       const k = 320 * g.u * dt / d, q = o._fit(o.x + dx * k, o.y + dy * k);
@@ -2837,6 +2882,8 @@ class Castle {
   }
 
   notice(c, text, opacity, display = false) {
+    // (a hint that says "tap the chest" is over once the lid has been up: it goes with the lid)
+    if (!display && this.g.level.w5.hintTill === 'lid') opacity *= 1 - (this.lidSeen || 0);
     if (opacity <= 0) return null;
     const key = (display ? 'banner:' : 'hint:') + text;
     if (!this.notices.has(key)) this.notices.set(key, this.buildNotice(c, text, display));
