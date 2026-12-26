@@ -1127,9 +1127,11 @@ function jungleHud(rain) {
       text-align: center;
     }
     #hud:has(.jungle-level) .timer-next::before {
-      content: "★ ";
-      color: #f0b000;
-      -webkit-text-stroke: .6px #5b3a29;
+      content: "";
+      display: inline-block;
+      width: 16px; height: 16px; margin-right: 4px;
+      vertical-align: -2px;
+      background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2l3 6.6 7.1.8-5.300 4.800 1.500 7L12 17.600 5.700 21.200l1.500-7L1.900 9.400 9 8.600z' fill='%23f0b000' stroke='%235b3a29' stroke-width='1.500' stroke-linejoin='round'/%3E%3C/svg%3E") center/contain no-repeat;
     }
   `;
   document.head.append(style);

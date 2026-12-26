@@ -916,11 +916,20 @@ function floorDilna(c, w, h, floorY, u) {
   }
   topShadow(c, w, floorY, u, '140,100,50', 0.20);
 }
+// The pegboard of the workshop: where the board and its tools hang (wall units). `cut` are the two
+// borders between the tools' columns. On a low wall (small d) the saw and the wrench move to the
+// right, so that each tool keeps a column of its own at least 48 px wide for a finger.
+export function pegboard(L) {
+  const { T, avail, d } = L, bx = 14, c1 = Math.max(bx + 35, 50 / d), more = c1 - bx - 35;
+  const ds = more + Math.min(4, more), c2 = Math.max(bx + 95 + ds, c1 + 50 / d), dw = c2 - bx - 95;
+  const bw = Math.min(124 + dw, avail - 16), bh = Math.min(74, -T - 44);
+  return { bx, by: T + (-T - 8 - bh) * 0.36, bw, bh, sx: bx + ds, wx: bx + dw, wrench: bw > 110 + dw, cut: [c1, c2] };
+}
 function wallDilna(c, L) {
   const { W, T, avail } = L, edge = '#CDB086';
   baseboard(c, W, 8, '#D9BD8F', '#B5925E');
   // pegboard with tools
-  const bw = Math.min(124, avail - 16), bh = Math.min(74, -T - 44), bx = 14, by = T + (-T - 8 - bh) * 0.36;
+  const { bx, by, bw, bh, sx, wx, wrench } = pegboard(L);
   box(c, bx, by, bw, bh, 4, '#E7CFA2', '#B5925E', 1.6);
   c.fillStyle = 'rgba(150,110,60,0.32)'; c.beginPath();
   for (let y = by + 7; y < by + bh - 3; y += 9) for (let x = bx + 7; x < bx + bw - 3; x += 9) { c.moveTo(x + 0.9, y); c.arc(x, y, 0.9, 0, TAU); }
@@ -929,13 +938,13 @@ function wallDilna(c, L) {
   // hammer
   line(c, bx + 20, by + 22, bx + 20, by + bh - 12, '#C98A4E', 4); box(c, bx + 9, by + 12, 22, 10, 2.5, '#9AA6B8', '#6E7B90');
   // saw
-  c.beginPath(); c.moveTo(bx + 42, by + 18); c.lineTo(bx + 92, by + 26); c.lineTo(bx + 92, by + 32); c.lineTo(bx + 42, by + 36); c.closePath(); paint(c, '#DCE3EC', '#8A96A8');
-  c.beginPath(); for (let x = bx + 46; x < bx + 92; x += 5) { c.moveTo(x, by + 35.6 - (x - bx - 42) * 0.076); c.lineTo(x + 2.5, by + 39 - (x - bx - 42) * 0.076); c.lineTo(x + 5, by + 35.2 - (x - bx - 42) * 0.076); } paint(c, null, '#8A96A8', 0.9);
-  box(c, bx + 32, by + 14, 14, 26, 5, '#E8743B', '#B5521F'); box(c, bx + 36, by + 20, 6, 13, 3, '#E7CFA2', '#B5521F', 0.9);
+  c.beginPath(); c.moveTo(sx + 42, by + 18); c.lineTo(sx + 92, by + 26); c.lineTo(sx + 92, by + 32); c.lineTo(sx + 42, by + 36); c.closePath(); paint(c, '#DCE3EC', '#8A96A8');
+  c.beginPath(); for (let x = sx + 46; x < sx + 92; x += 5) { c.moveTo(x, by + 35.6 - (x - sx - 42) * 0.076); c.lineTo(x + 2.5, by + 39 - (x - sx - 42) * 0.076); c.lineTo(x + 5, by + 35.2 - (x - sx - 42) * 0.076); } paint(c, null, '#8A96A8', 0.9);
+  box(c, sx + 32, by + 14, 14, 26, 5, '#E8743B', '#B5521F'); box(c, sx + 36, by + 20, 6, 13, 3, '#E7CFA2', '#B5521F', 0.9);
   // wrench and screwdriver
-  if (bw > 110) {
-    line(c, bx + 104, by + 20, bx + 104, by + bh - 14, '#9AA6B8', 4.2); disc(c, bx + 104, by + 17, 6, '#9AA6B8', '#6E7B90'); disc(c, bx + 104, by + 14.5, 2.6, '#E7CFA2');
-    if (bh > 60) { line(c, bx + 58, by + 50, bx + 84, by + 50, '#8A96A8', 2.2); box(c, bx + 44, by + 46, 16, 8, 4, '#5FA8D8', '#3E7FAE'); }
+  if (wrench) {
+    line(c, wx + 104, by + 20, wx + 104, by + bh - 14, '#9AA6B8', 4.2); disc(c, wx + 104, by + 17, 6, '#9AA6B8', '#6E7B90'); disc(c, wx + 104, by + 14.5, 2.6, '#E7CFA2');
+    if (bh > 60) { line(c, sx + 58, by + 50, sx + 84, by + 50, '#8A96A8', 2.2); box(c, sx + 44, by + 46, 16, 8, 4, '#5FA8D8', '#3E7FAE'); }
   }
 
   if (avail >= 270) {

@@ -200,6 +200,8 @@ const TIMES = [
 
 export const MAX_LEVELS = L.length;
 
+import { SECRETS3 } from './texts-secrets.js';
+
 // Two discoverable secret bonus levels (played via id 's1' / 's2', kept separate
 // from MAX_LEVELS so regular progression stays untouched). `num` is only their layout
 // seed: it keeps their look and is never a level number (levels 61, 62 are regular ones).
@@ -224,6 +226,7 @@ export const SECRET_LEVELS = [
     hint: 'Jeden křeček snědl obří slunečnici! Dones obra domů!',
     times: [85, 20, 38],
   },
+  ...SECRETS3,   // T3–T12: defined in texts-secrets.js, played by secrets3.js
 ];
 
 export function roomIndexOf(n) { return Math.floor((n - 1) / LEVELS_PER_ROOM); }
@@ -235,6 +238,8 @@ export function isSecretUnlocked(id, progress) {
     for (let k = 43; k <= 48; k++) if ((progress.levelStars[k] || 0) < 3) return false;
     return true;
   }
+  // the grand party opens once every other secret level has been finished
+  if (id === 's12' && progress && progress.levelStars) return SECRET_LEVELS.every(s => s.id === id || progress.levelStars[s.id] > 0);
   return false;
 }
 
@@ -260,8 +265,9 @@ export function getLevel(n) {
       space: !!d.space, moonCat: d.moonCat || 0, ufo: !!d.ufo,
       upsideDown: !!d.upsideDown, giantIndex: d.giantIndex ?? -1, hideSkin: d.hideSkin || null,
       event: d.event || null, title: d.title || null, hint: d.hint || null, tutorial: false,
-      hasLid: d.ham.includes('utekar'), homeType: room.home,
+      hasLid: d.ham.includes('utekar'), homeType: d.home || room.home,
       coinInterval: 4, bonusChance: 0.45,
+      ...(d.sx ? { sx: d.sx } : {}), ...(d.w3 ? { w3: d.w3 } : {}), ...(d.tip ? { tip: d.tip } : {}),
     };
   }
   n = Math.max(1, Math.min(MAX_LEVELS, n));

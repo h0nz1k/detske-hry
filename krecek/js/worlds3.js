@@ -935,7 +935,7 @@ export function createWorld3(g) {
 const BEAT = 0.6;        // seconds per beat at tempo 1; every 8th beat is the big one
 const RISER_H = 20;
 
-class World3 {
+export class World3 {
   constructor(g, cfg) {
     this.g = g; this.cfg = cfg;
     this.darkMul = 1;

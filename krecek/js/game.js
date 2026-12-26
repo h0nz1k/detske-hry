@@ -12,6 +12,7 @@ import { drawRoomBackground } from './rooms.js';
 import { drawDarkness, drawFlashlight, drawWarmGlow, drawMoonPatch, drawMoonBeam, drawOwl, drawOwlPerch, drawCar, drawBelt } from './worlds.js';
 import { drawFootprints, drawPartyDecor, drawMagpiePerch, drawMagpie, drawMagpieTarget, drawSnowman, drawCeiling, drawUfoBeam, drawDogBed, drawDog, drawToyBall, drawMoonCat, drawUfo } from './worlds2.js';
 import { createWorld3, W3_PROPS } from './worlds3.js';
+import { createFinder, wrapSecret } from './secrets3.js';
 import { createJungle, jungleLayout } from './worlds4.js';
 import { Fx } from './fx.js';
 import { LINES, HAMSTER_NAMES, GREY_NAME, GREY_VARIANT, pick } from './texts.js';
@@ -68,7 +69,8 @@ export class Game {
     this.moonCat = null; this.ufo = null;      // world 10: space
     this.w3 = null;                            // worlds 11+: see worlds3.js
     this._layout();
-    this.w3 = createWorld3(this);
+    this.w3 = wrapSecret(this, createWorld3(this));   // (a secret level adds its own rule, see secrets3.js)
+    this.sf = createFinder(this);                     // the thing a secret riddle names in this world
     this.w4 = createJungle(this, HUD_H);
     // the attic at night: the flashlight shines where the finger (the mouse) is
     this.light = this.level.dark ? { x: this.W * 0.42, y: (this.floorY + this.H) / 2, R: 150 * this.u * this.level.dark } : null;
@@ -854,6 +856,7 @@ export class Game {
     this._updateLid(dt);
     if (!frozen) { this._updateCat(dt); this._updateVacuum(dt); this._updateOwl(dt); this._updateMagpie(dt); this._updateDog(dt); this._updateSpace(dt); }
     if (this.w3) this.w3.update(dt, frozen);
+    if (this.sf) this.sf.update(dt);
     this.w4?.update(dt, frozen);
     if (this.snowman) {
       const s = this.snowman;
@@ -1861,6 +1864,9 @@ export class Game {
       }
     }
 
+    // The thing a secret riddle names (scenery: every hamster and creature above came first)
+    if (this.sf && this.sf.tap(x, y)) return false;
+
     // Slam the lid on the escape artist
     const hm = this.home;
     if (x > hm.x - 12 * u && x < hm.x + hm.w + 12 * u && y > hm.y - 26 * u && y < hm.y + hm.h + 10 * u) {
@@ -2067,6 +2073,7 @@ export class Game {
     }
     if (this.w4) this.w4.drawBackground(ctx);
     else drawRoomBackground(ctx, lv.room.id, W, H, HUD_H, this.floorY, u, t, up);
+    if (this.sf) this.sf.drawBack(ctx);
     if (lv.dog === 2) drawPartyDecor(ctx, W, HUD_H, this.floorY, this.home, u, t);
     if (up) drawCeiling(ctx, W, HUD_H, this.floorY, this.home, u, t, this._bannerRegion());
     const sh = this.fx.offset();
@@ -2303,6 +2310,7 @@ export class Game {
       this.cardBox = { x: cx, y: HUD_H + 10 * u, w: Math.min(Math.max(W, 2 * cx + 250 * u) - 2 * cx, 250 * u), h: 96 * u };
     } else this.cardBox = null;
     if (this._toast) this._placeToast(ctx);
+    if (this.sf) this.sf.draw(ctx, t);   // (a tapped riddle thing jumps out over the hint card too)
 
     if (up) {
       for (const ft of this.fx.texts) ft._oy = ft.y, ft.y = HUD_H + H - ft.y;
@@ -2385,6 +2393,7 @@ export class Game {
       won: this.won, failed: this.failed,
       structures: [...this.structures.map(s => ({ type: s.type, ...s.bbox })), ...extra],
       ...(this.w3 ? { w3: this.w3.state() } : {}),
+      ...(this.sf ? { finder: this.sf.state() } : {}),
       ...(this.w4 ? { w4: this.w4.state() } : {}),
     };
   }

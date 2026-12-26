@@ -1122,7 +1122,7 @@ export class Hamster {
     if (g.w4) {
       const lift = st === 'grabbed' ? r * .8 : this.lift;
       contactShadow(ctx, 0, r * .68 + lift, r * .71, r * .14, lift);
-    } else if (st !== 'in_wheel' && st !== 'home' && st !== 'riding') {
+    } else if (st !== 'in_wheel' && st !== 'home' && st !== 'riding' && !this.noShadow) {
       const far = st === 'grabbed' ? r * 1.2 : this.lift;
       const k = clamp(1 - far / (r * 4), 0.45, 1);
       ctx.fillStyle = `rgba(90,60,30,${0.18 * k})`;
