@@ -2463,7 +2463,13 @@ class Castle {
       if (Math.hypot(h.x - from.x, h.y - from.y) < 8 * g.u) { h.shyCd = 1.6; h.shyFrom = null; h.shyAvoid = brave; h.shield = null; h._wander(); return false; }
       h.shyFrom = null;
     }
-    // Off he scurries to his hiding place.
+    // Off he scurries to his hiding place: round the brave one, never across him.
+    const bx = brave.x - h.x, by = brave.y - h.y, tx = (p.x - h.x) / (gap || 1), ty = (p.y - h.y) / (gap || 1);
+    const along = bx * tx + by * ty, off = bx * ty - by * tx;
+    if (along > 0 && along < gap && Math.abs(off) < r * 2.3) {
+      const side = off > 0 ? 1 : -1;
+      p = h._fit(brave.x - ty * side * r * 2.7, brave.y + tx * side * r * 2.3);
+    }
     Object.assign(h, { targetX: p.x, targetY: p.y, nextTarget: null });
     if (h.state === 'wander' && gap > r * 2) h._go('run', 1.1);
     else h.stateTimer = Math.max(h.stateTimer, .6);
@@ -2489,6 +2495,22 @@ class Castle {
 
   clearSwingLane() {
     const g = this.g;
+    // Two bodies never lie across each other, not even in passing: silhouettes that
+    // merge get the wrong hamster caught. A body is as tall as it is wide, so the room
+    // it needs is squarish. (Somebody held or eating stays; the other one gives way.)
+    const hs = g.hamsters.filter(h => h.free || ['sleep', 'eat', 'pant', 'dizzy'].includes(h.state));
+    for (let i = 0; i < hs.length; i++) for (let j = i + 1; j < hs.length; j++) {
+      const a = hs[i], b = hs[j], min = a.radius * 2.4;
+      let dx = b.x - a.x, dy = b.y - a.y;
+      const d = Math.sqrt(Math.hypot(dx * dx, dy * dy));
+      if (d >= min) continue;
+      if (d < .01) { dx = a.id < b.id ? 1 : -1; dy = 0; }
+      const fa = a.held || a.state === 'eat', fb = b.held || b.state === 'eat';
+      if (fa && fb) continue;
+      const k = (min - d) * .5 / (Math.hypot(dx, dy) || 1), ka = fa ? 0 : fb ? k : k / 2, kb = fb ? 0 : fa ? k : k / 2;
+      if (ka) Object.assign(a, a._fit(a.x - dx * ka, a.y - dy * ka));
+      if (kb) Object.assign(b, b._fit(b.x + dx * kb, b.y + dy * kb));
+    }
     for (const h of g.hamsters) {
       const k = h.held;
       if (!k) continue;
