@@ -1,4 +1,5 @@
 import { drawJungle, JUNGLE_ALBUM } from './worlds4.js';
+import { drawCastle, CASTLE_ALBUM } from './worlds5.js';
 // Main entry — screen management, HUD, level select, album, test hook
 import { loadProgress, saveProgress } from './storage.js';
 import { getLevel, MAX_LEVELS, ROOMS, LEVELS_PER_ROOM, SECRET_LEVELS, PLANNED_ROOMS, FINALE_LEVEL, roomIndexOf, totalStars, isUnlocked, isSecretUnlocked, roomGate, nextLevel } from './levels.js';
@@ -212,6 +213,7 @@ function buildLevelSelect(keepScroll = null) {
     const w = c.clientWidth || 340, h = c.clientHeight || 84;
     const ctx = sizeCanvas(c, w, h);
     if (room.id === 'dzungle') drawJungle(ctx, w, h, 0, h * .66, .55);
+    else if (room.id === 'hrad') drawCastle(ctx, w, h, 0, h * .66, .55);
     else drawRoomBackground(ctx, room.id, w, h, 0, h * 0.66, 0.55, 3);
   });
 
@@ -290,6 +292,7 @@ function buildWorldJump(current) {
       const c = btn.querySelector('canvas'), s = 40;
       const ctx = sizeCanvas(c, s, s);
       if (room.id === 'dzungle') drawJungle(ctx, s, s, 0, s * .62, .42);
+      else if (room.id === 'hrad') drawCastle(ctx, s, s, 0, s * .62, .42);
       else drawRoomBackground(ctx, room.id, s * 2.2, s, 0, s * 0.62, 0.42, 3);
     }
   });
@@ -347,9 +350,9 @@ const TYPE_LOOK = {
 
 function albumCards() {
   const cards = [];
-  Object.keys(TYPES).filter(id => id !== 'lianar').concat('lianar').forEach((id, i) => cards.push({
+  Object.keys(TYPES).filter(id => id !== 'lianar' && id !== 'straspytel').concat('lianar', 'straspytel').forEach((id, i) => cards.push({
     id: 't_' + id, group: 'Povahy', name: TYPES[id].name, fact: TYPES[id].fact, hint: ALBUM_HINTS.type,
-    variant: id === 'zlaty' ? VARIANTS[3] : VARIANTS[i % 4], look: id === 'lianar' ? JUNGLE_ALBUM : TYPE_LOOK[id] || ALBUM_LOOK3['t_' + id] || {}, tall: id === 'kouzelnik',
+    variant: id === 'zlaty' ? VARIANTS[3] : VARIANTS[i % 4], look: id === 'lianar' ? JUNGLE_ALBUM : id === 'straspytel' ? CASTLE_ALBUM : TYPE_LOOK[id] || ALBUM_LOOK3['t_' + id] || {}, tall: id === 'kouzelnik',
   }));
   VARIANTS.forEach(v => cards.push({
     id: 'c_' + v.id, group: 'Barvy kožíšku', name: v.name, fact: COAT_FACTS[v.id], hint: ALBUM_HINTS.coat, variant: v, look: { side: true },

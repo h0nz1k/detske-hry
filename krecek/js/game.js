@@ -14,6 +14,7 @@ import { drawFootprints, drawPartyDecor, drawMagpiePerch, drawMagpie, drawMagpie
 import { createWorld3, W3_PROPS } from './worlds3.js';
 import { createFinder, wrapSecret } from './secrets3.js';
 import { createJungle, jungleLayout } from './worlds4.js';
+import { createCastle, castleLayout } from './worlds5.js';
 import { Fx } from './fx.js';
 import { LINES, HAMSTER_NAMES, GREY_NAME, GREY_VARIANT, pick } from './texts.js';
 import { playSqueek, playCoin, playHome, playRelease, playWin, unlockAudio, sfx } from './audio.js';
@@ -71,7 +72,7 @@ export class Game {
     this._layout();
     this.w3 = wrapSecret(this, createWorld3(this));   // (a secret level adds its own rule, see secrets3.js)
     this.sf = createFinder(this);                     // the thing a secret riddle names in this world
-    this.w4 = createJungle(this, HUD_H);
+    this.w4 = createJungle(this, HUD_H) || createCastle(this, HUD_H);   // (the castle answers the same calls)
     // the attic at night: the flashlight shines where the finger (the mouse) is
     this.light = this.level.dark ? { x: this.W * 0.42, y: (this.floorY + this.H) / 2, R: 150 * this.u * this.level.dark } : null;
     this.darkK = 0;
@@ -133,6 +134,7 @@ export class Game {
     const u = this.u = clamp(Math.min(W, H) / 400, 0.9, 1.5);
     HUD_H = 64 + safeTop();
     if (this.level.w4) { jungleLayout(this, HUD_H); return; }
+    if (this.level.w5) { castleLayout(this, HUD_H); return; }
     const playH = H - HUD_H;
     const wallH = clamp(playH * 0.26, 96, 215);
     const floorY = this.floorY = HUD_H + wallH;

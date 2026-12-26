@@ -26,6 +26,7 @@ export const TYPES = {
   maminka:  { name: 'Maminka',        tip: 'Mláďátka jdou za ní. Chyť maminku a jdou s ní!', fact: 'Má oči i vzadu na hlavičce. Žádné mrně se jí ještě neztratilo.' },
   dvojce:   { name: 'Dvojčata',       tip: 'Chodí pořád ve dvojici. Dones obě domů!', fact: 'Nikdo neví, které je které. Ani ony samy, ale smějí se tomu.' },
   lianar:   { name: 'Lianář', tip: 'Chyť ho v nejnižším bodě zhoupnutí!', fact: 'Nejdřív se houpal na stéble. Když vyrostlo semínko, pořídil si liánu.' },
+  straspytel: { name: 'Strašpytel', tip: 'Po „Baf!“ ztuhne jako socha. Teď ho chyť!', fact: 'Bojí se duchů, hodin i vlastního stínu. Nejvíc ale prázdné misky.' },
   zlaty:    { name: 'Zlatý křeček',   tip: 'Třpytí se a rozdává extra semínka!',        fact: 'Všude, kudy běží, padají zlatá semínka. Prý má kapsy v kožíšku.' },
 };
 
@@ -38,6 +39,8 @@ export const LINES = {
   ],
   liana: ['Já se jen větrám!', 'Další zastávka: semínko!', 'Pozor, letí chlupatá šiška!', 'Kdo mi rozkýval džungli?',
     'V kapse mám svačinu. Dole v kapse!', 'Křečku, drž se! Aha, to jsem já.', 'To je výhled! Vidím i vlastní tlapky.'],
+  straspytel: ['Já se nebojím. Jen se mi klepou fousky.', 'Byl to duch? Nebo moje bříško?', 'Schovám se za tebe, ty jsi větší!', 'Kdo zhasl? Aha, to jsem zavřel oči.',
+    'Ten stín mě sleduje! Jo tak, to je můj.', 'Statečný budu zítra. Dneska mám volno.', 'Neviděl mě nikdo? Výborně, to byl plán.'],
   pet:        ['To lechtá!', 'Ještě podrbat!', 'Mňam, pohlazení!', 'Tady jsem!', 'Hihi, za ouškem!', 'Kdopak mě hladí?'],
   grabSpac:   ['Chrrr… pšššt…', 'Ještě pět minut!', 'Zzz… semínko… zzz…'],
   wake:       ['Co? Kde to jsem?', 'Já nespal! Jen jsem mrkal dlouho.', 'Už je ráno?'],
