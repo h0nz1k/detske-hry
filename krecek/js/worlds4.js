@@ -1417,10 +1417,16 @@ class Jungle {
     yield;
     if (this.bird) {
       this.perchArt = layer(78 * u, 55 * u, dpr, c => { c.scale(u, u); birdPerch(c); });
-      this.parrotArt = [false, true].map(open => layer(PARROT * (90 + 2 * PARROT_PAD) * u, PARROT * (90 + 2 * PARROT_PAD) * u, dpr, c => {
-        c.scale(PARROT * u, PARROT * u);
-        drawParrot(c, 45 + PARROT_PAD, 37 + PARROT_PAD, open);
-      }));
+      const parrot = [];
+      // (one feathered parrot a step: each is a long paint)
+      for (const open of [false, true]) {
+        yield;
+        parrot.push(layer(PARROT * (90 + 2 * PARROT_PAD) * u, PARROT * (90 + 2 * PARROT_PAD) * u, dpr, c => {
+          c.scale(PARROT * u, PARROT * u);
+          drawParrot(c, 45 + PARROT_PAD, 37 + PARROT_PAD, open);
+        }));
+      }
+      this.parrotArt = parrot;
     }
     yield;
     if (this.vine) this.vineTip = layer(53 * u, 45 * u, dpr, c => {

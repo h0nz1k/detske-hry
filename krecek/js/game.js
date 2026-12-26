@@ -8,11 +8,11 @@ import {
   drawCoin, drawBonus, drawTutorialArrow, homeLabelBox, drawHomeLabel, drawHint, drawPowerUpGlow, drawPowerUpBadge, FONT,
 } from './render.js';
 import { drawCat, drawVacuum, drawBall, drawToy, drawPepper, drawFood, drawBubble, bubbleBox, bubbleRect, drawCard, drawBanner, drawCombo, drawMound } from './scene.js';
-import { drawRoomBackground, drawRoomScenery, drawRoomAnimation, prepareRoomBackground } from './rooms.js';
+import { drawRoomBackground, drawRoomScenery, drawRoomAnimation, prepareRoomBackground, roomSceneryBands } from './rooms.js';
 import { drawDarkness, drawFlashlight, drawWarmGlow, drawMoonPatch, drawMoonBeam, drawOwl, drawOwlPerch, drawCar, drawBelt } from './worlds.js';
 import { drawFootprints, drawPartyDecor, drawMagpiePerch, drawMagpie, drawMagpieTarget, drawSnowman, drawCeiling, drawUfoBeam, drawDogBed, drawDog, drawToyBall, drawMoonCat, drawUfo } from './worlds2.js';
 import { createWorld3, W3_PROPS } from './worlds3.js';
-import { createFinder, wrapSecret } from './secrets3.js';
+import { createFinder, wrapSecret, warmStills } from './secrets3.js';
 import { createJungle, jungleLayout } from './worlds4.js';
 import { canvasScale, FrameQuality, diagnostics } from './quality.js';
 import { spriteSteps, dropUrgent, pinRestingSprite, clearPinnedSprites } from './fur.js';
@@ -20,6 +20,8 @@ import { layer, stamp } from './material.js';
 import { Fx } from './fx.js';
 import { LINES, HAMSTER_NAMES, GREY_NAME, GREY_VARIANT, pick } from './texts.js';
 import { playSqueek, playCoin, playHome, playRelease, playWin, unlockAudio, sfx } from './audio.js';
+
+let warmCtx = null;   // the one-pixel canvas of the loading frames (see _warmPass)
 
 // the HUD strip: 64 px, plus the notch on phones that have one (it grows by --sat, see style.css)
 export let HUD_H = 64;
@@ -717,8 +719,26 @@ export class Game {
     const variants = new Set(this.hamsters.map(h => h.variant));
     this.loadingArt = this.w4?.artSteps;
     this.loadingSprites = this._openingSprites(variants);
+    this.loadingBackground = null;
+    this.warmPasses = 0;
     this.ready = new Promise(resolve => { this._resolveReady = resolve; });
     this.rafId = requestAnimationFrame(this._boundLoop);
+  }
+
+  // A frame drawn while the level is still loading, onto a canvas of one pixel: it builds the
+  // pictures the first real frame would otherwise paint all at once (a large still is painted
+  // band by band, see warmStills). True while there is more to build.
+  _warmPass() {
+    const real = this.ctx;
+    warmCtx ||= document.createElement('canvas').getContext('2d');
+    this.ctx = warmCtx;
+    warmStills(true);
+    frameBudget(0);
+    try { this.render(!this.backgroundCanvas); } finally {
+      frameBudget(Infinity);
+      this.ctx = real;
+    }
+    return warmStills(false);
   }
 
   *_openingSprites(variants) {
@@ -741,7 +761,7 @@ export class Game {
     this.rafId = null;
     this.loading = false;
     this._resolveReady?.();
-    this.loadingArt = this.loadingSprites = this._resolveReady = null;
+    this.loadingArt = this.loadingSprites = this.loadingBackground = this._resolveReady = null;
     this.panel?.remove();
     this.backgroundCanvas?.removeEventListener('contextrestored', this._invalidateBackground);
     this.warmQueue.length = 0;
@@ -792,10 +812,14 @@ export class Game {
         if (this.loadingArt) {
           if (this.loadingArt.next().done) this.loadingArt = this.w4.artSteps = null;
         } else if (this.backgroundCanvas && this.backgroundDirty) {
-          this._paintBackground();
+          this.loadingBackground ||= this._backgroundSteps();
+          if (this.loadingBackground.next().done) this.loadingBackground = null;
           break;
         } else if (this.loadingSprites) {
           if (this.loadingSprites.next().done) this.loadingSprites = null;
+        } else if (this.warmPasses < 40 && this._warmPass()) {
+          this.warmPasses++;
+          break;
         } else {
           this.loading = false;
           this.lastTime = now;
@@ -2120,6 +2144,11 @@ export class Game {
   // ------------------------------------------------------------------ render
 
   _paintBackground() {
+    for (const step of this._backgroundSteps(false)) { /* all at once (a resize, a GPU reset) */ }
+  }
+
+  // banded: the opening paints the room in a few steps straight into the canvas that keeps it
+  *_backgroundSteps(banded = true) {
     const c = this.backgroundCanvas, { W, H, artScale, level } = this;
     c.width = Math.round(W * artScale);
     c.height = Math.round(H * artScale);
@@ -2137,6 +2166,7 @@ export class Game {
       ctx.scale(1, -1);
     }
     if (this.w4) this.w4.drawBackground(ctx);
+    else if (banded) yield* roomSceneryBands(ctx, level.room.id, W, H, HUD_H, this.floorY, this.u, !!level.upsideDown, 4);
     else drawRoomScenery(ctx, level.room.id, W, H, HUD_H, this.floorY, this.u, !!level.upsideDown, artScale);
     this.backgroundDirty = false;
   }

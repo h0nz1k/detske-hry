@@ -753,7 +753,7 @@ function costumeFront(ctx, id, r, m, t, hasHat) {
 export function mountMascot(canvas, variant = VARIANTS[0], getOpts = null) {
   const ctx = canvas.getContext('2d');
   return screenAnimation(canvas, (now, w, h) => {
-    const dpr = Math.min(1.5, canvasScale());
+    const dpr = canvasScale();
     if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
       canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
     }
@@ -791,7 +791,7 @@ export function mountTitleScene(canvas, getInfo = null, onTap = null) {
     if (now - hopT > 0.55) { hopT = now; if (onTap) onTap(); }
   });
   return screenAnimation(canvas, (now, w, h) => {
-    const dpr = Math.min(1.5, canvasScale());
+    const dpr = canvasScale();
     if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
       canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
     }

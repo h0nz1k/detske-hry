@@ -146,7 +146,8 @@ export class Shop {
           this._onItemClick(item);
         });
         sec.appendChild(btn);
-        this._art.add(btn.querySelector('canvas'), 'shop|' + item.id, art => spritePicture(c => this._drawThumb(c, item), art));
+        this._art.add(btn.querySelector('canvas'), 'shop|' + item.id, art => spritePicture(c => this._drawThumb(c, item), art),
+          () => [Math.round(104 * canvasScale()), Math.round(84 * canvasScale())]);
         yield;
       }
     }
@@ -245,7 +246,7 @@ export class Shop {
 
   // Small picture of a hamster wearing just this item
   _drawThumb(c, item) {
-    const w = 104, h = 84, dpr = Math.min(1.5, canvasScale());
+    const w = 104, h = 84, dpr = canvasScale();
     c.style.width = w + 'px'; c.style.height = h + 'px';
     c.width = Math.round(w * dpr); c.height = Math.round(h * dpr);
     const ctx = c.getContext('2d');

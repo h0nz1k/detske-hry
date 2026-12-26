@@ -1520,6 +1520,30 @@ export function drawRoomBackground(ctx, roomId, w, h, hudH, floorY, u, t, flippe
   drawRoomAnimation(ctx, roomId, w, h, hudH, floorY, u, t);
 }
 
+// The static scene straight into a canvas that keeps it (the game's background), in bands of
+// whole device rows, one band a step: a big room is never painted in one long task
+export function* roomSceneryBands(ctx, roomId, w, h, hudH, floorY, u, flipped, bands = 4) {
+  const id = WALLS[roomId] ? roomId : 'pokoj', rows = ctx.canvas.height;
+  for (let i = 0; i < bands; i++) {
+    const y0 = Math.round(rows * i / bands), y1 = Math.round(rows * (i + 1) / bands), m = ctx.getTransform();
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.beginPath(); ctx.rect(0, y0, ctx.canvas.width, y1 - y0); ctx.clip();
+    ctx.setTransform(m);
+    drawStatic(ctx, id, w, h, hudH || 0, floorY, u || 1, flipped);
+    ctx.restore();
+    yield;
+  }
+}
+
+// A menu picture of a room: painted straight into its own canvas (it is kept by the menu,
+// so it does not take one of the few cached scenes the game uses)
+export function drawRoomPicture(ctx, roomId, w, h, hudH, floorY, u, t) {
+  if (!(w > 0 && h > 0)) return;
+  drawStatic(ctx, WALLS[roomId] ? roomId : 'pokoj', w, h, hudH || 0, floorY, u || 1, false);
+  drawRoomAnimation(ctx, roomId, w, h, hudH, floorY, u, t);
+}
+
 export function drawRoomScenery(ctx, roomId, w, h, hudH, floorY, u, flipped, artScale) {
   const id = WALLS[roomId] ? roomId : 'pokoj';
   u = u || 1; hudH = hudH || 0;

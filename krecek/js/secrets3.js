@@ -67,17 +67,40 @@ function glow(c, x, y, r, rgb, a) {
 // A picture that stays the same from frame to frame (a sheet, a sky, a planet): drawn once into a
 // spare canvas of its own and stamped from there. It is drawn anew when `key` changes (another
 // screen size). (x, y, w, h): the part of the screen it covers, `res`: its pixels per screen pixel.
+// While a level loads (warmStills), a large still is painted a band of rows at a time, one band
+// per loading frame; only the finished picture is kept under its key.
+let stillSteps = false, stillMore = false, stillSince = 0;
+export function warmStills(on) {
+  const more = stillMore;
+  stillSteps = on; stillMore = false; stillSince = performance.now();
+  return more;
+}
 function still(ctx, own, name, key, res, x, y, w, h, draw) {
   let s = own[name];
   if (!s || s.key !== key) {
+    const part = s && s.part && s.part.key === key ? s.part : null;
     const cv = s ? s.cv : document.createElement('canvas');
-    cv.width = Math.max(1, Math.ceil(w * res)); cv.height = Math.max(1, Math.ceil(h * res));
+    const cw = Math.max(1, Math.ceil(w * res)), ch = Math.max(1, Math.ceil(h * res));
+    const bands = part ? part.bands : stillSteps && cw * ch > 2.5e5 ? Math.min(8, Math.ceil(cw * ch / 2.5e5)) : 1;
+    const from = part ? part.band : 0;
+    // (a loading frame that has already painted enough leaves the rest for the next one)
+    const to = !stillSteps ? bands : performance.now() - stillSince > 16 ? from : from + 1;
+    if (from === 0 && to > 0) { cv.width = cw; cv.height = ch; }
     const c = cv.getContext('2d');
-    c.setTransform(res, 0, 0, res, -x * res, -y * res);
-    draw(c);
-    s = own[name] = { cv, key, x, y, w: cv.width / res, h: cv.height / res };
+    for (let i = from; i < to; i++) {
+      c.save();
+      if (bands > 1) {
+        c.beginPath(); c.rect(0, Math.round(ch * i / bands), cw, Math.round(ch * (i + 1) / bands) - Math.round(ch * i / bands)); c.clip();
+      }
+      c.setTransform(res, 0, 0, res, -x * res, -y * res);
+      draw(c);
+      c.restore();
+    }
+    s = { cv, key, x, y, w: cv.width / res, h: cv.height / res };
+    if (to < bands) { s.key = null; s.part = { key, band: to, bands }; stillMore = true; }
+    own[name] = s;
   }
-  if (ctx) ctx.drawImage(s.cv, s.x, s.y, s.w, s.h);
+  if (ctx && !s.part) ctx.drawImage(s.cv, s.x, s.y, s.w, s.h);
   return s;
 }
 
@@ -104,6 +127,7 @@ function cutFaint(cv, x, y, w, h) {
 // A still that is a frame round the screen with a clear middle (the glass of the snow globe): only
 // what lies left and right of the clear middle is stamped, band by band, so the clear part costs nothing.
 function stampFrame(ctx, s, res) {
+  if (s.part) return;
   const cv = s.cv, w = cv.width, h = cv.height;
   if (!s.bands) {
     const d = cv.getContext('2d').getImageData(0, 0, w, h).data, step = Math.max(8, Math.round(16 * res)), mid = w >> 1;
@@ -1798,10 +1822,11 @@ function distField(p, R) {
   // (squared Euclidean distances, Felzenszwalb & Huttenlocher, once to the thing and once to the light)
   const edt = (on) => {
     const INF = 1e9, f = new Float64Array(nx * ny);
-    for (let i = 0; i < nx * ny; i++) f[i] = on(i) ? 0 : INF;
+    for (let i = 0; i < nx * ny; i++) f[i] = inS[i] === on ? 0 : INF;
     const n = Math.max(nx, ny), v = new Int32Array(n), z = new Float64Array(n + 1), d = new Float64Array(n), q = new Float64Array(n);
-    const pass = (len, get, set) => {
-      for (let i = 0; i < len; i++) q[i] = get(i);
+    // (one row or column: cells at0, at0 + step, …)
+    const pass = (len, at0, step) => {
+      for (let i = 0; i < len; i++) q[i] = f[at0 + i * step];
       let k = 0; v[0] = 0; z[0] = -INF; z[1] = INF;
       for (let i = 1; i < len; i++) {
         let s2 = ((q[i] + i * i) - (q[v[k]] + v[k] * v[k])) / (2 * i - 2 * v[k]);
@@ -1810,13 +1835,13 @@ function distField(p, R) {
       }
       k = 0;
       for (let i = 0; i < len; i++) { while (z[k + 1] < i) k++; d[i] = (i - v[k]) * (i - v[k]) + q[v[k]]; }
-      for (let i = 0; i < len; i++) set(i, d[i]);
+      for (let i = 0; i < len; i++) f[at0 + i * step] = d[i];
     };
-    for (let x = 0; x < nx; x++) pass(ny, (y) => f[y * nx + x], (y, val) => { f[y * nx + x] = val; });
-    for (let y = 0; y < ny; y++) pass(nx, (x) => f[y * nx + x], (x, val) => { f[y * nx + x] = val; });
+    for (let x = 0; x < nx; x++) pass(ny, x, nx);
+    for (let y = 0; y < ny; y++) pass(nx, y * nx, 1);
     return f;
   };
-  const out = edt((i) => inS[i]), inn = edt((i) => !inS[i]), D = new Float32Array(nx * ny);
+  const out = edt(1), inn = edt(0), D = new Float32Array(nx * ny);
   for (let i = 0; i < nx * ny; i++) D[i] = inS[i] ? -(Math.sqrt(inn[i]) - 0.5) * c : (Math.sqrt(out[i]) - 0.5) * c;
   const at = (x, y) => {
     const i = Math.floor((x - x0) / c), j = Math.floor((y - y0) / c);

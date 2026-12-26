@@ -10,7 +10,7 @@ import { Shop } from './shop.js';
 import { toggleMute, isMuted, unlockAudio, playSqueek, sfx } from './audio.js';
 import { icon, hydrateIcons, drainStar } from './icons.js';
 import { mountMascot, mountTitleScene, drawHamster, drawHamsterFront, VARIANTS } from './hamster.js';
-import { drawRoomBackground, flushRooms } from './rooms.js';
+import { drawRoomPicture, flushRooms } from './rooms.js';
 import { MenuArt, clearMenuArt, spritePicture } from './menu-art.js';
 import { canvasScale } from './quality.js';
 import { flushSprites, dropUrgent } from './fur.js';
@@ -173,7 +173,7 @@ function starsHtml(n, size) {
 }
 
 function sizeCanvas(c, w, h) {
-  const dpr = Math.min(1.5, canvasScale());
+  const dpr = canvasScale();
   c.width = Math.round(w * dpr); c.height = Math.round(h * dpr);
   const ctx = c.getContext('2d');
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -246,8 +246,8 @@ function* levelSelectSteps(keepScroll) {
       const w = target.clientWidth || 340, h = target.clientHeight || 84;
       const ctx = sizeCanvas(art, w, h);
       if (room.id === 'dzungle') yield* jungleSteps(ctx, w, h, 0, h * .66, .55);
-      else drawRoomBackground(ctx, room.id, w, h, 0, h * .66, .55, 3);
-    });
+      else drawRoomPicture(ctx, room.id, w, h, 0, h * .66, .55, 3);
+    }, target => [Math.round((target.clientWidth || 340) * canvasScale()), Math.round((target.clientHeight || 84) * canvasScale())]);
     yield;
   }
 
@@ -326,8 +326,8 @@ function* buildWorldJump(current) {
       menuArt.add(btn.querySelector('canvas'), 'jump|' + room.id, function* (art) {
         const s = 40, ctx = sizeCanvas(art, s, s);
         if (room.id === 'dzungle') yield* jungleSteps(ctx, s, s, 0, s * .62, .42);
-        else drawRoomBackground(ctx, room.id, s * 2.2, s, 0, s * .62, .42, 3);
-      });
+        else drawRoomPicture(ctx, room.id, s * 2.2, s, 0, s * .62, .42, 3);
+      }, () => [Math.round(40 * canvasScale()), Math.round(40 * canvasScale())]);
     }
     yield;
   }
@@ -480,7 +480,8 @@ function* albumSteps() {
     el.dataset.id = card.id;
     el.innerHTML = `<canvas width="1" height="1" aria-hidden="true"></canvas><b>${found ? card.name : '???'}</b><span>${found ? card.fact : card.hint}</span>`;
     grid.appendChild(el);
-    menuArt.add(el.querySelector('canvas'), `album|${card.id}|${found}`, art => spritePicture(c => drawCardArt(c, card, found), art));
+    menuArt.add(el.querySelector('canvas'), `album|${card.id}|${found}`, art => spritePicture(c => drawCardArt(c, card, found), art),
+      () => [Math.round(104 * canvasScale()), Math.round(92 * canvasScale())]);
     yield;
   }
 }
