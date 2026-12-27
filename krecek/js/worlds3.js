@@ -1719,14 +1719,10 @@ export class World3 {
     const edge = (x, k = 1) => fy - back + wv.reach * k + Math.sin(x * 0.035 + t * 3 + (1 - k) * 5) * (2 + 3 * wv.k) * u;
     const line = (f) => { ctx.beginPath(); for (let x = 0; x <= W + st; x += st) ctx.lineTo(x, f(x)); };
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    line(top); for (let x = W + st; x >= -st; x -= st) ctx.lineTo(x, edge(x));
-    ctx.closePath();
     // one depth from the sea to the front: the shallows by the shore deepen as the water comes over
     // them (over the sea it may be see-through, turquoise on turquoise), then it only gets lighter
     const deep = mixHex(WATER.sea, WATER.deep, ease(clamp(wv.k * 1.5, 0, 1))), over = strip * 3.2;
-    const gr = ctx.createLinearGradient(0, fy - strip, 0, fy + wv.reach);
-    gr.addColorStop(0, deep); gr.addColorStop(0.35, deep); gr.addColorStop(1, WATER.rim);
-    ctx.fillStyle = gr; ctx.fill();
+    this._fillWater(ctx, top, edge, fy - strip, fy + wv.reach, deep, (fy - back + wv.reach) - (2 + 3 * wv.k) * u);
     const g2 = ctx.createLinearGradient(0, fy - over, 0, fy - strip * 1.35);
     g2.addColorStop(0, deep + '00'); g2.addColorStop(1, deep);
     ctx.fillStyle = g2; ctx.fillRect(0, fy - over, W, over - strip + 1);
@@ -1761,6 +1757,45 @@ export class World3 {
       const y = h.y + h.radius * 0.68, q = 1.02 + 0.06 * Math.sin(t * 5 + h.x * 0.05);
       ctx.beginPath(); ctx.ellipse(h.x, y, h.radius * q, h.radius * 0.3 * q, 0, 0, TAU); ctx.stroke();
     }
+  }
+
+  // The shape between top(x) and edge(x) in a gradient from `deep` (down to 35 % of y0…y1) to the
+  // rim colour at y1. A software rasterizer pays for a gradient in every pixel of the big shape, so
+  // only the wavy bottom (below `low`, the highest the edge gets) is a gradient fill: above the 35 %
+  // the water is one plain colour, and the rows between are a column of the gradient painted once a
+  // frame and stretched across the screen on whole device pixels (a plain copy).
+  _fillWater(ctx, top, edge, y0, y1, deep, low) {
+    const g = this.g, W = g.W, st = 8 * g.u, m = ctx.getTransform();
+    const gradient = (c) => {
+      const gr = c.createLinearGradient(0, y0, 0, y1);
+      gr.addColorStop(0, deep); gr.addColorStop(0.35, deep); gr.addColorStop(1, WATER.rim);
+      return gr;
+    };
+    const line = (f) => { ctx.beginPath(); for (let x = 0; x <= W + st; x += st) ctx.lineTo(x, f(x)); };
+    const dA = Math.ceil((y0 + (y1 - y0) * 0.35) * m.d + m.f), dB = Math.floor(low * m.d + m.f), rows = dB - dA;
+    if (m.b || m.c || !(m.a > 0) || !(m.d > 0) || rows < 8) {
+      line(top); for (let x = W + st; x >= -st; x -= st) ctx.lineTo(x, edge(x));
+      ctx.closePath(); ctx.fillStyle = gradient(ctx); ctx.fill();
+      return;
+    }
+    const yA = (dA - m.f) / m.d, yB = (dB - m.f) / m.d;   // (whole device rows: no antialiased seams)
+    line(top); ctx.lineTo(W + st, yA); ctx.lineTo(-st, yA); ctx.closePath();
+    ctx.fillStyle = deep; ctx.fill();
+    const cv = this._shadeCv ||= document.createElement('canvas');
+    if (cv.width !== 1 || cv.height < rows) { cv.width = 1; cv.height = rows; }
+    const c = cv.getContext('2d');
+    c.setTransform(1, 0, 0, m.d, 0, m.f - dA);
+    c.fillStyle = gradient(c);
+    c.fillRect(0, yA, 1, yB - yA);
+    const xl = Math.max(0, Math.floor(m.e - st * m.a)), xr = Math.min(ctx.canvas.width, Math.ceil(m.e + (W + st) * m.a));
+    ctx.save();
+    ctx.resetTransform();
+    ctx.imageSmoothingEnabled = false;
+    if (xr > xl) ctx.drawImage(cv, 0, 0, 1, rows, xl, dA, xr - xl, rows);
+    ctx.restore();
+    ctx.beginPath(); ctx.moveTo(-st, yB); ctx.lineTo(W + st, yB);
+    for (let x = W + st; x >= -st; x -= st) ctx.lineTo(x, edge(x));
+    ctx.closePath(); ctx.fillStyle = gradient(ctx); ctx.fill();
   }
 
   // the visible beat: coloured light pools, a ring on the stage and a row of lamps on the wall
