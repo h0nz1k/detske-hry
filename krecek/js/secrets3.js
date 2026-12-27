@@ -8,6 +8,7 @@
 import { HUD_H } from './game.js';   // (a cycle: only read while a level runs)
 import { SECRET_LEVELS } from './levels.js';
 import { FONT, drawHint, homeBounds } from './render.js';
+import { settle } from './material.js';
 import { pegboard } from './rooms.js';
 import { bubbleBox, drawBubble } from './scene.js';
 import { drawDarkness } from './worlds.js';
@@ -95,6 +96,8 @@ function still(ctx, own, name, key, res, x, y, w, h, draw) {
       c.setTransform(res, 0, 0, res, -x * res, -y * res);
       draw(c);
       c.restore();
+      // (each band is rasterized in its own loading frame, not all of them at the first stamp)
+      if (bands > 1) settle(cv);
     }
     s = Object.assign(part ? s : { cv }, { key, x, y, w: cv.width / res, h: cv.height / res, part: null });
     if (to < bands) { s.key = null; s.part = { key, band: to, bands }; stillMore = true; }

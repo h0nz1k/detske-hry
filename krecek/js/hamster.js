@@ -1342,7 +1342,7 @@ export function* catchGlowSteps(r, sc) {
       const R = r * (1.62 + .12 * i / 16);
       c.setTransform(sc, 0, 0, sc * .84, 0, 0);
       softStamp(c, catchHalo(i), -R, -R, R * 2, R * 2);
-      if (i % 4 === 3) yield;
+      yield;   // (one halo a step: on a large screen one costs ~6 ms)
     }
   } finally { warmSoftStamps(false); }
   const lw = Math.max(1, r * .035) * sc;
