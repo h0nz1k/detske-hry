@@ -246,10 +246,12 @@ function* waterfall(c, x, y, u) {
 }
 
 export function drawJungle(c, W, H, top, floor, u, scene = 0) {
-  for (const step of jungleSteps(c, W, H, top, floor, u, scene)) { /* paint the preview */ }
+  for (const step of jungleSteps(c, W, H, top, floor, u, scene, false)) { /* paint the preview */ }
 }
 
-export function* jungleSteps(c, W, H, top, floor, u, scene = 0) {
+// `stepped`: the steps are spread over frames, so each one rasterizes what it drew (see settle);
+// a synchronous run skips that and pays for the raster once.
+export function* jungleSteps(c, W, H, top, floor, u, scene = 0, stepped = true) {
   const v = VIEWS[scene], rand = materialRandom(3301 + scene * 712), wall = floor - top;
   const scale = clamp(wall / 169, .36, 1.5);
   const ax = W * v.falls;
@@ -258,7 +260,7 @@ export function* jungleSteps(c, W, H, top, floor, u, scene = 0) {
   // The distant shapes share a single blur pass. Blurring each fill and
   // stroke makes the renderer allocate and composite hundreds of surfaces.
   const transform = c.getTransform(), dpr = Math.hypot(transform.a, transform.b);
-  const flush = () => { if (c.canvas.width * c.canvas.height >= 5e5) settle(c.canvas); };
+  const flush = () => { if (stepped && c.canvas.width * c.canvas.height >= 5e5) settle(c.canvas); };
   const depthH = Math.min(H, floor + 50 * scale);
   const far = layer(W, depthH, dpr, () => {});
   const back = far.getContext('2d');
@@ -290,7 +292,7 @@ export function* jungleSteps(c, W, H, top, floor, u, scene = 0) {
   const lightCtx = lightArt.getContext('2d');
   if (v.shaft) lightShaft(lightCtx, ax, top, floor, scale);
   else for (const step of waterfall(lightCtx, ax, floor - 39 * scale, scale)) {
-    settle(lightArt);
+    if (stepped) settle(lightArt);
     yield;
   }
   settle(lightArt);
@@ -1402,20 +1404,20 @@ class Jungle {
     this.blocks = [this.homeBounds, ...this.keepOut()];
     if (g.sim) return;
     jungleHud(!!config.rain);
-    this.artSteps = this.buildArt();
+    this.artSteps = this.buildArt(!!defer);
     if (!defer) {
       for (const step of this.artSteps) { /* finish a synchronous relayout */ }
       this.artSteps = null;
     }
   }
 
-  *buildArt() {
+  *buildArt(stepped) {
     const g = this.g, { W, H, floorY, home, u, dpr } = g;
     const { w4: config } = g.level, { scene } = config, hud = this.hud;
     this.notices = new Map();
     const background = layer(W, H, dpr, () => {});
     const c = background.getContext('2d');
-    yield* jungleSteps(c, W, H, hud, floorY, u, scene);
+    yield* jungleSteps(c, W, H, hud, floorY, u, scene, stepped);
     if (!config.rain) clearingFlowers(c, W * (scene % 2 ? .22 : .76), hud + (H - hud) * .92, u, scene);
     contactShadow(c, home.x + home.w * .51, home.y + home.h * .96, home.w * .49, home.h * .069);
     for (const s of g.structures) {
