@@ -386,7 +386,8 @@ button { font-family: inherit; color: inherit; }
 }
 .room-need { border-color: #E3C9A8; color: #7A5A3C; }
 /* a locked room keeps its colours under a light veil; a padlock card says what waits inside */
-.room-locked { background: rgba(255,249,240,0.9); contain-intrinsic-height: auto 128px; }
+/* (always laid out: a skipped card would have no text to read, and without level buttons it is cheap) */
+.room-locked { background: rgba(255,249,240,0.9); content-visibility: visible; }
 .room-locked .room-thumb { filter: saturate(0.6) brightness(1.04) opacity(0.7); }
 /* locked cards use the same corners as open ones: name bottom-left, stars bottom-right */
 .room-locked .room-head { height: 128px; }
@@ -758,7 +759,6 @@ button { font-family: inherit; color: inherit; }
   .room-head { height: 100px; }
   .room-locked .room-head { height: 134px; }
   .room { contain-intrinsic-height: auto 222px; }
-  .room-locked { contain-intrinsic-height: auto 134px; }
   .levels-hello { max-width: 620px; }
   #levels-mascot { width: 124px; height: 116px; }
   .levels-bubble { font-size: 19px; padding: 12px 18px; }
