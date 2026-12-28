@@ -1,5 +1,5 @@
 import { jungleSteps, JUNGLE_ALBUM } from './worlds4.js';
-import { drawCastle, CASTLE_ALBUM } from './worlds5.js';
+import { castleSteps, CASTLE_ALBUM } from './worlds5.js';
 // Main entry — screen management, HUD, level select, album, test hook
 import { loadProgress, saveProgress } from './storage.js';
 import { getLevel, MAX_LEVELS, ROOMS, LEVELS_PER_ROOM, SECRET_LEVELS, PLANNED_ROOMS, FINALE_LEVEL, roomIndexOf, totalStars, isUnlocked, isSecretUnlocked, roomGate, nextLevel } from './levels.js';
@@ -404,7 +404,7 @@ const roomKey = (room, w, h) => `room|${room.id}|${w}|${h}`;
 function* roomPicture(art, room, w, h) {
   const ctx = sizeCanvas(art, w, h);
   if (room.id === 'dzungle') yield* jungleSteps(ctx, w, h, 0, h * .66, .55);
-  else if (room.id === 'hrad') drawCastle(ctx, w, h, 0, h * .66, .55);
+  else if (room.id === 'hrad') yield* castleSteps(ctx, w, h, 0, h * .66, .55);
   else drawRoomPicture(ctx, room.id, w, h, 0, h * .66, .55, 3);
 }
 
@@ -435,7 +435,7 @@ function jumpPicture(room) {
     *paint(art) {
       const s = 40, ctx = sizeCanvas(art, s, s);
       if (room.id === 'dzungle') yield* jungleSteps(ctx, s, s, 0, s * .62, .42);
-      else if (room.id === 'hrad') drawCastle(ctx, s, s, 0, s * .62, .42);
+      else if (room.id === 'hrad') yield* castleSteps(ctx, s, s, 0, s * .62, .42);
       else drawRoomPicture(ctx, room.id, s * 2.2, s, 0, s * .62, .42, 3);
     },
     size: () => [Math.round(40 * canvasScale()), Math.round(40 * canvasScale())],
