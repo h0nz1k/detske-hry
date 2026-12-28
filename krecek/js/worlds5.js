@@ -2,7 +2,7 @@
 // warm candlelight against a blue-violet night, a four-poster bed for a home,
 // a chest to hide in, two portraits joined by a secret passage, the little
 // ghost Mlžík and the big clock that strikes midnight.
-import { bloom, contactShadow, grain, layer, light, materialRandom, oval, stamp } from './material.js';
+import { bloom, contactShadow, grain, layer, light, materialRandom, oval, settle, stamp } from './material.js';
 import { hamsterRect, bubbleRect } from './scene.js';
 import { FONT, homeLabelBox } from './render.js';
 import { PERSONALITIES, VARIANTS, drawHamsterFront } from './hamster.js';
@@ -78,7 +78,7 @@ const CANDLE = [[0, '#ffe2a090'], [.25, '#ffbe6848'], [.6, '#e8905018'], [1, '#e
 
 // ── The wall ────────────────────────────────────────────────────────────────
 
-function stoneWall(c, W, top, floor, s, v) {
+function* stoneWall(c, W, top, floor, s, v, flush) {
   const wall = floor - top, rand = materialRandom(v.seed);
   c.fillStyle = light(c, 0, top, W * .4, floor, WALLS[v.kind]);
   c.fillRect(0, top - 4, W, wall + 8);
@@ -107,7 +107,11 @@ function stoneWall(c, W, top, floor, s, v) {
       x += w;
     }
   }
+  flush();
+  yield;
   grain(c, 0, top, W, wall, 'felt', v.seed + 3, .4);
+  flush();
+  yield;
   // Moss creeps up from the floor in a few places.
   for (let i = 0; i < 5; i++) {
     const x = W * (.08 + rand() * .84), r = (20 + rand() * 26) * s;
@@ -117,6 +121,8 @@ function stoneWall(c, W, top, floor, s, v) {
   c.fillStyle = light(c, 0, top, 0, floor, ['rgba(26,20,66,.5)', 'rgba(26,20,66,.2)', 'rgba(26,20,66,.04)']);
   c.fillRect(0, top, W, wall);
   c.restore();
+  flush();
+  yield;
 }
 
 function woodWall(c, W, top, floor, s, v, from = 0) {
@@ -771,7 +777,7 @@ function roundPoly(c, points, r) {
 // How much nearer things are bigger: the floor recedes towards the wall.
 const nearness = (y, floor, H) => .64 + .36 * clamp((y - floor) / (H - floor), 0, 1);
 
-function paving(c, W, H, floor, u, v) {
+function* paving(c, W, H, floor, u, v, flush) {
   // Rows of slabs (or tiles, or boards) laid in perspective: the rows grow and
   // the upright joints lean towards a point far behind the wall.
   const P = PAVING[v.floor], rand = materialRandom(v.seed + 7), depth = H - floor, cx = W / 2;
@@ -806,19 +812,26 @@ function paving(c, W, H, floor, u, v) {
     }
     y += rh;
     row++;
+    if (row % 2 === 0) { flush(); yield; }
   }
-  grain(c, 0, floor, W, depth, P.grain, v.seed + 9, v.floor === 'plank' ? .5 : .42);
+  flush();
+  yield;
+  yield* grainBands(c, 0, floor, W, depth, P.grain, v.seed + 9, v.floor === 'plank' ? .5 : .42, 3, flush);
 }
 
-function floorLight(c, W, H, floor, u, v) {
+function* floorLight(c, W, H, floor, u, v, flush) {
   // Warm candlelight pools from the upper left; the night gathers low on the right.
   const depth = H - floor, rand = materialRandom(v.seed + 13);
   bloom(c, W * .4, floor + depth * .36, W * .8, depth * .6, [[0, '#ffefb858'], [.5, '#ffe2a02c'], [1, '#ffe2a000']]);
   c.fillStyle = light(c, 0, H - 70 * u, 0, H, ['rgba(70,46,96,0)', 'rgba(70,46,96,.3)']);
   c.fillRect(0, H - 70 * u, W, 70 * u);
+  flush();
+  yield;
   bloom(c, W * 1.04, H * 1.02, W * .72, depth * .62, [[0, '#7a5a9478'], [.55, '#7a5a9430'], [1, '#7a5a9400']]);
   bloom(c, -W * .06, H * 1.04, W * .6, depth * .46, [[0, '#7a5a9460'], [.55, '#7a5a9428'], [1, '#7a5a9400']]);
   bloom(c, W * 1.05, floor + depth * .3, W * .4, depth * .4, [[0, '#7a5a9440'], [1, '#7a5a9400']]);
+  flush();
+  yield;
   // Worn, paler patches where many paws have passed.
   for (let i = 0; i < 7; i++) {
     const x = W * (.12 + rand() * .76), y = floor + depth * (.12 + rand() * .8), r = (40 + rand() * 50) * u;
@@ -829,15 +842,37 @@ function floorLight(c, W, H, floor, u, v) {
   c.fillRect(0, floor, W, 30 * u);
 }
 
-function roundRug(c, x, y, rx, ry, u, seed, rings) {
+// The grain of a large area a band at a time (every band clips the one fill, so the texture is
+// the same; inner band edges fall on whole pixels, the outer ones lie beyond the area).
+function* grainBands(c, x, y, w, h, kind, seed, density, bands, flush) {
+  const cuts = [y - 4];
+  for (let k = 1; k < bands; k++) cuts.push(Math.round((y + h * k / bands) / 4) * 4);
+  cuts.push(y + h + 4);
+  for (let k = 0; k < bands; k++) {
+    c.save();
+    c.beginPath();
+    c.rect(x - 4, cuts[k], w + 8, cuts[k + 1] - cuts[k]);
+    c.clip();
+    grain(c, x, y, w, h, kind, seed, density);
+    c.restore();
+    flush();
+    yield;
+  }
+}
+
+function* roundRug(c, x, y, rx, ry, u, seed, rings, flush) {
   // A round carpet or a braided mat: rings from the rim inwards, [size, colours].
   c.save();
   c.filter = `blur(${(5 * u).toFixed(1)}px)`;
   oval(c, x + 5 * u, y + 7 * u, rx * 1.01, ry * 1.02, 'rgba(76,44,80,.46)');
   c.restore();
+  flush();
+  yield;
   for (const [k, tones] of rings) {
     oval(c, x, y, rx * k, ry * k, light(c, x - rx, y - ry, x + rx, y + ry, tones));
   }
+  flush();
+  yield;
   c.save();
   c.beginPath();
   c.ellipse(x, y, rx, ry, 0, 0, TAU);
@@ -875,7 +910,7 @@ const ROUND = {
   tower: [[1, ['#8d86b8', '#756ca4', '#625a92']], [.93, ['#f6dca0', '#e6c080', '#cfa26c']], [.88, ['#f0cdb0', '#e4bc9e', '#d6a890'].map(deeper)], [.5, ['#f6dca0c0', '#e6c080c0']], [.46, ['#f0cdb0', '#e4bc9e'].map(deeper)]],
 };
 
-function rug(c, cx, y0, y1, w0, w1, u, seed, look = RUGS.hall, cx1 = cx, medallions = 1) {
+function* rug(c, cx, y0, y1, w0, w1, u, seed, look = RUGS.hall, cx1 = cx, medallions = 1, flush = () => {}) {
   // The great carpet of the room, seen in the same perspective as the slabs:
   // a faded border, a pale field and one medallion with our seed crest.
   const rand = materialRandom(seed), h = y1 - y0;
@@ -888,6 +923,8 @@ function rug(c, cx, y0, y1, w0, w1, u, seed, look = RUGS.hall, cx1 = cx, medalli
   c.fillStyle = 'rgba(76,44,80,.5)';
   c.fill();
   c.restore();
+  flush();
+  yield;
   // Fringe at both ends, each thread a little different.
   c.lineCap = 'round';
   for (const [t, len] of [[0, -7], [1, 10]]) {
@@ -915,6 +952,8 @@ function rug(c, cx, y0, y1, w0, w1, u, seed, look = RUGS.hall, cx1 = cx, medalli
   quad(.85, .048, .952);
   c.fillStyle = light(c, X(-1, 0), y0, X(1, 1), y1, look.field);
   c.fill();
+  flush();
+  yield;
   // Small pale blossoms along the blue band.
   for (let i = 0; i < 9; i++) for (const k of [-.878, .878]) {
     const t = .08 + i * .105;
@@ -967,6 +1006,8 @@ function rug(c, cx, y0, y1, w0, w1, u, seed, look = RUGS.hall, cx1 = cx, medalli
     }
     c.restore();
   }
+  flush();
+  yield;
   // Years of paws: worn, paler places and the weave itself.
   for (let i = 0; i < 6; i++) {
     bloom(c, X((rand() - .5) * 1.3, rand()), Y(.1 + rand() * .8), (36 + rand() * 40) * u, (16 + rand() * 16) * u, [[0, '#fff6e24a'], [.6, '#fff6e220'], [1, '#fff6e200']]);
@@ -976,7 +1017,7 @@ function rug(c, cx, y0, y1, w0, w1, u, seed, look = RUGS.hall, cx1 = cx, medalli
   c.restore();
 }
 
-function debris(c, W, H, floor, u, seed) {
+function* debris(c, W, H, floor, u, seed, flush) {
   // Small things that make a floor a floor: hairline cracks, straw, grit.
   const rand = materialRandom(seed), depth = H - floor;
   c.lineCap = 'round';
@@ -1003,6 +1044,7 @@ function debris(c, W, H, floor, u, seed) {
     c.stroke();
   }
   for (let i = 0; i < 70; i++) {
+    if (i % 24 === 0) { flush(); yield; }
     const t = rand(), x = rand() * W, y = floor + 10 * u + depth * t, r = (.7 + rand() * 1.3) * (.6 + t) * u;
     oval(c, x + r * .3, y + r * .35, r, r * .55, 'rgba(96,66,62,.2)');
     oval(c, x, y, r, r * .68, i % 3 ? '#f1dfbcc0' : '#b79c84b0');
@@ -1048,42 +1090,72 @@ function scatter(c, W, H, floor, u, v, m) {
 // The whole room: wall, its furniture and the floor. Also the
 // little picture of the world in the level select (scene 0).
 export function drawCastle(c, W, H, top, floor, u, scene = 0) {
+  for (const step of castleSteps(c, W, H, top, floor, u, scene, false)) { /* paint the preview */ }
+}
+
+// The room in short steps, in the same order as one paint (a level start spreads them over
+// frames, see Castle.buildArt). `stepped`: each step rasterizes what it drew (see settle).
+export function* castleSteps(c, W, H, top, floor, u, scene = 0, stepped = true) {
   const v = SCENES[scene], wall = floor - top, s = clamp(wall / 169, .14, 1.5);
   const m = (fx) => W * (v.mirror ? 1 - fx : fx), dir = v.mirror ? -1 : 1;
-  stoneWall(c, W, top, floor, s, v);
+  const flush = () => { if (stepped) settle(c.canvas); };
+  yield* stoneWall(c, W, top, floor, s, v, flush);
   if (v.kind === 'hall') {
     duskWindow(c, m(.27), floor - 16 * s, 76 * s, 98 * s, 11);
+    flush();
+    yield;
     sconce(c, m(.46), floor - 52 * s, s * 1.1);
   } else if (v.kind === 'gallery') {
     woodWall(c, W, top, floor, s, v, .66);
+    flush();
+    yield;
     sconce(c, m(.43), floor - 64 * s, s);
     sconce(c, m(.8), floor - 64 * s, s);
   } else if (v.kind === 'kitchen') {
     hearth(c, m(.27), floor, s);
+    flush();
+    yield;
     potRack(c, m(.72), floor - 104 * s, s * .8);
   } else if (v.kind === 'library') {
     for (const [x0, x1] of [[-.02, .34], [.52, 1.02]]) {
       const xa = Math.min(m(x0), m(x1)), w = Math.abs(m(x1) - m(x0));
       c.fillStyle = light(c, xa, 0, xa + w, 0, [WOOD[1], WOOD[2], WOOD[3]]);
       c.fillRect(xa - 4 * s, top, w + 8 * s, wall);
-      for (let k = 0; k < 5; k++) books(c, xa, floor - (6 + k * 38) * s, w, 31 * s, 300 + k * 7 + x0 * 100);
+      for (let k = 0; k < 5; k++) {
+        books(c, xa, floor - (6 + k * 38) * s, w, 31 * s, 300 + k * 7 + x0 * 100);
+        if (k % 2) { flush(); yield; }
+      }
+      flush();
+      yield;
     }
     duskWindow(c, m(.43), floor - 20 * s, 58 * s, 96 * s, 14);
   } else if (v.kind === 'tower') {
     duskWindow(c, m(.86), floor - 40 * s, 50 * s, 96 * s, 15);
+    flush();
+    yield;
     clockCase(c, m(v.clock), floor + 14 * s, s * CLOCK_K);
+    flush();
+    yield;
     sconce(c, m(.56), floor - 96 * s, s);
   } else if (v.kind === 'throne') {
     duskWindow(c, m(.86), floor - 22 * s, 56 * s, 128 * s, 16);
+    flush();
+    yield;
     throne(c, m(.4), floor + 8 * s, s * .82);
+    flush();
+    yield;
     sconce(c, m(.56), floor - 104 * s, s * .9);
   }
   cobweb(c, v.mirror ? W : 0, top, 70 * s, v.mirror ? -1 : 1);
   // The foot of the wall: one pale course of stone.
   c.fillStyle = light(c, 0, floor - 7 * s, 0, floor, ['#cbbcb8', '#9c8fa6', '#7b7198']);
   if (v.kind !== 'library' && v.kind !== 'gallery') c.fillRect(0, floor - 7 * s, W, 7 * s);
+  flush();
+  yield;
 
-  paving(c, W, H, floor, u, v);
+  yield* paving(c, W, H, floor, u, v, flush);
+  flush();
+  yield;
   const depth = H - floor;
   // (a tone deeper than the palest fur, so white bellies and cream coats stand clear of the floor)
   c.fillStyle = 'rgba(146,88,66,.2)';
@@ -1092,22 +1164,30 @@ export function drawCastle(c, W, H, top, floor, u, scene = 0) {
   const beside = W > H, free = beside ? W - Math.min(W * .44, 178 * u) - 44 * u : W, mid = v.mirror ? W - free / 2 : free / 2;
   if (v.kind === 'hall') {
     const wide = Math.min(free * .94, 560 * u), t0 = beside ? .16 : .2, t1 = .87;
-    rug(c, mid, floor + depth * t0, floor + depth * t1, wide * nearness(floor + depth * t0, floor, H), wide * nearness(floor + depth * t1, floor, H), u, 84);
+    yield* rug(c, mid, floor + depth * t0, floor + depth * t1, wide * nearness(floor + depth * t0, floor, H), wide * nearness(floor + depth * t1, floor, H), u, 84, RUGS.hall, mid, 1, flush);
   } else if (v.kind === 'gallery' || v.kind === 'throne') {
     // A long runner, seen head-on like the bed; in the throne room it starts at the steps of the throne.
     const royal = v.kind === 'throne', t0 = royal ? .015 : beside ? .14 : .3, t1 = royal ? .93 : .9;
     const wide = royal ? Math.min(free * .5, 250 * u) : Math.min(free * .44, 330 * u);
     const x0 = royal ? m(.4) : mid, n0 = nearness(floor + depth * t0, floor, H), n1 = nearness(floor + depth * t1, floor, H);
-    rug(c, x0, floor + depth * t0, floor + depth * t1, wide * n0, wide * n1, u, 85, RUGS[v.kind], x0, royal ? 3 : 2);
+    yield* rug(c, x0, floor + depth * t0, floor + depth * t1, wide * n0, wide * n1, u, 85, RUGS[v.kind], x0, royal ? 3 : 2, flush);
   } else {
     const rx = Math.min(free * .43, 250 * u), ry = Math.min(depth * (beside ? .3 : .21), rx * .62);
-    roundRug(c, mid, floor + depth * (beside ? .55 : .52), rx, ry, u, 86, ROUND[v.kind]);
+    yield* roundRug(c, mid, floor + depth * (beside ? .55 : .52), rx, ry, u, 86, ROUND[v.kind], flush);
   }
-  floorLight(c, W, H, floor, u, v);
-  debris(c, W, H, floor, u, v.seed + 17);
+  flush();
+  yield;
+  yield* floorLight(c, W, H, floor, u, v, flush);
+  flush();
+  yield;
+  yield* debris(c, W, H, floor, u, v.seed + 17, flush);
+  flush();
+  yield;
   scatter(c, W, H, floor, u, v, m);
   // The fire and the windows lay their light on the floor.
   if (v.kind === 'kitchen') glow(c, m(.27), floor + 22 * u, 120 * s, 60 * u, [[0, '#ffbe6c66'], [.6, '#ffa85c20'], [1, '#ffa85c00']]);
+  flush();
+  yield;
 
   if (v.kind !== 'tower' && v.kind !== 'kitchen') curtain(c, v.mirror ? W : 0, top, floor + 46 * u, 34 * s + 6 * u, dir, v.seed + 50);
 }
@@ -1951,12 +2031,12 @@ class Castle {
     this.frozen = 0;
     this.hides = 0;
     this.dissolved = 0;
-    this.relayout(hud);
+    this.relayout(hud, g.deferArt);
   }
 
-  relayout(hud) {
+  relayout(hud, defer = false) {
     this.hud = hud;
-    const g = this.g, { W, H, floorY, home, u, dpr, level } = g;
+    const g = this.g, { W, H, floorY, home, u, level } = g;
     const config = level.w5, scene = config.scene, v = SCENES[scene], low = H < 500;
     const mirror = !!v.mirror && !low;
     this.homeBounds = { x: home.x - 6, y: home.y - 5, w: home.w + 12, h: home.h * 1.3 + 5 };
@@ -1978,27 +2058,45 @@ class Castle {
     if (g.sim) return;
     castleHud();
     this.notices = new Map();
-    this.background = layer(W, H, dpr, c => {
-      drawScene(c, W, H, this.hud, floorY, u, scene, mirror);
-      // Long soft shadows fall away from the candles, down and to the right.
-      const cast = (x, y, rx, ry) => bloom(c, x + rx * .3, y + ry * .5, rx * 1.25, ry, [[0, 'rgba(74,44,84,.34)'], [.6, 'rgba(74,44,84,.2)'], [1, 'rgba(74,44,84,0)']]);
-      cast(home.x + home.w * .5, home.y + home.h * 1.27, home.w * .56, 20 * u);
-      for (const s of g.structures) if (s.type === 'house') cast(s.px, s.py, s.w * .5, 13 * u);
-      contactShadow(c, home.x + home.w * .5, home.y + home.h * 1.27, home.w * .52, home.h * .075);
-      for (const s of g.structures) {
-        if (s.chest) contactShadow(c, s.px, s.py - 2 * u, s.w * .48, s.h * .09);
-        else if (s.portrait) contactShadow(c, s.px, s.py - 1 * u, s.w * .46, 5 * u);
-        else if (s.type === 'armour') contactShadow(c, s.px, s.py + 3 * s.scale, 30 * s.scale, 6 * s.scale);
-      }
-    });
+    if (this.chest) {
+      const s = this.chest;
+      s.visual = { x: s.bbox.x, y: s.bbox.y - CHEST_TOP * u, w: s.w, h: s.h + CHEST_TOP * u };
+    }
+    this.artSteps = this.buildArt(!!defer, mirror);
+    if (!defer) {
+      for (const step of this.artSteps) { /* finish a synchronous relayout */ }
+      this.artSteps = null;
+    }
+  }
+
+  // The pictures of the room and its things, one at a time (a level start paints them between
+  // frames: see Game._loop); `stepped` rasterizes the room after each of its steps.
+  *buildArt(stepped, mirror) {
+    const g = this.g, { W, H, floorY, home, u, dpr, level } = g, scene = level.w5.scene;
+    const background = layer(W, H, dpr, () => {}), c = background.getContext('2d');
+    yield* sceneSteps(c, W, H, this.hud, floorY, u, scene, mirror, stepped);
+    // Long soft shadows fall away from the candles, down and to the right.
+    const cast = (x, y, rx, ry) => bloom(c, x + rx * .3, y + ry * .5, rx * 1.25, ry, [[0, 'rgba(74,44,84,.34)'], [.6, 'rgba(74,44,84,.2)'], [1, 'rgba(74,44,84,0)']]);
+    cast(home.x + home.w * .5, home.y + home.h * 1.27, home.w * .56, 20 * u);
+    for (const s of g.structures) if (s.type === 'house') cast(s.px, s.py, s.w * .5, 13 * u);
+    contactShadow(c, home.x + home.w * .5, home.y + home.h * 1.27, home.w * .52, home.h * .075);
+    for (const s of g.structures) {
+      if (s.chest) contactShadow(c, s.px, s.py - 2 * u, s.w * .48, s.h * .09);
+      else if (s.portrait) contactShadow(c, s.px, s.py - 1 * u, s.w * .46, 5 * u);
+      else if (s.type === 'armour') contactShadow(c, s.px, s.py + 3 * s.scale, 30 * s.scale, 6 * s.scale);
+    }
+    this.background = background;
+    yield;
     this.bedBack = layer(home.w + 2 * BED_SIDE * u, home.h * BED_H + BED_TOP * u, dpr, c => {
       c.translate(BED_SIDE * u, BED_TOP * u);
       bedBack(c, home.w, home.h);
     });
+    yield;
     this.bedFront = layer(home.w + 2 * BED_SIDE * u, home.h * BED_H + BED_TOP * u, dpr, c => {
       c.translate(BED_SIDE * u, BED_TOP * u);
       bedFront(c, home.w, home.h, u);
     });
+    yield;
     const label = homeLabelBox(g.ctx, home, u);
     this.label = { ...label, art: layer(label.w, label.h, dpr, c => homePlaque(c, label)) };
     this.seedPlates = [1, 2, 3].map(n => layer(64 * u, 44 * u, dpr, c => {
@@ -2028,28 +2126,39 @@ class Castle {
       c.rotate(-.28);
       twinkle(c, 13 * u, -13 * u, 5 * u);
     });
+    yield;
     if (this.chest) {
       const s = this.chest;
-      s.visual = { x: s.bbox.x, y: s.bbox.y - CHEST_TOP * u, w: s.w, h: s.h + CHEST_TOP * u };
       for (const [name, draw] of [['back', chestBack], ['front', chestFront], ['lid', chestLid]]) {
         s[name] = layer(s.visual.w, s.visual.h, dpr, c => {
           c.translate(0, CHEST_TOP * u);
           c.scale(u, u);
           draw(c);
         });
+        yield;
       }
     }
     for (const s of this.portraits) {
       s.art = layer(FRAME_W * u, FRAME_H * u, dpr, c => { c.scale(u, u); portrait(c, s.who, dpr); });
+      yield;
       s.stand = layer(84 * u, 122 * u, dpr, c => { c.translate(42 * u, 120 * u); c.scale(u, u); easel(c); });
+      yield;
     }
     if (this.ghost) {
-      this.ghostArt = Object.fromEntries(['calm', 'giggle', 'baf'].map(pose => [pose, layer(100 * u, 108 * u, dpr, c => { c.scale(u, u); ghostArt(c, pose); })]));
+      const art = {};
+      for (const pose of ['calm', 'giggle', 'baf']) {
+        art[pose] = layer(100 * u, 108 * u, dpr, c => { c.scale(u, u); ghostArt(c, pose); });
+        yield;
+      }
+      this.ghostArt = art;
     }
     if (this.armour) {
-      const k = this.armour.scale, size = [90 * k, 160 * k];
-      this.armourArt = Object.fromEntries([['base', ['plinth', 'legR']], ['leg', ['legL']], ['upper', ['upper', 'head']]].map(([name, parts]) =>
-        [name, layer(size[0], size[1], dpr, c => { c.translate(size[0] / 2, 148 * k); c.scale(k, k); armour(c, parts); })]));
+      const k = this.armour.scale, size = [90 * k, 160 * k], art = {};
+      for (const [name, parts] of [['base', ['plinth', 'legR']], ['leg', ['legL']], ['upper', ['upper', 'head']]]) {
+        art[name] = layer(size[0], size[1], dpr, c => { c.translate(size[0] / 2, 148 * k); c.scale(k, k); armour(c, parts); });
+        yield;
+      }
+      this.armourArt = art;
     }
   }
 
@@ -2965,13 +3074,13 @@ class Castle {
   }
 }
 
-function drawScene(c, W, H, top, floor, u, scene, mirror) {
+function* sceneSteps(c, W, H, top, floor, u, scene, mirror, stepped) {
   // (a low screen keeps the home on the right: the room is then drawn unmirrored)
   const v = SCENES[scene];
-  if (!!v.mirror === mirror) { drawCastle(c, W, H, top, floor, u, scene); return; }
+  if (!!v.mirror === mirror) { yield* castleSteps(c, W, H, top, floor, u, scene, stepped); return; }
   c.save();
   c.translate(W, 0);
   c.scale(-1, 1);
-  drawCastle(c, W, H, top, floor, u, scene);
+  yield* castleSteps(c, W, H, top, floor, u, scene, stepped);
   c.restore();
 }
