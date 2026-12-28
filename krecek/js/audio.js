@@ -15,7 +15,7 @@ function getCtx() {
 }
 
 export function unlockAudio() {
-  if (!_unlocked) {
+  if (!_muted && !_unlocked) {
     _unlocked = true;
     try { getCtx(); } catch (e) {}
   }

@@ -1,8 +1,12 @@
+import { canvasScale, screenAnimation } from './quality.js';
+import { MenuArt, spritePicture } from './menu-art.js';
 // Shop screen — HTML-based, with a big preview hamster drawn on a canvas
 import { SHOP_ITEMS, SLOTS, SLOT_LABELS, outfitFrom } from './items.js';
 import { drawHamster, drawHamsterFront, VARIANTS, frameBudget, pumpSprites } from './hamster.js';
 import { saveProgress, resetProgress } from './storage.js';
 import { icon } from './icons.js';
+
+const SHOP_PAINT_MS = 12;
 
 export class Shop {
   constructor(el, previewCanvas, progress, onClose) {
@@ -10,25 +14,57 @@ export class Shop {
     this.previewCanvas = previewCanvas;
     this.progress = progress;
     this.onClose = onClose;
-    this._animRaf = null;
+    this._previewLoop = screenAnimation(previewCanvas, (now, w, h) => this._drawPreview(now / 1000, w, h), 30);
     this._list = null;
     this._sel = null;        // id of an item being tried on (not bought yet)
     this._onResize = () => this._updateCue();
   }
 
-  open() {
+  open(viewEpoch) {
+    this.close(true);
+    const { coins, owned, equipped } = this.progress;
+    const sig = JSON.stringify([coins, owned, equipped, canvasScale(), viewEpoch]);
+    const cached = this._art && this._sel === null && this._builtFor === sig;
     this._sel = null;
-    this._build();
-    this._startPreviewLoop();
+    this._builtFor = sig;
+    const ready = cached ? this._resume() : this._build(), art = this._art;
+    ready.then(() => {
+      if (this._art === art && this.el.classList.contains('active')) {
+        this.el.dataset.artLayout = '';
+        this._previewLoop.setActive(true);
+      }
+    });
     window.addEventListener('resize', this._onResize);
+    return ready;
   }
 
-  close() {
-    this._stopPreviewLoop();
+  close(keep = false) {
+    this._previewLoop();
+    if (keep && this._list?.hasAttribute('data-art-layout')) this._art?.pause();
+    else {
+      this._art?.close();
+      this._art = null;
+      delete this.el.dataset.artLayout;
+    }
+    this._barObserver?.disconnect();
     window.removeEventListener('resize', this._onResize);
   }
 
+  invalidate() { this._builtFor = null; }
+
+  _resume() {
+    for (const canvas of this._list.querySelectorAll('canvas[data-art-ready]:not([data-art-cached])')) canvas.dataset.artCached = '';
+    this._art.resume();
+    this._barObserver.observe(this._bar);
+    if (this._listTop) requestAnimationFrame(() => {
+      if (this.el.classList.contains('active')) this._list.scrollTop = 0;
+    });
+    return Promise.resolve();
+  }
+
   _build() {
+    this._art?.close();
+    delete this.el.dataset.artLayout;
     this.el.innerHTML = '';
 
     // Header
@@ -55,6 +91,9 @@ export class Shop {
     // Try on first, buy on purpose: the buy bar shows up under the preview
     const bar = this._bar = document.createElement('div');
     bar.className = 'shop-buy-bar';
+    this._barHeight = 0;
+    this._barObserver = new ResizeObserver(() => { this._barHeight = bar.offsetHeight; });
+    this._barObserver.observe(bar);
     preview.appendChild(bar);
     body.appendChild(preview);
 
@@ -74,12 +113,19 @@ export class Shop {
     body.appendChild(wrap);
     this.el.appendChild(body);
 
-    this._renderList();
+    this._art = new MenuArt(list, SHOP_PAINT_MS);
+    return this._art.build(this._listSteps(0));
   }
 
   _renderList() {
+    const scroll = this._list.scrollTop;
+    this._art.close();
+    this._art = new MenuArt(this._list, SHOP_PAINT_MS);
+    for (const step of this._listSteps(scroll)) { /* refresh after changing an item */ }
+  }
+
+  *_listSteps(scroll) {
     const list = this._list;
-    const scroll = list.scrollTop;
     list.innerHTML = '';
     const p = this.progress;
 
@@ -93,6 +139,7 @@ export class Shop {
 
       const sec = document.createElement('div');
       sec.className = 'shop-section';
+      list.appendChild(sec);
       for (const item of items) {
         const owned = p.owned.includes(item.id);
         const equipped = p.equipped[slot] === item.id;
@@ -118,7 +165,7 @@ export class Shop {
             (poor ? `<button class="item-action none" disabled>Chybí ${icon('coin', 16)}${item.price - p.coins}</button>`
                   : `<button class="item-action buy" data-do="buy">Koupit za ${icon('coin', 16)}${item.price}</button>`);
         }
-        btn.innerHTML = `<canvas class="item-thumb"></canvas><span class="item-name">${item.name}</span>${status}<span class="item-actions">${actions}</span>`;
+        btn.innerHTML = `<canvas class="item-thumb" width="1" height="1"></canvas><span class="item-name">${item.name}</span>${status}<span class="item-actions">${actions}</span>`;
         btn.addEventListener('click', (e) => {
           const b = e.target.closest('button');
           if (b && b.disabled) return;
@@ -126,9 +173,9 @@ export class Shop {
           this._onItemClick(item);
         });
         sec.appendChild(btn);
-        this._drawThumb(btn.querySelector('canvas'), item);
+        this._art.add(btn.querySelector('canvas'), 'shop|' + item.id, art => spritePicture(c => this._drawThumb(c, item), art));
+        yield;
       }
-      list.appendChild(sec);
     }
 
     // Reset
@@ -152,6 +199,7 @@ export class Shop {
     const shown = sel || worn;
     this._cap.textContent = shown ? (shown.perk ? `${shown.name}: ${shown.perk}` : shown.name) : 'Tvůj křeček';
     this._renderBuyBar(sel);
+    this._previewOutfit = outfitFrom(sel ? { ...p.equipped, [sel.slot]: sel.id } : p.equipped);
 
     list.scrollTop = scroll;
     const coins = this.el.querySelector('#shop-coins');
@@ -163,7 +211,8 @@ export class Shop {
   _updateCue() {
     const l = this._list;
     if (!l || !this._cue) return;
-    const more = l.scrollHeight - l.scrollTop - l.clientHeight > 12;
+    this._listTop = l.scrollTop;
+    const more = l.scrollHeight - this._listTop - l.clientHeight > 12;
     this._cue.parentElement.classList.toggle('has-more', more);
   }
 
@@ -224,9 +273,9 @@ export class Shop {
 
   // Small picture of a hamster wearing just this item
   _drawThumb(c, item) {
-    const w = 104, h = 84, dpr = window.devicePixelRatio || 1;
+    const w = 104, h = 84, dpr = canvasScale();
     c.style.width = w + 'px'; c.style.height = h + 'px';
-    c.width = w * dpr; c.height = h * dpr;
+    c.width = Math.round(w * dpr); c.height = Math.round(h * dpr);
     const ctx = c.getContext('2d');
     ctx.scale(dpr, dpr);
     const tall = item.slot === 'hat' || item.slot === 'costume';
@@ -235,24 +284,9 @@ export class Shop {
     drawHamster(ctx, VARIANTS[0], r, { outfit: { [item.slot]: item } });
   }
 
-  _startPreviewLoop() {
-    this._stopPreviewLoop();
-    const draw = (now) => {
-      this._animRaf = requestAnimationFrame(draw);
-      this._drawPreview(now / 1000);
-    };
-    this._animRaf = requestAnimationFrame(draw);
-  }
-
-  _stopPreviewLoop() {
-    if (this._animRaf) { cancelAnimationFrame(this._animRaf); this._animRaf = null; }
-  }
-
-  _drawPreview(t) {
+  _drawPreview(t, W, H) {
     const c = this.previewCanvas;
-    const W = c.clientWidth, H = c.clientHeight;
-    if (!c.isConnected || !W || !H) return;
-    const dpr = window.devicePixelRatio || 1;
+    const dpr = Math.min(1.25, canvasScale());
     if (c.width !== Math.round(W * dpr) || c.height !== Math.round(H * dpr)) {
       c.width = Math.round(W * dpr); c.height = Math.round(H * dpr);
     }
@@ -262,7 +296,7 @@ export class Shop {
 
     // Hamster 3–4× the in-game size; leave head-room for tall hats and wings
     // while trying something on, keep the hamster above the buy bar
-    const barH = this._sel && this._bar ? this._bar.offsetHeight + 16 : 0;
+    const barH = this._sel ? this._barHeight + 16 : 0;
     const Hs = H - barH;
     const r = Math.min(W / 2.7, Hs / 2.75, 160);
     const cx = W / 2, cy = Hs * 0.5 + r * 0.42;
@@ -282,8 +316,7 @@ export class Shop {
     ctx.translate(cx, cy - hop + r * 0.68);
     ctx.scale(1 / sq, sq);
     ctx.translate(0, -r * 0.68);
-    const sel = this._sel && SHOP_ITEMS.find(i => i.id === this._sel);
-    const outfit = outfitFrom(sel ? { ...this.progress.equipped, [sel.slot]: sel.id } : this.progress.equipped);
+    const outfit = this._previewOutfit;
     // shows the outfit from the side, then turns to face us (and has a look around)
     // (big sprites: a pose not painted yet is stood in for by the resting one for a moment)
     const turn = t % 9;
@@ -296,6 +329,6 @@ export class Shop {
       drawHamsterFront(ctx, VARIANTS[0], fr, t, { outfit, seed: false, shadow: false, pose: turn > 6.4 && turn < 8.4 ? 'wash' : 'sit' });
     }
     frameBudget(Infinity);
-    pumpSprites();
+    pumpSprites(3);
   }
 }

@@ -397,10 +397,17 @@ function drawRocketFront(ctx, home, lidAngle, u, glow) {
 }
 
 // The "Domov" pill under the home (also sets the label font)
+const homeTextWidths = new Map();
+
 export function homeLabelBox(ctx, home, u) {
   const fs = Math.round(14 * u), h = fs * 1.75;
   ctx.font = `800 ${fs}px ${FONT}`;
-  const w = h * 1.2 + ctx.measureText('Domov').width + fs * 0.8;
+  let textWidth = homeTextWidths.get(fs);
+  if (textWidth === undefined) {
+    textWidth = ctx.measureText('Domov').width;
+    homeTextWidths.set(fs, textWidth);
+  }
+  const w = h * 1.2 + textWidth + fs * 0.8;
   // (under the rocket it sits just below the engine bell)
   const y = home.hull ? home.hull.y + home.hull.h + home.hull.w * 0.16 + 1 * u : home.y + home.h - 3 * u;
   return { x: home.x + home.w / 2 - w / 2, y, w, h, fs };

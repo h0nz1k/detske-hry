@@ -8,6 +8,7 @@ import { FONT, homeLabelBox } from './render.js';
 import { PERSONALITIES, VARIANTS, drawHamsterFront } from './hamster.js';
 import { GREY_NAME, GREY_VARIANT } from './texts.js';
 import { getSprite, SIDE_POSES, FRONT_POSES } from './fur.js';
+import { isEyeArt } from './hamsterart.js';
 
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const TAU = Math.PI * 2;
@@ -1839,12 +1840,15 @@ function paintedFur(img, px, limit = Infinity) {
 
 function paintFur(c, px, draw, limit) {
   if (!plainMasks) {
-    // (the two shadow stamps of material.js pass through here too: they stay as they are)
+    // (the two shadow stamps of material.js pass through here too: they stay as they are;
+    // a turned transform makes softStamp hand over the masks themselves)
     plainMasks = new Set();
-    contactShadow({ drawImage: (img) => plainMasks.add(img), save() {}, restore() {}, globalAlpha: 1 }, 0, 0, 1, 1);
+    contactShadow({ drawImage: (img) => plainMasks.add(img), getTransform: () => ({ a: 1, b: 1, c: 0, d: 1, e: 0, f: 0 }),
+      save() {}, restore() {}, globalAlpha: 1 }, 0, 0, 1, 1);
   }
   c.drawImage = (img, ...a) => {
-    const art = a.length === 4 && !plainMasks.has(img) && img instanceof HTMLCanvasElement && paintedFur(img, px, limit);
+    // (an eye bead is a small picture too, painted over the fur: it stays as it is)
+    const art = a.length === 4 && !plainMasks.has(img) && img instanceof HTMLCanvasElement && !isEyeArt(img) && paintedFur(img, px, limit);
     if (!art) { drawImage.call(c, img, ...a); return; }
     const { canvas, pad } = art, kx = a[2] / img.width, ky = a[3] / img.height;
     drawImage.call(c, canvas, a[0] - pad * kx, a[1] - pad * ky, a[2] + 2 * pad * kx, a[3] + 2 * pad * ky);

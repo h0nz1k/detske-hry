@@ -275,14 +275,15 @@ export function drawFood(ctx, f, u) {
 }
 
 // ───── Speech bubble ─────
-// Where a bubble for (x, y) = point above the speaker's head would sit (the font must fit the unit u).
-export function bubbleBox(ctx, x, y, text, u, W, minY) {
-  const fs = Math.max(16, Math.round(15.5 * u));
+const bubbleMetrics = new Map();
+
+function bubbleText(ctx, fs, maxW, text) {
+  const key = `${fs}|${maxW}|${text}`;
+  if (bubbleMetrics.has(key)) return bubbleMetrics.get(key);
   ctx.save();
   ctx.font = `800 ${fs}px ${FONT}`;
   // wrap into two lines when too long
   let lines = [text];
-  const maxW = Math.min(W - 24, 230 * u);
   if (ctx.measureText(text).width > maxW) {
     const words = text.split(' '); let best = 1, bd = 1e9;
     for (let i = 1; i < words.length; i++) {
@@ -293,6 +294,16 @@ export function bubbleBox(ctx, x, y, text, u, W, minY) {
   }
   const tw = Math.max(...lines.map(l => ctx.measureText(l).width));
   ctx.restore();
+  const result = { lines, tw };
+  if (bubbleMetrics.size >= 256) bubbleMetrics.delete(bubbleMetrics.keys().next().value);
+  bubbleMetrics.set(key, result);
+  return result;
+}
+
+// Where a bubble for (x, y) = point above the speaker's head would sit.
+export function bubbleBox(ctx, x, y, text, u, W, minY) {
+  const fs = Math.max(16, Math.round(15.5 * u));
+  const { lines, tw } = bubbleText(ctx, fs, Math.min(W - 24, 230 * u), text);
   const bw = tw + fs * 1.3, bh = lines.length * fs * 1.22 + fs * 0.75, tail = 9 * u;
   const bx = Math.max(6, Math.min(W - bw - 6, x - bw / 2));
   const by = Math.max(minY + 4, y - bh - tail);

@@ -10,6 +10,7 @@ import { LINES } from './texts.js';
 import { W3_TEXT } from './texts3.js';
 import { bubbleRect, hamsterRect } from './scene.js';
 import { drawIcon } from './icons.js';
+import { stamp } from './material.js';
 import { HUD_H } from './game.js';   // (a live binding, read only while drawing)
 
 const TAU = Math.PI * 2;
@@ -1644,14 +1645,43 @@ export class World3 {
   _drawWave(ctx, t) {
     const g = this.g, u = g.u, wv = this.wave, W = g.W, fy = g.floorY;
     ctx.save();
-    ctx.fillStyle = 'rgba(110,75,40,0.16)';
-    ctx.beginPath(); ctx.moveTo(0, fy);
-    for (let x = 0; x <= W + 10 * u; x += 10 * u) ctx.lineTo(x, fy + wv.reachMax + Math.sin(x * 0.03) * 4 * u);
-    ctx.lineTo(W, fy); ctx.closePath(); ctx.fill();
-    ctx.setLineDash([7 * u, 6 * u]); ctx.strokeStyle = 'rgba(255,255,255,0.6)'; ctx.lineWidth = 2 * u;
-    ctx.beginPath();
-    for (let x = 0; x <= W + 10 * u; x += 10 * u) ctx.lineTo(x, fy + wv.reachMax + Math.sin(x * 0.03) * 4 * u);
-    ctx.stroke(); ctx.setLineDash([]);
+    // the wet band never moves: painted once per size into a layer of device pixels
+    const transform = ctx.getTransform(), sc = Math.abs(transform.a);
+    const y0 = Math.floor(fy - 2 * u), y1 = Math.ceil(fy + wv.reachMax + 8 * u);
+    let band = this._band;
+    if (!band || band.sc !== sc || band.reach !== wv.reachMax || band.W !== W || band.y0 !== y0) {
+      const art = document.createElement('canvas');
+      art.width = Math.round(W * sc); art.height = Math.round((y1 - y0) * sc);
+      const c = art.getContext('2d');
+      c.setTransform(sc, 0, 0, sc, 0, -y0 * sc);
+      c.fillStyle = 'rgba(110,75,40,0.16)';
+      c.beginPath(); c.moveTo(0, fy);
+      for (let x = 0; x <= W + 10 * u; x += 10 * u) c.lineTo(x, fy + wv.reachMax + Math.sin(x * 0.03) * 4 * u);
+      c.lineTo(W, fy); c.closePath(); c.fill();
+      c.setLineDash([7 * u, 6 * u]); c.strokeStyle = 'rgba(255,255,255,0.6)'; c.lineWidth = 2 * u;
+      c.beginPath();
+      for (let x = 0; x <= W + 10 * u; x += 10 * u) c.lineTo(x, fy + wv.reachMax + Math.sin(x * 0.03) * 4 * u);
+      c.stroke();
+      art.addEventListener('contextlost', () => { this._band = null; });
+      band = this._band = { art, sc, reach: wv.reachMax, W, y0 };
+    }
+    const unshifted = !transform.b && !transform.c && !transform.e && !transform.f &&
+      transform.a > 0 && transform.d === sc;
+    const strip = 9 * Math.min((fy - HUD_H) / 120, (W * 0.5) / 135, u * 1.6);
+    const back = wv.fade < 1 ? 0 : strip * (1 - clamp(wv.k * 6, 0, 1));
+    const front = fy + wv.reach - back - (2 + 3 * wv.k) * u;
+    // The advancing water is opaque. Leave a margin for antialiasing and
+    // the rounding used by stamp(), and skip the wet sand it covers.
+    const covered = wv.reach > 1 && unshifted && ctx.globalAlpha === 1 && ctx.globalCompositeOperation === 'source-over'
+      ? clamp(Math.floor((front - y0) * sc) - 2, 0, band.art.height) : 0;
+    if (covered) {
+      const { width, height } = band.art, rows = height - covered;
+      if (rows) {
+        ctx.resetTransform();
+        ctx.drawImage(band.art, 0, covered, width, rows, 0, Math.round(y0 * sc) + covered, width, rows);
+        ctx.setTransform(transform);
+      }
+    } else stamp(ctx, band.art, 0, y0, band.art.width / sc, band.art.height / sc);
     if (wv.phase === 'warn') {
       const k = 1 - wv.t / 1.5, hgt = (6 + k * 20) * u;
       // the crest swells out of the sea over 0.3 s, always in the full colour of the water
@@ -1675,30 +1705,24 @@ export class World3 {
       ctx.beginPath(); ctx.moveTo(bx - d * r * 0.5, by); ctx.lineTo(bx + d * r * 0.5, by); ctx.moveTo(bx + d * r * 0.1, by - r * 0.4); ctx.lineTo(bx + d * r * 0.5, by); ctx.lineTo(bx + d * r * 0.1, by + r * 0.4); ctx.stroke();
       ctx.globalAlpha = 1;
     }
-    if (wv.reach > 1) this._drawWater(ctx, t);
+    if (wv.reach > 1) this._drawWater(ctx, t, strip, back);
     ctx.restore();
   }
 
   // The water runs out of the sea: the same turquoise, opaque (a see-through blue turns grey over the
   // orange sand), so while it comes in it grows, it does not fade. It covers the dry strip under the
   // sea too; the crest that announced it sinks into it, and at the end it all runs back to the sea.
-  _drawWater(ctx, t) {
+  _drawWater(ctx, t, strip, back) {
     const g = this.g, u = g.u, wv = this.wave, W = g.W, fy = g.floorY, st = 8 * u;
-    const strip = 9 * Math.min((fy - HUD_H) / 120, (W * 0.5) / 135, u * 1.6);   // (as wallPlaz paints it)
     const sink = 26 * u * (1 - ease(wv.fade));                                    // what is left of the crest
-    const back = wv.fade < 1 ? 0 : strip * (1 - clamp(wv.k * 6, 0, 1));
     const top = (x) => fy - Math.max(strip, sink * (0.75 + 0.25 * Math.sin(x * 0.04 + t * 4)));
     const edge = (x, k = 1) => fy - back + wv.reach * k + Math.sin(x * 0.035 + t * 3 + (1 - k) * 5) * (2 + 3 * wv.k) * u;
     const line = (f) => { ctx.beginPath(); for (let x = 0; x <= W + st; x += st) ctx.lineTo(x, f(x)); };
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    line(top); for (let x = W + st; x >= -st; x -= st) ctx.lineTo(x, edge(x));
-    ctx.closePath();
     // one depth from the sea to the front: the shallows by the shore deepen as the water comes over
     // them (over the sea it may be see-through, turquoise on turquoise), then it only gets lighter
     const deep = mixHex(WATER.sea, WATER.deep, ease(clamp(wv.k * 1.5, 0, 1))), over = strip * 3.2;
-    const gr = ctx.createLinearGradient(0, fy - strip, 0, fy + wv.reach);
-    gr.addColorStop(0, deep); gr.addColorStop(0.35, deep); gr.addColorStop(1, WATER.rim);
-    ctx.fillStyle = gr; ctx.fill();
+    this._fillWater(ctx, top, edge, fy - strip, fy + wv.reach, deep, (fy - back + wv.reach) - (2 + 3 * wv.k) * u);
     const g2 = ctx.createLinearGradient(0, fy - over, 0, fy - strip * 1.35);
     g2.addColorStop(0, deep + '00'); g2.addColorStop(1, deep);
     ctx.fillStyle = g2; ctx.fillRect(0, fy - over, W, over - strip + 1);
@@ -1719,7 +1743,12 @@ export class World3 {
     ctx.restore();
     ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 5 * u; line(x => edge(x)); ctx.stroke();
     ctx.fillStyle = '#FFFFFF';
-    for (let i = 0; i < 22; i++) { const x = rnd(i + wv.n * 7) * W; ctx.beginPath(); ctx.arc(x, edge(x) - (6 + rnd(i + 3) * 9) * u, (1.4 + rnd(i) * 1.8) * u, 0, TAU); ctx.fill(); }
+    ctx.beginPath();
+    for (let i = 0; i < 22; i++) {
+      const x = rnd(i + wv.n * 7) * W, y = edge(x) - (6 + rnd(i + 3) * 9) * u, r = (1.4 + rnd(i) * 1.8) * u;
+      ctx.moveTo(x + r, y); ctx.arc(x, y, r, 0, TAU);
+    }
+    ctx.fill();
     // rings on the water around whoever stands in it
     ctx.strokeStyle = 'rgba(255,255,255,0.75)'; ctx.lineWidth = 2 * u;
     for (const h of g.hamsters) {
@@ -1728,6 +1757,45 @@ export class World3 {
       const y = h.y + h.radius * 0.68, q = 1.02 + 0.06 * Math.sin(t * 5 + h.x * 0.05);
       ctx.beginPath(); ctx.ellipse(h.x, y, h.radius * q, h.radius * 0.3 * q, 0, 0, TAU); ctx.stroke();
     }
+  }
+
+  // The shape between top(x) and edge(x) in a gradient from `deep` (down to 35 % of y0…y1) to the
+  // rim colour at y1. A software rasterizer pays for a gradient in every pixel of the big shape, so
+  // only the wavy bottom (below `low`, the highest the edge gets) is a gradient fill: above the 35 %
+  // the water is one plain colour, and the rows between are a column of the gradient painted once a
+  // frame and stretched across the screen on whole device pixels (a plain copy).
+  _fillWater(ctx, top, edge, y0, y1, deep, low) {
+    const g = this.g, W = g.W, st = 8 * g.u, m = ctx.getTransform();
+    const gradient = (c) => {
+      const gr = c.createLinearGradient(0, y0, 0, y1);
+      gr.addColorStop(0, deep); gr.addColorStop(0.35, deep); gr.addColorStop(1, WATER.rim);
+      return gr;
+    };
+    const line = (f) => { ctx.beginPath(); for (let x = 0; x <= W + st; x += st) ctx.lineTo(x, f(x)); };
+    const dA = Math.ceil((y0 + (y1 - y0) * 0.35) * m.d + m.f), dB = Math.floor(low * m.d + m.f), rows = dB - dA;
+    if (m.b || m.c || !(m.a > 0) || !(m.d > 0) || rows < 8) {
+      line(top); for (let x = W + st; x >= -st; x -= st) ctx.lineTo(x, edge(x));
+      ctx.closePath(); ctx.fillStyle = gradient(ctx); ctx.fill();
+      return;
+    }
+    const yA = (dA - m.f) / m.d, yB = (dB - m.f) / m.d;   // (whole device rows: no antialiased seams)
+    line(top); ctx.lineTo(W + st, yA); ctx.lineTo(-st, yA); ctx.closePath();
+    ctx.fillStyle = deep; ctx.fill();
+    const cv = this._shadeCv ||= document.createElement('canvas');
+    if (cv.width !== 1 || cv.height < rows) { cv.width = 1; cv.height = rows; }
+    const c = cv.getContext('2d');
+    c.setTransform(1, 0, 0, m.d, 0, m.f - dA);
+    c.fillStyle = gradient(c);
+    c.fillRect(0, yA, 1, yB - yA);
+    const xl = Math.max(0, Math.floor(m.e - st * m.a)), xr = Math.min(ctx.canvas.width, Math.ceil(m.e + (W + st) * m.a));
+    ctx.save();
+    ctx.resetTransform();
+    ctx.imageSmoothingEnabled = false;
+    if (xr > xl) ctx.drawImage(cv, 0, 0, 1, rows, xl, dA, xr - xl, rows);
+    ctx.restore();
+    ctx.beginPath(); ctx.moveTo(-st, yB); ctx.lineTo(W + st, yB);
+    for (let x = W + st; x >= -st; x -= st) ctx.lineTo(x, edge(x));
+    ctx.closePath(); ctx.fillStyle = gradient(ctx); ctx.fill();
   }
 
   // the visible beat: coloured light pools, a ring on the stage and a row of lamps on the wall

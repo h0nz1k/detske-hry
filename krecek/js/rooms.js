@@ -1474,7 +1474,7 @@ function drawStatic(c, id, w, h, hudH, floorY, u, flipped) {
 
 // Small LRU cache of pre-rendered static scenes (game view + a few menu thumbnails)
 const CACHE = [];
-const CACHE_MAX = 8;
+const CACHE_MAX = 8, CACHE_PIXELS = 12e6;
 let cacheTick = 0;
 
 function cachedScene(id, w, h, hudH, floorY, u, sx, sy, flipped) {
@@ -1484,12 +1484,20 @@ function cachedScene(id, w, h, hudH, floorY, u, sx, sy, flipped) {
       e.tick = ++cacheTick; return e.cv;
     }
   }
-  let e;
-  if (CACHE.length < CACHE_MAX) { e = { cv: document.createElement('canvas') }; CACHE.push(e); }
-  else { e = CACHE[0]; for (const o of CACHE) if (o.tick < e.tick) e = o; }
-  e.id = id; e.flipped = flipped; e.w = w; e.h = h; e.hudH = hudH; e.floorY = floorY; e.u = u; e.sx = sx; e.sy = sy; e.tick = ++cacheTick;
-  e.cv.width = Math.max(1, Math.ceil(w * sx)); e.cv.height = Math.max(1, Math.ceil(h * sy));
-  const c = e.cv.getContext('2d');
+  const width = Math.max(1, Math.ceil(w * sx)), height = Math.max(1, Math.ceil(h * sy));
+  let pixels = CACHE.reduce((sum, entry) => sum + entry.cv.width * entry.cv.height, width * height);
+  while (CACHE.length && (CACHE.length >= CACHE_MAX || pixels > CACHE_PIXELS)) {
+    let oldest = 0;
+    for (let i = 1; i < CACHE.length; i++) if (CACHE[i].tick < CACHE[oldest].tick) oldest = i;
+    const [entry] = CACHE.splice(oldest, 1);
+    pixels -= entry.cv.width * entry.cv.height;
+  }
+  const cv = document.createElement('canvas');
+  const e = { id, flipped, w, h, hudH, floorY, u, sx, sy, cv, tick: ++cacheTick };
+  CACHE.push(e);
+  cv.width = width;
+  cv.height = height;
+  const c = e.cv.getContext('2d', { alpha: false });
   c.setTransform(e.cv.width / w, 0, 0, e.cv.height / h, 0, 0);
   drawStatic(c, id, w, h, hudH, floorY, u, flipped);
   return e.cv;
@@ -1500,26 +1508,80 @@ export function flushRooms() { CACHE.length = 0; }
 
 const quant = (s) => Math.min(4, Math.max(1, Math.ceil(s * 2 - 0.01) / 2));
 
-// flipped: the room is drawn under an upside-down transform (secret level 1)
-export function drawRoomBackground(ctx, roomId, w, h, hudH, floorY, u, t, flipped = false) {
+// The same, painted into the cache a band of rows at a time (a generator, one band a step)
+export function* prepareRoomBackgroundSteps(roomId, w, h, hudH, floorY, u, scale, flipped) {
+  if (!(w > 0 && h > 0 && w * h < 6e6)) return;
   const id = WALLS[roomId] ? roomId : 'pokoj';
-  t = t || 0; u = u || 1; hudH = hudH || 0;
+  const ready = () => CACHE.some(e => e.id === id && e.flipped === flipped && e.w === w && e.h === h && e.hudH === hudH && e.floorY === floorY && e.u === u && e.sx === scale && e.sy === scale);
+  if (ready()) return;
+  const cv = document.createElement('canvas');
+  cv.width = Math.max(1, Math.ceil(w * scale)); cv.height = Math.max(1, Math.ceil(h * scale));
+  const c = cv.getContext('2d', { alpha: false });
+  c.setTransform(cv.width / w, 0, 0, cv.height / h, 0, 0);
+  yield* roomSceneryBands(c, id, w, h, hudH, floorY, u, flipped, 4);
+  if (ready()) return; // a frame painted it meanwhile
+  // only the finished scene joins the cache (cachedScene finds it there)
+  let pixels = CACHE.reduce((sum, entry) => sum + entry.cv.width * entry.cv.height, cv.width * cv.height);
+  while (CACHE.length && (CACHE.length >= CACHE_MAX || pixels > CACHE_PIXELS)) {
+    let oldest = 0;
+    for (let i = 1; i < CACHE.length; i++) if (CACHE[i].tick < CACHE[oldest].tick) oldest = i;
+    const [entry] = CACHE.splice(oldest, 1);
+    pixels -= entry.cv.width * entry.cv.height;
+  }
+  CACHE.push({ id, flipped, w, h, hudH, floorY, u, sx: scale, sy: scale, cv, tick: ++cacheTick });
+}
+
+// flipped: the room is drawn under an upside-down transform (secret level 1)
+export function drawRoomBackground(ctx, roomId, w, h, hudH, floorY, u, t, flipped = false, artScale = null) {
+  drawRoomScenery(ctx, roomId, w, h, hudH, floorY, u, flipped, artScale);
+  drawRoomAnimation(ctx, roomId, w, h, hudH, floorY, u, t);
+}
+
+// The static scene straight into a canvas that keeps it (the game's background), in bands of
+// whole device rows, one band a step: a big room is never painted in one long task
+export function* roomSceneryBands(ctx, roomId, w, h, hudH, floorY, u, flipped, bands = 4) {
+  const id = WALLS[roomId] ? roomId : 'pokoj', rows = ctx.canvas.height;
+  for (let i = 0; i < bands; i++) {
+    const y0 = Math.round(rows * i / bands), y1 = Math.round(rows * (i + 1) / bands), m = ctx.getTransform();
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.beginPath(); ctx.rect(0, y0, ctx.canvas.width, y1 - y0); ctx.clip();
+    ctx.setTransform(m);
+    drawStatic(ctx, id, w, h, hudH || 0, floorY, u || 1, flipped);
+    ctx.restore();
+    yield;
+  }
+}
+
+// A menu picture of a room: painted straight into its own canvas (it is kept by the menu,
+// so it does not take one of the few cached scenes the game uses)
+export function drawRoomPicture(ctx, roomId, w, h, hudH, floorY, u, t) {
+  if (!(w > 0 && h > 0)) return;
+  drawStatic(ctx, WALLS[roomId] ? roomId : 'pokoj', w, h, hudH || 0, floorY, u || 1, false);
+  drawRoomAnimation(ctx, roomId, w, h, hudH, floorY, u, t);
+}
+
+export function drawRoomScenery(ctx, roomId, w, h, hudH, floorY, u, flipped, artScale) {
+  const id = WALLS[roomId] ? roomId : 'pokoj';
+  u = u || 1; hudH = hudH || 0;
   if (!(w > 0 && h > 0)) return;
 
   // Static layer: one blit from the cache (rendered at the context's device scale)
   let cv = null;
   if (typeof document !== 'undefined' && ctx.getTransform && w * h < 6e6) {
-    const m = ctx.getTransform();
-    cv = cachedScene(id, w, h, hudH, floorY, u, quant(Math.hypot(m.a, m.b)), quant(Math.hypot(m.c, m.d)), flipped);
+    const m = artScale ? null : ctx.getTransform();
+    const sx = artScale || quant(Math.hypot(m.a, m.b)), sy = artScale || quant(Math.hypot(m.c, m.d));
+    cv = cachedScene(id, w, h, hudH, floorY, u, sx, sy, flipped);
   }
   if (cv) ctx.drawImage(cv, 0, 0, w, h); else drawStatic(ctx, id, w, h, hudH, floorY, u, flipped);
+}
 
-  // Animated details on top
-  const anim = ANIMS[id];
-  if (anim) {
-    const L = setLayout(w, hudH, floorY, u);
-    enterWall(ctx, w, hudH, floorY, L.d);
-    anim(ctx, L, t);
-    ctx.restore();
-  }
+export function drawRoomAnimation(ctx, roomId, w, h, hudH, floorY, u, t) {
+  const anim = ANIMS[roomId];
+  if (!anim || !(w > 0 && h > 0)) return;
+  u = u || 1; hudH = hudH || 0;
+  const L = setLayout(w, hudH, floorY, u);
+  enterWall(ctx, w, hudH, floorY, L.d);
+  anim(ctx, L, t || 0);
+  ctx.restore();
 }

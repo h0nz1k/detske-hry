@@ -1,4 +1,4 @@
-import { bloom, contactShadow, furBloom, grain, layer, light, materialRandom, oval, stamp } from './material.js';
+import { bloom, contactShadow, furBloom, grain, layer, light, materialRandom, oval, settle, softStamp, stamp } from './material.js';
 import { hamsterRect, bubbleRect } from './scene.js';
 import { FONT, homeLabelBox } from './render.js';
 
@@ -111,7 +111,7 @@ const VIEWS = [
   { falls: .41, shaft: true, left: -.04, right: 1.02, bush: [.76, 222], tint: ['#f8deb0', '#e3d59b', '#a6b27f', '#7a946e'], ground: ['#bcb17a', '#e1c89d', '#c8aa82', '#9f8c64'] },
 ];
 
-function waterfall(c, x, y, u) {
+function* waterfall(c, x, y, u) {
   // A far rock wall with an overhang: the water tips over its lip, falls in
   // uneven strands and ends in foam and a pool with a broken shore.
   c.save();
@@ -136,6 +136,7 @@ function waterfall(c, x, y, u) {
   c.save();
   c.clip();
   grain(c, -64, -92, 128, 140, 'felt', 431, 1.2);
+  yield;
   // Ledges and cracks of the wall.
   for (let i = 0; i < 9; i++) {
     const py = -74 + i * 12 + rand() * 6, px = -46 + rand() * 20, len = 50 + rand() * 40;
@@ -154,6 +155,7 @@ function waterfall(c, x, y, u) {
   bloom(c, 26, -74, 24, 14, [[0, '#9aa966b0'], [.6, '#9aa96660'], [1, '#9aa96600']]);
   grain(c, -50, -92, 100, 26, 'moss', 433, 1.6);
   c.restore();
+  yield;
   // The overhanging ledge, and the stream arriving along its top.
   c.beginPath();
   for (const [i, [px, py]] of [[-40, -55], [-34, -60], [-22, -61], [-13, -59], [14, -59], [24, -61], [35, -59], [41, -54],
@@ -244,31 +246,66 @@ function waterfall(c, x, y, u) {
 }
 
 export function drawJungle(c, W, H, top, floor, u, scene = 0) {
+  for (const step of jungleSteps(c, W, H, top, floor, u, scene, false)) { /* paint the preview */ }
+}
+
+// `stepped`: the steps are spread over frames, so each one rasterizes what it drew (see settle);
+// a synchronous run skips that and pays for the raster once.
+export function* jungleSteps(c, W, H, top, floor, u, scene = 0, stepped = true) {
   const v = VIEWS[scene], rand = materialRandom(3301 + scene * 712), wall = floor - top;
   const scale = clamp(wall / 169, .36, 1.5);
   const ax = W * v.falls;
   c.fillStyle = light(c, W * .28, top - 40 * scale, W * .72, floor + 60 * scale, v.tint);
   c.fillRect(0, 0, W, floor + 20 * scale);
+  // The distant shapes share a single blur pass. Blurring each fill and
+  // stroke makes the renderer allocate and composite hundreds of surfaces.
+  const transform = c.getTransform(), dpr = Math.hypot(transform.a, transform.b);
+  const flush = () => { if (stepped && c.canvas.width * c.canvas.height >= 5e5) settle(c.canvas); };
+  const depthH = Math.min(H, floor + 50 * scale);
+  const far = layer(W, depthH, dpr, () => {});
+  const back = far.getContext('2d');
+  for (let i = 0; i < 23; i++) {
+    const x = rand() * W, s = (7 + rand() * 32) * scale;
+    trunk(back, x, top - 15, top + wall * (.51 + rand() * .4), s, (rand() - .5) * 65 * scale, true, i);
+    if (i % 3 === 2) { settle(far); yield; }
+  }
+  for (let i = 0; i < 47; i++) {
+    const x = rand() * W, y = top + rand() * wall * .92;
+    leaf(back, x, y, (18 + rand() * 105) * scale, (10 + rand() * 30) * scale, rand() * TAU,
+      ['#e0db9d', '#bdc493', '#9aaf89', '#809a7d'], i, false);
+    if (i % 6 === 5) { settle(far); yield; }
+  }
+  settle(far);
+  yield;
   c.save();
   c.beginPath();
   c.rect(0, top, W, floor - top + 36 * scale);
   c.clip();
   c.filter = `blur(${Math.max(1.4, 3.4 * scale)}px)`;
-  for (let i = 0; i < 23; i++) {
-    const x = rand() * W, s = (7 + rand() * 32) * scale;
-    trunk(c, x, top - 15, top + wall * (.51 + rand() * .4), s, (rand() - .5) * 65 * scale, true, i);
-  }
-  for (let i = 0; i < 47; i++) {
-    const x = rand() * W, y = top + rand() * wall * .92;
-    leaf(c, x, y, (18 + rand() * 105) * scale, (10 + rand() * 30) * scale, rand() * TAU,
-      ['#e0db9d', '#bdc493', '#9aaf89', '#809a7d'], i, false);
-  }
-  c.filter = `blur(${Math.max(.7, 1.2 * scale)}px)`;
-  // Where the parrot perches the falls would read as a hard light block.
-  if (v.shaft) lightShaft(c, ax, top, floor, scale);
-  else waterfall(c, ax, floor - 39 * scale, scale);
+  stamp(c, far, 0, 0, W, depthH);
   c.restore();
+  flush();
+  yield;
 
+  // Where the parrot perches the falls would read as a hard light block.
+  const lightArt = layer(W, depthH, dpr, () => {});
+  const lightCtx = lightArt.getContext('2d');
+  if (v.shaft) lightShaft(lightCtx, ax, top, floor, scale);
+  else for (const step of waterfall(lightCtx, ax, floor - 39 * scale, scale)) {
+    if (stepped) settle(lightArt);
+    yield;
+  }
+  settle(lightArt);
+  yield;
+  c.save();
+  c.beginPath();
+  c.rect(0, top, W, floor - top + 36 * scale);
+  c.clip();
+  c.filter = `blur(${Math.max(.7, 1.2 * scale)}px)`;
+  stamp(c, lightArt, 0, 0, W, depthH);
+  c.restore();
+  flush();
+  yield;
   // The clearing is a continuous slope. Distant banks stay behind its contour.
   c.beginPath();
   c.moveTo(0, floor - 1 * scale);
@@ -283,6 +320,7 @@ export function drawJungle(c, W, H, top, floor, u, scene = 0) {
   bloom(c, W * .31, floor + (H - floor) * .34, W * .7, (H - floor) * .75,
     [[0, '#fff0bd70'], [.48, '#f3d9a945'], [1, '#f3d9a900']]);
   for (let i = 0; i < 270; i++) {
+    if (i && i % 36 === 0) { flush(); yield; }
     const x = rand() * W, t = rand(), y = floor + (H - floor) * t;
     const size = (2 + rand() * 14) * (.48 + t) * scale;
     if (i % 3 || x < W * .19 || x > W * .78) {
@@ -290,19 +328,27 @@ export function drawJungle(c, W, H, top, floor, u, scene = 0) {
         [[0, i % 2 ? '#f6e1ab35' : '#78835428'], [.52, i % 2 ? '#f6e1ab16' : '#777a541b'], [1, '#89694d00']]);
     }
   }
+  yield;
   grain(c, 0, floor, W, H - floor, 'felt', 5619 + scene, .56);
-  groundTexture(c, W, H, floor, u, scene);
+  flush();
+  yield;
+  for (const step of groundTexture(c, W, H, floor, u, scene)) { flush(); yield; }
   c.restore();
+  flush();
+  yield;
 
   const edges = [Math.max(W * v.left, -22 * scale), Math.min(W * v.right, W + 22 * scale)];
   for (const [i, x] of edges.entries()) {
     const dir = i ? -1 : 1;
     const base = floor + (i ? 36 : 58) * scale;
     trunk(c, x, top - 15, base, 67 * scale, -dir * 25 * scale, false, 83 + i);
+    flush();
+    yield;
     for (let j = 0; j < 17; j++) {
       const y = top + (j < 11 ? rand() * wall * .54 : wall + rand() * 43 * scale);
       leaf(c, x - dir * rand() * 17 * scale, y, (33 + rand() * (j < 11 ? 116 : 57)) * scale,
         (18 + rand() * 28) * scale, i ? Math.PI + (rand() - .5) * 1.7 : (rand() - .5) * 1.7, LEAVES[j % 4], i * 31 + j);
+      if (j % 4 === 3) { flush(); yield; }
     }
   }
   c.save();
@@ -316,7 +362,9 @@ export function drawJungle(c, W, H, top, floor, u, scene = 0) {
     c.restore();
   }
   c.restore();
-  undergrowth(c, W, H, top, u, scene);
+  yield;
+  for (const step of undergrowth(c, W, H, top, u, scene)) { flush(); yield; }
+  yield;
   // Low foreground leaves are cropped by the lower corners of the lens.
   for (let i = 0; i < 11; i++) {
     const side = i % 2, width = W * .045, x = side ? W + width * .13 : -width * .13;
@@ -412,7 +460,7 @@ function twig(c, x, y, len, angle, size, seed) {
   c.restore();
 }
 
-function groundTexture(c, W, H, floor, u, scene) {
+function* groundTexture(c, W, H, floor, u, scene) {
   // Small stones and dry blades give the sand a surface instead of a flat band.
   const rand = materialRandom(8807 + scene * 37);
   // Low ripples: a shaded hollow under a lit crest.
@@ -421,6 +469,7 @@ function groundTexture(c, W, H, floor, u, scene) {
     bloom(c, x, y + ry * .55, rx, ry, [[0, '#8a6f5244'], [.6, '#8a6f5220'], [1, '#8a6f5200']]);
     bloom(c, x - rx * .08, y - ry * .35, rx * .85, ry * .7, [[0, '#fff3d044'], [.6, '#fff3d01c'], [1, '#fff3d000']]);
   }
+  yield;
   // Moss patches, so the hamsters stand on ground rather than paper.
   for (let i = 0; i < 5; i++) {
     const t = .18 + i * .15, x = W * (i % 2 ? .18 + rand() * .2 : .62 + rand() * .2), y = floor + (H - floor) * t;
@@ -430,16 +479,19 @@ function groundTexture(c, W, H, floor, u, scene) {
     grain(c, x - rx * .7, y - ry * .6, rx * 1.4, ry * 1.2, 'moss', 950 + i + scene, 2.4);
     for (let j = 0; j < 5; j++) tuft(c, x + (j - 2) * rx * .3, y + (j % 2 - .3) * ry * .5, (9 + rand() * 6) * u, 970 + i * 5 + j, LEAVES[(i + j) % 4]);
   }
+  yield;
   for (let i = 0; i < 150; i++) {
     const t = rand(), x = rand() * W, y = floor + 14 * u + (H - floor) * t;
     const r = (.9 + rand() * 1.7) * (.6 + t) * u;
     oval(c, x + r * .3, y + r * .35, r, r * .55, 'rgba(96,72,52,.2)');
     oval(c, x, y, r, r * .68, i % 3 ? '#dccba4c0' : '#a8977cb0');
   }
+  yield;
   for (let i = 0; i < 34; i++) {
     const t = rand(), x = rand() * W, y = floor + 24 * u + (H - floor) * t * .9;
     tuft(c, x, y, (4 + rand() * 4) * (.7 + t) * u, 40 + i, ['#d6d39a', '#aab06e', '#7d8a56', '#5f6c48']);
   }
+  yield;
   // Stones and twigs where the bank turns into the clearing.
   // The last stones lie at the side, never under a hamster's head in the middle.
   const back = [[.08, 118], [.47, 132], [.36, 172], [.90, 150], [.95, 236]];
@@ -527,7 +579,7 @@ function fern(c, x, y, len, angle, seed, palette = LEAVES[seed % 4]) {
   c.restore();
 }
 
-function undergrowth(c, W, H, top, u, scene) {
+function* undergrowth(c, W, H, top, u, scene) {
   // A deep mossy bank along the lower edge: an uneven top with mounds,
   // ferns leaning up out of it and small props sitting in the moss.
   const rand = materialRandom(4120 + scene);
@@ -552,6 +604,7 @@ function undergrowth(c, W, H, top, u, scene) {
   for (let i = 0; i < 4; i++) {
     const fx = i % 2 ? .82 - i * .1 : .1 + i * .12, x = W * (scene % 2 ? 1 - fx : fx);
     fern(c, x, H - band * .55, (70 + rand() * 24) * u, (i % 2 ? .5 : -.5) + (rand() - .5) * .3, 600 + i + scene * 5, LEAVES[i % 2 ? 1 : 3]);
+    yield;
   }
   bank();
   c.fillStyle = light(c, 0, H - band * 1.15, 0, H, ['#a9b06e', '#7f914f', '#5b6d40', '#3f5136']);
@@ -566,6 +619,7 @@ function undergrowth(c, W, H, top, u, scene) {
     if (i) bloom(c, (x + mounds[i - 1][0]) / 2, H - band * .25, 26 * u, 18 * u, [[0, '#2f3d2a48'], [1, '#2f3d2a00']]);
   }
   c.restore();
+  yield;
   // Broad leaves fan out of the bank between the props.
   for (const [i, fx] of [.2, .5, .78].entries()) {
     const x = W * (scene % 2 ? 1 - fx : fx) + (rand() - .5) * 20 * u, y = H - band * .3;
@@ -584,6 +638,7 @@ function undergrowth(c, W, H, top, u, scene) {
     else if (kind === 'twig') twig(c, x, y, 84 * u, scene % 2 ? .25 : -.25, 8 * u, 320 + i + scene);
     else tuft(c, x, y, 34 * u, 330 + i, LEAVES[(scene + i) % 4]);
   }
+  yield;
   // Tufts on the crowns break the outline against the sand.
   for (const [i, [x, y]] of mounds.entries()) {
     tuft(c, x + (rand() - .5) * 12 * u, y + 7 * u, (16 + rand() * 14) * u, 360 + i + scene * 17, LEAVES[i % 4]);
@@ -1179,10 +1234,11 @@ function compactTimer() {
   document.head.append(style);
 }
 
-function drawRain(c, w, h, u) {
+function* drawRain(c, w, h, u) {
   const rnd = materialRandom(450);
   c.lineWidth = 1;
   for (let i = 0; i < w * h / 1600; i++) {
+    if (i && i % 24 === 0) yield;
     const x = rnd() * w, y = rnd() * h, len = (5 + rnd() * 15) * u;
     c.strokeStyle = light(c, x, y, x - len * .24, y + len, ['#edf7e500', '#edf7e567', '#eef8e7ae']);
     c.beginPath(); c.moveTo(x, y); c.lineTo(x - len * .24, y + len); c.stroke();
@@ -1242,7 +1298,7 @@ function groundShadow(c, x, y, rx, ry, lift) {
   groundShadowMask ??= layer(128, 128, 1, ctx => bloom(ctx, 64, 64, 64, 64,
     [[0, 'rgba(58,36,30,.36)'], [.5, 'rgba(62,40,32,.26)'], [1, 'rgba(70,46,36,0)']]));
   const k = clamp(1 - lift * .35, .45, 1);
-  stamp(c, groundShadowMask, x - rx * k, y - ry * k, 2 * rx * k, 2 * ry * k);
+  softStamp(c, groundShadowMask, x - rx * k, y - ry * k, 2 * rx * k, 2 * ry * k);
 }
 
 // The king's crown in the painted look of the clearing: a warm gradient, a
@@ -1318,12 +1374,12 @@ class Jungle {
     this.echoes = 0;
     this.distracted = 0;
     this.wetSteps = 0;
-    this.relayout(hud);
+    this.relayout(hud, g.deferArt);
   }
 
-  relayout(hud) {
+  relayout(hud, defer = false) {
     this.hud = hud;
-    const g = this.g, { W, H, floorY, area, home, u, dpr, level } = g;
+    const g = this.g, { W, H, floorY, area, home, u, level } = g;
     const config = level.w4, low = H < 500, scene = config.scene;
     this.homeBounds = { x: home.x - 6, y: home.y - 5, w: home.w + 12, h: home.h + 27 * u };
     if (this.vine?.rider) this.releaseVine(this.vine.rider);
@@ -1348,23 +1404,36 @@ class Jungle {
     this.blocks = [this.homeBounds, ...this.keepOut()];
     if (g.sim) return;
     jungleHud(!!config.rain);
+    this.artSteps = this.buildArt(!!defer);
+    if (!defer) {
+      for (const step of this.artSteps) { /* finish a synchronous relayout */ }
+      this.artSteps = null;
+    }
+  }
+
+  *buildArt(stepped) {
+    const g = this.g, { W, H, floorY, home, u, dpr } = g;
+    const { w4: config } = g.level, { scene } = config, hud = this.hud;
     this.notices = new Map();
-    this.background = layer(W, H, dpr, c => {
-      drawJungle(c, W, H, this.hud, floorY, u, scene);
-      if (!config.rain) clearingFlowers(c, W * (scene % 2 ? .22 : .76), hud + (H - hud) * .92, u, scene);
-      contactShadow(c, home.x + home.w * .51, home.y + home.h * .96, home.w * .49, home.h * .069);
-      for (const s of g.structures) {
-        if (s.type === 'wheel') contactShadow(c, s.px, s.cy + s.R + 5 * u, s.R, 7 * u);
-        else contactShadow(c, s.px, s.bbox.y + s.h * .89, s.w * .43, s.h * .078);
-      }
-      if (this.bird) contactShadow(c, this.bird.x, this.bird.y + 34 * u, 26 * u, 4 * u);
-      if (this.vine) this.vineAnchor(c);
-    });
+    const background = layer(W, H, dpr, () => {});
+    const c = background.getContext('2d');
+    yield* jungleSteps(c, W, H, hud, floorY, u, scene, stepped);
+    if (!config.rain) clearingFlowers(c, W * (scene % 2 ? .22 : .76), hud + (H - hud) * .92, u, scene);
+    contactShadow(c, home.x + home.w * .51, home.y + home.h * .96, home.w * .49, home.h * .069);
+    for (const s of g.structures) {
+      if (s.type === 'wheel') contactShadow(c, s.px, s.cy + s.R + 5 * u, s.R, 7 * u);
+      else contactShadow(c, s.px, s.bbox.y + s.h * .89, s.w * .43, s.h * .078);
+    }
+    if (this.bird) contactShadow(c, this.bird.x, this.bird.y + 34 * u, 26 * u, 4 * u);
+    if (this.vine) this.vineAnchor(c);
+    this.background = background;
+    yield;
     // Room above the stump: its top leaves stick out and must not be cut flat.
     this.hollow = layer(home.w + 38 * u, home.h + (20 + HOLLOW_TOP) * u, dpr, c => {
       c.translate(19 * u, HOLLOW_TOP * u);
       hollow(c, home.w, home.h);
     });
+    yield;
     this.seedPlates = [1, 2, 3].map(n => layer(64 * u, 44 * u, dpr, c => {
       c.translate(32 * u, 22 * u);
       seedPlate(c, n, u);
@@ -1372,13 +1441,21 @@ class Jungle {
     this.sill = layer(home.w, home.h * 1.05, dpr, c => sill(c, home.w, home.h));
     const label = homeLabelBox(g.ctx, home, u);
     this.label = { ...label, art: layer(label.w, label.h, dpr, c => homePlaque(c, label)) };
+    yield;
     if (this.bird) {
       this.perchArt = layer(78 * u, 55 * u, dpr, c => { c.scale(u, u); birdPerch(c); });
-      this.parrotArt = [false, true].map(open => layer(PARROT * (90 + 2 * PARROT_PAD) * u, PARROT * (90 + 2 * PARROT_PAD) * u, dpr, c => {
-        c.scale(PARROT * u, PARROT * u);
-        drawParrot(c, 45 + PARROT_PAD, 37 + PARROT_PAD, open);
-      }));
+      const parrot = [];
+      // (one feathered parrot a step: each is a long paint)
+      for (const open of [false, true]) {
+        yield;
+        parrot.push(layer(PARROT * (90 + 2 * PARROT_PAD) * u, PARROT * (90 + 2 * PARROT_PAD) * u, dpr, c => {
+          c.scale(PARROT * u, PARROT * u);
+          drawParrot(c, 45 + PARROT_PAD, 37 + PARROT_PAD, open);
+        }));
+      }
+      this.parrotArt = parrot;
     }
+    yield;
     if (this.vine) this.vineTip = layer(53 * u, 45 * u, dpr, c => {
       c.scale(u, u);
       leaf(c, 46, 26, 42, 30, -2.91, LEAVES[1], 840);
@@ -1389,12 +1466,34 @@ class Jungle {
       leaf(c, 4, 3, 11, 6, .95, LEAVES[1], 846);
     });
     if (this.puddles.length) {
-      this.rainFloor = layer(W, H, dpr, c => {
+      const xs = this.puddles.flatMap(p => [p.x - p.rx * 1.4 - 4, p.x + p.rx * 1.4 + 4]);
+      const ys = this.puddles.flatMap(p => [p.y - p.ry * 1.4 - 4, p.y + p.ry * 1.4 + 4]);
+      for (const s of this.shelters) {
+        xs.push(s.x - 78 * u, s.x + 78 * u);
+        ys.push(s.y - 62 * u, s.y + 32 * u);
+      }
+      const x = Math.max(0, Math.floor(Math.min(...xs))), y = Math.max(0, Math.floor(Math.min(...ys)));
+      const w = Math.min(W, Math.ceil(Math.max(...xs))) - x;
+      const h = Math.min(H, Math.ceil(Math.max(...ys))) - y;
+      const art = layer(w, h, dpr, c => {
+        c.translate(-x, -y);
         for (const p of this.puddles) drawPuddle(c, p);
         for (const s of this.shelters) umbrella(c, s.x, s.y, u, s.dir);
       });
-      this.rainFilm = layer(W, H - hud, dpr, c => drawRain(c, W, H - hud, u));
+      this.rainFloor = { art, x, y, w, h };
+      const clip = new Path2D();
+      clip.rect(0, hud, W, H - hud);
+      for (const s of this.shelters) {
+        const cx = s.x - s.dir * 8 * u, cy = s.y - 7 * u;
+        clip.moveTo(cx + 47 * u, cy);
+        clip.ellipse(cx, cy, 47 * u, 42 * u, 0, 0, TAU);
+      }
+      this.rainClip = clip;
+      yield;
+      this.rainFilm = layer(W, H - hud, dpr, () => {});
+      yield* drawRain(this.rainFilm.getContext('2d'), W, H - hud, u);
     }
+    yield;
     for (const s of g.structures) {
       if (s.type === 'wheel') {
         s.visual = { x: s.px - s.R - 22 * u, y: s.cy - s.R - 6 * u, w: s.R * 2 + 44 * u, h: s.R * 2 + 28 * u };
@@ -1404,14 +1503,16 @@ class Jungle {
           wheelRim(c, s.R, 0, 0);
         });
         s.rotor = layer(s.R * 2, s.R * 2, dpr, c => wheelRotor(c, s.R));
+        yield;
         continue;
       }
       s.visual = { x: s.bbox.x - 12 * u, y: s.bbox.y, w: s.w + 24 * u, h: s.h + 12 * u };
       for (const front of [false, true]) {
         s[front ? 'front' : 'back'] = layer(s.visual.w, s.visual.h, dpr, c => {
           c.translate(12 * u, 0);
-          bush(c, s.w, s.h, front, level.w4.scene + 20);
+          bush(c, s.w, s.h, front, scene + 20);
         });
+        yield;
       }
     }
   }
@@ -1900,16 +2001,11 @@ class Jungle {
   drawFloor(c, t) {
     const { W, H, u } = this.g;
     if (this.raining) {
-      stamp(c, this.rainFloor, 0, 0, W, H);
+      const { art, x, y, w, h: groundHeight } = this.rainFloor;
+      stamp(c, art, x, y, w, groundHeight);
       const h = H - this.hud, shift = t * 238 % h;
       c.save();
-      c.beginPath();
-      c.rect(0, this.hud, W, h);
-      for (const s of this.shelters) {
-        c.moveTo(s.x + 45 * u, s.y - 7 * u);
-        c.ellipse(s.x - s.dir * 8 * u, s.y - 7 * u, 47 * u, 42 * u, 0, 0, TAU);
-      }
-      c.clip('evenodd');
+      c.clip(this.rainClip, 'evenodd');
       stamp(c, this.rainFilm, 0, this.hud + shift, W, h);
       stamp(c, this.rainFilm, 0, this.hud + shift - h, W, h);
       c.restore();

@@ -1,8 +1,9 @@
+import { canvasScale, screenAnimation } from './quality.js';
 // Dzungarian hamsters: picks the furry sprite for a pose (see fur.js), adds
 // the live eyes and everything the hamster wears. Side view (profile: running,
 // sniffing…), front view (sitting, standing up, nibbling, held, plush toy).
 import { drawIcon } from './icons.js';
-import { getSprite, spriteSteps, frameBudget, dropUrgent, blit, devScale, trace, SIDE_POSES, FRONT_POSES } from './fur.js';
+import { getSprite, spriteSteps, frameBudget, pumpSprites, blit, devScale, trace, SIDE_POSES, FRONT_POSES } from './fur.js';
 export { warmJobs, spriteCount, frameBudget, takeUrgent, pumpSprites } from './fur.js';
 
 // Dzungarian coats: grey-brown back, thin dark dorsal stripe, lighter flank
@@ -48,15 +49,13 @@ function star5(ctx, cx, cy, R) {
 // Short locks grow back from the bridge of the nose. Keep their tips over
 // the moving eye, with the longer hair and socket baked into the sprite.
 let browTips, cheekTips;
-function bead(ctx, v, x, y, rx, ry, flip, angle) {
+function paintBead(ctx, v, flip) {
   if (!browTips) {
     browTips = new Path2D('M.93 -.71 Q.54 -.89 .21 -.58 L.61 -.69 L.39 -.49 Q.78 -.64 1.12 -.35 Z ' +
       'M-.17 -.96 L-.94 -.32 L-.71 -.64 L-1.09 -.29 Q-.83 -.96 -.17 -.96');
     cheekTips = new Path2D('M-1.24 .28 L-.74 .35 L-.93 .47 L-.56 .5 L-.81 .63 L-.33 .65 Q-.93 .97 -1.24 .28 ' +
       'M1.12 .36 Q.73 .42 .45 .64 L.81 .56 L.58 .73 Q1 .66 1.12 .36');
   }
-  ctx.save();
-  ctx.translate(x, y); ctx.rotate(angle); ctx.scale(flip * rx, ry);
   // One corner is tucked under the brow and the other points at the nose.
   ctx.beginPath(); ctx.moveTo(-1.06, -0.07);
   ctx.bezierCurveTo(-0.74, -0.99, 0.53, -1.21, 1.01, 0.16);
@@ -75,6 +74,32 @@ function bead(ctx, v, x, y, rx, ry, flip, angle) {
   ctx.fillStyle = v.fur; ctx.fill(browTips);
   ctx.globalAlpha *= 0.76;
   ctx.fillStyle = v.band; ctx.fill(cheekTips);
+}
+
+const beadArt = new Map();
+// (a world that treats the fur pictures it is handed, see worlds5.js, leaves the eyes alone)
+export function isEyeArt(img) {
+  for (const art of beadArt.values()) if (art === img) return true;
+  return false;
+}
+
+function bead(ctx, v, x, y, rx, ry, flip, angle) {
+  ctx.save();
+  ctx.translate(x, y); ctx.rotate(angle); ctx.scale(flip * rx, ry);
+  if (ctx.globalAlpha === 1 && ctx.globalCompositeOperation === 'source-over') {
+    const key = v.id + flip;
+    let art = beadArt.get(key);
+    if (!art) {
+      art = document.createElement('canvas');
+      art.width = art.height = 72;
+      const c = art.getContext('2d');
+      c.setTransform(24, 0, 0, 24, 36, 36);
+      paintBead(c, v, flip);
+      art.addEventListener('contextlost', () => beadArt.delete(key));
+      beadArt.set(key, art);
+    }
+    ctx.drawImage(art, -1.5, -1.5, 3, 3);
+  } else paintBead(ctx, v, flip);
   ctx.restore();
 }
 
@@ -198,9 +223,9 @@ export function drawHamster(ctx, v, r, o = {}) {
     else pose = 'idle';
   }
   const eyes = o.eyes || (o.blink ? 'blink' : 'open');
-  const s = getSprite('side', v, pose, k, { cheeks: o.cheeks || 0, mouth: MOUTH[o.mouth] || 0, tongue: o.mouth === 'tongue', arcs: o.arcs }, devScale(ctx) * r);
+  const s = o.sprite || getSprite('side', v, pose, k, { cheeks: o.cheeks || 0, mouth: MOUTH[o.mouth] || 0, tongue: o.mouth === 'tongue', arcs: o.arcs }, devScale(ctx) * r);
   ctx.save();
-  wear(ctx, v, r, s, o, eyes, o.t || 0);
+  if (s) wear(ctx, v, r, s, o, eyes, o.t || 0);
   ctx.restore();
 }
 
@@ -227,8 +252,8 @@ export function drawHamsterFront(ctx, v, r, t = 0, o = {}) {
   ctx.save();
   if (shadow) { oval(ctx, 0, 1.0*r, 0.82*r, 0.10*r); ctx.fillStyle = 'rgba(120,80,50,0.18)'; ctx.fill(); }
   if (!held) { ctx.translate(0, r); ctx.scale(1 - breathe, 1 + breathe); ctx.translate(0, -r); }
-  const s = getSprite('front', v, pose, k, { cheeks: o.cheeks || 0, mouth: MOUTH[mouth] || 0, tongue: mouth === 'tongue', arcs: o.arcs }, devScale(ctx) * r);
-  wear(ctx, v, r, s, o, eyes, t);
+  const s = o.sprite || getSprite('front', v, pose, k, { cheeks: o.cheeks || 0, mouth: MOUTH[mouth] || 0, tongue: mouth === 'tongue', arcs: o.arcs }, devScale(ctx) * r);
+  if (s) wear(ctx, v, r, s, o, eyes, t);
   ctx.restore();
 }
 
@@ -731,13 +756,9 @@ function costumeFront(ctx, id, r, m, t, hasHat) {
 // Self-animating mascot on a <canvas>. Returns a stop() function.
 // getOpts() may return drawHamsterFront options (outfit…) each frame.
 export function mountMascot(canvas, variant = VARIANTS[0], getOpts = null) {
-  let raf = 0;
   const ctx = canvas.getContext('2d');
-  const frame = (now) => {
-    raf = requestAnimationFrame(frame);
-    const w = canvas.clientWidth, h = canvas.clientHeight;
-    if (!w || !h) return;
-    const dpr = window.devicePixelRatio || 1;
+  return screenAnimation(canvas, (now, w, h) => {
+    const dpr = canvasScale();
     if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
       canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
     }
@@ -747,10 +768,11 @@ export function mountMascot(canvas, variant = VARIANTS[0], getOpts = null) {
     const opts = getOpts ? getOpts() : {};
     const r = Math.min(w / 2.3, h / 2.6) * (opts.outfit ? 0.84 : 1);
     ctx.translate(w / 2, h / 2 + r * (opts.outfit ? 0.24 : 0.1) - Math.abs(Math.sin(t * 1.6)) * r * 0.035);
-    drawHamsterFront(ctx, opts.variant || variant, r, t, opts);
-  };
-  raf = requestAnimationFrame(frame);
-  return () => cancelAnimationFrame(raf);
+    frameBudget(0);
+    try { drawHamsterFront(ctx, opts.variant || variant, r, t, opts); }
+    finally { frameBudget(Infinity); }
+    pumpSprites(2);
+  }, 30);
 }
 
 // Title screen: a big hamster living its little life — sniffing, standing
@@ -765,18 +787,16 @@ const AIR = [   // [x -1..1, y 0..1 in the band, size, seed rotation | 0 = spark
   [-0.96, 0.18, 0.075, 0], [-0.32, 0.22, 0.06, 0], [0.40, 0.72, 0.055, 0], [1.0, 0.80, 0.08, 0], [0.44, 0.08, 0.05, 0], [-0.30, 0.86, 0.045, 0],
 ];
 export function mountTitleScene(canvas, getInfo = null, onTap = null) {
-  let raf = 0, hopT = -9, seg = 0, segT0 = null, todo = [], job = null, todoKey = '';
+  let hopT = -9, seg = 0, segT0 = null, todo = [], job = null, todoKey = '', until = 0;
   let lastW = 0, lastH = 0, over = 0;
+  const sprites = new Map();
   const ctx = canvas.getContext('2d');
   canvas.addEventListener('pointerdown', () => {
     const now = performance.now() / 1000;
     if (now - hopT > 0.55) { hopT = now; if (onTap) onTap(); }
   });
-  const frame = (now) => {
-    raf = requestAnimationFrame(frame);
-    const w = canvas.clientWidth, h = canvas.clientHeight;
-    if (!w || !h) return;
-    const dpr = window.devicePixelRatio || 1;
+  return screenAnimation(canvas, (now, w, h) => {
+    const dpr = canvasScale();
     if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
       canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
     }
@@ -804,19 +824,29 @@ export function mountTitleScene(canvas, getInfo = null, onTap = null) {
 
     // the frames of the tricks to come are prepared in small steps between the
     // frames; until one is ready, a neighbouring frame or the resting pose stands in
-    const R = dpr * r, key = v.id + '|' + Math.round(R);
+    const R = Math.min(68, dpr * r), key = v.id + '|' + Math.round(R / 8);
     if (key !== todoKey) {
-      todoKey = key; todo = []; job = null;
-      const seen = new Set();
-      getSprite('side', v, 'idle', 0, {}, R);
-      for (const [vw, ps] of [...SHOW, ['side', 'run']]) {
-        if (seen.has(vw + ps)) continue;
-        seen.add(vw + ps);
+      todoKey = key; todo = []; job = null; sprites.clear();
+      until = now + 8000;
+      const poses = new Map(SHOW.map(([vw, ps]) => [ps, vw]));
+      poses.set('run', 'side');
+      const queue = (vw, ps, f, n) => {
+        const opts = ps === 'run' ? { mouth: 1 } : {};
+        todo.push({ key: ps + f, steps: spriteSteps(vw, v, ps, (f + .5) / n, opts, vw === 'side' ? R : R * .85) });
+      };
+      queue('side', 'idle', 0, 1);
+      queue('front', 'sit', 0, 1);
+      for (const [ps, vw] of poses) {
         const n = (vw === 'side' ? SIDE_POSES : FRONT_POSES)[ps].n;
-        for (let f = 0; f < n; f++) todo.push(() => spriteSteps(vw, v, ps, (f + 0.5) / n, {}, vw === 'side' ? R : R * 0.85));
+        queue(vw, ps, 0, n);
+        queue(vw, ps, Math.floor(n / 2), n);
       }
     }
-    frameBudget(0);
+    const activePose = k < 1 ? 'run' : pose;
+    const def = (view === 'side' || k < 1 ? SIDE_POSES : FRONT_POSES)[activePose];
+    const f = Math.floor((k < 1 ? t * 3.2 : pk) * def.n) % def.n;
+    const sprite = sprites.get(activePose + (f >= def.n / 4 && f < def.n * .75 ? Math.floor(def.n / 2) : 0))
+      || sprites.get(activePose + '0') || sprites.get(view === 'side' || k < 1 ? 'idle0' : 'sit0');
 
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, w, h);
@@ -845,25 +875,23 @@ export function mountTitleScene(canvas, getInfo = null, onTap = null) {
     }
     ctx.translate(cx, gy - jump);
     ctx.scale(1 - sq + pop, 1 + sq - pop);
-    if (k < 1) {
+    if (sprite && k < 1) {
       ctx.translate(0, -r * 0.68);
-      drawHamster(ctx, v, r, { outfit, t, pose: 'run', k: t * 3.2, eyes: 'happy', mouth: 'grin' });
-    } else if (view === 'side') {
+      drawHamster(ctx, v, r, { outfit, sprite, t, pose: 'run', k: t * 3.2, eyes: 'happy', mouth: 'grin' });
+    } else if (sprite && view === 'side') {
       ctx.translate(0, -r * 0.68);
-      drawHamster(ctx, v, r, { outfit, t, pose, k: pk, blink: (t % 3.6) < 0.13,
+      drawHamster(ctx, v, r, { outfit, sprite, t, pose, k: pk, blink: (t % 3.6) < 0.13,
         eyes: pose === 'scratch' || (pose === 'yawn' && pk > 0.2 && pk < 0.8) ? 'closed' : null });
-    } else {
+    } else if (sprite) {
       ctx.translate(r * 0.12, -fr);
-      drawHamsterFront(ctx, v, fr, t, { outfit, pose, k: pk, shadow: false, seed: false });
+      drawHamsterFront(ctx, v, fr, t, { outfit, sprite, pose, k: pk, shadow: false, seed: false });
     }
-    frameBudget(Infinity);
-    dropUrgent();   // (the list above covers them)
-    const t0 = performance.now();
-    while ((job || todo.length) && performance.now() - t0 < 7) {
-      job = job || todo.shift()();
-      if (job.next().done) job = null;
+    if (now >= until) { job = null; todo.length = 0; }
+    const end = performance.now() + 4;
+    while ((job || todo.length) && performance.now() < end) {
+      job ||= todo.shift();
+      const result = job.steps.next();
+      if (result.done) { sprites.set(job.key, result.value); job = null; }
     }
-  };
-  raf = requestAnimationFrame(frame);
-  return () => cancelAnimationFrame(raf);
+  }, 30);
 }

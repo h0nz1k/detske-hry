@@ -1,6 +1,6 @@
 // Game loop — manages one level from start to completion
 import { getLevel } from './levels.js';
-import { Hamster, VARIANTS, HAM_BASE, warmJobs, frameBudget, takeUrgent } from './hamster.js';
+import { Hamster, VARIANTS, HAM_BASE, frameBudget, takeUrgent, catchGlowSteps } from './hamster.js';
 import { outfitFrom } from './items.js';
 import {
   drawRug, drawHomeBack, drawHomeFront, homeSlotPos, rocketHome, homeBounds,
@@ -8,16 +8,21 @@ import {
   drawCoin, drawBonus, drawTutorialArrow, homeLabelBox, drawHomeLabel, drawHint, drawPowerUpGlow, drawPowerUpBadge, FONT,
 } from './render.js';
 import { drawCat, drawVacuum, drawBall, drawToy, drawPepper, drawFood, drawBubble, bubbleBox, bubbleRect, drawCard, drawBanner, drawCombo, drawMound } from './scene.js';
-import { drawRoomBackground } from './rooms.js';
+import { drawRoomBackground, drawRoomScenery, drawRoomAnimation, prepareRoomBackgroundSteps, roomSceneryBands } from './rooms.js';
 import { drawDarkness, drawFlashlight, drawWarmGlow, drawMoonPatch, drawMoonBeam, drawOwl, drawOwlPerch, drawCar, drawBelt } from './worlds.js';
 import { drawFootprints, drawPartyDecor, drawMagpiePerch, drawMagpie, drawMagpieTarget, drawSnowman, drawCeiling, drawUfoBeam, drawDogBed, drawDog, drawToyBall, drawMoonCat, drawUfo } from './worlds2.js';
 import { createWorld3, W3_PROPS } from './worlds3.js';
-import { createFinder, wrapSecret } from './secrets3.js';
+import { createFinder, wrapSecret, warmStills } from './secrets3.js';
 import { createJungle, jungleLayout } from './worlds4.js';
 import { createCastle, castleLayout } from './worlds5.js';
+import { canvasScale, FrameQuality, diagnostics } from './quality.js';
+import { spriteSteps, dropUrgent, pinRestingSprite, clearPinnedSprites } from './fur.js';
+import { layer, stamp } from './material.js';
 import { Fx } from './fx.js';
 import { LINES, HAMSTER_NAMES, GREY_NAME, GREY_VARIANT, pick } from './texts.js';
 import { playSqueek, playCoin, playHome, playRelease, playWin, unlockAudio, sfx } from './audio.js';
+
+let warmCtx = null;   // the one-pixel canvas of the loading frames (see _warmPass)
 
 // the HUD strip: 64 px, plus the notch on phones that have one (it grows by --sat, see style.css)
 export let HUD_H = 64;
@@ -40,24 +45,39 @@ function seededRng(seed) {
   };
 }
 
+const drawOrder = (a, b) => a.y - b.y;
+
 export class Game {
   // opts.sim: headless simulation { W, H } — no canvas, no sound, no effects
   constructor(canvas, levelNum, progress, callbacks, opts = {}) {
     this.canvas   = canvas;
     this.sim      = opts.sim || null;
     this.ctx      = this.sim ? null : canvas.getContext('2d');
+    this._invalidateBackground = () => { this.backgroundDirty = true; };
+    this.backgroundDirty = true;
     this.levelNum = levelNum;
     this.progress = progress;
     this.callbacks = callbacks || {}; // { onComplete, onFail, onCoinsChange, onDiscover }
     this.level    = getLevel(levelNum);
+    // Stage lighting, the domino mat and the magnifier blend with or read
+    // the scenery. Keep their source pixels on the same canvas.
+    const blend = this.level.room.id === 'podium' || ['tiny', 'domino'].includes(this.level.sx?.mode);
+    this.backgroundCanvas = blend ? null : opts.backgroundCanvas || null;
     this.timeLimit = this.level.timeLimit;
     this.extraTime = 0; this.usedExtra = false;
     this.outfit   = outfitFrom(progress.equipped);
     this.costume  = this.outfit && this.outfit.costume ? this.outfit.costume.id : null;
     this.fx = new Fx(); this.fx.quiet = !!this.sim;
-    this.frameMs = []; this.warmQueue = [];   // CPU time of the last frames (ms); sprites still to pre-render
+    this.frameMs = [];
+    this.warmQueue = [];
+    this.homeHamsters = [];
+    this.renderItems = [];
 
-    this.dpr = this.sim ? 1 : (window.devicePixelRatio || 1);
+    this.dpr = this.sim ? 1 : canvasScale();
+    this.artScale = this.dpr;
+    this.deferArt = opts.deferArt;
+    this.quality = new FrameQuality();
+    this._boundLoop = this._loop.bind(this);
     this._resize();
     this.time = 0;
     this.pointer = { x: -999, y: -999, active: false, down: false, hover: 0 };
@@ -492,7 +512,10 @@ export class Game {
     const u0 = this.u;
     this._resize();
     this._layout();
-    this.w4?.relayout(HUD_H);
+    this.homeArt = null;
+    this.backgroundDirty = true;
+    this.w4?.relayout(HUD_H, this.loading);
+    if (this.loading && this.w4) this.loadingArt = this.w4.artSteps;
     for (const h of this.hamsters) {
       h.speed *= this.u / u0;
       h.radius = this.hamR;
@@ -630,11 +653,19 @@ export class Game {
   // The home on screen, for whatever must keep clear of it: glass, frame, the lid with its handle, the label
   _homeRects(ctx) {
     const u = this.u, hb = homeBounds(this.home);
-    ctx.save();
-    const lb = homeLabelBox(ctx, this.home, u);
-    ctx.restore();
+    const lb = this._homeLabel(ctx);
     const lid = this.hasLid ? Math.max(24 * u, 18 * u + (hb.w + 12 * u) * Math.sin((this.lidAngle + 0.12) * 0.30)) : 24 * u;
     return [{ x: hb.x - 8 * u, y: hb.y - lid, w: hb.w + 16 * u, h: hb.h + lid + 3 * u }, lb];
+  }
+
+  _homeLabel(ctx) {
+    if (this.labelHome !== this.home) {
+      this.labelHome = this.home;
+      ctx.save();
+      this.labelBox = homeLabelBox(ctx, this.home, this.u);
+      ctx.restore();
+    }
+    return this.labelBox;
   }
 
   // Worlds 11+: "Nová kartička do alba!" goes into the slot under the HUD (or just below the card,
@@ -684,33 +715,68 @@ export class Game {
     this.canvas.addEventListener('pointermove',  this._boundMove,   { passive: false });
     this.canvas.addEventListener('pointerup',    this._boundUp,     { passive: false });
     this.canvas.addEventListener('pointercancel',this._boundUp,     { passive: false });
-    this._warm();
-    this.lastTime = performance.now();
-    this.rafId = requestAnimationFrame(this._loop.bind(this));
+    this.backgroundCanvas?.addEventListener('contextrestored', this._invalidateBackground);
+    this.panel = diagnostics(this.canvas);
+    this.loading = true;
+    const variants = new Set(this.hamsters.map(h => h.variant));
+    this.loadingArt = this.w4?.artSteps;
+    this.loadingSprites = this._openingSprites(variants);
+    this.loadingBackground = null;
+    this.warmPasses = 0;
+    this.ready = new Promise(resolve => { this._resolveReady = resolve; });
+    this.rafId = requestAnimationFrame(this._boundLoop);
   }
 
-  // Furry sprites: the ones every level needs right away are rendered now,
-  // the rest (standing up, washing, stuffed cheeks…) a few per frame.
-  _warm() {
-    const seen = new Set(), vars = [];
-    for (const h of this.hamsters) if (!seen.has(h.variant.id)) { seen.add(h.variant.id); vars.push(h.variant); }
+  // A frame drawn while the level is still loading, onto a canvas of one pixel: it builds the
+  // pictures the first real frame would otherwise paint all at once (a large still is painted
+  // band by band, see warmStills). True while there is more to build.
+  _warmPass() {
+    const real = this.ctx;
+    warmCtx ||= document.createElement('canvas').getContext('2d');
+    this.ctx = warmCtx;
+    warmStills(true);
+    frameBudget(0);
+    try { this.render(!this.backgroundCanvas); } finally {
+      frameBudget(Infinity);
+      this.ctx = real;
+    }
+    return warmStills(false);
+  }
+
+  *_openingSprites(variants) {
+    dropUrgent();
+    if (!this.w4 && !this.backgroundCanvas) {
+      yield* prepareRoomBackgroundSteps(this.level.room.id, this.W, this.H, HUD_H, this.floorY, this.u, this.artScale, !!this.level.upsideDown);
+    }
     const R = this.hamR * this.dpr;
-    const jobs = warmJobs(vars, { side: R, front: R * 0.86, home: R * 0.86 * HOME_SCALE }, this.hamsters.some(h => h.type === 'jedlik') ? [0, 0.5, 1] : [0, 0.5]);
-    for (const job of jobs.now) job();
-    this.warmQueue = jobs.later;
+    for (const variant of variants) {
+      const side = yield* spriteSteps('side', variant, 'idle', 0, {}, R);
+      pinRestingSprite('side', variant, side);
+      const front = yield* spriteSteps('front', variant, 'sit', 0, {}, R * .86);
+      pinRestingSprite('front', variant, front);
+    }
+    if (!this.w4) for (const r of new Set(this.hamsters.map(h => h.radius))) yield* catchGlowSteps(r, this.dpr);
   }
 
   stop() {
     if (this.rafId) cancelAnimationFrame(this.rafId);
     this.rafId = null;
+    this.loading = false;
+    this._resolveReady?.();
+    this.loadingArt = this.loadingSprites = this.loadingBackground = this._resolveReady = null;
+    this.panel?.remove();
+    this.backgroundCanvas?.removeEventListener('contextrestored', this._invalidateBackground);
+    this.warmQueue.length = 0;
+    clearPinnedSprites();
+    dropUrgent();
     this.canvas.removeEventListener('pointerdown',  this._boundDown);
     this.canvas.removeEventListener('pointermove',  this._boundMove);
     this.canvas.removeEventListener('pointerup',    this._boundUp);
     this.canvas.removeEventListener('pointercancel',this._boundUp);
   }
 
-  pause()  { this.paused = true; }
-  resume() { this.paused = false; this.lastTime = performance.now(); }
+  pause()  { this.paused = true; this.quality.reset(); }
+  resume() { this.paused = false; this.lastTime = performance.now(); this.quality.reset(); }
 
   // "Ještě 20 vteřin!" after the time ran out
   addTime(sec) {
@@ -743,33 +809,69 @@ export class Game {
   _loop(now) {
     if (!this.rafId) return;
     const t0 = performance.now();
-    if (!this.paused) {
+    if (this.loading) {
+      while (performance.now() - t0 < 5) {
+        if (this.loadingArt) {
+          if (this.loadingArt.next().done) this.loadingArt = this.w4.artSteps = null;
+        } else if (this.backgroundCanvas && this.backgroundDirty) {
+          this.loadingBackground ||= this._backgroundSteps();
+          if (this.loadingBackground.next().done) this.loadingBackground = null;
+          break;
+        } else if (this.loadingSprites) {
+          if (this.loadingSprites.next().done) this.loadingSprites = null;
+        } else {
+          if (this.warmPasses < 40) {
+            if (this._warmPass()) {
+              this.warmPasses++;
+              break;
+            }
+            // Separate the first visible paint from the last large art step.
+            if ((this.w4 || this.level.sx?.mode === 'globe') && performance.now() - t0 >= 5) {
+              this.warmPasses = 40;
+              break;
+            }
+          }
+          this.loading = false;
+          this.lastTime = now;
+          this._resolveReady();
+          this._resolveReady = null;
+          this.callbacks.onReady?.();
+          break;
+        }
+      }
+      if (this.loading) {
+        this.rafId = requestAnimationFrame(this._boundLoop);
+        return;
+      }
+    }
+    const interval = this.paused ? 0 : this.quality.sample(now);
+    const scale = canvasScale();
+    if (scale !== this.dpr) {
+      this.dpr = scale;
+      this.canvas.width = Math.round(this.W * scale);
+      this.canvas.height = Math.round(this.H * scale);
+      // the glows at the new size are made between the frames
+      if (!this.w4) for (const r of new Set(this.hamsters.map(h => h.radius))) this.warmQueue.unshift(catchGlowSteps(r, scale));
+    }
+    if (!this.paused && interval !== 0) {
       const dt = Math.max(0, Math.min((now - this.lastTime) / 1000, 0.1));
       this.lastTime = now;
       this.update(dt);
     } else {
       this.lastTime = now;
     }
-    frameBudget(0);            // no new furry sprite while drawing: stand-ins now, the real ones below
-    this.render();
-    frameBudget(Infinity);
-    const t1 = performance.now();
-    this.frameMs.push(t1 - t0); if (this.frameMs.length > 600) this.frameMs.shift();
-    // spare time in this frame: pre-render a few more sprites
-    // (more of them during the opening seconds, when nobody is chasing anybody yet)
-    const budget = this.time < 3.5 ? 13 : 9;
+    frameBudget(0);
+    try { this.renderFrame(); } finally { frameBudget(Infinity); }
     const q = this.warmQueue;
-    q.unshift(...takeUrgent());
-    while (q.length && performance.now() - t0 < budget) {
-      if (typeof q[0] === 'function') q[0] = q[0]();
-      const step = q[0].next();
-      if (!step.done) continue;
-      q.shift();
-      const s = step.value;
-      // touch it once so its first real appearance costs nothing (the browser prepares its texture now)
-      this.ctx.save(); this.ctx.setTransform(1, 0, 0, 1, 0, 0); this.ctx.globalAlpha = 0.02; this.ctx.drawImage(s.c, 0, 0, 2, 2); this.ctx.restore();
+    if (q.length < 24) q.push(...takeUrgent());
+    const until = performance.now() + (interval <= 24 ? 4 : 1);
+    while (q.length && performance.now() < until) {
+      if (q[0].next().done) q.shift();
     }
-    this.rafId = requestAnimationFrame(this._loop.bind(this));
+    this.panel?.frame(now, interval, this.dpr, this.levelNum);
+    this.frameMs.push(performance.now() - t0);
+    if (this.frameMs.length > 600) this.frameMs.shift();
+    this.rafId = requestAnimationFrame(this._boundLoop);
   }
 
   update(dt) {
@@ -1681,7 +1783,7 @@ export class Game {
   pointerDown(x, y, kind = 'mouse') {
     const p = this.pointer;
     p.x = x; p.y = y; p.down = true; p.active = true; p.kind = kind;
-    if (this.paused || this.won || this.failed || this.intro) return false;
+    if (this.loading || this.paused || this.won || this.failed || this.intro) return false;
     const u = this.u;
     if (this.w4?.pointerDown(x, y)) return false;
 
@@ -2053,7 +2155,40 @@ export class Game {
 
   // ------------------------------------------------------------------ render
 
-  render() {
+  _paintBackground() {
+    for (const step of this._backgroundSteps(false)) { /* all at once (a resize, a GPU reset) */ }
+  }
+
+  // banded: the opening paints the room in a few steps straight into the canvas that keeps it
+  *_backgroundSteps(banded = true) {
+    const c = this.backgroundCanvas, { W, H, artScale, level } = this;
+    c.width = Math.round(W * artScale);
+    c.height = Math.round(H * artScale);
+    c.style.width = W + 'px';
+    c.style.height = H + 'px';
+    const ctx = c.getContext('2d', { alpha: false });
+    ctx.setTransform(artScale, 0, 0, artScale, 0, 0);
+    if (level.upsideDown) {
+      ctx.fillStyle = '#FFEFE6';
+      ctx.fillRect(0, 0, W, HUD_H);
+      ctx.beginPath();
+      ctx.rect(0, HUD_H, W, H - HUD_H);
+      ctx.clip();
+      ctx.translate(0, HUD_H + H);
+      ctx.scale(1, -1);
+    }
+    if (this.w4) this.w4.drawBackground(ctx);
+    else if (banded) yield* roomSceneryBands(ctx, level.room.id, W, H, HUD_H, this.floorY, this.u, !!level.upsideDown, 4);
+    else drawRoomScenery(ctx, level.room.id, W, H, HUD_H, this.floorY, this.u, !!level.upsideDown, artScale);
+    this.backgroundDirty = false;
+  }
+
+  renderFrame() {
+    if (this.backgroundCanvas && this.backgroundDirty) this._paintBackground();
+    this.render(!this.backgroundCanvas);
+  }
+
+  render(composite = true) {
     const ctx = this.ctx;
     const dpr = this.dpr;
     const W = this.W, H = this.H, u = this.u;
@@ -2064,17 +2199,20 @@ export class Game {
 
     ctx.save();
     ctx.scale(dpr, dpr);
-    ctx.clearRect(0, 0, W, H);
+    if (!composite) ctx.clearRect(0, 0, W, H);
     const up = !!lv.upsideDown;
     if (up) {
       // Secret level 1: the whole room is flipped upside down below the HUD!
-      ctx.fillStyle = '#FFEFE6'; ctx.fillRect(0, 0, W, HUD_H);
+      if (composite) { ctx.fillStyle = '#FFEFE6'; ctx.fillRect(0, 0, W, HUD_H); }
       ctx.save();
       ctx.beginPath(); ctx.rect(0, HUD_H, W, H - HUD_H); ctx.clip();
       ctx.translate(0, HUD_H + H); ctx.scale(1, -1);
     }
-    if (this.w4) this.w4.drawBackground(ctx);
-    else drawRoomBackground(ctx, lv.room.id, W, H, HUD_H, this.floorY, u, t, up);
+    if (this.w4) {
+      if (composite) this.w4.drawBackground(ctx);
+    } else if (composite) {
+      drawRoomBackground(ctx, lv.room.id, W, H, HUD_H, this.floorY, u, t, up, this.artScale);
+    } else drawRoomAnimation(ctx, lv.room.id, W, H, HUD_H, this.floorY, u, t);
     if (this.sf) this.sf.drawBack(ctx);
     if (lv.dog === 2) drawPartyDecor(ctx, W, HUD_H, this.floorY, this.home, u, t);
     if (up) drawCeiling(ctx, W, HUD_H, this.floorY, this.home, u, t, this._bannerRegion());
@@ -2103,8 +2241,25 @@ export class Game {
 
     // Home with the hamsters living inside
     if (this.w4) this.w4.drawHomeBack(ctx);
-    else drawHomeBack(ctx, this.home, lv.homeType, u);
-    const atHome = this.hamsters.filter(h => h.state === 'home').sort((a, b) => a.y - b.y);
+    else {
+      if (!this.homeArt) {
+        const hb = homeBounds(this.home), pad = 28 * u;
+        const x = Math.floor(hb.x - pad), y = Math.floor(hb.y - pad);
+        const w = Math.ceil(hb.x + hb.w + pad - x), h = Math.ceil(hb.y + hb.h + pad - y);
+        const art = layer(w, h, dpr, c => {
+          c.translate(-x, -y);
+          drawHomeBack(c, this.home, lv.homeType, u);
+        });
+        art.addEventListener('contextlost', () => { this.homeArt = null; });
+        this.homeArt = { art, x, y, w, h };
+      }
+      const { art, x, y, w, h } = this.homeArt;
+      stamp(ctx, art, x, y, w, h);
+    }
+    const atHome = this.homeHamsters;
+    atHome.length = 0;
+    for (const h of this.hamsters) if (h.state === 'home') atHome.push(h);
+    atHome.sort(drawOrder);
     for (const h of atHome) h.draw(ctx, outfit, h.giant ? HOME_SCALE * 0.65 : HOME_SCALE);
     const glow = grabbed ? 0.5 + 0.5 * Math.sin(t * 6)
       : (lv.tutorial && this.levelTime < 10 ? 0.15 : 0);
@@ -2115,7 +2270,8 @@ export class Game {
     if (this.ufo) drawUfoBeam(ctx, this.ufo, u, t);
 
     // Everything standing on the floor, sorted back to front
-    const items = [];
+    const items = this.renderItems;
+    items.length = 0;
     for (const s of this.structures) {
       if (s.type === 'tube') {
         const inside = this.hamsters.filter(h => h.state === 'in_tube' && h.tunnelData && h.tunnelData.tube === s);
@@ -2163,7 +2319,7 @@ export class Game {
         items.push({ y: h.y + h.radius * 0.68 + (st === 'fly' || st === 'liana' ? 400 : 0), draw: () => h.draw(ctx, outfit, st === 'disguise' && this.toys ? this.toys.r / h.radius : 1) });
       }
     }
-    items.sort((a, b) => a.y - b.y);
+    items.sort(drawOrder);
     // "Catch me!" auras first, so none of them lies over a neighbour's fur
     for (const h of this.hamsters) {
       const st = h.state;
@@ -2172,6 +2328,7 @@ export class Game {
     // coins lie on the floor: a hamster walking over one covers it, never the other way round
     for (const c of this.coins) this.w4 ? this.w4.seed(ctx, c, t) : drawCoin(ctx, c, u);
     for (const it of items) it.draw();
+    items.length = 0;
     if (this.magpie && this.magpie.state === 'warn' && this.magpie.target) {
       const mt = this.magpie.target;
       drawMagpieTarget(ctx, mt.x, mt.y, this.magpie.targetKind === 'hamster' ? mt.radius : 22 * u, this.magpie.warn, u, t);
@@ -2225,7 +2382,7 @@ export class Game {
     if (lv.tutorial && this.levelTime < 10 && !grabbed) {
       const h = this.hamsters[0];
       if (h && h.state !== 'home') {
-        drawTutorialArrow(ctx, h.x, h.y - h.radius * 1.5, this.home.x + this.home.w / 2, this.home.y + this.home.h * 0.6, u, homeLabelBox(ctx, this.home, u));
+        drawTutorialArrow(ctx, h.x, h.y - h.radius * 1.5, this.home.x + this.home.w / 2, this.home.y + this.home.h * 0.6, u, this._homeLabel(ctx));
       }
     }
 
@@ -2238,7 +2395,7 @@ export class Game {
       ctx.restore();
       ctx.translate(sh.x, sh.y);
       // "Domov" stays readable: same screen rect as the flipped pill, letters upright
-      const box = homeLabelBox(ctx, this.home, u);
+      const box = this._homeLabel(ctx);
       ctx.save();
       ctx.translate(0, HUD_H + H - 2 * box.y - box.h);
       drawHomeLabel(ctx, this.home, lv.homeType, u);

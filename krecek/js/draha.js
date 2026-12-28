@@ -287,6 +287,8 @@ export function createCourseBuilder(root, back) {
       }
       // used up: dimmed, and a tap only says so
       button.classList.toggle('draha-spent', left === 0);
+      // (a shown-again button would replay a shake left on it)
+      if (left !== 0 || button.hidden) button.classList.remove('draha-shake');
       button.setAttribute('aria-disabled', String(left === 0));
     }
     for (const cell of cells) {
@@ -613,6 +615,7 @@ export function createCourseBuilder(root, back) {
     const button = event.target.closest('[data-part]');
     if (!button || playing) return;
     if (remaining(button.dataset.part) === 0) {
+      // (the class stays after the shake until the button changes: a slow device still sees it)
       button.classList.remove('draha-shake');
       void button.offsetWidth;   // lets the shake start again on a second tap
       button.classList.add('draha-shake');
@@ -621,7 +624,6 @@ export function createCourseBuilder(root, back) {
     }
     choose(button.dataset.part);
   });
-  palette.addEventListener('animationend', event => event.target.classList.remove('draha-shake'));
 
   action('back').addEventListener('click', back);
   action('library').addEventListener('click', library.show);
@@ -744,6 +746,7 @@ export function createCourseBuilder(root, back) {
       camera.stop();
       clearInterval(idleTimer);
       stop();
+      for (const button of paletteButtons.values()) button.classList.remove('draha-shake');
       for (const modal of [dialog, challengeDialog, libraryDialog, helpDialog]) if (modal.open) modal.close();
     },
     hook: {

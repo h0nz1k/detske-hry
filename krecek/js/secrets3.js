@@ -8,6 +8,7 @@
 import { HUD_H } from './game.js';   // (a cycle: only read while a level runs)
 import { SECRET_LEVELS } from './levels.js';
 import { FONT, drawHint, homeBounds } from './render.js';
+import { settle } from './material.js';
 import { pegboard } from './rooms.js';
 import { bubbleBox, drawBubble } from './scene.js';
 import { drawDarkness } from './worlds.js';
@@ -67,17 +68,42 @@ function glow(c, x, y, r, rgb, a) {
 // A picture that stays the same from frame to frame (a sheet, a sky, a planet): drawn once into a
 // spare canvas of its own and stamped from there. It is drawn anew when `key` changes (another
 // screen size). (x, y, w, h): the part of the screen it covers, `res`: its pixels per screen pixel.
+// While a level loads (warmStills), a large still is painted a band of rows at a time, one band
+// per loading frame; only the finished picture is kept under its key.
+let stillSteps = false, stillMore = false, stillSince = 0;
+export function warmStills(on) {
+  const more = stillMore;
+  stillSteps = on; stillMore = false; stillSince = performance.now();
+  return more;
+}
 function still(ctx, own, name, key, res, x, y, w, h, draw) {
   let s = own[name];
   if (!s || s.key !== key) {
+    const part = s && s.part && s.part.key === key ? s.part : null;
     const cv = s ? s.cv : document.createElement('canvas');
-    cv.width = Math.max(1, Math.ceil(w * res)); cv.height = Math.max(1, Math.ceil(h * res));
+    const cw = Math.max(1, Math.ceil(w * res)), ch = Math.max(1, Math.ceil(h * res));
+    const bands = part ? part.bands : stillSteps && cw * ch > 2.5e5 ? Math.min(8, Math.ceil(cw * ch / 2.5e5)) : 1;
+    const from = part ? part.band : 0;
+    // (a loading frame that has already painted enough leaves the rest for the next one)
+    const to = !stillSteps ? bands : performance.now() - stillSince > 16 ? from : from + 1;
+    if (from === 0 && to > 0) { cv.width = cw; cv.height = ch; }
     const c = cv.getContext('2d');
-    c.setTransform(res, 0, 0, res, -x * res, -y * res);
-    draw(c);
-    s = own[name] = { cv, key, x, y, w: cv.width / res, h: cv.height / res };
+    for (let i = from; i < to; i++) {
+      c.save();
+      if (bands > 1) {
+        c.beginPath(); c.rect(0, Math.round(ch * i / bands), cw, Math.round(ch * (i + 1) / bands) - Math.round(ch * i / bands)); c.clip();
+      }
+      c.setTransform(res, 0, 0, res, -x * res, -y * res);
+      draw(c);
+      c.restore();
+      // (each band is rasterized in its own loading frame, not all of them at the first stamp)
+      if (bands > 1) settle(cv);
+    }
+    s = Object.assign(part ? s : { cv }, { key, x, y, w: cv.width / res, h: cv.height / res, part: null });
+    if (to < bands) { s.key = null; s.part = { key, band: to, bands }; stillMore = true; }
+    own[name] = s;
   }
-  if (ctx) ctx.drawImage(s.cv, s.x, s.y, s.w, s.h);
+  if (ctx && !s.part) ctx.drawImage(s.cv, s.x, s.y, s.w, s.h);
   return s;
 }
 
@@ -105,14 +131,20 @@ function cutFaint(cv, x, y, w, h) {
 // what lies left and right of the clear middle is stamped, band by band, so the clear part costs nothing.
 function stampFrame(ctx, s, res) {
   const cv = s.cv, w = cv.width, h = cv.height;
-  if (!s.bands) {
-    const d = cv.getContext('2d').getImageData(0, 0, w, h).data, step = Math.max(8, Math.round(16 * res)), mid = w >> 1;
-    s.bands = [];
-    for (let y0 = 0; y0 < h; y0 += step) {
-      const y1 = Math.min(h, y0 + step);
+  const step = Math.max(8, Math.round(16 * res)), mid = w >> 1;
+  const from = s.scannedTo || 0;
+  // Read each finished group of rows during loading. This also rasterizes
+  // the glass a band at a time instead of flushing it all on the last pass.
+  const paintedTo = s.part ? Math.round(h * s.part.band / s.part.bands) : h;
+  const to = s.part ? Math.floor(paintedTo / step) * step : h;
+  if (to > from) {
+    const d = cv.getContext('2d').getImageData(0, from, w, to - from).data;
+    s.bands ??= [];
+    for (let y0 = from; y0 < to; y0 += step) {
+      const y1 = Math.min(to, y0 + step);
       let xl = 0, xr = w;   // the clear run through the middle that all rows of the band share
       for (let y = y0; y < y1 && xr > xl; y++) {
-        const row = y * w * 4 + 3;
+        const row = (y - from) * w * 4 + 3;
         let a = mid, b = mid;
         if (d[row + mid * 4]) { xr = xl; break; }
         while (a > 0 && !d[row + (a - 1) * 4]) a--;
@@ -124,7 +156,9 @@ function stampFrame(ctx, s, res) {
       if (last && Math.abs(last[2] - band[2]) + Math.abs(last[3] - band[3]) <= step) { last[1] += band[1]; last[2] = Math.max(last[2], band[2]); last[3] = Math.min(last[3], band[3]); }
       else s.bands.push(band);
     }
+    s.scannedTo = to;
   }
+  if (s.part) return;
   const put = (sx, sy, sw, sh) => { if (sw > 0) ctx.drawImage(cv, sx, sy, sw, sh, s.x + sx / res, s.y + sy / res, sw / res, sh / res); };
   for (const [y, bh, xl, xr] of s.bands) { put(0, y, xl, bh); put(xr, y, w - xr, bh); }
 }
@@ -1785,23 +1819,39 @@ const REACH = [1.18, 1.24, 1.59, 1.55, 1.44, 1.27, 1.13, 1.05, 1.02, 0.97, 1.02,
 // The ground under a thing's shadow, as a table of distances: how far every spot round the thing
 // is from its outline (the spout, the handle, the needles and the yarn included), in pixels,
 // less than 0 inside it. One cell is two pixels.
+let fieldCv = null;
 function distField(p, R) {
   const s = p.s, M = R * 2.6, c = 2;
   const x0 = p.x - s * 1.7 - M, y0 = p.y - s * 2.1 - M, w = s * 3.4 + M * 2, h = s * 2.4 + M * 2;
-  const nx = Math.ceil(w / c), ny = Math.ceil(h / c), cv = document.createElement('canvas');
-  cv.width = nx; cv.height = ny;
-  const cx = cv.getContext('2d', { willReadFrequently: true });
+  const nx = Math.ceil(w / c), ny = Math.ceil(h / c);
+  // (one canvas for every table: a new one would set up its readable pixels each time)
+  fieldCv ||= document.createElement('canvas');
+  if (fieldCv.width < nx || fieldCv.height < ny) { fieldCv.width = Math.max(fieldCv.width, nx); fieldCv.height = Math.max(fieldCv.height, ny); }
+  const cx = fieldCv.getContext('2d', { willReadFrequently: true });
+  cx.setTransform(1, 0, 0, 1, 0, 0);
+  cx.clearRect(0, 0, nx, ny);
+  cx.save();
   cx.setTransform(1 / c, 0, 0, 1 / c, -x0 / c, -y0 / c);
   SHADOW_PROPS[p.kind](cx, p.x, p.y, s, 0);
+  cx.restore();
   const a = cx.getImageData(0, 0, nx, ny).data, inS = new Uint8Array(nx * ny);
-  for (let i = 0; i < nx * ny; i++) inS[i] = a[i * 4 + 3] > 40 ? 1 : 0;
-  // (squared Euclidean distances, Felzenszwalb & Huttenlocher, once to the thing and once to the light)
-  const edt = (on) => {
-    const INF = 1e9, f = new Float64Array(nx * ny);
-    for (let i = 0; i < nx * ny; i++) f[i] = on(i) ? 0 : INF;
-    const n = Math.max(nx, ny), v = new Int32Array(n), z = new Float64Array(n + 1), d = new Float64Array(n), q = new Float64Array(n);
-    const pass = (len, get, set) => {
-      for (let i = 0; i < len; i++) q[i] = get(i);
+  // (and the box of the cells inside the thing, one cell of light round it)
+  let i0 = nx, j0 = ny, i1 = 0, j1 = 0;
+  for (let j = 0, k = 0; j < ny; j++) for (let i = 0; i < nx; i++, k++) {
+    if (a[k * 4 + 3] <= 40) continue;
+    inS[k] = 1;
+    if (i < i0) i0 = i; if (i >= i1) i1 = i + 1; if (j < j0) j0 = j; if (j >= j1) j1 = j + 1;
+  }
+  // (squared Euclidean distances, Felzenszwalb & Huttenlocher, once to the thing and once to the
+  // light, each over the box [bi, bi + bw) × [bj, bj + bh) of the table: inside the thing the
+  // nearest light is never further than the ring round its box)
+  const n = Math.max(nx, ny), v = new Int32Array(n), z = new Float64Array(n + 1), d = new Float64Array(n), q = new Float64Array(n);
+  const edt = (on, bi, bj, bw, bh) => {
+    const INF = 1e9, f = new Float64Array(bw * bh);
+    for (let j = 0; j < bh; j++) for (let i = 0, k = (j + bj) * nx + bi; i < bw; i++, k++) f[j * bw + i] = inS[k] === on ? 0 : INF;
+    // (one row or column: cells at0, at0 + step, …)
+    const pass = (len, at0, step) => {
+      for (let i = 0; i < len; i++) q[i] = f[at0 + i * step];
       let k = 0; v[0] = 0; z[0] = -INF; z[1] = INF;
       for (let i = 1; i < len; i++) {
         let s2 = ((q[i] + i * i) - (q[v[k]] + v[k] * v[k])) / (2 * i - 2 * v[k]);
@@ -1810,14 +1860,20 @@ function distField(p, R) {
       }
       k = 0;
       for (let i = 0; i < len; i++) { while (z[k + 1] < i) k++; d[i] = (i - v[k]) * (i - v[k]) + q[v[k]]; }
-      for (let i = 0; i < len; i++) set(i, d[i]);
+      for (let i = 0; i < len; i++) f[at0 + i * step] = d[i];
     };
-    for (let x = 0; x < nx; x++) pass(ny, (y) => f[y * nx + x], (y, val) => { f[y * nx + x] = val; });
-    for (let y = 0; y < ny; y++) pass(nx, (x) => f[y * nx + x], (x, val) => { f[y * nx + x] = val; });
+    // (a column with nothing to measure to stays at INF: only the thing's columns, to the thing)
+    for (let x = 0; x < bw; x++) if (on === 0 || (x + bi >= i0 && x + bi < i1)) pass(bh, x, bw);
+    for (let y = 0; y < bh; y++) pass(bw, y * bw, 1);
     return f;
   };
-  const out = edt((i) => inS[i]), inn = edt((i) => !inS[i]), D = new Float32Array(nx * ny);
-  for (let i = 0; i < nx * ny; i++) D[i] = inS[i] ? -(Math.sqrt(inn[i]) - 0.5) * c : (Math.sqrt(out[i]) - 0.5) * c;
+  const D = new Float32Array(nx * ny);
+  if (i1 <= i0) return { at: () => M, x0, y0, x1: x0 + w, y1: y0 + h, M };
+  const out = edt(1, 0, 0, nx, ny);
+  const ci = Math.max(0, i0 - 1), cj = Math.max(0, j0 - 1), cw = Math.min(nx, i1 + 1) - ci, ch = Math.min(ny, j1 + 1) - cj, inn = edt(0, ci, cj, cw, ch);
+  for (let j = 0, k = 0; j < ny; j++) for (let i = 0; i < nx; i++, k++) {
+    D[k] = inS[k] ? -(Math.sqrt(inn[(j - cj) * cw + i - ci]) - 0.5) * c : (Math.sqrt(out[k]) - 0.5) * c;
+  }
   const at = (x, y) => {
     const i = Math.floor((x - x0) / c), j = Math.floor((y - y0) / c);
     if (i < 0 || j < 0 || i >= nx || j >= ny) return M;

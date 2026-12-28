@@ -1,4 +1,4 @@
-import { contactShadow } from './material.js';
+import { contactShadow, softStamp, warmSoftStamps } from './material.js';
 // Hamster entity: personalities, AI states, drawing in the scene
 import { drawHamster, drawHamsterFront, VARIANTS } from './hamsterart.js';
 export { VARIANTS, drawHamster, drawHamsterFront, mountMascot, mountTitleScene, warmJobs, spriteCount, frameBudget, takeUrgent, pumpSprites } from './hamsterart.js';
@@ -1257,28 +1257,100 @@ export class Hamster {
 }
 
 // Golden-amber aura under a catchable hamster and a ring of sparkles around it
+const catchHalos = [];
+let catchStar;
+function catchHalo(index) {
+  if (catchHalos[index]) return catchHalos[index];
+  const art = document.createElement('canvas'), half = 128, k = index / 16;
+  art.width = art.height = half * 2;
+  const c = art.getContext('2d');
+  const g = c.createRadialGradient(half, half, half * .3 / (1.62 + .12 * k), half, half, half);
+  g.addColorStop(0, `rgba(255,240,170,${.62 + .14 * k})`);
+  g.addColorStop(.5, `rgba(255,208,84,${.40 + .14 * k})`);
+  g.addColorStop(.8, `rgba(255,186,48,${.16 + .08 * k})`);
+  g.addColorStop(1, 'rgba(255,170,30,0)');
+  c.fillStyle = g;
+  c.fillRect(0, 0, art.width, art.height);
+  art.addEventListener('contextlost', () => { catchHalos[index] = null; });
+  return catchHalos[index] = art;
+}
+
 export function drawCatchGlow(ctx, r, t, disc = 1) {
-  const k = 0.5 + 0.5 * Math.sin(t * 3.4), R = r * (1.62 + 0.12 * k);
-  const gr = ctx.createRadialGradient(0, 0, r * 0.3, 0, 0, R);
-  gr.addColorStop(0, `rgba(255,240,170,${(0.62 + 0.14 * k) * disc})`);
-  gr.addColorStop(0.5, `rgba(255,208,84,${(0.40 + 0.14 * k) * disc})`);
-  gr.addColorStop(0.8, `rgba(255,186,48,${(0.16 + 0.08 * k) * disc})`);
-  gr.addColorStop(1, 'rgba(255,170,30,0)');
+  const k = .5 + .5 * Math.sin(t * 3.4), R = r * (1.62 + .12 * k);
   ctx.save();
-  ctx.translate(0, r * 0.08); ctx.scale(1, 0.84);
-  ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(0, 0, R, 0, Math.PI * 2); ctx.fill();
-  // sparkles: little four-point stars going round, each twinkling in its own time
-  const n = 6;
-  for (let i = 0; i < n; i++) {
-    const a = t * 0.9 + i * Math.PI * 2 / n, tw = 0.5 + 0.5 * Math.sin(t * 5 + i * 2.4);
-    const x = Math.cos(a) * r * 1.42, y = Math.sin(a) * r * 1.42, s = r * (0.10 + 0.11 * tw), q = s * 0.26;
-    ctx.beginPath();
-    ctx.moveTo(x, y - s); ctx.lineTo(x + q, y - q); ctx.lineTo(x + s, y); ctx.lineTo(x + q, y + q);
-    ctx.lineTo(x, y + s); ctx.lineTo(x - q, y + q); ctx.lineTo(x - s, y); ctx.lineTo(x - q, y - q); ctx.closePath();
-    ctx.fillStyle = `rgba(255,250,224,${0.55 + 0.45 * tw})`; ctx.fill();
-    ctx.strokeStyle = `rgba(240,160,20,${0.55 + 0.45 * tw})`; ctx.lineWidth = Math.max(1, r * 0.035); ctx.lineJoin = 'round'; ctx.stroke();
+  ctx.translate(0, r * .08); ctx.scale(1, .84);
+  const alpha = ctx.globalAlpha;
+  ctx.globalAlpha = alpha * disc;
+  softStamp(ctx, catchHalo(Math.round(k * 16)), -R, -R, R * 2, R * 2);
+  const m = ctx.getTransform(), lw = Math.max(1, r * .035);
+  for (let i = 0; i < 6; i++) {
+    const a = t * .9 + i * Math.PI / 3, tw = .5 + .5 * Math.sin(t * 5 + i * 2.4);
+    const s = r * (.10 + .11 * tw), x = Math.cos(a) * r * 1.42, y = Math.sin(a) * r * 1.42;
+    ctx.globalAlpha = alpha * (.55 + .45 * tw);
+    if (m.b || m.c) {
+      ctx.save();
+      ctx.translate(x, y); ctx.scale(s, s);
+      ctx.lineWidth = lw / s;
+      paintStar(ctx);
+      ctx.restore();
+      continue;
+    }
+    // a small picture of the star at its size on the screen, laid on whole pixels
+    const art = starArt(s * Math.abs(m.a), s * Math.abs(m.d), lw * Math.abs(m.a));
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.drawImage(art, Math.round(m.a * x + m.c * y + m.e - art.width / 2), Math.round(m.b * x + m.d * y + m.f - art.height / 2));
+    ctx.setTransform(m);
   }
   ctx.restore();
+}
+
+function paintStar(c) {
+  catchStar ||= new Path2D('M0 -1 L.26 -.26 L1 0 L.26 .26 L0 1 L-.26 .26 L-1 0 L-.26 -.26 Z');
+  c.fillStyle = '#FFFAE0';
+  c.strokeStyle = '#F0A014';
+  c.lineJoin = 'round';
+  c.fill(catchStar); c.stroke(catchStar);
+}
+
+const stars = new Map();
+// sx, sy: half size of the star in device pixels, lw: its outline in device pixels
+function starArt(sx, sy, lw) {
+  const qx = Math.round(sx * 2), qy = Math.round(sy * 2), ql = Math.round(lw * 4), key = (qx * 512 + qy) * 256 + ql;
+  let art = stars.get(key);
+  if (art) return art;
+  const hx = qx / 2, hy = qy / 2, line = ql / 4 / Math.max(.5, hx);
+  art = document.createElement('canvas');
+  art.width = 2 * Math.ceil(hx * (1 + line) + 2);
+  art.height = 2 * Math.ceil(hy * (1 + line) + 2);
+  const c = art.getContext('2d');
+  c.setTransform(hx, 0, 0, hy, art.width / 2, art.height / 2);
+  c.lineWidth = line;
+  paintStar(c);
+  art.addEventListener('contextlost', () => stars.delete(key));
+  if (stars.size > 400) stars.delete(stars.keys().next().value);
+  stars.set(key, art);
+  return art;
+}
+
+// While a level loads: the halo of every breath and the sparkles of every twinkle at the
+// sizes the level will draw them (r: radius of a hamster, sc: device pixels per unit)
+export function* catchGlowSteps(r, sc) {
+  const c = document.createElement('canvas').getContext('2d');
+  warmSoftStamps(true);
+  try {
+    for (let i = 0; i <= 16; i++) {
+      const R = r * (1.62 + .12 * i / 16);
+      c.setTransform(sc, 0, 0, sc * .84, 0, 0);
+      softStamp(c, catchHalo(i), -R, -R, R * 2, R * 2);
+      yield;   // (one halo a step: on a large screen one costs ~6 ms)
+    }
+  } finally { warmSoftStamps(false); }
+  const lw = Math.max(1, r * .035) * sc;
+  for (let i = 0; i <= 24; i++) {
+    const s = r * (.10 + .11 * i / 24);
+    starArt(s * sc, s * sc * .84, lw);
+  }
+  yield;
 }
 
 export function drawDizzyStars(ctx, x, y, r, t) {
