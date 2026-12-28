@@ -57,6 +57,9 @@ function aheadTick() {
   if (ahead.length) aheadT = later(aheadTick);
 }
 
+// A layout step that has changed the page yields this: the next step waits for the next frame.
+export const NEXT_FRAME = Symbol('next frame');
+
 // Artwork stays detached until all its sprites have been prepared.
 export function* spritePicture(draw, canvas) {
   frameBudget(0);
@@ -142,7 +145,9 @@ export class MenuArt {
     const start = performance.now();
     if (this.layout) {
       while (performance.now() - start < LAYOUT_MS) {
-        if (this.layout.next().done) { this.laidOut(); break; }
+        const step = this.layout.next();
+        if (step.done) { this.laidOut(); break; }
+        if (step.value === NEXT_FRAME) break;
       }
       this.schedule();
       return;

@@ -11,7 +11,7 @@ import { toggleMute, isMuted, unlockAudio, playSqueek, sfx } from './audio.js';
 import { icon, hydrateIcons, drainStar } from './icons.js';
 import { mountMascot, mountTitleScene, drawHamster, drawHamsterFront, VARIANTS } from './hamster.js';
 import { drawRoomPicture, flushRooms } from './rooms.js';
-import { MenuArt, clearMenuArt, spritePicture, paintAhead, dropAhead, aheadWhile } from './menu-art.js';
+import { MenuArt, NEXT_FRAME, clearMenuArt, spritePicture, paintAhead, dropAhead, aheadWhile } from './menu-art.js';
 import { canvasScale } from './quality.js';
 import { flushSprites, dropUrgent } from './fur.js';
 import { SHOP_ITEMS, outfitFrom } from './items.js';
@@ -232,8 +232,13 @@ function buildLevelSelect(keepScroll = null) {
 }
 
 
+// The cards are built off the document and go in as a few blocks, each in a frame of its own
+// (yield NEXT_FRAME): every insertion lays out and paints the whole list again, so inserting card by
+// card made one long frame per slice, and all fourteen at once one very long frame. The list is
+// complete in its first frames.
+const ROOMS_PER_BLOCK = 5;
 function* levelSelectSteps(keepScroll) {
-  const grid = $('level-grid');
+  const grid = $('level-grid'), cards = document.createDocumentFragment();
   grid.innerHTML = '';
   const total = totalStars(progress);
   $('levels-stars').textContent = total;
@@ -281,7 +286,11 @@ function* levelSelectSteps(keepScroll) {
       }
       row.appendChild(btn);
     }
-    grid.appendChild(sec);
+    cards.appendChild(sec);
+    if (ri % ROOMS_PER_BLOCK === ROOMS_PER_BLOCK - 1 || ri === ROOMS.length - 1) {
+      grid.appendChild(cards);
+      yield NEXT_FRAME;
+    }
     // a little picture of the room
     const c = sec.querySelector('canvas');
     menuArt.add(c, target => roomKey(room, target.clientWidth, target.clientHeight),
@@ -317,11 +326,11 @@ function* levelSelectSteps(keepScroll) {
       card.setAttribute('aria-label', `${SECRET_UI.locked(idx + 1)}, zamčeno. ${s.riddle}`);
     }
     sList.appendChild(card);
-    if (idx % 3 === 2) yield;
   }
   grid.appendChild(secBox);
 
   grid.insertAdjacentHTML('beforeend', `<p class="rooms-soon">${LEVELS_SOON(ROOMS.length, PLANNED_ROOMS.length > 0)}</p>`);
+  yield NEXT_FRAME;
   yield* buildWorldJump(current);
   // the world with the level to play next is the one on the screen
   if (current && keepScroll === null) {
@@ -336,8 +345,8 @@ function* levelSelectSteps(keepScroll) {
 // A strip of little world pictures under the title: one tap jumps to that world,
 // so even twenty worlds never mean a long scroll. The world in view is marked.
 function* buildWorldJump(current) {
-  const bar = $('world-jump');
-  bar.innerHTML = '';
+  const bar = document.createDocumentFragment();
+  $('world-jump').innerHTML = '';
   const targets = [...$('level-grid').querySelectorAll('.room'), $('level-grid').querySelector('.secrets-box')];
   for (const [i, sec] of targets.entries()) {
     const secret = i === ROOMS.length, room = ROOMS[i];
@@ -368,6 +377,7 @@ function* buildWorldJump(current) {
     }
     yield;
   }
+  $('world-jump').appendChild(bar);
 }
 
 // The picture at the top of a world's card (w × h CSS px)
