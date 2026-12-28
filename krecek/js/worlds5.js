@@ -7,7 +7,7 @@ import { hamsterRect, bubbleRect } from './scene.js';
 import { FONT, homeLabelBox } from './render.js';
 import { PERSONALITIES, VARIANTS, drawHamsterFront } from './hamster.js';
 import { GREY_NAME, GREY_VARIANT } from './texts.js';
-import { getSprite, SIDE_POSES, FRONT_POSES } from './fur.js';
+import { getSprite, spriteSteps, SIDE_POSES, FRONT_POSES } from './fur.js';
 import { isEyeArt } from './hamsterart.js';
 
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -1501,6 +1501,8 @@ function chestLid(c) {
 const FRAME_W = 70, FRAME_H = 90;
 const EYES = [[27.8, 40.3], [40.6, 40.3]];
 
+const PORTRAIT_R = 23, sitterOf = (who) => who ? 'sapphire' : 'mandarin';
+
 function portrait(c, who, px) {
   // The gilt frame.
   c.beginPath();
@@ -1531,7 +1533,7 @@ function portrait(c, who, px) {
   // The sitter is one of our own: the same fur as the hamsters on the floor.
   c.save();
   c.translate(35, 51);
-  paintFur(c, px, () => drawHamsterFront(c, VARIANTS.find(v => v.id === (who ? 'sapphire' : 'mandarin')), 23, 0, { shadow: false, seed: false }));
+  paintFur(c, px, () => drawHamsterFront(c, VARIANTS.find(v => v.id === sitterOf(who)), PORTRAIT_R, 0, { shadow: false, seed: false }));
   c.restore();
   // Shoulders in velvet.
   const coat = who ? ['#7f9c6a', '#4f6e4c', '#34503c'] : [VELVET[0], VELVET[1], VELVET[2]];
@@ -2151,6 +2153,9 @@ class Castle {
       }
     }
     for (const s of this.portraits) {
+      // (the sitter's fur is made first, in steps: the portrait then only lays it in the frame)
+      const sitter = VARIANTS.find(v => v.id === sitterOf(s.who));
+      yield* spriteSteps('front', sitter, 'sit', 0, { cheeks: 0, mouth: 0, tongue: false, arcs: undefined }, PORTRAIT_R * u * dpr);
       s.art = layer(FRAME_W * u, FRAME_H * u, dpr, c => { c.scale(u, u); portrait(c, s.who, dpr); });
       yield;
       s.stand = layer(84 * u, 122 * u, dpr, c => { c.translate(42 * u, 120 * u); c.scale(u, u); easel(c); });
@@ -2171,6 +2176,16 @@ class Castle {
         yield;
       }
       this.armourArt = art;
+    }
+    // The sprites the first frames show, with their castle look: the game makes the same
+    // sprites next (Game._openingSprites finds them made), the look would come a frame late.
+    const R = g.hamR * dpr;
+    for (const v of new Set((g.hamsters || []).map(h => h.variant))) {
+      for (const [view, pose, r] of [['side', 'idle', R], ['front', 'sit', R * .86]]) {
+        const sprite = yield* spriteSteps(view, v, pose, 0, {}, r);
+        if (sprite) paintedFur(sprite.c, dpr);
+        yield;
+      }
     }
   }
 
