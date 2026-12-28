@@ -58,6 +58,8 @@ function aheadTick() {
 }
 
 // A layout step that has changed the page yields this: the next step waits for the next frame.
+// Other steps only build nodes off the page and go on in the next task (nothing to lay out or
+// paint in between, so waiting for frames would only stretch the build).
 export const NEXT_FRAME = Symbol('next frame');
 
 // Artwork stays detached until all its sprites have been prepared.
@@ -108,7 +110,7 @@ export class MenuArt {
   }
 
   schedule() {
-    if (!this.closed && !this.paused && !this.raf && (this.layout || this.visible.size) && !document.hidden) this.raf = requestAnimationFrame(this.tick);
+    if (!this.closed && !this.paused && !this.raf && !this.soon && (this.layout || this.visible.size) && !document.hidden) this.raf = requestAnimationFrame(this.tick);
   }
 
   laidOut() {
@@ -141,15 +143,19 @@ export class MenuArt {
 
   tick() {
     this.raf = 0;
+    clearTimeout(this.soon);
+    this.soon = 0;
     if (document.hidden || this.closed || this.paused) return;
     const start = performance.now();
     if (this.layout) {
+      let frame = false;
       while (performance.now() - start < LAYOUT_MS) {
         const step = this.layout.next();
-        if (step.done) { this.laidOut(); break; }
-        if (step.value === NEXT_FRAME) break;
+        if (step.done) { this.laidOut(); frame = true; break; }
+        if (step.value === NEXT_FRAME) { frame = true; break; }
       }
-      this.schedule();
+      if (frame) this.schedule();
+      else this.soon = setTimeout(this.tick, 0);
       return;
     }
     const order = [...this.visible].sort((a, b) => a[1] - b[1]);
@@ -183,7 +189,8 @@ export class MenuArt {
   pause() {
     this.paused = true;
     cancelAnimationFrame(this.raf);
-    this.raf = 0;
+    clearTimeout(this.soon);
+    this.raf = this.soon = 0;
   }
 
   resume() {
@@ -194,7 +201,8 @@ export class MenuArt {
   close() {
     this.closed = true;
     cancelAnimationFrame(this.raf);
-    this.raf = 0;
+    clearTimeout(this.soon);
+    this.raf = this.soon = 0;
     document.removeEventListener('visibilitychange', this.onVisibility);
     this.observer.disconnect();
     this.finish?.();

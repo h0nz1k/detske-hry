@@ -234,17 +234,35 @@ function buildLevelSelect(keepScroll = null) {
 
 // The cards are built off the document and go in as a few blocks, each in a frame of its own
 // (yield NEXT_FRAME): every insertion lays out and paints the whole list again, so inserting card by
-// card made one long frame per slice, and all fourteen at once one very long frame. The list is
-// complete in its first frames.
+// card made one long frame per slice, and all fourteen worlds at once one very long frame. The
+// current world is scrolled to as soon as it is in, and again with each later block (below it the
+// list grows) and with the jump strip (it makes the header taller).
 const ROOMS_PER_BLOCK = 5;
 function* levelSelectSteps(keepScroll) {
-  const grid = $('level-grid'), cards = document.createDocumentFragment();
+  const grid = $('level-grid'), targets = [];
   grid.innerHTML = '';
   const total = totalStars(progress);
   $('levels-stars').textContent = total;
   const nextN = nextLevelToPlay();
   $('levels-bubble').innerHTML = (total ? pick(LEVELS_HELLO) : LEVELS_HELLO_FIRST) + ` <b>${LEVELS_NEXT(nextN)}</b>`;
-  let current = null;
+  const here = ROOMS.findIndex((_, ri) => nextN >= ri * LEVELS_PER_ROOM + 1 && nextN < (ri + 1) * LEVELS_PER_ROOM + 1);
+
+  // the world with the level to play next is the one on the screen (unless the list has been
+  // scrolled by hand meanwhile: the scroll position itself can't tell, the browser moves it too
+  // when the list above grows)
+  const scr = screens.levels, HAND = ['wheel', 'touchstart', 'pointerdown', 'keydown'];
+  let current = null, block = null, byHand = false;
+  const hand = () => { byHand = true; };
+  for (const e of HAND) scr.addEventListener(e, hand, { passive: true });
+  const scroll = () => {
+    if (byHand) return;
+    if (keepScroll !== null) scr.scrollTop = keepScroll;
+    else if (current?.isConnected) {
+      const head = scr.querySelector('.screen-header').offsetHeight;
+      const top = current.offsetTop - head - 10;
+      scr.scrollTop = top + current.offsetHeight > scr.clientHeight - head ? top : 0;
+    }
+  };
   for (const [ri, room] of ROOMS.entries()) {
     const first = ri * LEVELS_PER_ROOM + 1;
     const gate = roomGate(ri, progress), open = !gate;
@@ -266,7 +284,7 @@ function* levelSelectSteps(keepScroll) {
     sec.innerHTML = `<div class="room-head"><canvas class="room-thumb" width="1" height="1" aria-hidden="true"></canvas><h3>${room.name}</h3>${badge}${lock}</div>` +
       (open ? '<div class="room-levels"></div>' : '');
     const row = sec.querySelector('.room-levels');
-    if (nextN >= first && nextN < first + LEVELS_PER_ROOM) current = sec;
+    if (ri === here) current = sec;
     for (let n = first; row && n < first + LEVELS_PER_ROOM; n++) {
       const btn = document.createElement('button');
       const lv = getLevel(n);
@@ -286,16 +304,18 @@ function* levelSelectSteps(keepScroll) {
       }
       row.appendChild(btn);
     }
-    cards.appendChild(sec);
-    if (ri % ROOMS_PER_BLOCK === ROOMS_PER_BLOCK - 1 || ri === ROOMS.length - 1) {
-      grid.appendChild(cards);
-      yield NEXT_FRAME;
-    }
+    targets.push(sec);
     // a little picture of the room
     const c = sec.querySelector('canvas');
     menuArt.add(c, target => roomKey(room, target.clientWidth, target.clientHeight),
       (art, target) => roomPicture(art, room, target.clientWidth || 340, target.clientHeight || 84));
-    yield;
+    (block ??= document.createDocumentFragment()).appendChild(sec);
+    if (ri % ROOMS_PER_BLOCK === ROOMS_PER_BLOCK - 1 || ri === ROOMS.length - 1) {
+      grid.appendChild(block);
+      block = null;
+      scroll();
+      yield NEXT_FRAME;
+    } else yield;
   }
 
   // The sparkly secret bonus levels at the bottom of the list (compact cards: twelve fit a phone)
@@ -327,32 +347,28 @@ function* levelSelectSteps(keepScroll) {
     }
     sList.appendChild(card);
   }
+  targets.push(secBox);
   grid.appendChild(secBox);
-
   grid.insertAdjacentHTML('beforeend', `<p class="rooms-soon">${LEVELS_SOON(ROOMS.length, PLANNED_ROOMS.length > 0)}</p>`);
+  scroll();
   yield NEXT_FRAME;
-  yield* buildWorldJump(current);
-  // the world with the level to play next is the one on the screen
-  if (current && keepScroll === null) {
-    const scr = screens.levels, head = scr.querySelector('.screen-header').offsetHeight;
-    const top = current.offsetTop - head - 10;
-    scr.scrollTop = top + current.offsetHeight > scr.clientHeight - head ? top : 0;
-  } else if (keepScroll !== null) screens.levels.scrollTop = keepScroll;
-  if (kept.levels) kept.levels.top = screens.levels.scrollTop;
+  $('world-jump').appendChild(yield* buildWorldJump(targets, here));
+  scroll();
+  for (const e of HAND) scr.removeEventListener(e, hand);
+  if (kept.levels) kept.levels.top = scr.scrollTop;
   markWorldInView();
 }
 
 // A strip of little world pictures under the title: one tap jumps to that world,
 // so even twenty worlds never mean a long scroll. The world in view is marked.
-function* buildWorldJump(current) {
+function* buildWorldJump(targets, here) {
   const bar = document.createDocumentFragment();
   $('world-jump').innerHTML = '';
-  const targets = [...$('level-grid').querySelectorAll('.room'), $('level-grid').querySelector('.secrets-box')];
-  for (const [i, sec] of targets.entries()) {
+  for (let i = 0; i <= ROOMS.length; i++) {
     const secret = i === ROOMS.length, room = ROOMS[i];
     const btn = document.createElement('button');
     btn.type = 'button';
-    btn.className = 'wj-chip' + (secret ? ' wj-secret' : '') + (sec === current ? ' wj-here' : '');
+    btn.className = 'wj-chip' + (secret ? ' wj-secret' : '') + (i === here ? ' wj-here' : '');
     btn.dataset.target = i;
     if (secret) {
       btn.innerHTML = `<span class="wj-pic wj-star">${icon('star', 26)}</span><b>T</b>`;
@@ -367,6 +383,8 @@ function* buildWorldJump(current) {
       btn.setAttribute('aria-label', `Svět ${i + 1}: ${room.name}${gate ? ', zamčeno' : `, hvězdičky ${got} z ${LEVELS_PER_ROOM * 3}`}`);
     }
     btn.addEventListener('click', () => {
+      const sec = targets[i];
+      if (!sec?.isConnected) return;
       const scr = screens.levels, head = scr.querySelector('.screen-header').offsetHeight;
       scr.scrollTo({ top: Math.max(0, sec.offsetTop - head - 10), behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
     });
@@ -377,7 +395,7 @@ function* buildWorldJump(current) {
     }
     yield;
   }
-  $('world-jump').appendChild(bar);
+  return bar;
 }
 
 // The picture at the top of a world's card (w × h CSS px)
