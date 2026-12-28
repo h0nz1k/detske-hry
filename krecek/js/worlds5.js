@@ -842,6 +842,15 @@ function* floorLight(c, W, H, floor, u, v, flush) {
   c.fillRect(0, floor, W, 30 * u);
 }
 
+// A blurred shape only reaches a few blur radii past its edge: the clip keeps the
+// filter's work to that box instead of the whole canvas (the pixels are the same).
+function blurReach(c, x0, y0, x1, y1, r) {
+  const m = 4 * r + 2;
+  c.beginPath();
+  c.rect(x0 - m, y0 - m, x1 - x0 + 2 * m, y1 - y0 + 2 * m);
+  c.clip();
+}
+
 // The grain of a large area a band at a time (every band clips the one fill, so the texture is
 // the same; inner band edges fall on whole pixels, the outer ones lie beyond the area).
 function* grainBands(c, x, y, w, h, kind, seed, density, bands, flush) {
@@ -863,6 +872,7 @@ function* grainBands(c, x, y, w, h, kind, seed, density, bands, flush) {
 function* roundRug(c, x, y, rx, ry, u, seed, rings, flush) {
   // A round carpet or a braided mat: rings from the rim inwards, [size, colours].
   c.save();
+  blurReach(c, x + 5 * u - rx * 1.01, y + 7 * u - ry * 1.02, x + 5 * u + rx * 1.01, y + 7 * u + ry * 1.02, 5 * u);
   c.filter = `blur(${(5 * u).toFixed(1)}px)`;
   oval(c, x + 5 * u, y + 7 * u, rx * 1.01, ry * 1.02, 'rgba(76,44,80,.46)');
   c.restore();
@@ -918,8 +928,10 @@ function* rug(c, cx, y0, y1, w0, w1, u, seed, look = RUGS.hall, cx1 = cx, medall
   const quad = (k, t0, t1) => poly(c, [[X(-k, t0), Y(t0)], [X(k, t0), Y(t0)], [X(k, t1), Y(t1)], [X(-k, t1), Y(t1)]]);
   // It lies on the stone: a soft shade all round, deeper below and to the right.
   c.save();
+  const shade = [[X(-1, 0) + 2 * u, Y(0) + 3 * u], [X(1, 0) + 7 * u, Y(0) + 3 * u], [X(1, 1) + 9 * u, Y(1) + 9 * u], [X(-1, 1) + 1 * u, Y(1) + 9 * u]];
+  blurReach(c, Math.min(...shade.map(p => p[0])), Y(0) + 3 * u, Math.max(...shade.map(p => p[0])), Y(1) + 9 * u, 5 * u);
   c.filter = `blur(${(5 * u).toFixed(1)}px)`;
-  poly(c, [[X(-1, 0) + 2 * u, Y(0) + 3 * u], [X(1, 0) + 7 * u, Y(0) + 3 * u], [X(1, 1) + 9 * u, Y(1) + 9 * u], [X(-1, 1) + 1 * u, Y(1) + 9 * u]]);
+  poly(c, shade);
   c.fillStyle = 'rgba(76,44,80,.5)';
   c.fill();
   c.restore();
