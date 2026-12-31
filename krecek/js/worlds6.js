@@ -2783,35 +2783,46 @@ class Bakery {
   layTrail(h) {
     // Three crumbs and a sweet in a gentle bend, over open floor, clear of everything else.
     const g = this.g, u = g.u, r = h.radius, a = g.area, m = this.sweet;
-    const free = (x, y) => {
+    // (the top edge stays clear of the HUD and the hint; only the room left to the neighbours shrinks when it is crowded)
+    const free = (x, y, keep) => {
       if (x < a.minX || x > a.maxX || y < a.minY + r * 1.5 || y > Math.min(a.maxY + r * .3, g.H - 30 * u)) return false;
       const p = this.fit(x, y - r * .45, r);
       if (Math.hypot(p.x - x, p.y - (y - r * .45)) > 1) return false;
       if ([...g.coins, ...g.foods].some(c => Math.hypot(c.x - x, c.y - y) < 44 * u)) return false;
-      return !g.hamsters.some(o => o !== h && o.isVisible() && o.state !== 'home' && Math.hypot(o.x - x, o.y - r * .3 - y) < r * 2.3);
+      return !g.hamsters.some(o => o !== h && o.isVisible() && o.state !== 'home' && Math.hypot(o.x - x, o.y - r * .3 - y) < r * keep);
     };
+    const need = m.nibbles || m.fails > 1 ? 2 : 3;
     let best = [];
-    for (let i = 0; i < 60 && best.length < (i < 30 ? 4 : 3); i++) {
-      const gap = (i < 30 ? 66 : 54) * u, dir = Math.random() * TAU, bend = (Math.random() - .5) * .7, pts = [];
-      let x = h.x, y = h.y + r * .45, d = dir;
-      for (let n = 0; n < 4; n++) {
-        x += Math.cos(d) * gap * (n ? 1 : 1.35);
-        y += Math.sin(d) * gap * (n ? .8 : 1.1);
-        d += bend;
-        if (!free(x, y)) break;
-        pts.push({ x, y, age: -n * .12, kind: n % 3 });
+    // (wide and roomy first, then tighter steps and closer neighbours, so a crowded room still gets a short trail)
+    for (const [gap0, keep, tries] of [[66, 2.3, 30], [54, 2.3, 30], [44, 1.9, 40], [36, 1.6, 50]]) {
+      if (best.length >= need) break;
+      for (let i = 0; i < tries && best.length < 4; i++) {
+        const gap = gap0 * u, dir = Math.random() * TAU, bend = (Math.random() - .5) * .7, pts = [];
+        let x = h.x, y = h.y + r * .45, d = dir;
+        for (let n = 0; n < 4; n++) {
+          x += Math.cos(d) * gap * (n ? 1 : 1.35);
+          y += Math.sin(d) * gap * (n ? .8 : 1.1);
+          d += bend;
+          if (!free(x, y, keep)) break;
+          pts.push({ x, y, age: -n * .12, kind: n % 3 });
+        }
+        if (pts.length > best.length) best = pts;
       }
-      if (pts.length > best.length) best = pts;
     }
-    if (best.length < (m.nibbles || m.fails > 1 ? 2 : 3)) {
-      // (no room for a trail just now: after a few tries one sweet close by will do)
-      if ((m.fails = (m.fails || 0) + 1) < 4) return;
-      best = [];
-      for (let i = 0; i < 24 && !best.length; i++) {
-        const dir = Math.random() * TAU, d = r * (1.7 + Math.random() * 1.6), x = h.x + Math.cos(dir) * d, y = h.y + r * .45 + Math.sin(dir) * d * .8;
-        if (free(x, y)) best.push({ x, y, age: 0, kind: 0 });
+    if (best.length < need) {
+      // (no room for a trail just now: try again a little later; a lone sweet only if even two crumbs never fit)
+      m.fails = (m.fails || 0) + 1;
+      if (best.length >= 2 && m.fails >= 2) {
+        // (two crumbs are a trail too)
+      } else if (m.fails < 6) return;
+      else {
+        best = [];
+        for (let i = 0; i < 24 && !best.length; i++) {
+          const dir = Math.random() * TAU, d = r * (1.7 + Math.random() * 1.6), x = h.x + Math.cos(dir) * d, y = h.y + r * .45 + Math.sin(dir) * d * .8;
+          if (free(x, y, 2)) best.push({ x, y, age: 0, kind: 0 });
+        }
+        if (!best.length) return;
       }
-      if (!best.length) return;
     }
     m.fails = 0;
     best.at(-1).sweet = true;
