@@ -16,17 +16,17 @@ const TAU = Math.PI * 2;
 export const BAKERY_ROOM = { id: 'cukrarna', name: 'Cukrárna', stars: 40, home: 'cakehouse', hide: 'tin', hideName: 'dózu' };
 export const BAKERY_LEVELS = [
   { ham: ['obyc', 'zvedavec', 'spac'], speed: .95, structs: ['hide'], w6: { scene: 0, hintTill: 'lid' },
-    hint: 'Ťukni na dózu. Víčko se nadzvedne a křeček vykoukne!', tip: 'Ťukni na dózu, počkej na víčko a chyť křečka, až vykoukne.', times: [65, 13, 27] },
+    hint: 'Ťukni na dózu. Víčko se nadzvedne a křeček vykoukne!', tip: 'Ťukni na dózu, počkej na víčko a chyť křečka, až vykoukne.', times: [65, 12, 26] },
   { ham: ['mlsoun', 'obyc', 'zvedavec', 'spac'], speed: 1.0, structs: ['hide'], w6: { scene: 1, carousel: true },
-    hint: 'Dortový kolotoč vozí křečky dokola. Ťukni na něj a zastaví!', tip: 'Zastav kolotoč ťuknutím, když je křeček vpředu. Než se znovu rozjede, zakývá se.', times: [70, 17, 33] },
+    hint: 'Dortový kolotoč vozí křečky dokola. Ťukni na něj a zastaví!', tip: 'Zastav kolotoč ťuknutím, když je křeček vpředu. Než se znovu rozjede, zakývá se.', times: [70, 15, 31] },
   { ham: ['mlsoun', 'obyc', 'sprinter', 'spac'], speed: 1.02, structs: ['hide'], w6: { scene: 2, pudding: true },
-    hint: 'Pudink Blupík se roztřese a skočí. Ťukni na něj a uklidní se.', tip: 'Když se pudink třese a dělá „blup“, ťukni na něj. Křečci pak neodskočí.', times: [70, 17, 32] },
+    hint: 'Pudink Blupík se roztřese a skočí. Ťukni na něj a uklidní se.', tip: 'Když se pudink třese a dělá „blup“, ťukni na něj. Křečci pak neodskočí.', times: [70, 15, 30] },
   { ham: ['mlsoun', 'zvedavec', 'sprinter', 'spac', 'obyc'], speed: 1.05, structs: [], w6: { scene: 3, carousel: true, pudding: true },
-    hint: 'Kolotoč se točí a Blupík se chystá skočit. Co zastavíš dřív?', tip: 'Mlsoun jde po drobečkách. Když si sedne a mlsá, neuteče ti.', times: [80, 21, 38] },
+    hint: 'Kolotoč se točí a Blupík se chystá skočit. Co zastavíš dřív?', tip: 'Mlsoun jde po drobečkách. Když si sedne a mlsá, neuteče ti.', times: [80, 18, 36] },
   { ham: ['obyc', 'zvedavec', 'sprinter', 'mlsoun', 'spac', 'obyc'], speed: 1.05, structs: [], w6: { scene: 4, bell: true },
-    event: 'bakeryBaking', title: 'Velké pečení!', hint: 'Když trouba zazvoní, křečci se zastaví a čichají. Chytej!', tip: 'Počkej na zvonek trouby. Křečci na vteřinu zastaví a čichají k dobrotám.', times: [95, 24, 44] },
+    event: 'bakeryBaking', title: 'Velké pečení!', hint: 'Když trouba zazvoní, křečci se zastaví a čichají. Chytej!', tip: 'Počkej na zvonek trouby. Křečci na vteřinu zastaví a čichají k dobrotám.', times: [95, 21, 42] },
   { ham: ['kral', 'mlsoun', 'sprinter', 'spac', 'obyc', 'zvedavec'], speed: 1.1, structs: [], w6: { scene: 5, carousel: true, pudding: true },
-    event: 'bakeryKing', title: 'Král v cukrárně!', hint: 'Nejdřív dones do dortového domečku krále s korunkou!', tip: 'Král musí domů první. Kolotoč zastav ťuknutím a Blupíka uklidni.', times: [105, 27, 50] },
+    event: 'bakeryKing', title: 'Král v cukrárně!', hint: 'Nejdřív dones do dortového domečku krále s korunkou!', tip: 'Král musí domů první. Kolotoč zastav ťuknutím a Blupíka uklidni.', times: [105, 22, 46] },
 ];
 
 // Where things stand in each room. Places are fractions of the free width (mirrored
@@ -36,14 +36,14 @@ export const BAKERY_LEVELS = [
 const SCENES = [
   { kind: 'shop', floor: 'checker', seed: 6101, rug: [.5, .5, 1, .155], wideRug: [.5, .56, .9, .24], lowRug: [.56, .6, .5, .3], tin: [.34, .535], wideTin: [.4, .6], lowTin: [.22, .52] },
   { kind: 'salon', floor: 'plank', seed: 6202, mirror: true, rug: [.55, .668, .93, .137], wideRug: [.66, .6, .7, .22], lowRug: [.66, .6, .44, .3],
-    carousel: [.231, .166], wideCarousel: [.26, .27], lowCarousel: [.14, .5], tin: [.667, .703], wideTin: [.26, .795], lowTin: [.4, .52] },
+    carousel: [.241, .176], wideCarousel: [.26, .27], lowCarousel: [.14, .5], tin: [.667, .703], wideTin: [.26, .795], lowTin: [.4, .52] },
   { kind: 'store', floor: 'terra', seed: 6303, rug: [.5, .56, 1, .155], wideRug: [.5, .56, .8, .22], lowRug: [.5, .6, .44, .3],
     pudding: [.5, .593], widePudding: [.5, .6], lowPudding: [.5, .64], tin: [.77, .882], wideTin: [.84, .86], lowTin: [.2, .52] },
   { kind: 'choco', floor: 'slab', seed: 6404, mirror: true, rug: [.615, .814, .78, .086], wideRug: [.62, .6, .7, .2], lowRug: [.5, .6, .44, .3],
-    carousel: [.256, .566], wideCarousel: [.27, .5], lowCarousel: [.14, .5], pudding: [.23, .89], widePudding: [.2, .9], lowPudding: [.84, .6] },
-  { kind: 'kitchen', floor: 'terra', seed: 6505, rug: [.5, .56, 1, .155], wideRug: [.5, .58, .9, .24], lowRug: [.5, .6, .5, .3], bell: [.215, 79, 104] },
-  { kind: 'hall', floor: 'marble', seed: 6606, rug: [.5, .76, .9, .13], wideRug: [.68, .68, .7, .2], lowRug: [.5, .6, .44, .3],
-    carousel: [.744, .368], wideCarousel: [.24, .6], lowCarousel: [.14, .5], pudding: [.5, .795], widePudding: [.68, .72], lowPudding: [.5, .64] },
+    carousel: [.256, .61], wideCarousel: [.27, .5], lowCarousel: [.14, .5], pudding: [.23, .89], widePudding: [.2, .9], lowPudding: [.84, .6] },
+  { kind: 'kitchen', floor: 'terra', seed: 6505, rug: [.5, .56, 1, .155], wideRug: [.5, .58, .9, .24], lowRug: [.5, .6, .5, .3], bell: [.2, 0, 113] },
+  { kind: 'hall', floor: 'marble', seed: 6606, rug: [.5, .815, .9, .12], wideRug: [.68, .68, .7, .2], lowRug: [.5, .6, .44, .3],
+    carousel: [.744, .446], wideCarousel: [.24, .6], lowCarousel: [.14, .5], pudding: [.5, .85], widePudding: [.68, .72], lowPudding: [.5, .64] },
 ];
 
 // Morning light comes from the upper left: every wall runs from a lit tone to a shaded one.
@@ -536,11 +536,11 @@ const PAVING = {
     row: [25, 74], wide: [1.16, 1.16], joint: 1.1, round: 2.5, grain: 'felt', grid: true, checker: true },
   marble: { ground: ['#b4927e', '#a68272', '#947266'], face: ['#dcbea8', '#d1b09a', '#c4a28c', '#b69480'], alt: ['#c8a290', '#bd9484', '#b08678', '#a2786c'],
     row: [27, 80], wide: [1.16, 1.16], joint: .8, round: 1.5, grain: 'felt', grid: true, checker: true },
-  terra: { ground: ['#b88a6a', '#aa7c60', '#986e58'], face: ['#e2ae86', '#d8a07a', '#cb926e', '#bc8464'],
+  terra: { ground: ['#b88a6a', '#aa7c60', '#986e58'], face: ['#dca882', '#d19a76', '#c48c6a', '#b57e60'],
     row: [22, 64], wide: [1.12, 1.12], joint: 1.7, round: 4, grain: 'felt', grid: true },
-  plank: { ground: ['#b0845a', '#a27650', '#906848'], face: ['#dcae7a', '#d0a06e', '#c29060', '#b28256'],
+  plank: { ground: ['#b0845a', '#a27650', '#906848'], face: ['#d6a672', '#ca9866', '#bc885a', '#ac7a50'],
     row: [16, 44], wide: [2.4, 4.6], joint: .9, round: 1.5, grain: 'straw' },
-  slab: { ground: ['#b89a84', '#aa8c78', '#987e6e'], face: ['#dcc2a8', '#d0b49a', '#c2a68e', '#b49882'],
+  slab: { ground: ['#b89a84', '#aa8c78', '#987e6e'], face: ['#d0a884', '#c49a78', '#b68c6c', '#a87e62'],
     row: [30, 92], wide: [.9, 1.6], joint: 1.7, round: 8, grain: 'felt' },
 };
 
@@ -769,12 +769,14 @@ function* runner(c, cx, y0, y1, w0, w1, u, seed, look, flush) {
 const SAGE = ['#a6c6b2', '#92b7a2', '#80a794', '#709786'];
 const ROSE = ['#e4a8ac', '#d8969e', '#c98490', '#b87484'];
 const HONEY = ['#ecc88c', '#e0b87c', '#d2a66e', '#c29662'];
-const LACE = ['#fbf0d8', '#f0dfc0', '#dcc4a2'];
+const BLUE = ['#a4bece', '#90aec0', '#7e9eb2', '#6e8ea4'];
+const MINT = ['#9cc8bc', '#88b8ac', '#76a89c', '#66988e'];
+const LACE = ['#e8d4b2', '#d8c09a', '#c0a680'];
 const BAND = ['#cc6a84', '#b85876', '#a04a6a'];
 const RUGS = {
   shop: [[1, LACE], [.93, BAND], [.885, LACE], [.85, SAGE], [.47, ['#c6dccac0', '#b2cebac0']], [.43, SAGE]],
-  store: [[1, ['#c89668', '#b6845a', '#a0724c']], [.93, ['#f0d8a8', '#e4c894', '#d2b480']], [.88, HONEY], [.6, ['#e2bc80c0', '#d6ac72c0']], [.56, HONEY], [.3, ['#e2bc80c0', '#d6ac72c0']], [.26, HONEY]],
-  kitchen: [[1, LACE], [.93, ['#6fa4a0', '#5c9290', '#4c8080']], [.885, LACE], [.85, HONEY], [.45, ['#f6dcaac0', '#ecd09ac0']], [.41, HONEY]],
+  store: [[1, LACE], [.93, ['#b07850', '#9c6842', '#865836']], [.885, LACE], [.85, SAGE], [.47, ['#c6dccac0', '#b2cebac0']], [.43, SAGE]],
+  kitchen: [[1, LACE], [.93, ['#c8784c', '#b4683e', '#9c5834']], [.885, LACE], [.85, MINT], [.45, ['#b6dcd0c0', '#a2cec2c0']], [.41, MINT]],
   choco: [[1, LACE], [.93, ['#8a5a44', '#784a38', '#643c2e']], [.885, LACE], [.85, ROSE], [.47, ['#f0bcc0c0', '#e4aab0c0']], [.43, ROSE]],
   salon: [[1, LACE], [.93, ['#6fa4a0', '#5c9290', '#4c8080']], [.885, LACE], [.85, ROSE], [.47, ['#f0bcc0c0', '#e4aab0c0']], [.43, ROSE]],
   hall: [[1, LACE], [.93, ['#ecc468', '#d8a850', '#b88a40']], [.885, LACE], [.85, SAGE], [.47, ['#c6dccac0', '#b2cebac0']], [.43, SAGE]],
@@ -810,9 +812,6 @@ export function* bakerySteps(c, W, H, top, floor, u, scene = 0, stepped = true) 
   if (v.kind === 'shop') {
     yield* paperWall(c, W, top, floor, s, v, flush);
     skirting();
-    wallLamp(c, m(.62), floor - 122 * s, s);
-    flush();
-    yield;
     counter(c, 9 * s, m(.47), floor, s);
   } else if (v.kind === 'salon') {
     yield* paperWall(c, W, top, floor, s, v, flush);
@@ -845,7 +844,7 @@ export function* bakerySteps(c, W, H, top, floor, u, scene = 0, stepped = true) 
   const beside = W > H, low = H < 500 && W > 500, free = beside ? W - Math.min(W * .44, 178 * u) - 44 * u : W;
   const [fx, fy, k, tall] = low && v.lowRug || beside && v.wideRug || v.rug;
   const rx = Math.min(free * .385, 240 * u) * k, ry = Math.min(depth * tall, rx * .62);
-  yield* roundRug(c, v.mirror ? W - fx * free : fx * free, floor + depth * fy, rx, ry, u, 86, RUGS[v.kind], flush, v.kind === 'store' ? 0 : Math.round(32 * Math.sqrt(k)));
+  yield* roundRug(c, v.mirror ? W - fx * free : fx * free, floor + depth * fy, rx, ry, u, 86, RUGS[v.kind], flush, Math.round(32 * Math.sqrt(k)));
   flush();
   yield;
   yield* floorLight(c, W, H, floor, u, v, flush);
@@ -939,7 +938,7 @@ function morningWindow(c, x, base, w, h, seed) {
 
 function* salonWall(c, W, top, floor, s, m, flush) {
   // The window the cake carousel stands in front of.
-  morningWindow(c, m(.231), floor - 22 * s, 98 * s, 84 * s, 31);
+  morningWindow(c, m(.241), floor - 22 * s, 98 * s, 84 * s, 31);
   flush();
   yield;
 }
@@ -1087,10 +1086,11 @@ function* chocoWall(c, W, top, floor, s, m, flush) {
 
 function oven(c, x, floor, s) {
   // The baker's oven: cream enamel, an iron door with a window, the fire and three buns behind it.
-  const w = 118 * s, h = 92 * s, l = x - w / 2, top = floor - h;
+  const w = 122 * s, h = 76 * s, l = x - w / 2, top = floor - h;
   glow(c, x, floor - h * .4, w * .95, h * .9, [[0, '#ffc97a48'], [.5, '#f0985a1c'], [1, '#f0985a00']]);
-  c.fillStyle = light(c, x + w * .2, 0, x + w * .2 + 14 * s, 0, ['#9a8a8c', '#685860', '#4a3e46']);
-  c.fillRect(x + w * .2, top - 80 * s, 14 * s, 82 * s);
+  // (the broad dark flue behind it: the brass bell hangs in front of this)
+  c.fillStyle = light(c, x - 21 * s, 0, x + 21 * s, 0, ['#857478', '#5e4e56', '#463a42']);
+  c.fillRect(x - 21 * s, top - 100 * s, 42 * s, 102 * s);
   c.beginPath();
   c.roundRect(l, top, w, h + 2 * s, [10 * s, 10 * s, 0, 0]);
   c.fillStyle = light(c, l, top, l + w, floor, ['#fff4dc', '#eedcbc', '#d0b898', '#aa9078']);
@@ -1106,7 +1106,7 @@ function oven(c, x, floor, s) {
   c.roundRect(l - 4 * s, top - 4 * s, w + 8 * s, 8 * s, 3 * s);
   c.fillStyle = light(c, 0, top - 4 * s, 0, top + 4 * s, ['#9a8c90', '#5a4c52', '#3c3238']);
   c.fill();
-  const dw = w * .68, dh = h * .66, db = floor - 15 * s;
+  const dw = w * .62, dh = h * .7, db = floor - 13 * s;
   archPath(c, x, db, dw, dh);
   c.fillStyle = light(c, x - dw / 2, db - dh, x + dw / 2, db, ['#7c6c70', '#52444a', '#3a2e34']);
   c.fill();
@@ -1143,16 +1143,15 @@ function* kitchenWall(c, W, top, floor, s, m, v, flush) {
   oven(c, x, floor + 3 * s, s);
   flush();
   yield;
-  // The arm the bell hangs from (the bell itself swings: it is drawn live).
+  // The hook the bell hangs from (the bell itself swings: it is drawn live).
   c.strokeStyle = light(c, 0, by - 16 * s, 0, by, [GOLD[1], GOLD[3]]);
   c.lineWidth = 2.6 * s;
   c.lineCap = 'round';
   c.beginPath();
-  c.moveTo(bx + 15 * s, by + 4 * s);
-  c.quadraticCurveTo(bx + 14 * s, by - 12 * s, bx, by - 7 * s);
+  c.moveTo(bx, by - 8 * s);
   c.lineTo(bx, by + 1 * s);
   c.stroke();
-  oval(c, bx + 15 * s, by + 5 * s, 3 * s, 5 * s, GOLD[2]);
+  oval(c, bx, by - 8 * s, 3.4 * s, 3.4 * s, GOLD[1]);
   flush();
   yield;
 }
@@ -1268,13 +1267,40 @@ function houseBack(c, w, h) {
   // Inside: dark chocolate sponge and a warm lamp.
   c.beginPath();
   c.roundRect(w * .05, h * .08, w * .9, h * .94, w * .03);
-  c.fillStyle = light(c, w * .1, h * .1, w * .9, h, ['#7c5442', '#603e32', '#482c26', '#3a221e']);
+  c.fillStyle = light(c, w * .1, h * .1, w * .9, h, ['#a06c4a', '#84563c', '#684030', '#523028']);
   c.fill();
   c.save();
   c.clip();
-  grain(c, 0, 0, w, h, 'felt', 401, 1.8);
-  bloom(c, w * .44, h * .56, w * .46, h * .44, [[0, '#ffd89aa8'], [.6, '#f0a85c38'], [1, '#f0a85c00']]);
+  // (the walls are wafer: a waffle of fine squares)
+  const cell = w * .075;
+  for (const d of [1, -1]) {
+    c.beginPath();
+    for (let x = -w; x < w * 2; x += cell) { c.moveTo(x, h * .08); c.lineTo(x + d * h, h * 1.08); }
+    c.strokeStyle = 'rgba(52,26,20,.3)';
+    c.lineWidth = w * .012;
+    c.stroke();
+    c.translate(w * .008, w * .006);
+    c.strokeStyle = 'rgba(255,214,160,.2)';
+    c.lineWidth = w * .007;
+    c.stroke();
+    c.translate(-w * .008, -w * .006);
+  }
+  grain(c, 0, 0, w, h, 'felt', 401, 1.4);
+  bloom(c, w * .46, h * .5, w * .4, h * .36, [[0, '#ffe2a890'], [.6, '#f6b46830'], [1, '#f6b46800']]);
+  c.fillStyle = light(c, 0, h * .08, 0, h * .4, ['rgba(40,18,16,.55)', 'rgba(40,18,16,0)']);
+  c.fillRect(0, h * .08, w, h * .32);
   c.restore();
+  // A little heart of a window in the back wall, the morning behind it.
+  const hx = w * .5, hy = h * .44, hr = h * .1;
+  c.beginPath();
+  c.moveTo(hx, hy + hr * 1.1);
+  c.bezierCurveTo(hx - hr * 2.1, hy - hr * .3, hx - hr * .9, hy - hr * 1.7, hx, hy - hr * .5);
+  c.bezierCurveTo(hx + hr * .9, hy - hr * 1.7, hx + hr * 2.1, hy - hr * .3, hx, hy + hr * 1.1);
+  c.fillStyle = light(c, hx - hr, hy - hr, hx + hr, hy + hr, ['#fffbe0', '#ffe6a8', '#f6c27a']);
+  c.fill();
+  c.strokeStyle = '#4a2a20';
+  c.lineWidth = Math.max(1, w * .012);
+  c.stroke();
   // The floor inside: a layer of cream to sit on.
   c.beginPath();
   c.roundRect(w * .05, h * .79, w * .9, h * .25, h * .07);
@@ -1480,7 +1506,7 @@ function tinLid(c) {
 
 // ── The cake carousel (units; the turntable's middle is 0, 0) ───────────────
 
-const TURN_RX = 84, TURN_RY = 32, ORBIT_RX = 50, ORBIT_RY = 17, CAKE_W = 70, CAKE_H = 92, CAKE_FOOT = 10, TURN_TOP = 88;
+const TURN_RX = 84, TURN_RY = 32, ORBIT_RX = 50, ORBIT_RY = 17, CAKE_W = 70, CAKE_H = 92, CAKE_FOOT = 10, TURN_TOP = 108;
 
 function turntable(c) {
   // A broad enamelled plate on a low foot: it turns, the floor does not.
@@ -1502,8 +1528,48 @@ function turntable(c) {
 }
 
 function carouselCake(c) {
-  // The tall cake in the middle: its foot stands at (0, CAKE_FOOT).
-  layerCake(c, 0, CAKE_FOOT, CAKE_W, CAKE_H, { layers: 4, seed: 21, drip: .2, top: 'cream', glaze: PINK });
+  // The tall cake in the middle (its foot stands at (0, CAKE_FOOT)) under the striped
+  // roof of a merry-go-round: nobody takes this for a cake that just stands there.
+  layerCake(c, 0, CAKE_FOOT, CAKE_W, CAKE_H, { layers: 4, seed: 21, drip: .2, glaze: PINK, sponge: ['#9a6a4a', '#7c5038', '#5c382a', '#40261e'] });
+  const y0 = CAKE_FOOT - CAKE_W * .14 - CAKE_H, rim = y0 - 15, peak = y0 - 46, rx = 47, ry = 9;
+  c.fillStyle = light(c, -2, 0, 2, 0, [GOLD[0], GOLD[1], GOLD[3]]);
+  c.fillRect(-1.8, rim, 3.6, y0 - rim + 1);
+  oval(c, 0, rim + 1, rx - 3, ry - 2, light(c, -rx, 0, rx, 0, ['#c0607c', '#a84868', '#7c3050']));
+  const roof = () => {
+    c.beginPath();
+    c.moveTo(-rx, rim);
+    c.quadraticCurveTo(-rx * .5, peak + 10, 0, peak);
+    c.quadraticCurveTo(rx * .5, peak + 10, rx, rim);
+    for (let i = 0; i < 6; i++) {
+      const a0 = Math.PI * i / 6, a1 = Math.PI * (i + 1) / 6, am = (a0 + a1) / 2;
+      c.quadraticCurveTo(Math.cos(am) * rx, rim + Math.sin(am) * ry + 7, Math.cos(a1) * rx, rim + Math.sin(a1) * ry);
+    }
+    c.closePath();
+  };
+  roof();
+  c.fillStyle = light(c, -rx, 0, rx, 0, ['#fffaf0', '#fff4e2', '#ecd8c4']);
+  c.fill();
+  c.save();
+  c.clip();
+  for (let i = 0; i < 6; i += 2) {
+    const a0 = Math.PI * i / 6, a1 = Math.PI * (i + 1) / 6;
+    poly(c, [[0, peak], [Math.cos(a0) * rx * 1.1, rim + Math.sin(a0) * ry + 10], [Math.cos(a1) * rx * 1.1, rim + Math.sin(a1) * ry + 10]]);
+    c.fillStyle = light(c, -rx, 0, rx, 0, [PINK[1], PINK[2], PINK[3]]);
+    c.fill();
+  }
+  bloom(c, -rx * .4, peak + 16, rx * .4, 14, [[0, '#ffffff90'], [1, '#ffffff00']]);
+  bloom(c, rx * .8, rim, rx * .5, 30, [[0, 'rgba(110,40,80,.4)'], [1, 'rgba(110,40,80,0)']]);
+  c.restore();
+  roof();
+  c.strokeStyle = '#a8486890';
+  c.lineWidth = 1;
+  c.stroke();
+  for (let i = 0; i <= 6; i++) {
+    const a = Math.PI * i / 6, x = Math.cos(a) * rx, y = rim + Math.sin(a) * ry;
+    oval(c, x, y + 1.6, 2.6, 2.6, light(c, x - 2.6, y - 1, x + 2.6, y + 4, [GOLD[0], GOLD[1], GOLD[3]]));
+  }
+  oval(c, 0, peak - 3, 4.4, 4.4, light(c, -4, peak - 7, 4, peak + 1, [GOLD[0], GOLD[1], GOLD[3]]));
+  oval(c, -1.4, peak - 4.4, 1.4, 1, '#fffbe8e0');
 }
 
 // ── Blupík the pudding (units: 100 x 100, the plate's middle at 50, 84) ──────
@@ -1804,7 +1870,7 @@ export function bakeryLayout(g, hud) {
       sortY: py, wob: 0, open: 0, bbox: { x: px - bW / 2, y: py - bH, w: bW, h: bH } });
   }
   if (config.carousel) {
-    const k = low ? .8 : 1, [cx, cy] = at(place('carousel')), rx = TURN_RX * u * k, top = TURN_TOP * u * k, foot = (TURN_RY + 9) * u * k;
+    const k = low ? .8 : W < 500 ? .92 : 1, [cx, cy] = at(place('carousel')), rx = TURN_RX * u * k, top = TURN_TOP * u * k, foot = (TURN_RY + 9) * u * k;
     g.structures.push({ type: 'carousel', px: cx, py: cy + foot, cx, cy, k: u * k, w: rx * 2, h: top + foot, sortY: cy + 2 * u, wob: 0,
       bbox: { x: cx - rx, y: cy - top, w: rx * 2, h: top + foot } });
   }
@@ -1825,7 +1891,7 @@ let groundShadowMask;
 
 function groundShadow(c, x, y, rx, ry, lift) {
   groundShadowMask ??= layer(128, 128, 1, ctx => bloom(ctx, 64, 64, 64, 64,
-    [[0, `rgba(${SHADE},.46)`], [.5, `rgba(${SHADE},.31)`], [1, `rgba(${SHADE},0)`]]));
+    [[0, `rgba(${SHADE},.6)`], [.5, `rgba(${SHADE},.4)`], [1, `rgba(${SHADE},0)`]]));
   const k = clamp(1 - lift * .35, .45, 1);
   stamp(c, groundShadowMask, x - rx * k, y - ry * k, 2 * rx * k, 2 * ry * k);
 }
@@ -1840,7 +1906,7 @@ function groundShadow(c, x, y, rx, ry, lift) {
 
 const paintedSprites = new Map(), pendingSprites = new Set();
 const { drawImage } = globalThis.CanvasRenderingContext2D?.prototype || {};
-const FUR_SOFT = .42, FUR_LINE = .74, FUR_EDGE = .9, PAINT_KEEP = 8e6, FAR_SMALLER = .16;
+const FUR_SOFT = .42, FUR_LINE = .86, FUR_EDGE = 1.05, PAINT_KEEP = 8e6, FAR_SMALLER = .16;
 let plainMasks, scratch, paintedPixels = 0, paintSpent = 0;
 
 function paintedFur(img, px, limit = Infinity) {
@@ -1992,7 +2058,7 @@ function overlaps(a, b) {
 // Mlsoun follows a trail of crumbs to the sweet at its end (see Bakery.sweetTooth).
 PERSONALITIES.mlsoun = (h, dt) => !!h.g.w4?.sweetTooth && h.g.w4.sweetTooth(h, dt);
 
-const TURN_SPEED = .75, TURN_STOP = 2.0, TURN_WOBBLE = 1.15;
+const TURN_SPEED = 1, TURN_STOP = 2.0, TURN_WOBBLE = 1.15;
 const PUD_WARN = 1.3, PUD_AIR = .5, PUD_CALM = 5.5, BELL_TELL = 1.15, NIBBLE_TIME = 2.6;
 
 class Bakery {
@@ -2076,7 +2142,7 @@ class Bakery {
     });
     yield;
     const label = homeLabelBox(g.ctx, home, u);
-    this.label = { ...label, art: layer(label.w, label.h, dpr, c => homePlaque(c, label)) };
+    this.label = { ...label, y: home.y + home.h * 1.045, art: layer(label.w, label.h, dpr, c => homePlaque(c, label)) };
     this.seedPlates = [1, 2, 3].map(n => layer(64 * u, 44 * u, dpr, c => {
       c.translate(32 * u, 22 * u);
       seedPlate(c, n, u);
@@ -2104,9 +2170,8 @@ class Bakery {
       const k = this.carousel.k, art = {};
       art.plate = layer((TURN_RX * 2 + 12) * k, (TURN_RY * 2 + 24) * k, dpr, c => { c.translate((TURN_RX + 6) * k, (TURN_RY + 6) * k); c.scale(k, k); turntable(c); });
       yield;
-      art.cake = layer((CAKE_W + 28) * k, (CAKE_H + 56) * k, dpr, c => { c.translate((CAKE_W / 2 + 14) * k, (CAKE_H + 40) * k); c.scale(k, k); carouselCake(c); });
+      art.cake = layer((CAKE_W + 40) * k, (CAKE_H + 100) * k, dpr, c => { c.translate((CAKE_W / 2 + 20) * k, (CAKE_H + 84) * k); c.scale(k, k); carouselCake(c); });
       yield;
-      art.cherry = layer(20 * k, 26 * k, dpr, c => { c.translate(9 * k, 18 * k); c.scale(k, k); cherry(c, 0, 0, 5.6); });
       this.carouselArt = art;
       yield;
     }
@@ -2175,7 +2240,7 @@ class Bakery {
     if (this.pudding) {
       const b = this.pudding, near = hamsters.find(o => o !== lead && o.type !== 'kral' && o.type !== 'mlsoun' && o !== hamsters.at(-1));
       if (near) {
-        Object.assign(near, this.fit(b.x + (b.x < W / 2 ? 1 : -1) * hamR * 2.7, b.spot.py + hamR * .3, hamR));
+        Object.assign(near, this.fit(b.x + (b.x <= W / 2 ? 1 : -1) * hamR * 2.7, b.spot.py + hamR * .3, hamR));
         near.facingRight = b.x > near.x;
         near._idle(4.9, 'sniff');
         lead ??= near;
@@ -2209,7 +2274,7 @@ class Bakery {
           c.translate(-h.x, -fy);
         }
         // (its shadow falls the way the furniture's does: down and to the right)
-        if (GROUNDED.has(h.state)) groundShadow(c, h.x + r * .2, h.y + r * .73, r * 1.0, r * .23, 0);
+        if (GROUNDED.has(h.state)) groundShadow(c, h.x + r * .2, h.y + r * .74, r * 1.14, r * .28, 0);
         if (h.type === 'kral' && scale === 1 && GROUNDED.has(h.state)) {
           // His Majesty walks in a ring of gold: nobody has to look for him.
           const k = .5 + .5 * Math.sin(g.time * 3.2);
@@ -2359,7 +2424,7 @@ class Bakery {
       // (and nothing dark right under the seed itself)
       if (lum < .22 && Math.abs(x - span / 2) < span * .3 && Math.abs(y - span / 2) < span * .3) return graded ? lum * .5 : false;
     }
-    const ok = sum / count >= .33 && dark <= count * .12;
+    const ok = sum / count >= .3 && dark <= count * .12;
     return graded ? (ok ? 1 : Math.min(.99, sum / count)) : ok;
   }
 
@@ -2448,7 +2513,7 @@ class Bakery {
       if (h.state === 'grabbed' || h.state === 'home' || h.ride) this.guide = null;
       else if (g.time >= when) {
         // (the empty plate is turned so that his place comes by in front: he rides a good way round in sight first)
-        if (!this.riders().length) k.angle = Math.PI * .5 + .5;
+        if (!this.riders().length) k.angle = .33;
         if (this.board(h, this.riders().length ? null : 0) || g.time > when + 2) this.guide = null;
       }
     }
@@ -2552,7 +2617,6 @@ class Bakery {
       this.warnings++;
       say('Blup… blup…');
       g.sfx('toy');
-      g.fx.bubbles(p.x, p.y - 20 * u, 4, u);
       return;
     }
     if (p.phase !== 'warning' || at < PUD_WARN) return;
@@ -2617,7 +2681,7 @@ class Bakery {
       b.rings++;
       g.sfx('beep');
       // (the bell says it itself, in a bubble at the foot of the oven)
-      g.sayAt(b.ox + 8 * u, b.foot + 34 * u, b.rings % 2 ? 'Cink!' : 'Cililink!');
+      g.sayAt(b.x + 52 * b.s, b.y + 26 * b.s, b.rings % 2 ? 'Cink!' : 'Cililink!');
       let n = 0;
       for (const h of g.hamsters) {
         if (!h.free && !['sleep', 'pant'].includes(h.state)) continue;
@@ -2872,9 +2936,23 @@ class Bakery {
     const k = this.carousel, s = k.k, art = this.carouselArt;
     const shake = k.phase === 'wobble' ? Math.sin((t - k.since) * 34) * 1.4 * s : 0;
     stamp(c, art.plate, k.x - (TURN_RX + 6) * s + shake, k.y - (TURN_RY + 6) * s, (TURN_RX * 2 + 12) * s, (TURN_RY * 2 + 24) * s);
+    // The plate is painted like a pinwheel: its light fields go round with it.
+    c.fillStyle = 'rgba(232,250,240,.3)';
+    for (let i = 0; i < 4; i++) {
+      const a = k.angle + i * TAU / 4;
+      c.beginPath();
+      c.moveTo(k.x + shake, k.y);
+      c.ellipse(k.x + shake, k.y, (TURN_RX - 5) * s, (TURN_RY - 2.6) * s, 0, a, a + TAU / 8);
+      c.closePath();
+      c.fill();
+    }
     // Gold beads round the rim show that it turns.
     for (let i = 0; i < 10; i++) {
       const a = k.angle + i * TAU / 10, x = k.x + shake + Math.cos(a) * (TURN_RX - 9) * s, y = k.y + Math.sin(a) * (TURN_RY - 4.4) * s;
+      if (k.speed > .5) for (let j = 1; j <= 3; j++) {
+        const b = a - j * .075;
+        oval(c, k.x + Math.cos(b) * (TURN_RX - 9) * s, k.y + Math.sin(b) * (TURN_RY - 4.4) * s, (2.4 - j * .5) * s, (1.7 - j * .35) * s, `rgba(255,240,190,${.5 - j * .13})`);
+      }
       oval(c, x + .6 * s, y + .9 * s, 2.7 * s, 1.9 * s, '#1e4850');
       oval(c, x, y, 2.7 * s, 1.9 * s, i % 5 ? '#f0d488' : '#fff6d0');
     }
@@ -2887,12 +2965,7 @@ class Bakery {
     c.save();
     c.translate(k.x, k.y + CAKE_FOOT * s);
     c.rotate(rock);
-    stamp(c, art.cake, -(CAKE_W / 2 + 14) * s, -(CAKE_H + 40 + CAKE_FOOT) * s, (CAKE_W + 28) * s, (CAKE_H + 56) * s);
-    // Three cherries ride round on top.
-    const top = -(CAKE_H + CAKE_W * .14) * s, spots = [0, 1, 2].map(i => k.angle + i * TAU / 3 + .4).sort((a, b) => Math.sin(a) - Math.sin(b));
-    for (const a of spots) {
-      stamp(c, art.cherry, Math.cos(a) * CAKE_W * .16 * s - 9 * s, top + Math.sin(a) * CAKE_W * .045 * s - 21 * s, 20 * s, 26 * s);
-    }
+    stamp(c, art.cake, -(CAKE_W / 2 + 20) * s, -(CAKE_H + 84 + CAKE_FOOT) * s, (CAKE_W + 40) * s, (CAKE_H + 100) * s);
     c.restore();
     if (k.phase === 'wobble') {
       // (little strokes of movement at both sides)
@@ -2947,7 +3020,7 @@ class Bakery {
       c.save();
       c.globalAlpha = tell ? .3 + .5 * at / BELL_TELL + .12 * Math.sin(at * 14) : ring ? Math.max(.2, 1 - at * .6) : Math.max(0, .4 - at * .5);
       c.globalCompositeOperation = 'screen';
-      stamp(c, this.ovenGlow, b.ox - 60 * s, b.foot - 80 * s, 120 * s, 90 * s);
+      stamp(c, this.ovenGlow, b.ox - 60 * s, b.foot - 74 * s, 120 * s, 90 * s);
       c.restore();
     }
     const swing = tell ? Math.sin(at * 19) * .5 * Math.min(1, .3 + at / BELL_TELL) : ring ? Math.sin(at * 30) * .6 * Math.max(0, 1 - at * 1.1) : 0;
@@ -3105,7 +3178,7 @@ class Bakery {
     const seeds = this.g.coins.map(({ x, y }) => ({ x: x - d, y: y - d, w: 2 * d, h: 2 * d }));
     return bubbleRect(box.bx, box.by, box.bw, box.bh, this.g.hamsters, [...home, this.homeBounds], {
       ax, ay, u, W: this.g.W, minY, maxY, speaker: b.h,
-      avoid: [...avoid, ...this.keepOut(), ...seeds], withTail: !!b.h,
+      avoid: [...avoid, ...this.keepOut(), ...seeds, ...(this.bell ? [{ x: this.bell.x - 24 * this.bell.s, y: this.bell.y - 15 * this.bell.s, w: 48 * this.bell.s, h: 60 * this.bell.s }] : [])], withTail: !!b.h,
     });
   }
 
