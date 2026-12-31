@@ -979,7 +979,7 @@ export class Hamster {
     else if (this.asleep) g.say(this, 'grabSpac');
     else if (this.cheeks > 0.6) g.say(this, 'grabJedlik');
     else {
-      const key = { sprinter: 'grabSprinter', zvedavec: 'grabZvedavec', utekar: 'grabUtekar', kral: 'grabKral', prevlek: 'grabPrevlek', kouzelnik: 'grabKouzelnik', kopac: 'grabKopac', maminka: 'grabMaminka', dvojce: 'grabDvojce', zlaty: 'grabZlaty', kotrmelec: 'grabKotrmelec', tanecnik: 'grabTanecnik', surfar: 'grabSurfar', lianar: 'liana', straspytel: 'straspytel' }[this.type];
+      const key = { sprinter: 'grabSprinter', zvedavec: 'grabZvedavec', utekar: 'grabUtekar', kral: 'grabKral', prevlek: 'grabPrevlek', kouzelnik: 'grabKouzelnik', kopac: 'grabKopac', maminka: 'grabMaminka', dvojce: 'grabDvojce', zlaty: 'grabZlaty', kotrmelec: 'grabKotrmelec', tanecnik: 'grabTanecnik', surfar: 'grabSurfar', lianar: 'liana', straspytel: 'straspytel', mlsoun: 'mlsoun' }[this.type];
       g.say(this, key && Math.random() < 0.6 ? key : 'grab');
     }
   }

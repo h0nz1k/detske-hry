@@ -1,5 +1,6 @@
 import { jungleSteps, JUNGLE_ALBUM } from './worlds4.js';
 import { castleSteps, CASTLE_ALBUM } from './worlds5.js';
+import { bakerySteps, BAKERY_ALBUM } from './worlds6.js';
 // Main entry — screen management, HUD, level select, album, test hook
 import { loadProgress, saveProgress } from './storage.js';
 import { getLevel, MAX_LEVELS, ROOMS, LEVELS_PER_ROOM, SECRET_LEVELS, PLANNED_ROOMS, FINALE_LEVEL, roomIndexOf, totalStars, isUnlocked, isSecretUnlocked, roomGate, nextLevel } from './levels.js';
@@ -405,6 +406,7 @@ function* roomPicture(art, room, w, h) {
   const ctx = sizeCanvas(art, w, h);
   if (room.id === 'dzungle') yield* jungleSteps(ctx, w, h, 0, h * .66, .55);
   else if (room.id === 'hrad') yield* castleSteps(ctx, w, h, 0, h * .66, .55);
+  else if (room.id === 'cukrarna') yield* bakerySteps(ctx, w, h, 0, h * .66, .55);
   else drawRoomPicture(ctx, room.id, w, h, 0, h * .66, .55, 3);
 }
 
@@ -436,6 +438,7 @@ function jumpPicture(room) {
       const s = 40, ctx = sizeCanvas(art, s, s);
       if (room.id === 'dzungle') yield* jungleSteps(ctx, s, s, 0, s * .62, .42);
       else if (room.id === 'hrad') yield* castleSteps(ctx, s, s, 0, s * .62, .42);
+      else if (room.id === 'cukrarna') yield* bakerySteps(ctx, s, s, 0, s * .62, .42);
       else drawRoomPicture(ctx, room.id, s * 2.2, s, 0, s * .62, .42, 3);
     },
     size: () => [Math.round(40 * canvasScale()), Math.round(40 * canvasScale())],
@@ -501,9 +504,9 @@ const albumFound = (card) => progress.album.includes(card.id) || card.id.startsW
 
 function albumCards() {
   const cards = [];
-  Object.keys(TYPES).filter(id => id !== 'lianar' && id !== 'straspytel').concat('lianar', 'straspytel').forEach((id, i) => cards.push({
+  Object.keys(TYPES).filter(id => id !== 'lianar' && id !== 'straspytel' && id !== 'mlsoun').concat('lianar', 'straspytel', 'mlsoun').forEach((id, i) => cards.push({
     id: 't_' + id, group: 'Povahy', name: TYPES[id].name, fact: TYPES[id].fact, hint: ALBUM_HINTS.type,
-    variant: id === 'zlaty' ? VARIANTS[3] : VARIANTS[i % 4], look: id === 'lianar' ? JUNGLE_ALBUM : id === 'straspytel' ? CASTLE_ALBUM : TYPE_LOOK[id] || ALBUM_LOOK3['t_' + id] || {}, tall: id === 'kouzelnik',
+    variant: id === 'zlaty' ? VARIANTS[3] : VARIANTS[i % 4], look: id === 'lianar' ? JUNGLE_ALBUM : id === 'straspytel' ? CASTLE_ALBUM : id === 'mlsoun' ? BAKERY_ALBUM : TYPE_LOOK[id] || ALBUM_LOOK3['t_' + id] || {}, tall: id === 'kouzelnik',
   }));
   VARIANTS.forEach(v => cards.push({
     id: 'c_' + v.id, group: 'Barvy kožíšku', name: v.name, fact: COAT_FACTS[v.id], hint: ALBUM_HINTS.coat, variant: v, look: { side: true },

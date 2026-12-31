@@ -1,5 +1,6 @@
 import { JUNGLE_ROOM, JUNGLE_LEVELS } from './worlds4.js';
 import { CASTLE_ROOM, CASTLE_LEVELS } from './worlds5.js';
+import { BAKERY_ROOM, BAKERY_LEVELS } from './worlds6.js';
 
 // Level definitions: worlds (rooms) × 6 levels, an event level every 5 levels.
 // Structures are listed by type only; the game lays them out on the floor
@@ -27,13 +28,13 @@ export const ROOMS = [
   { id: 'plaz',     name: 'Pláž',            stars: 40, home: 'terrarium', hide: 'castle', hideName: 'hrad z písku', tube: 'log' },
   JUNGLE_ROOM,
   CASTLE_ROOM,
+  BAKERY_ROOM,
 ];
 export const LEVELS_PER_ROOM = 6;
 
 // Worlds still being built: never shown and never playable. A finished world moves
 // from here into ROOMS (with its six levels); the last one ends with the grand finale.
 export const PLANNED_ROOMS = [
-  { id: 'cukrarna', name: 'Cukrárna' },
   { id: 'more',    name: 'Podmořský svět' },
   { id: 'pout',    name: 'Pouť' },
   { id: 'dino',    name: 'Dinosauří údolí' },
@@ -177,6 +178,7 @@ const L = [
     tip: 'Král musí domů první. Krab hlídá, obejdi ho!' },
   ...JUNGLE_LEVELS,
   ...CASTLE_LEVELS,
+  ...BAKERY_LEVELS,
 ];
 
 // Time limit and star thresholds in seconds [limit, 3 stars, 2 stars] —
@@ -293,7 +295,7 @@ export function getLevel(n) {
     hasLid: d.ham.includes('utekar'), homeType: room.home,
     coinInterval: 6 - 2.5 * t, bonusChance: n < 3 ? 0 : 0.25 + 0.3 * t,
     // worlds 11+: their own mechanics (see worlds3.js) and a tip for a failed try
-    ...(d.w3 ? { w3: d.w3 } : {}), ...(d.w4 ? { w4: d.w4 } : {}), ...(d.w5 ? { w5: d.w5 } : {}), ...(d.tip ? { tip: d.tip } : {}),
+    ...(d.w3 ? { w3: d.w3 } : {}), ...(d.w4 ? { w4: d.w4 } : {}), ...(d.w5 ? { w5: d.w5 } : {}), ...(d.w6 ? { w6: d.w6 } : {}), ...(d.tip ? { tip: d.tip } : {}),
   };
 }
 
