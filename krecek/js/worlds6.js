@@ -2062,7 +2062,7 @@ function overlaps(a, b) {
 // Mlsoun follows a trail of crumbs to the sweet at its end (see Bakery.sweetTooth).
 PERSONALITIES.mlsoun = (h, dt) => !!h.g.w4?.sweetTooth && h.g.w4.sweetTooth(h, dt);
 
-const TURN_SPEED = 1, TURN_STOP = 2.0, TURN_WOBBLE = 1.15;
+const TURN_SPEED = 1, TURN_STOP = 2.0, TURN_WOBBLE = 1.15, RIDE_FRONT = 2.2;
 const PUD_WARN = 1.3, PUD_AIR = .5, PUD_CALM = 5.5, BELL_TELL = 1.15, NIBBLE_TIME = 2.6;
 
 class Bakery {
@@ -2226,24 +2226,23 @@ class Bakery {
       if (i) this.witness = h;
     }
     if (this.carousel) {
-      // Somebody gets on at once, so the trick shows from the start.
-      const k = this.carousel, h = hamsters.find(o => o.type !== 'kral' && o.type !== 'mlsoun' && o.type !== 'spac');
-      if (h) {
-        // (he waits in front of the plate, a little to the side away from the home, or wherever the way on is free)
-        const d = g.home.x < W / 2 ? 1 : -1, b = k.box, front = b.y + b.h + hamR * 1.8, side = b.w / 2 + hamR * 1.2;
-        const spots = [[d * hamR * .5, front], [-d * hamR * .5, front], [d * hamR * 2, front], [-d * hamR * 2, front], [d * side, k.y + hamR * .2], [-d * side, k.y + hamR * .2]]
-          .map(([dx, y]) => ({ want: { x: k.x + dx, y }, p: h._fit(k.x + dx, y) }))
-          .filter(q => Math.hypot(q.p.x - q.want.x, q.p.y - q.want.y) < 2 && this.clearHop(q.p, { x: k.x, y: k.y + ORBIT_RY * k.k - hamR * .68 }, hamR));
-        Object.assign(h, spots.length ? spots[0].p : h._fit(k.x + d * hamR * .5, front));
-        h.facingRight = k.x > h.x;
-        // (first the carousel is seen turning empty, its two cushions free; then he hops on)
-        this.hold(h, 4.15, 'sniff');
-        this.guide = { h, at: g.time + 4.15 };
-        lead = h;
-      }
+      // Two are already riding when the level opens, one on each cushion, so the trick shows
+      // from the start: one of them is always in sight. (the plate is turned so that the first
+      // comes round in front by the fourth second; the other is in front at the first frame)
+      const k = this.carousel, riders = hamsters.filter(o => o.type !== 'kral' && o.type !== 'mlsoun' && o.type !== 'spac').slice(0, 2);
+      k.angle = RIDE_FRONT - 4 * TURN_SPEED + TAU;
+      riders.forEach((h, i) => {
+        const a = i * Math.PI, p = this.orbit(k.angle + a);
+        Object.assign(h, { x: p.x, y: p.y - h.radius * .68, vx: 0, vy: 0, burst: false, food: null });
+        // (they do not get off together)
+        h.ride = { a, t: 1, from: { x: h.x, y: h.y }, until: g.time + (i ? 11 : 7.5) + Math.random() * 2, behind: false };
+        k.rides++;
+      });
+      this.guide = null;
+      lead = riders[0] || lead;
     }
     if (this.pudding) {
-      const b = this.pudding, near = hamsters.find(o => o !== lead && o.type !== 'kral' && o.type !== 'mlsoun' && o !== hamsters.at(-1));
+      const b = this.pudding, near = hamsters.find(o => o !== lead && !o.ride && o.type !== 'kral' && o.type !== 'mlsoun' && o !== hamsters.at(-1));
       if (near) {
         Object.assign(near, near._fit(b.x + (b.x <= W / 2 ? 1 : -1) * hamR * 2.7, b.spot.py + hamR * .3));
         near.facingRight = b.x > near.x;
@@ -2347,7 +2346,7 @@ class Bakery {
     // Everybody starts well apart, all over the floor (the near third too), and looks
     // about for a moment: the first picture of a level is calm and easy to read.
     const g = this.g, { hamsters, area, hamR: r } = g;
-    const fixed = (h) => h === lead || h === this.witness || h === this.guide?.h;
+    const fixed = (h) => h === lead || h === this.witness || h === this.guide?.h || h.ride;
     const free = hamsters.filter(h => h.free && !fixed(h));
     const taken = hamsters.filter(h => !free.includes(h) && h.state !== 'hiding').map(h => ({ x: h.x, y: h.y }));
     for (const s of g.structures) taken.push({ x: s.px, y: s.py - s.h / 2 });
