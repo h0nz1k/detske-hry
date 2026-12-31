@@ -538,9 +538,9 @@ const PAVING = {
     row: [27, 80], wide: [1.16, 1.16], joint: .8, round: 1.5, grain: 'felt', grid: true, checker: true },
   terra: { ground: ['#b88a6a', '#aa7c60', '#986e58'], face: ['#dca882', '#d19a76', '#c48c6a', '#b57e60'],
     row: [22, 64], wide: [1.12, 1.12], joint: 1.7, round: 4, grain: 'felt', grid: true },
-  plank: { ground: ['#b0845a', '#a27650', '#906848'], face: ['#d6a672', '#ca9866', '#bc885a', '#ac7a50'],
+  plank: { ground: ['#b0845a', '#a27650', '#906848'], face: ['#cc9a66', '#c08c5a', '#b27c4e', '#a26e44'],
     row: [16, 44], wide: [2.4, 4.6], joint: .9, round: 1.5, grain: 'straw' },
-  slab: { ground: ['#9ea088', '#90927c', '#828470'], face: ['#babca0', '#acae92', '#9ea086', '#90927a'],
+  slab: { ground: ['#9ea088', '#90927c', '#828470'], face: ['#aeb094', '#a0a286', '#92947a', '#84866e'],
     row: [30, 92], wide: [.9, 1.6], joint: 1.7, round: 8, grain: 'felt' },
 };
 
@@ -2784,11 +2784,11 @@ class Bakery {
     // Three crumbs and a sweet in a gentle bend, over open floor, clear of everything else.
     const g = this.g, u = g.u, r = h.radius, a = g.area, m = this.sweet;
     const free = (x, y) => {
-      if (x < a.minX || x > a.maxX || y < a.minY + r * .4 || y > Math.min(a.maxY + r * .3, g.H - 30 * u)) return false;
+      if (x < a.minX || x > a.maxX || y < a.minY + r * 1.5 || y > Math.min(a.maxY + r * .3, g.H - 30 * u)) return false;
       const p = this.fit(x, y - r * .45, r);
       if (Math.hypot(p.x - x, p.y - (y - r * .45)) > 1) return false;
       if ([...g.coins, ...g.foods].some(c => Math.hypot(c.x - x, c.y - y) < 44 * u)) return false;
-      return !g.hamsters.some(o => o !== h && o.isVisible() && o.state !== 'home' && Math.hypot(o.x - x, (o.y + r * .45 - y) * 1.3) < r * 2);
+      return !g.hamsters.some(o => o !== h && o.isVisible() && o.state !== 'home' && Math.hypot(o.x - x, o.y - r * .3 - y) < r * 2.3);
     };
     let best = [];
     for (let i = 0; i < 60 && best.length < (i < 30 ? 4 : 3); i++) {
@@ -2803,7 +2803,7 @@ class Bakery {
       }
       if (pts.length > best.length) best = pts;
     }
-    if (best.length < 2) {
+    if (best.length < (m.nibbles || m.fails > 1 ? 2 : 3)) {
       // (no room for a trail just now: after a few tries one sweet close by will do)
       if ((m.fails = (m.fails || 0) + 1) < 4) return;
       best = [];
