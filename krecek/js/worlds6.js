@@ -2154,14 +2154,16 @@ class Bakery {
     contactShadow(c, home.x + home.w * .5, home.y + home.h * 1.27, home.w * .54, home.h * .075);
     this.background = background;
     yield;
-    const hw = home.w + 2 * HOUSE_SIDE * u, hh = home.h * HOUSE_H + HOUSE_TOP * u;
+    // (room above the walls for the dome and the cherry with its stem: the dome grows with the home)
+    const top = this.houseTop = Math.max(HOUSE_TOP * u, home.h * .2 + 36 * u);
+    const hw = home.w + 2 * HOUSE_SIDE * u, hh = home.h * HOUSE_H + top;
     this.houseBack = layer(hw, hh, dpr, c => {
-      c.translate(HOUSE_SIDE * u, HOUSE_TOP * u);
+      c.translate(HOUSE_SIDE * u, top);
       houseBack(c, home.w, home.h);
     });
     yield;
     this.houseFront = layer(hw, hh, dpr, c => {
-      c.translate(HOUSE_SIDE * u, HOUSE_TOP * u);
+      c.translate(HOUSE_SIDE * u, top);
       houseFront(c, home.w, home.h, u);
     });
     yield;
@@ -3114,7 +3116,7 @@ class Bakery {
 
   drawHomeBack(c) {
     const { home: h, u } = this.g;
-    stamp(c, this.houseBack, h.x - HOUSE_SIDE * u, h.y - HOUSE_TOP * u, h.w + 2 * HOUSE_SIDE * u, h.h * HOUSE_H + HOUSE_TOP * u);
+    stamp(c, this.houseBack, h.x - HOUSE_SIDE * u, h.y - this.houseTop, h.w + 2 * HOUSE_SIDE * u, h.h * HOUSE_H + this.houseTop);
   }
 
   drawHomeFront(c, glow) {
@@ -3126,7 +3128,7 @@ class Bakery {
         [[0, '#ffdf8a15'], [.78, '#ffdf8a60'], [1, '#ffdf8a00']]);
       c.restore();
     }
-    stamp(c, this.houseFront, h.x - HOUSE_SIDE * u, h.y - HOUSE_TOP * u, h.w + 2 * HOUSE_SIDE * u, h.h * HOUSE_H + HOUSE_TOP * u);
+    stamp(c, this.houseFront, h.x - HOUSE_SIDE * u, h.y - this.houseTop, h.w + 2 * HOUSE_SIDE * u, h.h * HOUSE_H + this.houseTop);
     const b = this.label;
     stamp(c, b.art, b.x, b.y, b.w, b.h);
   }
