@@ -42,8 +42,8 @@ const SCENES = [
   { kind: 'choco', floor: 'slab', seed: 6404, mirror: true, rug: [.615, .814, .78, .086], wideRug: [.62, .6, .7, .2], lowRug: [.5, .6, .44, .3],
     carousel: [.256, .566], wideCarousel: [.27, .5], lowCarousel: [.14, .5], pudding: [.23, .89], widePudding: [.2, .9], lowPudding: [.84, .6] },
   { kind: 'kitchen', floor: 'terra', seed: 6505, rug: [.5, .56, 1, .155], wideRug: [.5, .58, .9, .24], lowRug: [.5, .6, .5, .3], bell: [.215, 79, 104] },
-  { kind: 'hall', floor: 'marble', seed: 6606, rug: [.5, .76, .9, .13], wideRug: [.4, .68, .7, .2], lowRug: [.5, .6, .44, .3],
-    carousel: [.744, .368], wideCarousel: [1.23, .59], lowCarousel: [.14, .5], pudding: [.5, .795], widePudding: [.4, .72], lowPudding: [.5, .64] },
+  { kind: 'hall', floor: 'marble', seed: 6606, rug: [.5, .76, .9, .13], wideRug: [.68, .68, .7, .2], lowRug: [.5, .6, .44, .3],
+    carousel: [.744, .368], wideCarousel: [.24, .6], lowCarousel: [.14, .5], pudding: [.5, .795], widePudding: [.68, .72], lowPudding: [.5, .64] },
 ];
 
 // Morning light comes from the upper left: every wall runs from a lit tone to a shaded one.
@@ -2160,10 +2160,13 @@ class Bakery {
       // Somebody gets on at once, so the trick shows from the start.
       const k = this.carousel, h = hamsters.find(o => o.type !== 'kral' && o.type !== 'mlsoun' && o.type !== 'spac');
       if (h) {
-        // (he waits in front of the plate, a little to the side away from the home)
-        const d = g.home.x < W / 2 ? 1 : -1;
-        Object.assign(h, this.fit(k.x + d * hamR * .5, k.box.y + k.box.h + hamR * 1.8, hamR));
-        h.facingRight = d < 0;
+        // (he waits in front of the plate, a little to the side away from the home, or wherever the way on is free)
+        const d = g.home.x < W / 2 ? 1 : -1, b = k.box, front = b.y + b.h + hamR * 1.8, side = b.w / 2 + hamR * 1.2;
+        const spots = [[d * hamR * .5, front], [-d * hamR * .5, front], [d * hamR * 2, front], [-d * hamR * 2, front], [d * side, k.y + hamR * .2], [-d * side, k.y + hamR * .2]]
+          .map(([dx, y]) => ({ want: { x: k.x + dx, y }, p: this.fit(k.x + dx, y, hamR) }))
+          .filter(q => Math.hypot(q.p.x - q.want.x, q.p.y - q.want.y) < 2 && this.clearHop(q.p, { x: k.x, y: k.y + ORBIT_RY * k.k - hamR * .68 }, hamR));
+        Object.assign(h, spots.length ? spots[0].p : this.fit(k.x + d * hamR * .5, front, hamR));
+        h.facingRight = k.x > h.x;
         h._idle(1.6, 'sniff');
         this.guide = { h, at: g.time + 1.25 };
         lead = h;
@@ -2356,7 +2359,7 @@ class Bakery {
       // (and nothing dark right under the seed itself)
       if (lum < .22 && Math.abs(x - span / 2) < span * .3 && Math.abs(y - span / 2) < span * .3) return graded ? lum * .5 : false;
     }
-    const ok = sum / count >= .3 && dark <= count * .12;
+    const ok = sum / count >= .33 && dark <= count * .12;
     return graded ? (ok ? 1 : Math.min(.99, sum / count)) : ok;
   }
 
@@ -2394,14 +2397,25 @@ class Bakery {
     return this.g.hamsters.filter(h => h.ride);
   }
 
-  board(h) {
+  // Does a hop from one place to another pass clear of the home and of the other props?
+  clearHop(from, to, r) {
+    const u = this.g.u, others = this.blocks.filter(b => b !== this.carousel.box);
+    for (let i = 0; i <= 8; i++) {
+      const x = from.x + (to.x - from.x) * i / 8, y = from.y + (to.y - from.y) * i / 8, up = Math.sin(Math.PI * i / 8) * 40 * u;
+      const body = { x: x - r * 1.35, y: y - r * 1.85 - 3 * u - up, w: r * 2.7, h: r * 2.85 + 3 * u + up };
+      if (others.some(b => overlaps(body, b))) return false;
+    }
+    return true;
+  }
+
+  board(h, only = null) {
     const k = this.carousel, g = this.g, taken = this.riders().map(o => o.ride.a);
     // (the free place nearest to where he stands)
     let best = null, bd = Infinity;
-    for (const a of [0, Math.PI]) {
+    for (const a of only === null ? [0, Math.PI] : [only]) {
       if (taken.includes(a)) continue;
       const p = this.orbit(k.angle + a), d = Math.hypot(p.x - h.x, p.y - (h.y + h.radius * .68));
-      if (d < bd) { bd = d; best = a; }
+      if (d < bd && this.clearHop(h, { x: p.x, y: p.y - h.radius * .68 }, h.radius)) { bd = d; best = a; }
     }
     if (best === null) return false;
     h.ride = { a: best, t: 0, from: { x: h.x, y: h.y }, until: g.time + 7.5 + Math.random() * 3, behind: false };
@@ -2434,9 +2448,8 @@ class Bakery {
       if (h.state === 'grabbed' || h.state === 'home' || h.ride) this.guide = null;
       else if (g.time >= when) {
         // (the empty plate is turned so that his place comes by in front: he rides a good way round in sight first)
-        if (!this.riders().length) k.angle = Math.PI * .5 + (h.x >= k.x ? .3 : .7);
-        this.board(h);
-        this.guide = null;
+        if (!this.riders().length) k.angle = Math.PI * .5 + .5;
+        if (this.board(h, this.riders().length ? null : 0) || g.time > when + 2) this.guide = null;
       }
     }
     const box = k.box;
@@ -2447,10 +2460,14 @@ class Bakery {
         if (k.phase !== 'turn') ride.until += dt;
         const a = k.angle + ride.a;
         if (g.time >= ride.until && ride.t >= 1 && Math.sin(a) > .45 && k.phase === 'turn') {
+          // (down to the floor in front of the plate, where the way is free)
+          const d = Math.cos(a) >= 0 ? 1 : -1;
+          const to = [1.3, 0, -1.3, 2.6, -2.6, 4, -4].map(m => h._fit(h.x + d * m * r, box.y + box.h + r * 2.3)).find(q => this.clearHop(h, q, r));
+          if (!to) continue;
           h.ride = null;
           h.rideWait = 6;
           h.offPlate = true;
-          h.launch(h.x + (Math.cos(a) >= 0 ? 1 : -1) * r * 1.3, box.y + box.h + r * 2.3, { T: .42, H: 30, next: 'wander', nextT: 1.2 });
+          h.launch(to.x, to.y, { T: .42, H: 30, next: 'wander', nextT: 1.2 });
         }
         continue;
       }
@@ -2703,7 +2720,7 @@ class Bakery {
       return !g.hamsters.some(o => o !== h && o.isVisible() && o.state !== 'home' && Math.hypot(o.x - x, (o.y + r * .45 - y) * 1.3) < r * 1.5);
     };
     let best = [];
-    for (let i = 0; i < 16 && best.length < 4; i++) {
+    for (let i = 0; i < 28 && best.length < 4; i++) {
       const dir = Math.random() * TAU, bend = (Math.random() - .5) * .7, pts = [];
       let x = h.x, y = h.y + r * .45, d = dir;
       for (let n = 0; n < 4; n++) {
@@ -2715,7 +2732,17 @@ class Bakery {
       }
       if (pts.length > best.length) best = pts;
     }
-    if (best.length < 2) return;
+    if (best.length < 2) {
+      // (no room for a trail just now: after a few tries one sweet close by will do)
+      if ((m.fails = (m.fails || 0) + 1) < 4) return;
+      best = [];
+      for (let i = 0; i < 24 && !best.length; i++) {
+        const dir = Math.random() * TAU, d = r * (1.7 + Math.random() * 1.6), x = h.x + Math.cos(dir) * d, y = h.y + r * .45 + Math.sin(dir) * d * .8;
+        if (free(x, y)) best.push({ x, y, age: 0, kind: 0 });
+      }
+      if (!best.length) return;
+    }
+    m.fails = 0;
     best.at(-1).sweet = true;
     m.trail = best;
   }
