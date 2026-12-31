@@ -34,7 +34,7 @@ export const BAKERY_LEVELS = [
 // A hamster needs a lane a body wide past every prop: `low` and `wide` screens
 // have their own places where the upright ones would wall a corner off.
 const SCENES = [
-  { kind: 'shop', floor: 'checker', seed: 6101, rug: [.5, .5, 1, .155], wideRug: [.5, .56, .9, .24], lowRug: [.56, .6, .5, .3], tin: [.34, .535], wideTin: [.4, .6], lowTin: [.22, .52] },
+  { kind: 'shop', floor: 'checker', seed: 6101, rug: [.37, .5, .72, .155], wideRug: [.4, .56, .7, .24], lowRug: [.25, .5, .5, .3], tin: [.37, .535], wideTin: [.4, .6], lowTin: [.25, .52], tinK: 1.25 },
   { kind: 'salon', floor: 'plank', seed: 6202, mirror: true, rug: null,
     carousel: [.31, .65, 1.12], wideCarousel: [.3, .5], lowCarousel: [.14, .5] },
   { kind: 'store', floor: 'terra', seed: 6303, rug: [.5, .56, 1, .155], wideRug: [.5, .56, .8, .22], lowRug: [.5, .6, .44, .3],
@@ -1889,8 +1889,9 @@ export function bakeryLayout(g, hud) {
   const at = ([fx, fy]) => [m(fx), g.floorY + (fy > 2 ? fy * u : depth * fy)];
   const place = (name) => v[(low ? 'low' : W > H ? 'wide' : '') + name[0].toUpperCase() + name.slice(1)] || (low ? null : v[name]) || v[name];
   if (level.structures.includes('house')) {
-    const bW = 116 * u, bH = 76 * u, [px, py] = at(place('tin'));
-    g.structures.push({ type: 'house', tin: true, px, py, w: bW, h: bH, doorX: px, doorY: py - bH * .36,
+    // (where the tin is the whole point of the level it is drawn a size up)
+    const k = u * (v.tinK || 1), bW = 116 * k, bH = 76 * k, [px, py] = at(place('tin'));
+    g.structures.push({ type: 'house', tin: true, k, px, py, w: bW, h: bH, doorX: px, doorY: py - bH * .36,
       sortY: py, wob: 0, open: 0, bbox: { x: px - bW / 2, y: py - bH, w: bW, h: bH } });
   }
   if (config.carousel) {
@@ -2125,7 +2126,7 @@ class Bakery {
     this.probe = null;
     if (this.tin) {
       const s = this.tin;
-      s.visual = { x: s.bbox.x, y: s.bbox.y - TIN_TOP * u, w: s.w, h: s.h + TIN_TOP * u };
+      s.visual = { x: s.bbox.x, y: s.bbox.y - TIN_TOP * s.k, w: s.w, h: s.h + TIN_TOP * s.k };
     }
     if (g.sim) return;
     bakeryHud();
@@ -2147,7 +2148,11 @@ class Bakery {
     const cast = (x, y, rx, ry) => bloom(c, x + rx * .3, y + ry * .5, rx * 1.25, ry, [[0, `rgba(${SHADE},.34)`], [.6, `rgba(${SHADE},.2)`], [1, `rgba(${SHADE},0)`]]);
     cast(home.x + home.w * .5, home.y + home.h * 1.27, home.w * .58, 20 * u);
     for (const s of g.structures) {
-      if (s.tin) { cast(s.px, s.py - 4 * u, s.w * .5, 13 * u); contactShadow(c, s.px, s.py - 6 * u, s.w * .45, s.h * .1); }
+      if (s.tin) {
+        // (a big tin stands in a warm pool of light, so the eye finds it first)
+        if (s.k > u) bloom(c, s.px, s.py - 10 * u, s.w * 1.05, s.h * .62, [[0, 'rgba(255,226,160,.5)'], [.55, 'rgba(255,220,150,.24)'], [1, 'rgba(255,220,150,0)']]);
+        cast(s.px, s.py - 4 * u, s.w * .5, 13 * u); contactShadow(c, s.px, s.py - 6 * u, s.w * .45, s.h * .1);
+      }
       else if (s.type === 'carousel') { cast(s.cx, s.cy + 12 * s.k, TURN_RX * s.k * .96, 30 * s.k); contactShadow(c, s.cx, s.cy + 12 * s.k, TURN_RX * s.k * .9, TURN_RY * s.k * .8); }
       else if (s.type === 'pudding') { cast(s.px, s.py - 10 * u, 44 * u, 11 * u); contactShadow(c, s.px, s.py - 9 * u, 40 * u, 9 * u); }
     }
@@ -2185,8 +2190,8 @@ class Bakery {
       const s = this.tin;
       for (const [name, draw] of [['back', tinBack], ['front', tinFront], ['lid', tinLid]]) {
         s[name] = layer(s.visual.w, s.visual.h, dpr, c => {
-          c.translate(0, TIN_TOP * u);
-          c.scale(u, u);
+          c.translate(0, TIN_TOP * s.k);
+          c.scale(s.k, s.k);
           draw(c);
         });
         yield;
@@ -2413,7 +2418,7 @@ class Bakery {
     let best, far = -Infinity, second, dim, dimmest = -1, last;
     const apart = (p, d) => ![...g.coins, ...g.foods, ...this.sweet.trail].some(c => Math.hypot(c.x - p.x, c.y - p.y) < d * u);
     // (out of the pudding's leap and not behind the lifted lid of the tin)
-    const hb = this.homeBounds, lit = (p) => p.x > hb.x - 58 * u && p.x < hb.x + hb.w + 58 * u && p.y < hb.y + hb.h + 64 * u || g.structures.some(s => { const d = (s.type === 'pudding' ? 44 : s.tin ? 30 : s.type === 'carousel' ? 62 : 0) * u, q = s.visual || s.bbox; return d && p.x > q.x - d && p.x < q.x + q.w + d && p.y > q.y - d && p.y < q.y + q.h + d; });
+    const hb = this.homeBounds, lit = (p) => p.x > hb.x - 58 * u && p.x < hb.x + hb.w + 58 * u && p.y < hb.y + hb.h + 64 * u || g.structures.some(s => { const d = (s.type === 'pudding' ? 44 : s.tin ? (s.k > u ? 84 : 30) : s.type === 'carousel' ? 62 : 0) * u, q = s.visual || s.bbox; return d && p.x > q.x - d && p.x < q.x + q.w + d && p.y > q.y - d && p.y < q.y + q.h + d; });
     for (let i = 0; i < 40; i++) {
       const p = last = g._freeSpot(margin);
       // Only where the floor is pale enough to show a seed; never on another seed, a plate or a crumb.
@@ -3139,22 +3144,22 @@ class Bakery {
     stamp(c, s.back, b.x, b.y, b.w, b.h);
     for (const h of occupants) if (h.peekTimer > 0) {
       c.save();
-      c.translate(s.px, s.py - s.h * .86 + (1 - k) * 32 * u);
+      c.translate(s.px, s.py - s.h * .86 + (1 - k) * 32 * s.k);
       this.painted(c, () => h.drawPeek(c, outfit, h.radius * .78, t));
       c.restore();
     }
     stamp(c, s.front, b.x, b.y, b.w, b.h);
     // The lid: on the tin, or lifted on the head of whoever looks out.
     c.save();
-    c.translate(b.x + b.w / 2 + sway, b.y + (TIN_TOP + 24) * u - ease * LID_LIFT * u);
+    c.translate(b.x + b.w / 2 + sway, b.y + (TIN_TOP + 24) * s.k - ease * LID_LIFT * u);
     c.rotate(sway * .01 - ease * .2);
-    stamp(c, s.lid, -b.w / 2, -(TIN_TOP + 24) * u, b.w, b.h);
+    stamp(c, s.lid, -b.w / 2, -(TIN_TOP + 24) * s.k, b.w, b.h);
     c.restore();
     if (k > .05 || !this.g.hamsters.some(h => h.state === 'hiding' && h.inHouse === s)) return;
     // Somebody is inside: the shut tin twinkles to say "tap me".
     for (const [i, [dx, dy]] of [[-43, -68], [38, -79], [50, -40]].entries()) {
       const size = 24 * u * Math.max(0, Math.sin(t * 3.4 + i * 2.1)) ** 2;
-      if (size > 3) c.drawImage(this.glintArt, s.px + dx * u - size / 2, s.py + dy * u - size / 2, size, size);
+      if (size > 3) c.drawImage(this.glintArt, s.px + dx * s.k - size / 2, s.py + dy * s.k - size / 2, size, size);
     }
   }
 
