@@ -35,15 +35,15 @@ export const BAKERY_LEVELS = [
 // have their own places where the upright ones would wall a corner off.
 const SCENES = [
   { kind: 'shop', floor: 'checker', seed: 6101, rug: [.5, .5, 1, .155], wideRug: [.5, .56, .9, .24], lowRug: [.56, .6, .5, .3], tin: [.34, .535], wideTin: [.4, .6], lowTin: [.22, .52] },
-  { kind: 'salon', floor: 'plank', seed: 6202, mirror: true, rug: [.55, .668, .93, .137], wideRug: [.6, .7, .8, .2], lowRug: [.55, .6, .5, .3],
-    carousel: [.3, .16], wideCarousel: [.26, .27], lowCarousel: [.14, .56], tin: [.667, .703], wideTin: [.72, .76], lowTin: [.52, .52] },
+  { kind: 'salon', floor: 'plank', seed: 6202, mirror: true, rug: [.55, .668, .93, .137], wideRug: [.66, .6, .7, .22], lowRug: [.66, .6, .44, .3],
+    carousel: [.231, .166], wideCarousel: [.26, .27], lowCarousel: [.14, .5], tin: [.667, .703], wideTin: [.26, .795], lowTin: [.4, .52] },
   { kind: 'store', floor: 'terra', seed: 6303, rug: [.5, .56, 1, .155], wideRug: [.5, .56, .8, .22], lowRug: [.5, .6, .44, .3],
     pudding: [.5, .593], widePudding: [.5, .6], lowPudding: [.5, .64], tin: [.77, .882], wideTin: [.84, .86], lowTin: [.2, .52] },
-  { kind: 'choco', floor: 'slab', seed: 6404, mirror: true, rug: [.615, .814, .78, .086], wideRug: [.66, .72, .6, .16], lowRug: [.5, .6, .4, .3],
-    carousel: [.3, .566], wideCarousel: [.27, .5], lowCarousel: [.14, .56], pudding: [.23, .89], widePudding: [.2, .9], lowPudding: [.84, .6] },
+  { kind: 'choco', floor: 'slab', seed: 6404, mirror: true, rug: [.615, .814, .78, .086], wideRug: [.62, .6, .7, .2], lowRug: [.5, .6, .44, .3],
+    carousel: [.256, .566], wideCarousel: [.27, .5], lowCarousel: [.14, .5], pudding: [.23, .89], widePudding: [.2, .9], lowPudding: [.84, .6] },
   { kind: 'kitchen', floor: 'terra', seed: 6505, rug: [.5, .56, 1, .155], wideRug: [.5, .58, .9, .24], lowRug: [.5, .6, .5, .3], bell: [.215, 79, 104] },
   { kind: 'hall', floor: 'marble', seed: 6606, rug: [.5, .76, .9, .13], wideRug: [.4, .68, .7, .2], lowRug: [.5, .6, .44, .3],
-    carousel: [.7, .36], wideCarousel: [.78, .5], lowCarousel: [.14, .56], pudding: [.5, .795], widePudding: [.4, .72], lowPudding: [.5, .64] },
+    carousel: [.744, .368], wideCarousel: [1.23, .59], lowCarousel: [.14, .5], pudding: [.5, .795], widePudding: [.4, .72], lowPudding: [.5, .64] },
 ];
 
 // Morning light comes from the upper left: every wall runs from a lit tone to a shaded one.
@@ -144,9 +144,9 @@ function layerCake(c, x, base, w, h, o = {}) {
   c.fill();
   c.save();
   c.clip();
-  grain(c, l, y0, w, h + ry, 'felt', seed, 1.6);
+  if (!o.smooth) grain(c, l, y0, w, h + ry, 'felt', seed, 1.6);
   // The crumb: small pores, light and dark.
-  for (let i = 0, n = w * h / (70 * k * k); i < n; i++) {
+  for (let i = 0, n = o.smooth ? 0 : w * h / (70 * k * k); i < n; i++) {
     oval(c, l + rand() * w, y0 + rand() * (h + ry), (.5 + rand() * .9) * k, (.4 + rand() * .5) * k, rand() < .5 ? 'rgba(120,76,40,.2)' : 'rgba(255,244,214,.34)');
   }
   // Cream between the layers follows the round of the cake.
@@ -534,7 +534,7 @@ const JAR_FILLS = [['#fbe3a8', '#e6b86c', '#b8844a'], ['#f8b4c0', '#e07e96', '#b
 const PAVING = {
   checker: { ground: ['#b8926c', '#aa8260', '#987256'], face: ['#dcb88e', '#d1aa80', '#c49c72', '#b68e66'], alt: ['#c89c76', '#bc8e6a', '#af805e', '#a07254'],
     row: [25, 74], wide: [1.16, 1.16], joint: 1.1, round: 2.5, grain: 'felt', grid: true, checker: true },
-  marble: { ground: ['#bc9a88', '#ae8a7c', '#9c7a70'], face: ['#e2c6b2', '#d7b8a4', '#caaa96', '#bc9c8a'], alt: ['#d0aa98', '#c59c8c', '#b88e80', '#aa8074'],
+  marble: { ground: ['#b4927e', '#a68272', '#947266'], face: ['#dcbea8', '#d1b09a', '#c4a28c', '#b69480'], alt: ['#c8a290', '#bd9484', '#b08678', '#a2786c'],
     row: [27, 80], wide: [1.16, 1.16], joint: .8, round: 1.5, grain: 'felt', grid: true, checker: true },
   terra: { ground: ['#b88a6a', '#aa7c60', '#986e58'], face: ['#e2ae86', '#d8a07a', '#cb926e', '#bc8464'],
     row: [22, 64], wide: [1.12, 1.12], joint: 1.7, round: 4, grain: 'felt', grid: true },
@@ -773,7 +773,7 @@ const LACE = ['#fbf0d8', '#f0dfc0', '#dcc4a2'];
 const BAND = ['#cc6a84', '#b85876', '#a04a6a'];
 const RUGS = {
   shop: [[1, LACE], [.93, BAND], [.885, LACE], [.85, SAGE], [.47, ['#c6dccac0', '#b2cebac0']], [.43, SAGE]],
-  store: [[1, ['#d8a878', '#c69668', '#b08258']], [.93, LACE], [.82, HONEY], [.71, LACE], [.6, ['#d8a878', '#c69668', '#b08258']], [.5, HONEY], [.3, LACE], [.2, HONEY]],
+  store: [[1, ['#c89668', '#b6845a', '#a0724c']], [.93, ['#f0d8a8', '#e4c894', '#d2b480']], [.88, HONEY], [.6, ['#e2bc80c0', '#d6ac72c0']], [.56, HONEY], [.3, ['#e2bc80c0', '#d6ac72c0']], [.26, HONEY]],
   kitchen: [[1, LACE], [.93, ['#6fa4a0', '#5c9290', '#4c8080']], [.885, LACE], [.85, HONEY], [.45, ['#f6dcaac0', '#ecd09ac0']], [.41, HONEY]],
   choco: [[1, LACE], [.93, ['#8a5a44', '#784a38', '#643c2e']], [.885, LACE], [.85, ROSE], [.47, ['#f0bcc0c0', '#e4aab0c0']], [.43, ROSE]],
   salon: [[1, LACE], [.93, ['#6fa4a0', '#5c9290', '#4c8080']], [.885, LACE], [.85, ROSE], [.47, ['#f0bcc0c0', '#e4aab0c0']], [.43, ROSE]],
@@ -860,28 +860,373 @@ export function* bakerySteps(c, W, H, top, floor, u, scene = 0, stepped = true) 
   yield;
 }
 
+function archPath(c, x, base, w, h, inset = 0) {
+  const l = x - w / 2 + inset, r = x + w / 2 - inset, top = base - h + inset, sh = base - h * .58;
+  c.beginPath();
+  c.moveTo(l, base);
+  c.lineTo(l, sh);
+  c.bezierCurveTo(l, sh - h * .22, x - w * .2, top + h * .04, x, top);
+  c.bezierCurveTo(x + w * .2, top + h * .04, r, sh - h * .22, r, sh);
+  c.lineTo(r, base);
+  c.closePath();
+}
+
+function morningWindow(c, x, base, w, h, seed) {
+  // A tall window in a cream frame: the early sky, the sun still low, sheer curtains tied back.
+  const rand = materialRandom(seed);
+  glow(c, x, base - h * .5, w * 1.3, h * .8, [[0, '#fff6d040'], [.6, '#fff0c018'], [1, '#fff0c000']]);
+  archPath(c, x, base, w, h, -w * .11);
+  c.fillStyle = light(c, x - w, base - h, x + w * .6, base, ['#fffdf4', '#f4e8d2', '#d9c4a8', '#b89e86']);
+  c.fill();
+  archPath(c, x, base, w, h);
+  c.fillStyle = light(c, 0, base - h, 0, base, ['#8cc4ea', '#b9def2', '#f6eccc', '#ffdca4']);
+  c.fill();
+  c.save();
+  c.clip();
+  bloom(c, x - w * .16, base - h * .24, w * .7, h * .4, [[0, '#fffbe0f0'], [.3, '#fff0b890'], [1, '#ffe6a000']]);
+  for (let i = 0; i < 3; i++) {
+    bloom(c, x + (rand() - .5) * w * .8, base - h * (.52 + rand() * .34), w * (.22 + rand() * .16), h * .05, [[0, '#ffffffd0'], [.6, '#ffffff60'], [1, '#ffffff00']]);
+  }
+  // The roofs across the street.
+  c.beginPath();
+  c.moveTo(x - w, base);
+  c.lineTo(x - w, base - h * .12);
+  for (let i = 0; i <= 6; i++) c.lineTo(x - w * .5 + w * i / 6, base - h * (.09 + (i % 2) * .09));
+  c.lineTo(x + w, base);
+  c.closePath();
+  c.fillStyle = light(c, 0, base - h * .2, 0, base, ['#cdbacb', '#b8a0b8']);
+  c.fill();
+  c.strokeStyle = light(c, x - w * .04, 0, x + w * .04, 0, ['#fffdf4', '#e6d6bc', '#c4ac90']);
+  c.lineWidth = w * .06;
+  c.beginPath();
+  c.moveTo(x, base);
+  c.lineTo(x, base - h);
+  c.moveTo(x - w * .5, base - h * .38);
+  c.lineTo(x + w * .5, base - h * .38);
+  c.moveTo(x - w * .5, base - h * .68);
+  c.lineTo(x + w * .5, base - h * .68);
+  c.stroke();
+  for (const d of [-1, 1]) {
+    c.beginPath();
+    c.moveTo(x + d * w * .52, base - h);
+    c.lineTo(x + d * w * .08, base - h);
+    c.bezierCurveTo(x + d * w * .16, base - h * .62, x + d * w * .42, base - h * .52, x + d * w * .44, base - h * .36);
+    c.bezierCurveTo(x + d * w * .36, base - h * .22, x + d * w * .34, base - h * .1, x + d * w * .36, base);
+    c.lineTo(x + d * w * .52, base);
+    c.closePath();
+    c.fillStyle = light(c, x + d * w * .5, 0, x + d * w * .1, 0, ['rgba(255,255,255,.94)', 'rgba(255,250,240,.76)', 'rgba(255,246,230,.52)']);
+    c.fill();
+    c.strokeStyle = 'rgba(190,160,150,.3)';
+    c.lineWidth = Math.max(.5, w * .012);
+    for (const k of [.2, .3, .4]) {
+      c.beginPath();
+      c.moveTo(x + d * w * k, base - h);
+      c.quadraticCurveTo(x + d * w * (k + .08), base - h * .62, x + d * w * .43, base - h * .37);
+      c.stroke();
+    }
+    oval(c, x + d * w * .44, base - h * .36, w * .035, w * .05, PINK[2]);
+  }
+  archPath(c, x + w * .06, base + h * .05, w, h);
+  c.strokeStyle = 'rgba(70,50,70,.2)';
+  c.lineWidth = w * .1;
+  c.stroke();
+  c.restore();
+  c.beginPath();
+  c.roundRect(x - w * .68, base - h * .01, w * 1.36, h * .06, h * .014);
+  c.fillStyle = light(c, 0, base, 0, base + h * .06, ['#fffdf4', '#e9dac0', '#bfa88e']);
+  c.fill();
+}
+
 function* salonWall(c, W, top, floor, s, m, flush) {
-  wallLamp(c, m(.56), floor - 122 * s, s);
+  // The window the cake carousel stands in front of.
+  morningWindow(c, m(.231), floor - 22 * s, 98 * s, 84 * s, 31);
   flush();
   yield;
 }
+
+function flourSack(c, x, base, w, h, seed) {
+  // A plump linen sack tied at the neck, our seed stencilled on it.
+  bloom(c, x + w * .1, base - 2, w * .64, h * .13, [[0, `rgba(${SHADE},.4)`], [1, `rgba(${SHADE},0)`]]);
+  const linen = light(c, x - w * .5, base - h, x + w * .5, base, ['#fbf0d8', '#ecdcbc', '#d0b896', '#ae947a']);
+  c.beginPath();
+  c.moveTo(x - w * .24, base - h * .78);
+  c.bezierCurveTo(x - w * .36, base - h * 1.04, x + w * .36, base - h * 1.04, x + w * .24, base - h * .78);
+  c.closePath();
+  c.fillStyle = linen;
+  c.fill();
+  c.beginPath();
+  c.moveTo(x - w * .42, base);
+  c.bezierCurveTo(x - w * .58, base - h * .3, x - w * .5, base - h * .72, x - w * .2, base - h * .8);
+  c.lineTo(x + w * .2, base - h * .8);
+  c.bezierCurveTo(x + w * .5, base - h * .72, x + w * .58, base - h * .3, x + w * .42, base);
+  c.closePath();
+  c.fillStyle = linen;
+  c.fill();
+  c.save();
+  c.clip();
+  grain(c, x - w, base - h, w * 2, h, 'straw', seed, 1.4);
+  for (const k of [-.2, .08, .26]) {
+    c.beginPath();
+    c.moveTo(x + w * k, base - h * .78);
+    c.quadraticCurveTo(x + w * k * 1.6, base - h * .4, x + w * k * 1.3, base);
+    c.strokeStyle = 'rgba(130,100,80,.2)';
+    c.lineWidth = w * .03;
+    c.stroke();
+  }
+  seedShape(c, x, base - h * .38, w * .1, ['#8aa2c0', '#6c88aa', '#58749a', '#48648a']);
+  bloom(c, x + w * .44, base - h * .2, w * .4, h * .6, [[0, `rgba(${SHADE},.34)`], [1, `rgba(${SHADE},0)`]]);
+  c.restore();
+  c.strokeStyle = '#a8804c';
+  c.lineWidth = Math.max(1, w * .05);
+  c.lineCap = 'round';
+  c.beginPath();
+  c.moveTo(x - w * .2, base - h * .8);
+  c.lineTo(x + w * .2, base - h * .8);
+  c.stroke();
+}
+
 function* storeWall(c, W, top, floor, s, m, flush) {
-  wallLamp(c, m(.56), floor - 122 * s, s);
+  // One long shelf of tall jars, two sacks of flour under it.
+  c.fillStyle = light(c, 0, floor - 9 * s, 0, floor, [WOOD[1], WOOD[2], WOOD[3]]);
+  c.fillRect(0, floor - 9 * s, W, 9 * s);
+  const a = Math.min(m(.04), m(.47)), b = Math.max(m(.04), m(.47)), y = floor - 58 * s;
+  shelf(c, a, b, y, s);
+  for (const [fx, w, h, k] of [[.17, 27, 40, 0], [.5, 31, 44, 1], [.83, 26, 38, 3]]) jar(c, a + (b - a) * fx, y, w * s, h * s, JAR_FILLS[k], 50 + k);
+  flush();
+  yield;
+  flourSack(c, a + (b - a) * .27, floor + 5 * s, 54 * s, 44 * s, 61);
+  flourSack(c, a + (b - a) * .7, floor + 6 * s, 46 * s, 37 * s, 62);
   flush();
   yield;
 }
+
+function chocoTable(c, x, floor, s) {
+  // The work table: a marble top, on it a copper pot brimming with chocolate and a board of pralines.
+  const w = 126 * s, top = floor - 46 * s;
+  bloom(c, x + 6 * s, floor - 14 * s, w * .56, 40 * s, [[0, 'rgba(30,34,60,.34)'], [1, 'rgba(30,34,60,0)']]);
+  for (const d of [-1, 1]) {
+    c.beginPath();
+    c.roundRect(x + d * w * .42 - 4 * s, top + 6 * s, 8 * s, floor - top - 2 * s, 2 * s);
+    c.fillStyle = light(c, x + d * w * .42 - 4 * s, 0, x + d * w * .42 + 4 * s, 0, [WOOD[1], WOOD[2], WOOD[3]]);
+    c.fill();
+  }
+  c.fillStyle = light(c, 0, top + 5 * s, 0, top + 17 * s, [WOOD[1], WOOD[3]]);
+  c.fillRect(x - w * .44, top + 5 * s, w * .88, 12 * s);
+  c.beginPath();
+  c.roundRect(x - w / 2, top - 1 * s, w, 7 * s, 2.2 * s);
+  c.fillStyle = light(c, 0, top - s, 0, top + 6 * s, ['#fffaf2', '#ecdfd2', '#c6b4aa']);
+  c.fill();
+  const px = x - w * .15, pw = 58 * s, ph = 35 * s, base = top - 1 * s;
+  glow(c, px, base - ph * .6, pw * 1.1, ph * 1.3, [[0, '#ffd09a40'], [.6, '#f0a05c18'], [1, '#f0a05c00']]);
+  c.strokeStyle = light(c, 0, base - ph, 0, base - ph * .4, [COPPER[1], COPPER[3]]);
+  c.lineWidth = 3 * s;
+  for (const d of [-1, 1]) {
+    c.beginPath();
+    c.arc(px + d * pw * .52, base - ph * .64, 5.4 * s, 0, TAU);
+    c.stroke();
+  }
+  c.beginPath();
+  c.moveTo(px - pw / 2, base - ph);
+  c.lineTo(px - pw * .46, base - 4 * s);
+  c.quadraticCurveTo(px - pw * .44, base, px - pw * .36, base);
+  c.lineTo(px + pw * .36, base);
+  c.quadraticCurveTo(px + pw * .44, base, px + pw * .46, base - 4 * s);
+  c.lineTo(px + pw / 2, base - ph);
+  c.closePath();
+  c.fillStyle = light(c, px - pw / 2, 0, px + pw / 2, 0, [COPPER[1], COPPER[0], COPPER[1], COPPER[2], COPPER[3]]);
+  c.fill();
+  c.save();
+  c.clip();
+  const rand = materialRandom(71);
+  for (let i = 0; i < 26; i++) oval(c, px - pw / 2 + rand() * pw, base - rand() * ph, 2.2 * s, 1.6 * s, rand() < .5 ? '#fff0d038' : '#7a403024');
+  bloom(c, px - pw * .22, base - ph * .5, pw * .12, ph * .5, [[0, '#fff6dcb0'], [1, '#fff6dc00']]);
+  c.restore();
+  oval(c, px, base - ph, pw / 2, pw * .13, light(c, px - pw / 2, 0, px + pw / 2, 0, [COPPER[0], COPPER[1], COPPER[2]]));
+  oval(c, px, base - ph, pw * .455, pw * .106, light(c, px - pw / 2, base - ph - 6 * s, px + pw / 2, base - ph + 6 * s, ['#8a5438', '#5a3224', '#3a1e18']));
+  c.beginPath();
+  c.ellipse(px - pw * .06, base - ph - .6 * s, pw * .24, pw * .05, 0, Math.PI * .9, Math.PI * 1.9);
+  c.strokeStyle = '#c08c68b0';
+  c.lineWidth = 1.6 * s;
+  c.lineCap = 'round';
+  c.stroke();
+  // (a run of chocolate over the rim, a wooden spoon standing in the pot)
+  c.beginPath();
+  c.moveTo(px + pw * .2, base - ph + pw * .1);
+  c.bezierCurveTo(px + pw * .2, base - ph * .5, px + pw * .29, base - ph * .5, px + pw * .29, base - ph + pw * .08);
+  c.closePath();
+  c.fillStyle = '#4a281e';
+  c.fill();
+  c.strokeStyle = light(c, px, base - ph - 34 * s, px + pw * .5, base - ph, ['#e6c08c', '#b08858']);
+  c.lineWidth = 3.6 * s;
+  c.beginPath();
+  c.moveTo(px - pw * .1, base - ph);
+  c.lineTo(px - pw * .36, base - ph - 30 * s);
+  c.stroke();
+  const bx = x + w * .27;
+  c.beginPath();
+  c.roundRect(bx - 24 * s, base - 4 * s, 48 * s, 4.4 * s, 1.6 * s);
+  c.fillStyle = light(c, 0, base - 4 * s, 0, base, ['#e8c896', '#b48c5c']);
+  c.fill();
+  const tones = [DARK, ['#c89a70', '#a0704c', '#784e34', '#573624'], ['#fff6e2', '#f0dcb8', '#d0b48c', '#b0946c'], DARK, ['#c89a70', '#a0704c', '#784e34', '#573624']];
+  for (const [i, [dx, dy]] of [[-15, 0], [0, 0], [15, 0], [-7.5, -9], [7.5, -9]].entries()) {
+    const cx = bx + dx * s, cy = base - 4 * s + dy * s, t = tones[i];
+    c.beginPath();
+    c.ellipse(cx, cy, 7 * s, 9.5 * s, 0, Math.PI, 0);
+    c.closePath();
+    c.fillStyle = light(c, cx - 7 * s, cy - 9 * s, cx + 7 * s, cy, [t[0], t[1], t[2]]);
+    c.fill();
+    oval(c, cx - 2.4 * s, cy - 6 * s, 1.8 * s, 1.2 * s, '#ffffff90');
+  }
+}
+
 function* chocoWall(c, W, top, floor, s, m, flush) {
-  wallLamp(c, m(.56), floor - 122 * s, s);
+  chocoTable(c, m(.24), floor + 4 * s, s);
   flush();
   yield;
 }
+
+function oven(c, x, floor, s) {
+  // The baker's oven: cream enamel, an iron door with a window, the fire and three buns behind it.
+  const w = 118 * s, h = 92 * s, l = x - w / 2, top = floor - h;
+  glow(c, x, floor - h * .4, w * .95, h * .9, [[0, '#ffc97a48'], [.5, '#f0985a1c'], [1, '#f0985a00']]);
+  c.fillStyle = light(c, x + w * .2, 0, x + w * .2 + 14 * s, 0, ['#9a8a8c', '#685860', '#4a3e46']);
+  c.fillRect(x + w * .2, top - 80 * s, 14 * s, 82 * s);
+  c.beginPath();
+  c.roundRect(l, top, w, h + 2 * s, [10 * s, 10 * s, 0, 0]);
+  c.fillStyle = light(c, l, top, l + w, floor, ['#fff4dc', '#eedcbc', '#d0b898', '#aa9078']);
+  c.fill();
+  c.save();
+  c.clip();
+  bloom(c, l + w * .25, top + h * .15, w * .4, h * .3, [[0, '#ffffff70'], [1, '#ffffff00']]);
+  bloom(c, l + w, floor, w * .5, h * .7, [[0, `rgba(${SHADE},.4)`], [1, `rgba(${SHADE},0)`]]);
+  c.fillStyle = light(c, 0, floor - 6 * s, 0, floor + 2 * s, ['#6a5a5e', '#43363c']);
+  c.fillRect(l, floor - 5 * s, w, 8 * s);
+  c.restore();
+  c.beginPath();
+  c.roundRect(l - 4 * s, top - 4 * s, w + 8 * s, 8 * s, 3 * s);
+  c.fillStyle = light(c, 0, top - 4 * s, 0, top + 4 * s, ['#9a8c90', '#5a4c52', '#3c3238']);
+  c.fill();
+  const dw = w * .68, dh = h * .66, db = floor - 15 * s;
+  archPath(c, x, db, dw, dh);
+  c.fillStyle = light(c, x - dw / 2, db - dh, x + dw / 2, db, ['#7c6c70', '#52444a', '#3a2e34']);
+  c.fill();
+  archPath(c, x, db - 7 * s, dw, dh - 7 * s, 7 * s);
+  c.fillStyle = light(c, 0, db - dh, 0, db, ['#5a2c20', '#b85a26', '#f6a43c', '#ffdc7c']);
+  c.fill();
+  c.save();
+  c.clip();
+  bloom(c, x, db - 9 * s, dw * .5, dh * .5, [[0, '#fff2b0f0'], [.5, '#ffb84ea0'], [1, '#f0782e00']]);
+  c.fillStyle = '#4a2a20';
+  c.fillRect(x - dw / 2, db - 21 * s, dw, 1.8 * s);
+  for (const k of [-1, 0, 1]) {
+    const bx = x + k * dw * .23;
+    c.beginPath();
+    c.ellipse(bx, db - 21 * s, 9.6 * s, 9.4 * s, 0, Math.PI, 0);
+    c.closePath();
+    c.fillStyle = light(c, bx - 9 * s, db - 31 * s, bx + 9 * s, db - 21 * s, ['#ffe9a8', '#e8a850', '#a8642c']);
+    c.fill();
+    oval(c, bx - 3 * s, db - 27 * s, 3 * s, 1.6 * s, '#fff6d0a0');
+  }
+  poly(c, [[x - dw * .3, db], [x - dw * .18, db], [x + dw * .02, db - dh], [x - dw * .1, db - dh]]);
+  c.fillStyle = 'rgba(255,255,255,.14)';
+  c.fill();
+  c.restore();
+  c.beginPath();
+  c.roundRect(x - 25 * s, db + 3 * s, 50 * s, 5 * s, 2.5 * s);
+  c.fillStyle = light(c, 0, db + 3 * s, 0, db + 8 * s, [GOLD[0], GOLD[1], GOLD[3]]);
+  c.fill();
+  for (const d of [-1, 1]) oval(c, x + d * w * .4, top + 13 * s, 4 * s, 4 * s, light(c, x + d * w * .4 - 4 * s, top + 9 * s, x + d * w * .4 + 4 * s, top + 17 * s, [GOLD[0], GOLD[1], GOLD[3]]));
+}
+
 function* kitchenWall(c, W, top, floor, s, m, v, flush) {
-  wallLamp(c, m(.56), floor - 122 * s, s);
+  const [fx, dx, dy] = v.bell, x = W * fx, bx = x + dx * s, by = floor - dy * s;
+  oven(c, x, floor + 3 * s, s);
+  flush();
+  yield;
+  // The arm the bell hangs from (the bell itself swings: it is drawn live).
+  c.strokeStyle = light(c, 0, by - 16 * s, 0, by, [GOLD[1], GOLD[3]]);
+  c.lineWidth = 2.6 * s;
+  c.lineCap = 'round';
+  c.beginPath();
+  c.moveTo(bx + 15 * s, by + 4 * s);
+  c.quadraticCurveTo(bx + 14 * s, by - 12 * s, bx, by - 7 * s);
+  c.lineTo(bx, by + 1 * s);
+  c.stroke();
+  oval(c, bx + 15 * s, by + 5 * s, 3 * s, 5 * s, GOLD[2]);
   flush();
   yield;
 }
+
+function rose(c, x, y, r) {
+  oval(c, x, y, r, r * .86, light(c, x - r, y - r, x + r, y + r, [PINK[0], PINK[1], PINK[3]]));
+  c.strokeStyle = PINK[3] + 'b0';
+  c.lineWidth = Math.max(.5, r * .16);
+  c.beginPath();
+  c.arc(x, y, r * .55, .4, 4.6);
+  c.arc(x + r * .1, y, r * .25, 3.4, 7.4);
+  c.stroke();
+}
+
+function weddingCake(c, x, floor, s) {
+  // The wedding cake on its table: three tiers of white icing, pearls, roses.
+  const tw = 126 * s, top = floor - 40 * s, n = 7;
+  bloom(c, x + 6 * s, floor - 2 * s, tw * .6, 10 * s, [[0, `rgba(${SHADE},.36)`], [1, `rgba(${SHADE},0)`]]);
+  c.beginPath();
+  c.moveTo(x - tw / 2, top);
+  c.lineTo(x + tw / 2, top);
+  c.lineTo(x + tw * .53, floor + 2 * s);
+  for (let i = n; i > 0; i--) {
+    const a = x - tw * .53 + tw * 1.06 * i / n, b = x - tw * .53 + tw * 1.06 * (i - 1) / n;
+    c.quadraticCurveTo((a + b) / 2, floor + 9 * s, b, floor + 2 * s);
+  }
+  c.closePath();
+  c.fillStyle = light(c, x - tw / 2, top, x + tw / 2, floor, ['#fffaf4', '#f6e6e0', '#dcc4c6', '#b89ca8']);
+  c.fill();
+  c.save();
+  c.clip();
+  for (let i = 0; i <= n; i++) {
+    const px = x - tw * .53 + tw * 1.06 * i / n;
+    c.fillStyle = light(c, px - 6 * s, 0, px + 6 * s, 0, ['rgba(150,110,130,0)', 'rgba(150,110,130,.2)', 'rgba(150,110,130,0)']);
+    c.fillRect(px - 6 * s, top, 12 * s, floor - top + 10 * s);
+  }
+  for (let px = x - tw * .52; px < x + tw * .53; px += 5 * s) oval(c, px, floor - 4 * s, 1.5 * s, 1.5 * s, '#ffffffc0');
+  c.restore();
+  c.fillStyle = '#ffffffd0';
+  c.fillRect(x - tw / 2, top, tw, 1.6 * s);
+  oval(c, x, top + 1 * s, 50 * s, 6.4 * s, light(c, x - 50 * s, 0, x + 50 * s, 0, [GOLD[1], GOLD[0], GOLD[1], GOLD[2]]));
+  const fondant = ['#fffdf8', '#ffffff', '#ecdcd8', '#c6aeb4'], tiers = [[82, 20], [60, 18], [40, 16]];
+  let base = top + 3 * s;
+  for (const [i, [w, h]] of tiers.entries()) {
+    const ry = w * s * .14, y1 = base - ry, y0 = y1 - h * s;
+    layerCake(c, x, base, w * s, h * s, { sponge: fondant, glaze: ['#ffffff', '#fbf2ea', '#e6d6d2'], layers: 1, drip: 0, smooth: true, seed: 30 + i });
+    // (swags of pink piping, pearls round the foot)
+    c.strokeStyle = PINK[2];
+    c.lineWidth = 1.3 * s;
+    c.beginPath();
+    for (let k = 0; k < 4; k++) {
+      const a0 = Math.PI * (.94 - .22 * k), a1 = Math.PI * (.94 - .22 * (k + 1));
+      const xa = x + Math.cos(a0) * w * s / 2, xb = x + Math.cos(a1) * w * s / 2, ya = y0 + Math.sin(a0) * ry + 3 * s, yb = y0 + Math.sin(a1) * ry + 3 * s;
+      c.moveTo(xa, ya);
+      c.quadraticCurveTo((xa + xb) / 2, Math.max(ya, yb) + h * s * .42, xb, yb);
+    }
+    c.stroke();
+    for (let k = 0; k <= 10; k++) {
+      const a = Math.PI * (.05 + .9 * k / 10);
+      oval(c, x + Math.cos(a) * w * s / 2, y1 + Math.sin(a) * ry, 1.9 * s, 1.9 * s, k % 2 ? '#ffffff' : PINK[1]);
+    }
+    if (i < 2) {
+      const next = tiers[i + 1][0] * s;
+      for (const d of [-1, 1]) rose(c, x + d * next * .46, y0 + ry * .3, 5 * s);
+      base = y0 + next * .14;
+    } else {
+      for (const d of [-1, 1]) oval(c, x + d * 7 * s, y0 - 3 * s, 5 * s, 2.6 * s, '#8fb07a');
+      rose(c, x, y0 - 5 * s, 7.4 * s);
+    }
+  }
+}
+
 function* hallWall(c, W, top, floor, s, m, flush) {
-  wallLamp(c, m(.56), floor - 122 * s, s);
+  weddingCake(c, m(.25), floor + 4 * s, s);
   flush();
   yield;
 }
@@ -1135,7 +1480,7 @@ function tinLid(c) {
 
 // ── The cake carousel (units; the turntable's middle is 0, 0) ───────────────
 
-const TURN_RX = 98, TURN_RY = 36, ORBIT_RX = 62, ORBIT_RY = 19, CAKE_W = 82, CAKE_H = 88, CAKE_FOOT = 11;
+const TURN_RX = 84, TURN_RY = 32, ORBIT_RX = 50, ORBIT_RY = 17, CAKE_W = 70, CAKE_H = 92, CAKE_FOOT = 10, TURN_TOP = 88;
 
 function turntable(c) {
   // A broad enamelled plate on a low foot: it turns, the floor does not.
@@ -1344,17 +1689,18 @@ function seedPlate(c, n, u) {
 }
 
 function crumbArt(c, u, seed) {
-  // A biscuit crumb or three: golden, with a shade under them.
+  // Biscuit crumbs: three or four golden pieces, a shade under each.
   const rand = materialRandom(seed);
-  for (const [x, y, r] of [[-5, 1, 5.2], [5, -1, 4.2], [1, 5, 3.4], [-1, -5, 2.4]]) {
+  for (const [x, y, r] of [[-8, 1, 7.4], [7, -2, 6], [1, 7, 5], [-1, -8, 3.6]]) {
     const px = (x + rand() * 2) * u, py = (y + rand() * 2) * u * .7, rr = r * u;
-    oval(c, px + rr * .25, py + rr * .5, rr * 1.05, rr * .6, `rgba(${SHADE},.4)`);
+    oval(c, px + rr * .25, py + rr * .5, rr * 1.08, rr * .62, `rgba(${SHADE},.44)`);
     roundPoly(c, [[px - rr, py - rr * .3], [px - rr * .2, py - rr * .8], [px + rr, py - rr * .4], [px + rr * .7, py + rr * .6], [px - rr * .5, py + rr * .7]], rr * .3);
-    c.fillStyle = light(c, px - rr, py - rr, px + rr, py + rr, ['#fff0c0', '#f0c070', '#c08840']);
+    c.fillStyle = light(c, px - rr, py - rr, px + rr, py + rr, ['#fff0c0', '#f0bc68', '#b87e38']);
     c.fill();
-    c.strokeStyle = '#8a5a2880';
-    c.lineWidth = .7 * u;
+    c.strokeStyle = '#7a4a2090';
+    c.lineWidth = .9 * u;
     c.stroke();
+    oval(c, px - rr * .25, py - rr * .3, rr * .26, rr * .16, '#fffbe6c0');
   }
 }
 
@@ -1458,7 +1804,7 @@ export function bakeryLayout(g, hud) {
       sortY: py, wob: 0, open: 0, bbox: { x: px - bW / 2, y: py - bH, w: bW, h: bH } });
   }
   if (config.carousel) {
-    const k = low ? .8 : 1, [cx, cy] = at(place('carousel')), rx = TURN_RX * u * k, top = 84 * u * k, foot = (TURN_RY + 9) * u * k;
+    const k = low ? .8 : 1, [cx, cy] = at(place('carousel')), rx = TURN_RX * u * k, top = TURN_TOP * u * k, foot = (TURN_RY + 9) * u * k;
     g.structures.push({ type: 'carousel', px: cx, py: cy + foot, cx, cy, k: u * k, w: rx * 2, h: top + foot, sortY: cy + 2 * u, wob: 0,
       bbox: { x: cx - rx, y: cy - top, w: rx * 2, h: top + foot } });
   }
@@ -1677,6 +2023,12 @@ class Bakery {
       this.bell = { ...(this.bell || { phase: 'tick', since: g.time, next: g.time + 2.5, rings: 0, puffs: 0 }), x: ox + dx * s, y: floorY - dy * s, ox, s, foot: floorY };
     } else this.bell = null;
     for (const h of g.hamsters || []) { h.ride = null; h.rooted = null; }
+    {
+      // (where the carpet lies: the same sum as in bakerySteps)
+      const beside = W > g.H, free = beside ? W - Math.min(W * .44, 178 * u) - 44 * u : W, depth = g.H - floorY;
+      const [fx, fy, k, tall] = low && v.lowRug || beside && v.wideRug || v.rug, rx = Math.min(free * .385, 240 * u) * k;
+      this.rug = { x: mirror ? W - fx * free : fx * free, y: floorY + depth * fy, rx, ry: Math.min(depth * tall, rx * .62) };
+    }
     this.sweet.trail = [];
     this.ahead = null;
     this.blocks = [this.homeBounds, ...this.keepOut()];
@@ -1733,7 +2085,7 @@ class Bakery {
       c.translate(28 * u, 28 * u);
       seedCoin(c, u);
     });
-    this.crumbArt = [3, 8, 14].map(seed => layer(36 * u, 28 * u, dpr, c => { c.translate(18 * u, 14 * u); crumbArt(c, u, seed); }));
+    this.crumbArt = [3, 8, 14].map(seed => layer(48 * u, 36 * u, dpr, c => { c.translate(24 * u, 18 * u); crumbArt(c, u, seed); }));
     this.puffArt = layer(40 * u, 36 * u, dpr, c => { c.translate(20 * u, 20 * u); puffArt(c, u); });
     this.glintArt = layer(24 * u, 24 * u, dpr, c => twinkle(c, 12 * u, 12 * u, 10 * u));
     yield;
@@ -1808,9 +2160,10 @@ class Bakery {
       // Somebody gets on at once, so the trick shows from the start.
       const k = this.carousel, h = hamsters.find(o => o.type !== 'kral' && o.type !== 'mlsoun' && o.type !== 'spac');
       if (h) {
-        const d = k.x < W / 2 ? 1 : -1;
-        Object.assign(h, this.fit(k.x + d * (TURN_RX * k.k + hamR * 1.25), k.y + hamR * .1, hamR));
-        h.facingRight = k.x > h.x;
+        // (he waits in front of the plate, a little to the side away from the home)
+        const d = g.home.x < W / 2 ? 1 : -1;
+        Object.assign(h, this.fit(k.x + d * hamR * .5, k.box.y + k.box.h + hamR * 1.8, hamR));
+        h.facingRight = d < 0;
         h._idle(1.6, 'sniff');
         this.guide = { h, at: g.time + 1.25 };
         lead = h;
@@ -1931,6 +2284,11 @@ class Bakery {
       // (not on the very edge of the floor: the opening picture keeps a margin all round)
       if (p.x === x && p.y === y && y <= area.maxY - r * .75 && y >= area.minY + r * .6 && x >= area.minX + r * .3 && x <= area.maxX - r * .3) spots.push(p);
     }
+    // (nobody starts astride the edge of the carpet: on it or off it)
+    const R = this.rug, astride = (p) => Math.hypot((p.x - R.x) / (R.rx + r * 1.2), (p.y + r * .68 - R.y) / (R.ry + r * .55)) < 1
+      && Math.hypot((p.x - R.x) / Math.max(1, R.rx - r * .95), (p.y + r * .68 - R.y) / Math.max(1, R.ry - r * .3)) > 1;
+    const tidy = spots.filter(p => !astride(p));
+    if (tidy.length >= free.length * 3) spots.splice(0, spots.length, ...tidy);
     const gap = (p) => Math.min(...taken.map(q => Math.hypot(q.x - p.x, (q.y - p.y) * 1.2)));
     const acts = ['sniff', 'wash', 'stand', 'sniff', 'nibble', 'scratch'];
     // (the king first: he gets the most open place)
@@ -2074,7 +2432,12 @@ class Bakery {
     if (this.guide) {
       const { h, at: when } = this.guide;
       if (h.state === 'grabbed' || h.state === 'home' || h.ride) this.guide = null;
-      else if (g.time >= when) { this.board(h); this.guide = null; }
+      else if (g.time >= when) {
+        // (the empty plate is turned so that his place comes by in front: he rides a good way round in sight first)
+        if (!this.riders().length) k.angle = Math.PI * .5 + (h.x >= k.x ? .3 : .7);
+        this.board(h);
+        this.guide = null;
+      }
     }
     const box = k.box;
     for (const h of g.hamsters) {
@@ -2086,6 +2449,7 @@ class Bakery {
         if (g.time >= ride.until && ride.t >= 1 && Math.sin(a) > .45 && k.phase === 'turn') {
           h.ride = null;
           h.rideWait = 6;
+          h.offPlate = true;
           h.launch(h.x + (Math.cos(a) >= 0 ? 1 : -1) * r * 1.3, box.y + box.h + r * 2.3, { T: .42, H: 30, next: 'wander', nextT: 1.2 });
         }
         continue;
@@ -2215,7 +2579,8 @@ class Bakery {
       const onCake = Math.abs(x - k.x) <= (CAKE_W / 2 + 4) * s && y <= k.y + CAKE_FOOT * s && y >= k.y - (CAKE_H + 24) * s;
       if (onPlate || onCake) {
         // (a rider in reach is caught: the finger takes him, not the plate under him)
-        if (g.hamsters.some(h => h.isGrabbable() && h.containsPoint(x, y, 14 * u))) return false;
+        // (on the cake itself only somebody standing in front of it)
+        if (g.hamsters.some(h => h.isGrabbable() && h.containsPoint(x, y, 14 * u) && (!onCake || h.y + h.radius * .68 > k.y))) return false;
         this.stopCarousel(x, y);
         return true;
       }
@@ -2409,7 +2774,9 @@ class Bakery {
   tapVineLine() { return false; }
 
   constrainFlight(h) {
-    if (h.state !== 'fly') return;
+    if (h.state !== 'fly') { h.offPlate = false; return; }
+    // (the hop down from the plate starts on it)
+    if (h.offPlate) return;
     const a = this.g.area, y = h.y - h.lift;
     const p = this.fit(clamp(h.x, a.minX, a.maxX), clamp(y, a.minY, a.maxY), h.radius);
     h.x = p.x;
@@ -2457,7 +2824,7 @@ class Bakery {
     }
     for (const q of this.sweet.trail) {
       if (q.age <= 0) continue;
-      const k = Math.min(1, q.age * 5), w = (q.sweet ? 40 : 36) * u * k, hgt = (q.sweet ? 36 : 28) * u * k;
+      const k = Math.min(1, q.age * 5), w = (q.sweet ? 40 : 48) * u * k, hgt = 36 * u * k;
       if (k < 1) c.drawImage(q.sweet ? this.puffArt : this.crumbArt[q.kind], q.x - w / 2, q.y - hgt * .55, w, hgt);
       else stamp(c, q.sweet ? this.puffArt : this.crumbArt[q.kind], q.x - w / 2, q.y - hgt * .55, w, hgt);
     }
@@ -2493,7 +2860,7 @@ class Bakery {
     c.save();
     c.translate(k.x, k.y + CAKE_FOOT * s);
     c.rotate(rock);
-    stamp(c, art.cake, -(CAKE_W / 2 + 14) * s, -(CAKE_H + 40 - CAKE_FOOT + CAKE_FOOT) * s, (CAKE_W + 28) * s, (CAKE_H + 56) * s);
+    stamp(c, art.cake, -(CAKE_W / 2 + 14) * s, -(CAKE_H + 40 + CAKE_FOOT) * s, (CAKE_W + 28) * s, (CAKE_H + 56) * s);
     // Three cherries ride round on top.
     const top = -(CAKE_H + CAKE_W * .14) * s, spots = [0, 1, 2].map(i => k.angle + i * TAU / 3 + .4).sort((a, b) => Math.sin(a) - Math.sin(b));
     for (const a of spots) {
