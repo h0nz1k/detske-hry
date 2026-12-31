@@ -36,10 +36,10 @@ export const BAKERY_LEVELS = [
 const SCENES = [
   { kind: 'shop', floor: 'checker', seed: 6101, rug: [.5, .5, 1, .155], wideRug: [.5, .56, .9, .24], lowRug: [.56, .6, .5, .3], tin: [.34, .535], wideTin: [.4, .6], lowTin: [.22, .52] },
   { kind: 'salon', floor: 'plank', seed: 6202, mirror: true, rug: [.55, .668, .93, .137], wideRug: [.66, .6, .7, .22], lowRug: [.66, .6, .44, .3],
-    carousel: [.241, .176], wideCarousel: [.26, .27], lowCarousel: [.14, .5], tin: [.667, .703], wideTin: [.26, .795], lowTin: [.4, .52] },
+    carousel: [.241, .176], wideCarousel: [.26, .34], lowCarousel: [.14, .5], tin: [.667, .703], wideTin: [.26, .83], lowTin: [.56, .52] },
   { kind: 'store', floor: 'terra', seed: 6303, rug: [.5, .56, 1, .155], wideRug: [.5, .56, .8, .22], lowRug: [.5, .6, .44, .3],
     pudding: [.5, .593], widePudding: [.5, .6], lowPudding: [.5, .64], tin: [.77, .882], wideTin: [.84, .86], lowTin: [.2, .52] },
-  { kind: 'choco', floor: 'slab', seed: 6404, mirror: true, rug: [.615, .814, .78, .086], wideRug: [.62, .6, .7, .2], lowRug: [.5, .6, .44, .3],
+  { kind: 'choco', floor: 'slab', seed: 6404, mirror: true, rug: null,
     carousel: [.256, .61], wideCarousel: [.27, .5], lowCarousel: [.14, .5], pudding: [.23, .89], widePudding: [.2, .9], lowPudding: [.84, .6] },
   { kind: 'kitchen', floor: 'terra', seed: 6505, rug: [.5, .56, 1, .155], wideRug: [.5, .58, .9, .24], lowRug: [.5, .6, .5, .3], bell: [.2, 0, 113] },
   { kind: 'hall', floor: 'marble', seed: 6606, rug: [.5, .815, .9, .12], wideRug: [.68, .68, .7, .2], lowRug: [.5, .6, .44, .3],
@@ -534,13 +534,13 @@ const JAR_FILLS = [['#fbe3a8', '#e6b86c', '#b8844a'], ['#f8b4c0', '#e07e96', '#b
 const PAVING = {
   checker: { ground: ['#b8926c', '#aa8260', '#987256'], face: ['#dcb88e', '#d1aa80', '#c49c72', '#b68e66'], alt: ['#c89c76', '#bc8e6a', '#af805e', '#a07254'],
     row: [25, 74], wide: [1.16, 1.16], joint: 1.1, round: 2.5, grain: 'felt', grid: true, checker: true },
-  marble: { ground: ['#b4927e', '#a68272', '#947266'], face: ['#dcbea8', '#d1b09a', '#c4a28c', '#b69480'], alt: ['#c8a290', '#bd9484', '#b08678', '#a2786c'],
+  marble: { ground: ['#b4927e', '#a68272', '#947266'], face: ['#d2b29c', '#c7a48e', '#ba9680', '#ac8874'], alt: ['#be9684', '#b38878', '#a67a6c', '#986c62'],
     row: [27, 80], wide: [1.16, 1.16], joint: .8, round: 1.5, grain: 'felt', grid: true, checker: true },
   terra: { ground: ['#b88a6a', '#aa7c60', '#986e58'], face: ['#dca882', '#d19a76', '#c48c6a', '#b57e60'],
     row: [22, 64], wide: [1.12, 1.12], joint: 1.7, round: 4, grain: 'felt', grid: true },
   plank: { ground: ['#b0845a', '#a27650', '#906848'], face: ['#d6a672', '#ca9866', '#bc885a', '#ac7a50'],
     row: [16, 44], wide: [2.4, 4.6], joint: .9, round: 1.5, grain: 'straw' },
-  slab: { ground: ['#b89a84', '#aa8c78', '#987e6e'], face: ['#d0a884', '#c49a78', '#b68c6c', '#a87e62'],
+  slab: { ground: ['#b89a84', '#aa8c78', '#987e6e'], face: ['#c89c78', '#bc8e6c', '#ae8060', '#9e7256'],
     row: [30, 92], wide: [.9, 1.6], joint: 1.7, round: 8, grain: 'felt' },
 };
 
@@ -842,9 +842,9 @@ export function* bakerySteps(c, W, H, top, floor, u, scene = 0, stepped = true) 
   const depth = H - floor;
   // On a wide screen the home stands beside the play floor: carpets keep to the free part.
   const beside = W > H, low = H < 500 && W > 500, free = beside ? W - Math.min(W * .44, 178 * u) - 44 * u : W;
-  const [fx, fy, k, tall] = low && v.lowRug || beside && v.wideRug || v.rug;
+  const [fx, fy, k, tall] = low && v.lowRug || beside && v.wideRug || v.rug || [0, 0, 0, 0];
   const rx = Math.min(free * .385, 240 * u) * k, ry = Math.min(depth * tall, rx * .62);
-  yield* roundRug(c, v.mirror ? W - fx * free : fx * free, floor + depth * fy, rx, ry, u, 86, RUGS[v.kind], flush, Math.round(32 * Math.sqrt(k)));
+  if (k) yield* roundRug(c, v.mirror ? W - fx * free : fx * free, floor + depth * fy, rx, ry, u, 86, RUGS[v.kind], flush, Math.round(32 * Math.sqrt(k)));
   flush();
   yield;
   yield* floorLight(c, W, H, floor, u, v, flush);
@@ -1772,7 +1772,11 @@ function crumbArt(c, u, seed) {
 
 function puffArt(c, u) {
   // The sweet at the end of the trail: a small cream puff under a snow of sugar.
-  oval(c, 2 * u, 9 * u, 15 * u, 5 * u, `rgba(${SHADE},.42)`);
+  // (on a paper doily, so it shows on any floor)
+  oval(c, 2 * u, 9.5 * u, 18.5 * u, 6.6 * u, `rgba(${SHADE},.4)`);
+  for (let i = 0; i < 12; i++) oval(c, Math.cos(i * TAU / 12) * 16.6 * u, 7 * u + Math.sin(i * TAU / 12) * 5.6 * u, 3 * u, 1.6 * u, '#fffdf6');
+  oval(c, 0, 7 * u, 16.6 * u, 5.6 * u, '#fffdf6');
+  oval(c, 2 * u, 8 * u, 13 * u, 4 * u, `rgba(${SHADE},.3)`);
   oval(c, 0, 5 * u, 13 * u, 6.4 * u, light(c, -13 * u, 0, 13 * u, 10 * u, ['#f6d490', '#dca85c', '#ae7a3c']));
   for (const dx of [-8, -3, 3, 8]) oval(c, dx * u, 1.4 * u, 4 * u, 3.4 * u, light(c, (dx - 4) * u, -2 * u, (dx + 4) * u, 5 * u, ['#ffffff', CREAM[1], CREAM[2]]));
   c.beginPath();
@@ -1871,7 +1875,7 @@ export function bakeryLayout(g, hud) {
   }
   if (config.carousel) {
     const k = low ? .8 : W < 500 ? .92 : 1, [cx, cy] = at(place('carousel')), rx = TURN_RX * u * k, top = TURN_TOP * u * k, foot = (TURN_RY + 9) * u * k;
-    g.structures.push({ type: 'carousel', px: cx, py: cy + foot, cx, cy, k: u * k, w: rx * 2, h: top + foot, sortY: cy + 2 * u, wob: 0,
+    g.structures.push({ type: 'carousel', px: cx, py: cy + foot, cx, cy, k: u * k, w: rx * 2, h: top + foot, sortY: cy - 4 * u * k, wob: 0,
       bbox: { x: cx - rx, y: cy - top, w: rx * 2, h: top + foot } });
   }
   if (config.pudding) {
@@ -2092,7 +2096,7 @@ class Bakery {
     {
       // (where the carpet lies: the same sum as in bakerySteps)
       const beside = W > g.H, free = beside ? W - Math.min(W * .44, 178 * u) - 44 * u : W, depth = g.H - floorY;
-      const [fx, fy, k, tall] = low && v.lowRug || beside && v.wideRug || v.rug, rx = Math.min(free * .385, 240 * u) * k;
+      const [fx, fy, k, tall] = low && v.lowRug || beside && v.wideRug || v.rug || [0, -9, 0, 0], rx = Math.min(free * .385, 240 * u) * k;
       this.rug = { x: mirror ? W - fx * free : fx * free, y: floorY + depth * fy, rx, ry: Math.min(depth * tall, rx * .62) };
     }
     this.sweet.trail = [];
@@ -2213,7 +2217,7 @@ class Bakery {
     }
     let lead;
     if (scene === 0) for (const [i, h] of hamsters.slice(0, 2).entries()) {
-      const p = this.fit(W * (i ? .3 : .7), area.minY + depth * (i ? .86 : .46), hamR);
+      const p = h._fit(W * (i ? .3 : .7), area.minY + depth * (i ? .86 : .46));
       Object.assign(h, p);
       // A gentle start: both look about for a while before they wander off.
       // (the near one stands side on, the far one sits up: the bigger shape is in front)
@@ -2228,11 +2232,11 @@ class Bakery {
         // (he waits in front of the plate, a little to the side away from the home, or wherever the way on is free)
         const d = g.home.x < W / 2 ? 1 : -1, b = k.box, front = b.y + b.h + hamR * 1.8, side = b.w / 2 + hamR * 1.2;
         const spots = [[d * hamR * .5, front], [-d * hamR * .5, front], [d * hamR * 2, front], [-d * hamR * 2, front], [d * side, k.y + hamR * .2], [-d * side, k.y + hamR * .2]]
-          .map(([dx, y]) => ({ want: { x: k.x + dx, y }, p: this.fit(k.x + dx, y, hamR) }))
+          .map(([dx, y]) => ({ want: { x: k.x + dx, y }, p: h._fit(k.x + dx, y) }))
           .filter(q => Math.hypot(q.p.x - q.want.x, q.p.y - q.want.y) < 2 && this.clearHop(q.p, { x: k.x, y: k.y + ORBIT_RY * k.k - hamR * .68 }, hamR));
-        Object.assign(h, spots.length ? spots[0].p : this.fit(k.x + d * hamR * .5, front, hamR));
+        Object.assign(h, spots.length ? spots[0].p : h._fit(k.x + d * hamR * .5, front));
         h.facingRight = k.x > h.x;
-        h._idle(1.6, 'sniff');
+        this.hold(h, 1.25, 'sniff');
         this.guide = { h, at: g.time + 1.25 };
         lead = h;
       }
@@ -2240,9 +2244,10 @@ class Bakery {
     if (this.pudding) {
       const b = this.pudding, near = hamsters.find(o => o !== lead && o.type !== 'kral' && o.type !== 'mlsoun' && o !== hamsters.at(-1));
       if (near) {
-        Object.assign(near, this.fit(b.x + (b.x <= W / 2 ? 1 : -1) * hamR * 2.7, b.spot.py + hamR * .3, hamR));
+        Object.assign(near, near._fit(b.x + (b.x <= W / 2 ? 1 : -1) * hamR * 2.7, b.spot.py + hamR * .3));
         near.facingRight = b.x > near.x;
         near._idle(4.9, 'sniff');
+        near.rideWait = 9;
         lead ??= near;
         this.witness = near;
       }
@@ -2386,7 +2391,7 @@ class Bakery {
     let best, far = -Infinity, second, dim, dimmest = -1, last;
     const apart = (p, d) => ![...g.coins, ...g.foods, ...this.sweet.trail].some(c => Math.hypot(c.x - p.x, c.y - p.y) < d * u);
     // (out of the pudding's leap and not behind the lifted lid of the tin)
-    const hb = this.homeBounds, lit = (p) => p.x > hb.x - 58 * u && p.x < hb.x + hb.w + 58 * u && p.y < hb.y + hb.h + 64 * u || g.structures.some(s => { const d = (s.type === 'pudding' ? 44 : s.tin ? 30 : s.type === 'carousel' ? 24 : 0) * u, q = s.visual || s.bbox; return d && p.x > q.x - d && p.x < q.x + q.w + d && p.y > q.y - d && p.y < q.y + q.h + d; });
+    const hb = this.homeBounds, lit = (p) => p.x > hb.x - 58 * u && p.x < hb.x + hb.w + 58 * u && p.y < hb.y + hb.h + 64 * u || g.structures.some(s => { const d = (s.type === 'pudding' ? 44 : s.tin ? 30 : s.type === 'carousel' ? 62 : 0) * u, q = s.visual || s.bbox; return d && p.x > q.x - d && p.x < q.x + q.w + d && p.y > q.y - d && p.y < q.y + q.h + d; });
     for (let i = 0; i < 40; i++) {
       const p = last = g._freeSpot(margin);
       // Only where the floor is pale enough to show a seed; never on another seed, a plate or a crumb.
@@ -2513,8 +2518,8 @@ class Bakery {
       if (h.state === 'grabbed' || h.state === 'home' || h.ride) this.guide = null;
       else if (g.time >= when) {
         // (the empty plate is turned so that his place comes by in front: he rides a good way round in sight first)
-        if (!this.riders().length) k.angle = .33;
-        if (this.board(h, this.riders().length ? null : 0) || g.time > when + 2) this.guide = null;
+        if (!this.riders().length) k.angle = -.15;
+        if (this.board(h, this.riders().length ? null : 0) || this.board(h) || g.time > when + 2) this.guide = null;
       }
     }
     const box = k.box;
@@ -2657,7 +2662,7 @@ class Bakery {
     }
     if (k) {
       const s = k.k, onPlate = ((x - k.x) / (TURN_RX * s)) ** 2 + ((y - k.y - 4 * s) / ((TURN_RY + 6) * s)) ** 2 <= 1;
-      const onCake = Math.abs(x - k.x) <= (CAKE_W / 2 + 4) * s && y <= k.y + CAKE_FOOT * s && y >= k.y - (CAKE_H + 24) * s;
+      const onCake = Math.abs(x - k.x) <= (CAKE_W / 2 + 4) * s && y <= k.y + CAKE_FOOT * s && y >= k.y - (CAKE_H + 56) * s;
       if (onPlate || onCake) {
         // (a rider in reach is caught: the finger takes him, not the plate under him)
         // (on the cake itself only somebody standing in front of it)
@@ -2715,6 +2720,7 @@ class Bakery {
 
   sweetTooth(h, dt) {
     const g = this.g, r = h.radius, u = g.u, m = this.sweet;
+    if (h.held) return false;
     if (h.sugar && !h.rooted && h.state !== 'eat') {
       // The nibble is over: a dash on sugar, then a new trail.
       h.sugar = false;
@@ -2727,7 +2733,7 @@ class Bakery {
       return false;
     }
     if (h.rushT > 0) { h.rushT -= dt; return false; }
-    if (h.held || h.rooted || h.state === 'eat') return false;
+    if (h.rooted || h.state === 'eat') return false;
     if (!m.trail.length) {
       m.wait -= dt;
       if (m.wait <= 0) { this.layTrail(h); m.wait = .8; m.stuck = 0; }
@@ -2775,17 +2781,17 @@ class Bakery {
 
   layTrail(h) {
     // Three crumbs and a sweet in a gentle bend, over open floor, clear of everything else.
-    const g = this.g, u = g.u, r = h.radius, a = g.area, m = this.sweet, gap = 66 * u;
+    const g = this.g, u = g.u, r = h.radius, a = g.area, m = this.sweet;
     const free = (x, y) => {
       if (x < a.minX || x > a.maxX || y < a.minY + r * .4 || y > Math.min(a.maxY + r * .3, g.H - 30 * u)) return false;
       const p = this.fit(x, y - r * .45, r);
       if (Math.hypot(p.x - x, p.y - (y - r * .45)) > 1) return false;
       if ([...g.coins, ...g.foods].some(c => Math.hypot(c.x - x, c.y - y) < 44 * u)) return false;
-      return !g.hamsters.some(o => o !== h && o.isVisible() && o.state !== 'home' && Math.hypot(o.x - x, (o.y + r * .45 - y) * 1.3) < r * 1.5);
+      return !g.hamsters.some(o => o !== h && o.isVisible() && o.state !== 'home' && Math.hypot(o.x - x, (o.y + r * .45 - y) * 1.3) < r * 2);
     };
     let best = [];
-    for (let i = 0; i < 28 && best.length < 4; i++) {
-      const dir = Math.random() * TAU, bend = (Math.random() - .5) * .7, pts = [];
+    for (let i = 0; i < 60 && best.length < (i < 30 ? 4 : 3); i++) {
+      const gap = (i < 30 ? 66 : 54) * u, dir = Math.random() * TAU, bend = (Math.random() - .5) * .7, pts = [];
       let x = h.x, y = h.y + r * .45, d = dir;
       for (let n = 0; n < 4; n++) {
         x += Math.cos(d) * gap * (n ? 1 : 1.35);
@@ -2840,7 +2846,9 @@ class Bakery {
       const d = Math.sqrt(Math.hypot(dx * dx, dy * dy));
       if (d >= min) continue;
       if (d < .01) { dx = a.id < b.id ? 1 : -1; dy = 0; }
-      const fa = a.held || a.state === 'eat', fb = b.held || b.state === 'eat';
+      // (Mlsoun on his trail is not to be elbowed off it: the others step aside)
+      const keen = (h) => h.type === 'mlsoun' && this.sweet.trail.length > 0 && h.state === 'wander';
+      const fa = a.held || a.state === 'eat' || keen(a), fb = b.held || b.state === 'eat' || keen(b);
       if (fa && fb) continue;
       const k = (min - d) * .5 / (Math.hypot(dx, dy) || 1), ka = fa ? 0 : fb ? k : k / 2, kb = fb ? 0 : fa ? k : k / 2;
       if (ka) Object.assign(a, a._fit(a.x - dx * ka, a.y - dy * ka));
