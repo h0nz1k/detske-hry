@@ -2083,7 +2083,7 @@ function overlaps(a, b) {
 // Mlsoun follows a trail of crumbs to the sweet at its end (see Bakery.sweetTooth).
 PERSONALITIES.mlsoun = (h, dt) => !!h.g.w4?.sweetTooth && h.g.w4.sweetTooth(h, dt);
 
-const TURN_SPEED = 1, TURN_STOP = 2.0, TURN_WOBBLE = 1.15, RIDE_FRONT = 2.2;
+const TURN_SPEED = 1, TURN_STOP = 2.0, TURN_WOBBLE = 1.15, RIDE_FRONT = .75;
 const PUD_WARN = 1.3, PUD_AIR = .5, PUD_CALM = 5.5, BELL_TELL = 1.15, NIBBLE_TIME = 2.6;
 
 class Bakery {
@@ -2253,16 +2253,16 @@ class Bakery {
       if (i) this.witness = h;
     }
     if (this.carousel) {
-      // Two are already riding when the level opens, one on each cushion, so the trick shows
-      // from the start: one of them is always in sight. (the plate is turned so that the first
-      // comes round in front by the fourth second; the other is in front at the first frame)
+      // Two are already riding when the level opens, so the trick shows from the start: the
+      // second is in front at the first frame and hops down at once, while the first comes
+      // round from behind the cake and is in front by the fourth second. (two riders for long
+      // would leave one of them half hidden behind the cake in every picture)
       const k = this.carousel, riders = hamsters.filter(o => o.type !== 'kral' && o.type !== 'mlsoun' && o.type !== 'spac').slice(0, 2);
       k.angle = RIDE_FRONT - 4 * TURN_SPEED + TAU;
       riders.forEach((h, i) => {
         const a = i * Math.PI, p = this.orbit(k.angle + a);
         Object.assign(h, { x: p.x, y: p.y - h.radius * .68, vx: 0, vy: 0, burst: false, food: null });
-        // (they do not get off together)
-        h.ride = { a, t: 1, from: { x: h.x, y: h.y }, until: g.time + (i ? 11 : 7.5) + Math.random() * 2, behind: false };
+        h.ride = { a, t: 1, from: { x: h.x, y: h.y }, until: g.time + (i ? .5 : 7.5 + Math.random() * 2), behind: false };
         k.rides++;
       });
       this.guide = null;
