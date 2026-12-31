@@ -534,11 +534,11 @@ const JAR_FILLS = [['#fbe3a8', '#e6b86c', '#b8844a'], ['#f8b4c0', '#e07e96', '#b
 const PAVING = {
   checker: { ground: ['#b8926c', '#aa8260', '#987256'], face: ['#dcb88e', '#d1aa80', '#c49c72', '#b68e66'], alt: ['#c89c76', '#bc8e6a', '#af805e', '#a07254'],
     row: [25, 74], wide: [1.16, 1.16], joint: 1.1, round: 2.5, grain: 'felt', grid: true, checker: true },
-  marble: { ground: ['#b4927e', '#a68272', '#947266'], face: ['#d2b29c', '#c7a48e', '#ba9680', '#ac8874'], alt: ['#be9684', '#b38878', '#a67a6c', '#986c62'],
+  marble: { ground: ['#b4927e', '#a68272', '#947266'], face: ['#c8a892', '#c3a28c', '#bd9c86', '#b89680'], alt: ['#bc9a86', '#b79480', '#b28e7a', '#ad8874'],
     row: [27, 80], wide: [1.16, 1.16], joint: .8, round: 1.5, grain: 'felt', grid: true, checker: true },
   terra: { ground: ['#b88a6a', '#aa7c60', '#986e58'], face: ['#dca882', '#d19a76', '#c48c6a', '#b57e60'],
     row: [22, 64], wide: [1.12, 1.12], joint: 1.7, round: 4, grain: 'felt', grid: true },
-  plank: { ground: ['#b0845a', '#a27650', '#906848'], face: ['#cc9a66', '#c08c5a', '#b27c4e', '#a26e44'],
+  plank: { ground: ['#b0845a', '#a27650', '#906848'], face: ['#be8c5c', '#b98758', '#b48254', '#af7d50'],
     row: [16, 44], wide: [2.4, 4.6], joint: .9, round: 1.5, grain: 'straw' },
   slab: { ground: ['#9ea088', '#90927c', '#828470'], face: ['#aeb094', '#a0a286', '#92947a', '#84866e'],
     row: [30, 92], wide: [.9, 1.6], joint: 1.7, round: 8, grain: 'felt' },
