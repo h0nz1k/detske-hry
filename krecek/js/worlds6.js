@@ -17,7 +17,7 @@ export const BAKERY_ROOM = { id: 'cukrarna', name: 'Cukrárna', stars: 40, home:
 export const BAKERY_LEVELS = [
   { ham: ['obyc', 'zvedavec', 'spac'], speed: .95, structs: ['hide'], w6: { scene: 0, hintTill: 'lid' },
     hint: 'Ťukni na dózu. Víčko se nadzvedne a křeček vykoukne!', tip: 'Ťukni na dózu, počkej na víčko a chyť křečka, až vykoukne.', times: [65, 12, 26] },
-  { ham: ['mlsoun', 'obyc', 'zvedavec', 'spac'], speed: 1.0, structs: ['hide'], w6: { scene: 1, carousel: true },
+  { ham: ['mlsoun', 'obyc', 'zvedavec', 'spac'], speed: 1.0, structs: [], w6: { scene: 1, carousel: true },
     hint: 'Dortový kolotoč vozí křečky dokola. Ťukni na něj a zastaví!', tip: 'Zastav kolotoč ťuknutím, když je křeček vpředu. Než se znovu rozjede, zakývá se.', times: [70, 15, 31] },
   { ham: ['mlsoun', 'obyc', 'sprinter', 'spac'], speed: 1.02, structs: ['hide'], w6: { scene: 2, pudding: true },
     hint: 'Pudink Blupík se roztřese a skočí. Ťukni na něj a uklidní se.', tip: 'Když se pudink třese a dělá „blup“, ťukni na něj. Křečci pak neodskočí.', times: [70, 15, 30] },
@@ -35,15 +35,15 @@ export const BAKERY_LEVELS = [
 // have their own places where the upright ones would wall a corner off.
 const SCENES = [
   { kind: 'shop', floor: 'checker', seed: 6101, rug: [.5, .5, 1, .155], wideRug: [.5, .56, .9, .24], lowRug: [.56, .6, .5, .3], tin: [.34, .535], wideTin: [.4, .6], lowTin: [.22, .52] },
-  { kind: 'salon', floor: 'plank', seed: 6202, mirror: true, rug: [.55, .668, .93, .137], wideRug: [.66, .6, .7, .22], lowRug: [.66, .6, .44, .3],
-    carousel: [.241, .176], wideCarousel: [.26, .34], lowCarousel: [.14, .5], tin: [.667, .703], wideTin: [.26, .83], lowTin: [.56, .52] },
+  { kind: 'salon', floor: 'plank', seed: 6202, mirror: true, rug: null,
+    carousel: [.31, .65, 1.12], wideCarousel: [.3, .5], lowCarousel: [.14, .5] },
   { kind: 'store', floor: 'terra', seed: 6303, rug: [.5, .56, 1, .155], wideRug: [.5, .56, .8, .22], lowRug: [.5, .6, .44, .3],
     pudding: [.5, .593], widePudding: [.5, .6], lowPudding: [.5, .64], tin: [.77, .882], wideTin: [.84, .86], lowTin: [.2, .52] },
   { kind: 'choco', floor: 'slab', seed: 6404, mirror: true, rug: null,
-    carousel: [.256, .61], wideCarousel: [.27, .5], lowCarousel: [.14, .5], pudding: [.23, .89], widePudding: [.2, .9], lowPudding: [.84, .6] },
+    carousel: [.25, .61, 1.02], wideCarousel: [.27, .5], lowCarousel: [.14, .5], pudding: [.23, .162], widePudding: [.2, .9], lowPudding: [.84, .6] },
   { kind: 'kitchen', floor: 'terra', seed: 6505, rug: [.5, .56, 1, .155], wideRug: [.5, .58, .9, .24], lowRug: [.5, .6, .5, .3], bell: [.2, 0, 113] },
-  { kind: 'hall', floor: 'marble', seed: 6606, rug: [.5, .815, .9, .12], wideRug: [.68, .68, .7, .2], lowRug: [.5, .6, .44, .3],
-    carousel: [.744, .446], wideCarousel: [.24, .6], lowCarousel: [.14, .5], pudding: [.5, .85], widePudding: [.68, .72], lowPudding: [.5, .64] },
+  { kind: 'hall', floor: 'marble', seed: 6606, rug: [.5, .815, .9, .12], wideRug: [.72, .68, .7, .2], lowRug: [.5, .6, .44, .3],
+    carousel: [.744, .446], wideCarousel: [.24, .6], lowCarousel: [.14, .5], pudding: [.5, .85], widePudding: [.72, .72], lowPudding: [.5, .64] },
 ];
 
 // Morning light comes from the upper left: every wall runs from a lit tone to a shaded one.
@@ -540,7 +540,7 @@ const PAVING = {
     row: [22, 64], wide: [1.12, 1.12], joint: 1.7, round: 4, grain: 'felt', grid: true },
   plank: { ground: ['#b0845a', '#a27650', '#906848'], face: ['#d6a672', '#ca9866', '#bc885a', '#ac7a50'],
     row: [16, 44], wide: [2.4, 4.6], joint: .9, round: 1.5, grain: 'straw' },
-  slab: { ground: ['#b89a84', '#aa8c78', '#987e6e'], face: ['#c89c78', '#bc8e6c', '#ae8060', '#9e7256'],
+  slab: { ground: ['#9ea088', '#90927c', '#828470'], face: ['#babca0', '#acae92', '#9ea086', '#90927a'],
     row: [30, 92], wide: [.9, 1.6], joint: 1.7, round: 8, grain: 'felt' },
 };
 
@@ -938,7 +938,7 @@ function morningWindow(c, x, base, w, h, seed) {
 
 function* salonWall(c, W, top, floor, s, m, flush) {
   // The window the cake carousel stands in front of.
-  morningWindow(c, m(.241), floor - 22 * s, 98 * s, 84 * s, 31);
+  morningWindow(c, m(.27), floor - 22 * s, 98 * s, 84 * s, 31);
   flush();
   yield;
 }
@@ -1258,9 +1258,9 @@ function waferRoll(c, x, y0, y1, w) {
 
 function houseBack(c, w, h) {
   // The cake board.
-  oval(c, w * .5, h * 1.2, w * .6, h * .13, light(c, 0, h * 1.07, w, h * 1.33, ['#fffaf0', '#f1e2ca', '#cdb69c']));
+  oval(c, w * .5, h * 1.2, w * .56, h * .13, light(c, 0, h * 1.07, w, h * 1.33, ['#fffaf0', '#f1e2ca', '#cdb69c']));
   c.beginPath();
-  c.ellipse(w * .5, h * 1.195, w * .57, h * .112, 0, 0, TAU);
+  c.ellipse(w * .5, h * 1.195, w * .535, h * .112, 0, 0, TAU);
   c.strokeStyle = GOLD[1] + 'a0';
   c.lineWidth = 1.2;
   c.stroke();
@@ -1339,7 +1339,7 @@ function houseFront(c, w, h, u) {
   waferRoll(c, w * .04, h * .1, h * 1.0, w * .06);
   waferRoll(c, w * .96, h * .1, h * 1.0, w * .06);
   // The roof: a slab of sponge with a line of cream ...
-  const x0 = -w * .04, x1 = w * 1.04, eave = h * .01, low = h * .2, crown = -h * .2;
+  const x0 = -w * .025, x1 = w * 1.025, eave = h * .01, low = h * .2, crown = -h * .2;
   c.beginPath();
   c.roundRect(x0 + w * .012, eave, x1 - x0 - w * .024, low - eave, [0, 0, h * .035, h * .035]);
   c.fillStyle = light(c, x0, 0, x1, 0, [SPONGE[1], SPONGE[0], SPONGE[1], SPONGE[2], SPONGE[3]]);
@@ -1530,7 +1530,7 @@ function turntable(c) {
 function carouselCake(c) {
   // The tall cake in the middle (its foot stands at (0, CAKE_FOOT)) under the striped
   // roof of a merry-go-round: nobody takes this for a cake that just stands there.
-  layerCake(c, 0, CAKE_FOOT, CAKE_W, CAKE_H, { layers: 4, seed: 21, drip: .2, glaze: PINK, sponge: ['#9a6a4a', '#7c5038', '#5c382a', '#40261e'] });
+  layerCake(c, 0, CAKE_FOOT, CAKE_W, CAKE_H, { layers: 4, seed: 21, drip: .2, glaze: PINK, sponge: ['#c2dc9c', '#a6c680', '#86a866', '#688a50'] });
   const y0 = CAKE_FOOT - CAKE_W * .14 - CAKE_H, rim = y0 - 15, peak = y0 - 46, rx = 47, ry = 9;
   c.fillStyle = light(c, -2, 0, 2, 0, [GOLD[0], GOLD[1], GOLD[3]]);
   c.fillRect(-1.8, rim, 3.6, y0 - rim + 1);
@@ -1862,7 +1862,7 @@ export function bakeryLayout(g, hud) {
   const r = g.hamR, w = Math.min(W * .44, 178 * u), h = w * .7, depth = H - g.floorY;
   // (on a wide screen the home stands beside the play floor: things keep to the free part)
   const mirror = !!v.mirror && !low, free = W > H ? W - w - 44 * u : W, m = (fx) => mirror ? W - fx * free : fx * free;
-  g.home = { x: mirror ? 24 * u : W - w - 24 * u, y: Math.max(hud + 37 * u, g.floorY - h + 79 * u), w, h };
+  g.home = { x: mirror ? 30 * u : W - w - 30 * u, y: Math.max(hud + 37 * u, g.floorY - h + 79 * u), w, h };
   const side = r * 1.22 + 16 * u;
   g.area = { minX: side, maxX: W - side, minY: Math.max(g.floorY + r * .8, hud + 68 * u + r * 1.69 + 3 * u), maxY: H - r * 1.55 };
   g.structures = [];
@@ -1874,7 +1874,7 @@ export function bakeryLayout(g, hud) {
       sortY: py, wob: 0, open: 0, bbox: { x: px - bW / 2, y: py - bH, w: bW, h: bH } });
   }
   if (config.carousel) {
-    const k = low ? .8 : W < 500 ? .92 : 1, [cx, cy] = at(place('carousel')), rx = TURN_RX * u * k, top = TURN_TOP * u * k, foot = (TURN_RY + 9) * u * k;
+    const spot = place('carousel'), k = low ? .8 : W < 500 ? spot[2] || .92 : 1, [cx, cy] = at(spot), rx = TURN_RX * u * k, top = TURN_TOP * u * k, foot = (TURN_RY + 9) * u * k;
     g.structures.push({ type: 'carousel', px: cx, py: cy + foot, cx, cy, k: u * k, w: rx * 2, h: top + foot, sortY: cy - 4 * u * k, wob: 0,
       bbox: { x: cx - rx, y: cy - top, w: rx * 2, h: top + foot } });
   }
@@ -1910,7 +1910,7 @@ function groundShadow(c, x, y, rx, ry, lift) {
 
 const paintedSprites = new Map(), pendingSprites = new Set();
 const { drawImage } = globalThis.CanvasRenderingContext2D?.prototype || {};
-const FUR_SOFT = .42, FUR_LINE = .86, FUR_EDGE = 1.05, PAINT_KEEP = 8e6, FAR_SMALLER = .16;
+const FUR_SOFT = .2, FUR_LINE = .86, FUR_EDGE = 1.05, PAINT_KEEP = 8e6, FAR_SMALLER = .16;
 let plainMasks, scratch, paintedPixels = 0, paintSpent = 0;
 
 function paintedFur(img, px, limit = Infinity) {
@@ -2236,8 +2236,9 @@ class Bakery {
           .filter(q => Math.hypot(q.p.x - q.want.x, q.p.y - q.want.y) < 2 && this.clearHop(q.p, { x: k.x, y: k.y + ORBIT_RY * k.k - hamR * .68 }, hamR));
         Object.assign(h, spots.length ? spots[0].p : h._fit(k.x + d * hamR * .5, front));
         h.facingRight = k.x > h.x;
-        this.hold(h, 1.25, 'sniff');
-        this.guide = { h, at: g.time + 1.25 };
+        // (first the carousel is seen turning empty, its two cushions free; then he hops on)
+        this.hold(h, 4.15, 'sniff');
+        this.guide = { h, at: g.time + 4.15 };
         lead = h;
       }
     }
@@ -2518,7 +2519,7 @@ class Bakery {
       if (h.state === 'grabbed' || h.state === 'home' || h.ride) this.guide = null;
       else if (g.time >= when) {
         // (the empty plate is turned so that his place comes by in front: he rides a good way round in sight first)
-        if (!this.riders().length) k.angle = -.15;
+        if (!this.riders().length) k.angle = 3.2;
         if (this.board(h, this.riders().length ? null : 0) || this.board(h) || g.time > when + 2) this.guide = null;
       }
     }
@@ -2953,6 +2954,14 @@ class Bakery {
       c.ellipse(k.x + shake, k.y, (TURN_RX - 5) * s, (TURN_RY - 2.6) * s, 0, a, a + TAU / 8);
       c.closePath();
       c.fill();
+    }
+    // Two cushions mark the places to ride on.
+    for (const a of [k.angle, k.angle + Math.PI]) {
+      const x = k.x + shake + Math.cos(a) * ORBIT_RX * s, y = k.y + Math.sin(a) * ORBIT_RY * s;
+      oval(c, x + 1 * s, y + 2 * s, 19 * s, 8 * s, '#1e4850a0');
+      oval(c, x, y, 19 * s, 8 * s, '#c64668');
+      oval(c, x, y - 1 * s, 16 * s, 6 * s, '#ec7a92');
+      oval(c, x - 4 * s, y - 2.4 * s, 6 * s, 1.8 * s, '#ffd0dc');
     }
     // Gold beads round the rim show that it turns.
     for (let i = 0; i < 10; i++) {
