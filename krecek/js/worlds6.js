@@ -1168,27 +1168,47 @@ function rose(c, x, y, r) {
 
 function weddingCake(c, x, floor, s) {
   // The wedding cake on its table: three tiers of white icing, pearls, roses.
-  const tw = 126 * s, top = floor - 40 * s, n = 7;
+  const tw = 126 * s, top = floor - 40 * s, n = 7, hem = top + 21 * s;
   bloom(c, x + 6 * s, floor - 2 * s, tw * .6, 10 * s, [[0, `rgba(${SHADE},.36)`], [1, `rgba(${SHADE},0)`]]);
+  // (the cloth hangs half way: below it the table stands on four turned legs, the back pair in shade)
+  const leg = (lx, foot, tones) => {
+    c.beginPath();
+    c.moveTo(lx - 3.4 * s, hem - 2 * s);
+    c.lineTo(lx + 3.4 * s, hem - 2 * s);
+    c.bezierCurveTo(lx + 3.6 * s, hem + 5 * s, lx + 1.6 * s, hem + 7 * s, lx + 1.7 * s, (hem + foot) / 2);
+    c.bezierCurveTo(lx + 1.8 * s, foot - 7 * s, lx + 3.2 * s, foot - 4 * s, lx + 3 * s, foot);
+    c.lineTo(lx - 3 * s, foot);
+    c.bezierCurveTo(lx - 3.2 * s, foot - 4 * s, lx - 1.8 * s, foot - 7 * s, lx - 1.7 * s, (hem + foot) / 2);
+    c.bezierCurveTo(lx - 1.6 * s, hem + 7 * s, lx - 3.6 * s, hem + 5 * s, lx - 3.4 * s, hem - 2 * s);
+    c.closePath();
+    c.fillStyle = light(c, lx - 3.4 * s, 0, lx + 3.4 * s, 0, tones);
+    c.fill();
+  };
+  for (const d of [-1, 1]) leg(x + d * tw * .31, floor - 2 * s, ['#c9b2a4', '#ad9488', '#8a7268']);
+  for (const d of [-1, 1]) {
+    oval(c, x + d * tw * .42 + 1.5 * s, floor + 3.2 * s, 6.5 * s, 2 * s, `rgba(${SHADE},.42)`);
+    leg(x + d * tw * .42, floor + 3 * s, ['#fffaf4', '#eadbd2', '#b89ca8']);
+    oval(c, x + d * tw * .42, hem + 1.5 * s, 4.4 * s, 1.6 * s, GOLD[1]);
+  }
   c.beginPath();
   c.moveTo(x - tw / 2, top);
   c.lineTo(x + tw / 2, top);
-  c.lineTo(x + tw * .53, floor + 2 * s);
+  c.lineTo(x + tw * .51, hem);
   for (let i = n; i > 0; i--) {
-    const a = x - tw * .53 + tw * 1.06 * i / n, b = x - tw * .53 + tw * 1.06 * (i - 1) / n;
-    c.quadraticCurveTo((a + b) / 2, floor + 9 * s, b, floor + 2 * s);
+    const a = x - tw * .51 + tw * 1.02 * i / n, b = x - tw * .51 + tw * 1.02 * (i - 1) / n;
+    c.quadraticCurveTo((a + b) / 2, hem + 7 * s, b, hem);
   }
   c.closePath();
-  c.fillStyle = light(c, x - tw / 2, top, x + tw / 2, floor, ['#fffaf4', '#f6e6e0', '#dcc4c6', '#b89ca8']);
+  c.fillStyle = light(c, x - tw / 2, top, x + tw / 2, hem, ['#fffaf4', '#f6e6e0', '#dcc4c6', '#b89ca8']);
   c.fill();
   c.save();
   c.clip();
   for (let i = 0; i <= n; i++) {
-    const px = x - tw * .53 + tw * 1.06 * i / n;
+    const px = x - tw * .51 + tw * 1.02 * i / n;
     c.fillStyle = light(c, px - 6 * s, 0, px + 6 * s, 0, ['rgba(150,110,130,0)', 'rgba(150,110,130,.2)', 'rgba(150,110,130,0)']);
-    c.fillRect(px - 6 * s, top, 12 * s, floor - top + 10 * s);
+    c.fillRect(px - 6 * s, top, 12 * s, hem - top + 10 * s);
   }
-  for (let px = x - tw * .52; px < x + tw * .53; px += 5 * s) oval(c, px, floor - 4 * s, 1.5 * s, 1.5 * s, '#ffffffc0');
+  for (let px = x - tw * .5; px < x + tw * .51; px += 5 * s) oval(c, px, hem - 3 * s, 1.5 * s, 1.5 * s, '#ffffffc0');
   c.restore();
   c.fillStyle = '#ffffffd0';
   c.fillRect(x - tw / 2, top, tw, 1.6 * s);
