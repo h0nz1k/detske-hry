@@ -15,18 +15,18 @@ const TAU = Math.PI * 2;
 
 export const BAKERY_ROOM = { id: 'cukrarna', name: 'Cukrárna', stars: 40, home: 'cakehouse', hide: 'tin', hideName: 'dózu' };
 export const BAKERY_LEVELS = [
-  { ham: ['obyc', 'zvedavec', 'spac'], speed: .95, structs: ['hide'], w6: { scene: 0, hintTill: 'lid' },
-    hint: 'Ťukni na dózu. Víčko se nadzvedne a křeček vykoukne!', tip: 'Ťukni na dózu, počkej na víčko a chyť křečka, až vykoukne.', times: [65, 12, 26] },
-  { ham: ['mlsoun', 'obyc', 'zvedavec', 'spac'], speed: 1.0, structs: [], w6: { scene: 1, carousel: true },
-    hint: 'Dortový kolotoč vozí křečky dokola. Ťukni na něj a zastaví!', tip: 'Zastav kolotoč ťuknutím, když je křeček vpředu. Než se znovu rozjede, zakývá se.', times: [70, 15, 31] },
-  { ham: ['mlsoun', 'obyc', 'sprinter', 'spac'], speed: 1.02, structs: ['hide'], w6: { scene: 2, pudding: true },
-    hint: 'Pudink Blupík se roztřese a skočí. Ťukni na něj a uklidní se.', tip: 'Když se pudink třese a dělá „blup“, ťukni na něj. Křečci pak neodskočí.', times: [70, 15, 30] },
-  { ham: ['mlsoun', 'zvedavec', 'sprinter', 'spac', 'obyc'], speed: 1.05, structs: [], w6: { scene: 3, carousel: true, pudding: true },
-    hint: 'Kolotoč se točí a Blupík se chystá skočit. Co zastavíš dřív?', tip: 'Mlsoun jde po drobečkách. Když si sedne a mlsá, neuteče ti.', times: [80, 18, 36] },
-  { ham: ['obyc', 'zvedavec', 'sprinter', 'mlsoun', 'spac', 'obyc'], speed: 1.05, structs: [], w6: { scene: 4, bell: true },
-    event: 'bakeryBaking', title: 'Velké pečení!', hint: 'Když trouba zazvoní, křečci se zastaví a čichají. Chytej!', tip: 'Počkej na zvonek trouby. Křečci na vteřinu zastaví a čichají k dobrotám.', times: [95, 21, 42] },
-  { ham: ['kral', 'mlsoun', 'sprinter', 'spac', 'obyc', 'zvedavec'], speed: 1.1, structs: [], w6: { scene: 5, carousel: true, pudding: true },
-    event: 'bakeryKing', title: 'Král v cukrárně!', hint: 'Nejdřív dones do dortového domečku krále s korunkou!', tip: 'Král musí domů první. Kolotoč zastav ťuknutím a Blupíka uklidni.', times: [105, 22, 46] },
+  { ham: ['obyc', 'zvedavec', 'spac'], speed: 1.14, structs: ['hide'], w6: { scene: 0, hintTill: 'lid' },
+    hint: 'Ťukni na dózu. Víčko se nadzvedne a křeček vykoukne!', tip: 'Ťukni na dózu, počkej na víčko a chyť křečka, až vykoukne.', times: [40, 11, 18] },
+  { ham: ['mlsoun', 'obyc', 'zvedavec', 'spac'], speed: 1.18, structs: [], w6: { scene: 1, carousel: true },
+    hint: 'Dortový kolotoč vozí křečky dokola. Ťukni na něj a zastaví!', tip: 'Zastav kolotoč ťuknutím, když je křeček vpředu. Než se znovu rozjede, zakývá se.', times: [45, 15, 24] },
+  { ham: ['mlsoun', 'obyc', 'sprinter', 'spac'], speed: 1.22, structs: ['hide'], w6: { scene: 2, pudding: true },
+    hint: 'Pudink Blupík se roztřese a skočí. Ťukni na něj a uklidní se.', tip: 'Když se pudink třese a dělá „blup“, ťukni na něj. Křečci pak neodskočí.', times: [45, 15, 24] },
+  { ham: ['mlsoun', 'zvedavec', 'sprinter', 'spac', 'obyc'], speed: 1.25, structs: [], w6: { scene: 3, carousel: true, pudding: true },
+    hint: 'Kolotoč se točí a Blupík se chystá skočit. Co zastavíš dřív?', tip: 'Mlsoun jde po drobečkách. Když si sedne a mlsá, neuteče ti.', times: [55, 17, 28] },
+  { ham: ['obyc', 'zvedavec', 'sprinter', 'mlsoun', 'spac', 'obyc'], speed: 1.27, structs: [], w6: { scene: 4, bell: true },
+    event: 'bakeryBaking', title: 'Velké pečení!', hint: 'Když trouba zazvoní, křečci se zastaví a čichají. Chytej!', tip: 'Počkej na zvonek trouby. Křečci na vteřinu zastaví a čichají k dobrotám.', times: [60, 18, 29] },
+  { ham: ['kral', 'mlsoun', 'sprinter', 'spac', 'obyc', 'zvedavec'], speed: 1.3, structs: [], w6: { scene: 5, carousel: true, pudding: true },
+    event: 'bakeryKing', title: 'Král v cukrárně!', hint: 'Nejdřív dones do dortového domečku krále s korunkou!', tip: 'Král musí domů první. Kolotoč zastav ťuknutím a Blupíka uklidni.', times: [65, 19, 31] },
 ];
 
 // Where things stand in each room. Places are fractions of the free width (mirrored
