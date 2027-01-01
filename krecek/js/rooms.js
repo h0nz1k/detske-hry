@@ -916,11 +916,20 @@ function floorDilna(c, w, h, floorY, u) {
   }
   topShadow(c, w, floorY, u, '140,100,50', 0.20);
 }
+// The pegboard of the workshop: where the board and its tools hang (wall units). `cut` are the two
+// borders between the tools' columns. On a low wall (small d) the saw and the wrench move to the
+// right, so that each tool keeps a column of its own at least 48 px wide for a finger.
+export function pegboard(L) {
+  const { T, avail, d } = L, bx = 14, c1 = Math.max(bx + 35, 50 / d), more = c1 - bx - 35;
+  const ds = more + Math.min(4, more), c2 = Math.max(bx + 95 + ds, c1 + 50 / d), dw = c2 - bx - 95;
+  const bw = Math.min(124 + dw, avail - 16), bh = Math.min(74, -T - 44);
+  return { bx, by: T + (-T - 8 - bh) * 0.36, bw, bh, sx: bx + ds, wx: bx + dw, wrench: bw > 110 + dw, cut: [c1, c2] };
+}
 function wallDilna(c, L) {
   const { W, T, avail } = L, edge = '#CDB086';
   baseboard(c, W, 8, '#D9BD8F', '#B5925E');
   // pegboard with tools
-  const bw = Math.min(124, avail - 16), bh = Math.min(74, -T - 44), bx = 14, by = T + (-T - 8 - bh) * 0.36;
+  const { bx, by, bw, bh, sx, wx, wrench } = pegboard(L);
   box(c, bx, by, bw, bh, 4, '#E7CFA2', '#B5925E', 1.6);
   c.fillStyle = 'rgba(150,110,60,0.32)'; c.beginPath();
   for (let y = by + 7; y < by + bh - 3; y += 9) for (let x = bx + 7; x < bx + bw - 3; x += 9) { c.moveTo(x + 0.9, y); c.arc(x, y, 0.9, 0, TAU); }
@@ -929,13 +938,13 @@ function wallDilna(c, L) {
   // hammer
   line(c, bx + 20, by + 22, bx + 20, by + bh - 12, '#C98A4E', 4); box(c, bx + 9, by + 12, 22, 10, 2.5, '#9AA6B8', '#6E7B90');
   // saw
-  c.beginPath(); c.moveTo(bx + 42, by + 18); c.lineTo(bx + 92, by + 26); c.lineTo(bx + 92, by + 32); c.lineTo(bx + 42, by + 36); c.closePath(); paint(c, '#DCE3EC', '#8A96A8');
-  c.beginPath(); for (let x = bx + 46; x < bx + 92; x += 5) { c.moveTo(x, by + 35.6 - (x - bx - 42) * 0.076); c.lineTo(x + 2.5, by + 39 - (x - bx - 42) * 0.076); c.lineTo(x + 5, by + 35.2 - (x - bx - 42) * 0.076); } paint(c, null, '#8A96A8', 0.9);
-  box(c, bx + 32, by + 14, 14, 26, 5, '#E8743B', '#B5521F'); box(c, bx + 36, by + 20, 6, 13, 3, '#E7CFA2', '#B5521F', 0.9);
+  c.beginPath(); c.moveTo(sx + 42, by + 18); c.lineTo(sx + 92, by + 26); c.lineTo(sx + 92, by + 32); c.lineTo(sx + 42, by + 36); c.closePath(); paint(c, '#DCE3EC', '#8A96A8');
+  c.beginPath(); for (let x = sx + 46; x < sx + 92; x += 5) { c.moveTo(x, by + 35.6 - (x - sx - 42) * 0.076); c.lineTo(x + 2.5, by + 39 - (x - sx - 42) * 0.076); c.lineTo(x + 5, by + 35.2 - (x - sx - 42) * 0.076); } paint(c, null, '#8A96A8', 0.9);
+  box(c, sx + 32, by + 14, 14, 26, 5, '#E8743B', '#B5521F'); box(c, sx + 36, by + 20, 6, 13, 3, '#E7CFA2', '#B5521F', 0.9);
   // wrench and screwdriver
-  if (bw > 110) {
-    line(c, bx + 104, by + 20, bx + 104, by + bh - 14, '#9AA6B8', 4.2); disc(c, bx + 104, by + 17, 6, '#9AA6B8', '#6E7B90'); disc(c, bx + 104, by + 14.5, 2.6, '#E7CFA2');
-    if (bh > 60) { line(c, bx + 58, by + 50, bx + 84, by + 50, '#8A96A8', 2.2); box(c, bx + 44, by + 46, 16, 8, 4, '#5FA8D8', '#3E7FAE'); }
+  if (wrench) {
+    line(c, wx + 104, by + 20, wx + 104, by + bh - 14, '#9AA6B8', 4.2); disc(c, wx + 104, by + 17, 6, '#9AA6B8', '#6E7B90'); disc(c, wx + 104, by + 14.5, 2.6, '#E7CFA2');
+    if (bh > 60) { line(c, sx + 58, by + 50, sx + 84, by + 50, '#8A96A8', 2.2); box(c, sx + 44, by + 46, 16, 8, 4, '#5FA8D8', '#3E7FAE'); }
   }
 
   if (avail >= 270) {
@@ -1428,6 +1437,13 @@ const FLOORS = { pokoj: floorPokoj, kuchyn: floorKuchyn, zahrada: floorZahrada, 
 const ANIMS = { kuchyn: animKuchyn, zahrada: animZahrada, koupelna: animKoupelna, vanoce: animVanoce, puda: animPuda, zima: animZima, obyvak: animObyvak, vesmir: animVesmir };
 const LAYOUT = { W: 0, T: 0, avail: 0, d: 1 };
 
+// Worlds painted in their own module (worlds3.js) bring their wall, floor and moving details here
+export function registerRoom(id, { wall, floor, anim, fill, palette }) {
+  WALLS[id] = wall; FLOORS[id] = floor; WALL_FILL[id] = fill;
+  if (anim) ANIMS[id] = anim;
+  if (palette) PALETTES[id] = palette;
+}
+
 // Design-unit scale: the wall strip is at least 120 units tall, the left half at least 135 wide
 function setLayout(w, hudH, floorY, u) {
   const wallH = Math.max(24, floorY - hudH);
@@ -1458,7 +1474,7 @@ function drawStatic(c, id, w, h, hudH, floorY, u, flipped) {
 
 // Small LRU cache of pre-rendered static scenes (game view + a few menu thumbnails)
 const CACHE = [];
-const CACHE_MAX = 8;
+const CACHE_MAX = 8, CACHE_PIXELS = 12e6;
 let cacheTick = 0;
 
 function cachedScene(id, w, h, hudH, floorY, u, sx, sy, flipped) {
@@ -1468,12 +1484,20 @@ function cachedScene(id, w, h, hudH, floorY, u, sx, sy, flipped) {
       e.tick = ++cacheTick; return e.cv;
     }
   }
-  let e;
-  if (CACHE.length < CACHE_MAX) { e = { cv: document.createElement('canvas') }; CACHE.push(e); }
-  else { e = CACHE[0]; for (const o of CACHE) if (o.tick < e.tick) e = o; }
-  e.id = id; e.flipped = flipped; e.w = w; e.h = h; e.hudH = hudH; e.floorY = floorY; e.u = u; e.sx = sx; e.sy = sy; e.tick = ++cacheTick;
-  e.cv.width = Math.max(1, Math.ceil(w * sx)); e.cv.height = Math.max(1, Math.ceil(h * sy));
-  const c = e.cv.getContext('2d');
+  const width = Math.max(1, Math.ceil(w * sx)), height = Math.max(1, Math.ceil(h * sy));
+  let pixels = CACHE.reduce((sum, entry) => sum + entry.cv.width * entry.cv.height, width * height);
+  while (CACHE.length && (CACHE.length >= CACHE_MAX || pixels > CACHE_PIXELS)) {
+    let oldest = 0;
+    for (let i = 1; i < CACHE.length; i++) if (CACHE[i].tick < CACHE[oldest].tick) oldest = i;
+    const [entry] = CACHE.splice(oldest, 1);
+    pixels -= entry.cv.width * entry.cv.height;
+  }
+  const cv = document.createElement('canvas');
+  const e = { id, flipped, w, h, hudH, floorY, u, sx, sy, cv, tick: ++cacheTick };
+  CACHE.push(e);
+  cv.width = width;
+  cv.height = height;
+  const c = e.cv.getContext('2d', { alpha: false });
   c.setTransform(e.cv.width / w, 0, 0, e.cv.height / h, 0, 0);
   drawStatic(c, id, w, h, hudH, floorY, u, flipped);
   return e.cv;
@@ -1484,26 +1508,80 @@ export function flushRooms() { CACHE.length = 0; }
 
 const quant = (s) => Math.min(4, Math.max(1, Math.ceil(s * 2 - 0.01) / 2));
 
-// flipped: the room is drawn under an upside-down transform (secret level 1)
-export function drawRoomBackground(ctx, roomId, w, h, hudH, floorY, u, t, flipped = false) {
+// The same, painted into the cache a band of rows at a time (a generator, one band a step)
+export function* prepareRoomBackgroundSteps(roomId, w, h, hudH, floorY, u, scale, flipped) {
+  if (!(w > 0 && h > 0 && w * h < 6e6)) return;
   const id = WALLS[roomId] ? roomId : 'pokoj';
-  t = t || 0; u = u || 1; hudH = hudH || 0;
+  const ready = () => CACHE.some(e => e.id === id && e.flipped === flipped && e.w === w && e.h === h && e.hudH === hudH && e.floorY === floorY && e.u === u && e.sx === scale && e.sy === scale);
+  if (ready()) return;
+  const cv = document.createElement('canvas');
+  cv.width = Math.max(1, Math.ceil(w * scale)); cv.height = Math.max(1, Math.ceil(h * scale));
+  const c = cv.getContext('2d', { alpha: false });
+  c.setTransform(cv.width / w, 0, 0, cv.height / h, 0, 0);
+  yield* roomSceneryBands(c, id, w, h, hudH, floorY, u, flipped, 4);
+  if (ready()) return; // a frame painted it meanwhile
+  // only the finished scene joins the cache (cachedScene finds it there)
+  let pixels = CACHE.reduce((sum, entry) => sum + entry.cv.width * entry.cv.height, cv.width * cv.height);
+  while (CACHE.length && (CACHE.length >= CACHE_MAX || pixels > CACHE_PIXELS)) {
+    let oldest = 0;
+    for (let i = 1; i < CACHE.length; i++) if (CACHE[i].tick < CACHE[oldest].tick) oldest = i;
+    const [entry] = CACHE.splice(oldest, 1);
+    pixels -= entry.cv.width * entry.cv.height;
+  }
+  CACHE.push({ id, flipped, w, h, hudH, floorY, u, sx: scale, sy: scale, cv, tick: ++cacheTick });
+}
+
+// flipped: the room is drawn under an upside-down transform (secret level 1)
+export function drawRoomBackground(ctx, roomId, w, h, hudH, floorY, u, t, flipped = false, artScale = null) {
+  drawRoomScenery(ctx, roomId, w, h, hudH, floorY, u, flipped, artScale);
+  drawRoomAnimation(ctx, roomId, w, h, hudH, floorY, u, t);
+}
+
+// The static scene straight into a canvas that keeps it (the game's background), in bands of
+// whole device rows, one band a step: a big room is never painted in one long task
+export function* roomSceneryBands(ctx, roomId, w, h, hudH, floorY, u, flipped, bands = 4) {
+  const id = WALLS[roomId] ? roomId : 'pokoj', rows = ctx.canvas.height;
+  for (let i = 0; i < bands; i++) {
+    const y0 = Math.round(rows * i / bands), y1 = Math.round(rows * (i + 1) / bands), m = ctx.getTransform();
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.beginPath(); ctx.rect(0, y0, ctx.canvas.width, y1 - y0); ctx.clip();
+    ctx.setTransform(m);
+    drawStatic(ctx, id, w, h, hudH || 0, floorY, u || 1, flipped);
+    ctx.restore();
+    yield;
+  }
+}
+
+// A menu picture of a room: painted straight into its own canvas (it is kept by the menu,
+// so it does not take one of the few cached scenes the game uses)
+export function drawRoomPicture(ctx, roomId, w, h, hudH, floorY, u, t) {
+  if (!(w > 0 && h > 0)) return;
+  drawStatic(ctx, WALLS[roomId] ? roomId : 'pokoj', w, h, hudH || 0, floorY, u || 1, false);
+  drawRoomAnimation(ctx, roomId, w, h, hudH, floorY, u, t);
+}
+
+export function drawRoomScenery(ctx, roomId, w, h, hudH, floorY, u, flipped, artScale) {
+  const id = WALLS[roomId] ? roomId : 'pokoj';
+  u = u || 1; hudH = hudH || 0;
   if (!(w > 0 && h > 0)) return;
 
   // Static layer: one blit from the cache (rendered at the context's device scale)
   let cv = null;
   if (typeof document !== 'undefined' && ctx.getTransform && w * h < 6e6) {
-    const m = ctx.getTransform();
-    cv = cachedScene(id, w, h, hudH, floorY, u, quant(Math.hypot(m.a, m.b)), quant(Math.hypot(m.c, m.d)), flipped);
+    const m = artScale ? null : ctx.getTransform();
+    const sx = artScale || quant(Math.hypot(m.a, m.b)), sy = artScale || quant(Math.hypot(m.c, m.d));
+    cv = cachedScene(id, w, h, hudH, floorY, u, sx, sy, flipped);
   }
   if (cv) ctx.drawImage(cv, 0, 0, w, h); else drawStatic(ctx, id, w, h, hudH, floorY, u, flipped);
+}
 
-  // Animated details on top
-  const anim = ANIMS[id];
-  if (anim) {
-    const L = setLayout(w, hudH, floorY, u);
-    enterWall(ctx, w, hudH, floorY, L.d);
-    anim(ctx, L, t);
-    ctx.restore();
-  }
+export function drawRoomAnimation(ctx, roomId, w, h, hudH, floorY, u, t) {
+  const anim = ANIMS[roomId];
+  if (!anim || !(w > 0 && h > 0)) return;
+  u = u || 1; hudH = hudH || 0;
+  const L = setLayout(w, hudH, floorY, u);
+  enterWall(ctx, w, hudH, floorY, L.d);
+  anim(ctx, L, t || 0);
+  ctx.restore();
 }

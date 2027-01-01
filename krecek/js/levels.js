@@ -1,3 +1,7 @@
+import { JUNGLE_ROOM, JUNGLE_LEVELS } from './worlds4.js';
+import { CASTLE_ROOM, CASTLE_LEVELS } from './worlds5.js';
+import { BAKERY_ROOM, BAKERY_LEVELS } from './worlds6.js';
+
 // Level definitions: worlds (rooms) × 6 levels, an event level every 5 levels.
 // Structures are listed by type only; the game lays them out on the floor
 // so they fit any screen (see Game._layout).
@@ -18,8 +22,26 @@ export const ROOMS = [
   { id: 'zima',     name: 'Zimní zahrada',   stars: 40, home: 'terrarium', hide: 'birdhouse', hideName: 'budku' },
   { id: 'obyvak',   name: 'Pes Bobík',       stars: 40, home: 'terrarium', hide: 'cushion', hideName: 'polštář' },
   { id: 'vesmir',   name: 'Vesmír',          stars: 40, home: 'rocket',    hide: 'crater', hideName: 'kráter' },
+  // worlds 11+ (drawn in worlds3.js); tube: their own look of the tube
+  { id: 'kostky',   name: 'Kostičkový svět', stars: 40, home: 'terrarium', hide: 'cube', hideName: 'kostku', tube: 'cubewall' },
+  { id: 'podium',   name: 'Pódium',          stars: 40, home: 'aquarium',  hide: 'speaker', hideName: 'reproduktor' },
+  { id: 'plaz',     name: 'Pláž',            stars: 40, home: 'terrarium', hide: 'castle', hideName: 'hrad z písku', tube: 'log' },
+  JUNGLE_ROOM,
+  CASTLE_ROOM,
+  BAKERY_ROOM,
 ];
 export const LEVELS_PER_ROOM = 6;
+
+// Worlds still being built: never shown and never playable. A finished world moves
+// from here into ROOMS (with its six levels); the last one ends with the grand finale.
+export const PLANNED_ROOMS = [
+  { id: 'more',    name: 'Podmořský svět' },
+  { id: 'pout',    name: 'Pouť' },
+  { id: 'dino',    name: 'Dinosauří údolí' },
+  { id: 'duha',    name: 'Duhové nebe' },
+];
+export const WORLDS_TOTAL = ROOMS.length + PLANNED_ROOMS.length;
+export const FINALE_LEVEL = WORLDS_TOTAL * LEVELS_PER_ROOM;
 
 // ham: personalities (see texts.js TYPES); structs: 'hide' is the room's own
 // hiding place (little house, cereal box, flower pot, foam pile, gift box)
@@ -112,6 +134,51 @@ const L = [
     event: 'spaceParty', title: 'Vesmírná párty!', hint: 'Létající talíř nadnáší křečky! Chytej je ve vzduchu!' },
   { ham: ['kral', 'zlaty', 'maminka', 'dvojce', 'dvojce', 'utekar', 'sprinter', 'spac'], speed: 1.12, structs: ['hide', 'tube', 'wheel'], space: true, moonCat: 1, balls: 1,
     event: 'spaceFinale', title: 'Velké vesmírné finále!', hint: 'Velké finále! Král Křeček nastupuje do rakety první!' },
+  // ── Kostičkový svět ── hide = a toy cube (a tap knocks it aside), tube = the gap in the cube wall,
+  // jack = Kýchal in his box; w3.lanterns: lights out, lanterns to light; tip: shown after a failed try
+  { ham: ['obyc', 'kotrmelec', 'spac', 'zvedavec'], speed: 1.0, structs: ['hide', 'hide'],
+    hint: 'Ťukni na kostku a odkutálí se. Kdo se za ní schoval?', tip: 'Ťukni na kostku, ať se odkutálí. Za ní čeká křeček!' },
+  { ham: ['kotrmelec', 'obyc', 'jedlik', 'sprinter'], speed: 1.05, structs: ['hide', 'tube'], crumbs: 2,
+    hint: 'Průlez v kostkové zdi je zkratka pro křečky!', tip: 'Počkej u průlezu ve zdi. Křeček vyleze na druhé straně.' },
+  { ham: ['obyc', 'zvedavec', 'kotrmelec', 'jedlik'], speed: 1.05, structs: ['hide', 'jack'],
+    hint: 'Kýchal kýchá konfety! Když se třese, ťukni na něj.', tip: 'Když se Kýchal třese, ťukni na něj a kýchnutí zmizí.' },
+  { ham: ['kotrmelec', 'kotrmelec', 'sprinter', 'obyc', 'zvedavec'], speed: 1.1, structs: ['hide', 'hide', 'jack'], crumbs: 2,
+    tip: 'Po kotrmelci se Kotrmelci točí hlava. Teď ho chyť!' },
+  { ham: ['obyc', 'kotrmelec', 'sprinter', 'spac', 'jedlik', 'zvedavec'], speed: 1.05, structs: ['hide', 'hide'], dark: 0.7, w3: { lanterns: 4 },
+    event: 'lightsOut', title: 'Zhasnuto!', hint: 'Někdo zhasnul! Ťukni na lampičky a rozsviť je.', tip: 'Nejdřív rozsviť lampičky. Za světla se křečci hledají líp!' },
+  { ham: ['kotrmelec', 'utekar', 'sprinter', 'jedlik', 'zvedavec', 'spac'], speed: 1.12, structs: ['hide', 'tube', 'jack', 'wheel'], balls: 1,
+    tip: 'Útěkář otvírá víko. Ťukni na domov a zavři ho!' },
+  // ── Pódium ── w3.beat: the tempo of the beat (every 8th beat everybody strikes a dance pose);
+  // w3.concert: the first hamsters are the stars, they go home in their order
+  { ham: ['obyc', 'tanecnik', 'spac', 'zvedavec'], speed: 1.0, structs: ['hide', 'wheel'], w3: { beat: 1 },
+    hint: 'Sleduj světýlka! Na velký úder všichni zatuhnou.', tip: 'Počkej na hvězdičku na zdi: na velký úder křečci zatuhnou.' },
+  { ham: ['tanecnik', 'obyc', 'jedlik', 'sprinter'], speed: 1.05, structs: ['hide', 'bridge'], crumbs: 2, w3: { beat: 1 },
+    hint: 'Tanečník si na každý čtvrtý úder zatančí.', tip: 'Když Tanečník tančí, stojí na místě. Teď ho chyť!' },
+  { ham: ['tanecnik', 'sprinter', 'zvedavec', 'obyc'], speed: 1.1, structs: ['hide', 'hide'], w3: { beat: 1.15 },
+    hint: 'Rychlejší rytmus! Velký úder přijde častěji.', tip: 'Z reproduktoru křečka vyklepe velký úder. Pak je snadný úlovek.' },
+  { ham: ['tanecnik', 'tanecnik', 'utekar', 'jedlik', 'zvedavec'], speed: 1.1, structs: ['hide', 'wheel'], balls: 1, w3: { beat: 1 },
+    tip: 'Útěkář otvírá víko. Ťukni na domov a zavři ho!' },
+  { ham: ['obyc', 'jedlik', 'zvedavec', 'tanecnik', 'sprinter', 'spac'], speed: 1.05, structs: ['hide', 'bridge'], w3: { beat: 1, concert: 3 },
+    event: 'concert', title: 'Velký koncert!', hint: 'Hvězdy jdou domů popořadě: jedna, dvě, tři!', tip: 'Nejdřív dones hvězdu s číslem 1. Pak seskočí další.' },
+  { ham: ['kral', 'tanecnik', 'utekar', 'sprinter', 'jedlik', 'zvedavec', 'spac'], speed: 1.12, structs: ['hide', 'hide', 'wheel'], w3: { beat: 1.1 },
+    tip: 'Král musí domů první. Chyť ho na velký úder!' },
+  // ── Pláž ── w3.wave: seconds between waves (they carry hamsters along the shore);
+  // w3.crab: the crab pinches a carried hamster free; w3.tide: high tide, the waves reach twice as far
+  { ham: ['obyc', 'surfar', 'spac', 'zvedavec'], speed: 1.0, structs: ['hide', 'hide'], w3: { wave: 7 },
+    hint: 'Pozor na vlny! Odnesou křečky po pláži.', tip: 'Vlna se ohlásí na moři. Chytej křečky mimo mokrý písek.' },
+  { ham: ['surfar', 'obyc', 'jedlik', 'sprinter'], speed: 1.05, structs: ['hide', 'tube'], crumbs: 2, w3: { wave: 7 },
+    hint: 'Surfař běží vlnám naproti!', tip: 'Surfař se sveze na vlně. Počkej, až ho vlna vyveze ven.' },
+  { ham: ['obyc', 'zvedavec', 'surfar', 'jedlik'], speed: 1.05, structs: ['hide', 'bridge'], w3: { wave: 7.5, crab: 1 },
+    hint: 'Krab štípe! S křečkem v ruce ho obejdi.', tip: 'Obejdi kraba obloukem, nebo na něj ťukni a zahrabe se.' },
+  { ham: ['surfar', 'surfar', 'sprinter', 'obyc', 'zvedavec'], speed: 1.1, structs: ['hide', 'hide', 'tube'], crumbs: 2, w3: { wave: 7, crab: 1 },
+    tip: 'Ťukni na kraba a on se na chvíli zahrabe do písku.' },
+  { ham: ['obyc', 'surfar', 'sprinter', 'spac', 'jedlik', 'zvedavec'], speed: 1.05, structs: ['hide', 'hide'], w3: { wave: 5, tide: true },
+    event: 'tide', title: 'Velký příliv!', hint: 'Příliv! Vlny dojdou daleko a chodí často.', tip: 'Při přílivu chytej křečky dole, u kraje pláže.' },
+  { ham: ['surfar', 'kral', 'dvojce', 'dvojce', 'utekar', 'jedlik', 'sprinter'], speed: 1.12, structs: ['hide', 'tube', 'wheel'], balls: 1, w3: { wave: 6.5, crab: 1 },
+    tip: 'Král musí domů první. Krab hlídá, obejdi ho!' },
+  ...JUNGLE_LEVELS,
+  ...CASTLE_LEVELS,
+  ...BAKERY_LEVELS,
 ];
 
 // Time limit and star thresholds in seconds [limit, 3 stars, 2 stars] —
@@ -130,12 +197,18 @@ const TIMES = [
   [60, 15, 28], [65, 14, 27], [65, 14, 26], [75, 18, 34], [85, 21, 38], [90, 20, 40],
   [60, 15, 25], [65, 14, 26], [70, 14, 27], [75, 18, 33], [85, 20, 38], [100, 23, 47],
   [65, 15, 28], [70, 15, 27], [70, 14, 25], [80, 18, 33], [90, 21, 39], [110, 26, 52],
+  [65, 15, 28], [70, 15, 27], [70, 15, 28], [80, 18, 33], [95, 27, 48], [110, 23, 44],
+  [65, 15, 28], [70, 15, 27], [70, 15, 27], [80, 18, 33], [95, 24, 45], [110, 26, 50],
+  [65, 15, 28], [70, 15, 27], [70, 15, 28], [80, 18, 33], [95, 24, 45], [110, 28, 52],
 ];
 
 export const MAX_LEVELS = L.length;
 
+import { SECRETS3 } from './texts-secrets.js';
+
 // Two discoverable secret bonus levels (played via id 's1' / 's2', kept separate
-// from MAX_LEVELS so regular progression 1..60 stays untouched).
+// from MAX_LEVELS so regular progression stays untouched). `num` is only their layout
+// seed: it keeps their look and is never a level number (levels 61, 62 are regular ones).
 export const SECRET_LEVELS = [
   {
     id: 's1', num: 61, badge: 'T1', roomId: 'pokoj',
@@ -157,6 +230,7 @@ export const SECRET_LEVELS = [
     hint: 'Jeden křeček snědl obří slunečnici! Dones obra domů!',
     times: [85, 20, 38],
   },
+  ...SECRETS3,   // T3–T12: defined in texts-secrets.js, played by secrets3.js
 ];
 
 export function roomIndexOf(n) { return Math.floor((n - 1) / LEVELS_PER_ROOM); }
@@ -168,18 +242,22 @@ export function isSecretUnlocked(id, progress) {
     for (let k = 43; k <= 48; k++) if ((progress.levelStars[k] || 0) < 3) return false;
     return true;
   }
+  // the grand party opens once every other secret level has been finished
+  if (id === 's12' && progress && progress.levelStars) return SECRET_LEVELS.every(s => s.id === id || progress.levelStars[s.id] > 0);
   return false;
 }
 
 const _cache = {};
 export function getLevel(n) {
   if (typeof n === 'string') {
-    if (_cache[n]) return _cache[n];
+    // (own cache key: the string '61' must never hit the cached level 61)
+    const key = 'id:' + n;
+    if (_cache[key]) return _cache[key];
     const d = SECRET_LEVELS.find(s => s.id === n);
     if (!d) return getLevel(1);
     const room = ROOMS.find(r => r.id === d.roomId) || ROOMS[0];
     const [limit, s3, s2] = d.times;
-    return _cache[n] = {
+    return _cache[key] = {
       n: d.id, num: d.num, badge: d.badge, secret: true, room,
       ham: d.ham, hamsterCount: d.ham.length, hamsterSpeed: d.speed,
       timeLimit: limit || null, s3, s2,
@@ -191,13 +269,14 @@ export function getLevel(n) {
       space: !!d.space, moonCat: d.moonCat || 0, ufo: !!d.ufo,
       upsideDown: !!d.upsideDown, giantIndex: d.giantIndex ?? -1, hideSkin: d.hideSkin || null,
       event: d.event || null, title: d.title || null, hint: d.hint || null, tutorial: false,
-      hasLid: d.ham.includes('utekar'), homeType: room.home,
+      hasLid: d.ham.includes('utekar'), homeType: d.home || room.home,
       coinInterval: 4, bonusChance: 0.45,
+      ...(d.sx ? { sx: d.sx } : {}), ...(d.w3 ? { w3: d.w3 } : {}), ...(d.tip ? { tip: d.tip } : {}),
     };
   }
   n = Math.max(1, Math.min(MAX_LEVELS, n));
   if (_cache[n]) return _cache[n];
-  const d = L[n - 1], room = ROOMS[roomIndexOf(n)], [limit, s3, s2] = TIMES[n - 1];
+  const d = L[n - 1], room = ROOMS[roomIndexOf(n)], [limit, s3, s2] = d.times || TIMES[n - 1];
   // coins and bonuses get livelier up to level 30 and stay there (the first
   // thirty levels keep their pace no matter how many worlds follow)
   const t = Math.min(1, (n - 1) / 29);
@@ -215,7 +294,20 @@ export function getLevel(n) {
     event: d.event || null, title: d.title || null, hint: d.hint || null, tutorial: !!d.tutorial,
     hasLid: d.ham.includes('utekar'), homeType: room.home,
     coinInterval: 6 - 2.5 * t, bonusChance: n < 3 ? 0 : 0.25 + 0.3 * t,
+    // worlds 11+: their own mechanics (see worlds3.js) and a tip for a failed try
+    ...(d.w3 ? { w3: d.w3 } : {}), ...(d.w4 ? { w4: d.w4 } : {}), ...(d.w5 ? { w5: d.w5 } : {}), ...(d.w6 ? { w6: d.w6 } : {}), ...(d.tip ? { tip: d.tip } : {}),
   };
+}
+
+// "Hrát!" continues with the first open level that has no stars yet (never a secret one)
+export function nextLevel(progress) {
+  let last = 1;
+  for (let n = 1; n <= MAX_LEVELS; n++) {
+    if (!isUnlocked(n, progress)) break;
+    last = n;
+    if (!progress.levelStars[n]) return n;
+  }
+  return last;
 }
 
 export function totalStars(progress) {
@@ -228,6 +320,7 @@ export function totalStars(progress) {
 export function isUnlocked(n, progress) {
   if (typeof n === 'string') return isSecretUnlocked(n, progress);
   if (n === 1) return true;
+  if (n > MAX_LEVELS) return false;
   if (!progress.levelStars[n - 1]) return false;
   return totalStars(progress) >= ROOMS[roomIndexOf(n)].stars;
 }

@@ -1,52 +1,69 @@
+import { canvasScale, screenAnimation } from './quality.js';
+import { MenuArt, spritePicture } from './menu-art.js';
 // Shop screen — HTML-based, with a big preview hamster drawn on a canvas
 import { SHOP_ITEMS, SLOTS, SLOT_LABELS, COSTUME_SETS, outfitFrom } from './items.js';
 import { drawHamster, drawHamsterFront, VARIANTS, frameBudget, pumpSprites } from './hamster.js';
 import { saveProgress, resetProgress } from './storage.js';
 import { icon } from './icons.js';
 
-// The pictures on the cards: the figure fills about nine tenths of the height. What a figure
-// with its costume takes up is measured once (drawn aside at a trial size) and remembered.
-const THUMB_H = 130, TRIAL = 45, fits = new Map(), spans = new Map();
-// the box of a drawing around its origin, in units of the hamster radius
-function extent(draw) {
-  const dpr = window.devicePixelRatio || 1, S = TRIAL * 8, c = document.createElement('canvas');
-  c.width = c.height = Math.round(S * dpr);
-  const g = c.getContext('2d', { willReadFrequently: true });
-  g.scale(dpr, dpr); g.translate(S / 2, S / 2);
-  draw(g, TRIAL);
-  const d = g.getImageData(0, 0, c.width, c.height).data, n = c.width;
-  let x0 = n, x1 = -1, y0 = n, y1 = -1;
-  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
-    if (d[(y * n + x) * 4 + 3] > 60) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
-  }
-  if (x1 < 0) return null;
-  const q = TRIAL * dpr;
-  return { L: (x0 - n / 2) / q, R: (x1 + 1 - n / 2) / q, T: (y0 - n / 2) / q, B: (y1 + 1 - n / 2) / q };
-}
+const SHOP_PAINT_MS = 12;
+// The pictures on the cards: the figure fills about nine tenths of the height. What a hamster with
+// each item takes up around its origin, in units of its radius (left, right, top, bottom), measured
+// beforehand: from the side for the cards, from the side and the front for the big preview.
+const THUMB_H = 130;
+const FITS = {
+  plain: [[-1, 1.1, -1.03, 0.71], [-0.96, 0.97, -0.99, 1.04]],
+  masle_ruzova: [[-1, 1.1, -1.03, 0.71], [-0.96, 0.97, -1.06, 1.04]],
+  srdce: [[-1, 1.1, -1.03, 0.71], [-0.96, 0.97, -1.02, 1.04]],
+  hvezda: [[-1, 1.1, -1.03, 0.71], [-0.96, 0.97, -1.04, 1.04]],
+  cepice: [[-1, 1.1, -1.27, 0.71], [-0.96, 0.97, -1.49, 1.04]],
+  korunka: [[-1, 1.1, -1.26, 0.71], [-0.96, 0.97, -1.44, 1.04]],
+  klobouk: [[-1, 1.1, -1.53, 0.71], [-0.96, 0.97, -1.76, 1.04]],
+  santa: [[-1, 1.1, -1.38, 0.71], [-0.96, 0.97, -1.47, 1.04]],
+  klobouk_z: [[-1, 1.1, -1.23, 0.71], [-0.96, 0.97, -1.39, 1.04]],
+  bryle_hn: [[-1, 1.1, -1.03, 0.71], [-0.96, 0.97, -0.99, 1.04]],
+  bryle_rd: [[-1, 1.1, -1.03, 0.71], [-0.96, 0.97, -0.99, 1.04]],
+  sala_hn: [[-1, 1.1, -1.03, 0.71], [-0.96, 0.97, -0.99, 1.04]],
+  sala_ce: [[-1, 1.1, -1.03, 0.71], [-0.96, 0.97, -0.99, 1.04]],
+  banan: [[-1.39, 1.1, -1.11, 0.71], [-1.27, 1.33, -1.24, 1.04]],
+  kuchar: [[-1, 1.1, -1.41, 0.71], [-0.96, 0.97, -1.71, 1.04]],
+  cmelak: [[-1, 1.1, -1.34, 0.71], [-1.23, 1.23, -1.36, 1.04]],
+  vily: [[-1.21, 1.1, -1.57, 0.71], [-1.36, 1.34, -0.99, 1.04]],
+  dino: [[-1.54, 1.1, -1.07, 0.71], [-0.96, 0.97, -1.3, 1.04]],
+  super: [[-1.59, 1.1, -1.03, 0.71], [-1.19, 1.19, -0.99, 1.04]],
+  santa_k: [[-1, 1.11, -1.38, 0.71], [-0.96, 0.97, -1.47, 1.04]],
+  astronaut: [[-1, 1.38, -1.07, 0.71], [-0.98, 0.98, -1.26, 1.04]],
+  zahradnik: [[-1, 1.1, -1.27, 0.71], [-1.03, 0.97, -1.34, 1.04]],
+  dracek: [[-1.57, 1.1, -1.18, 0.71], [-0.96, 1.46, -1.26, 1.04]],
+  veznik: [[-1, 1.14, -1.92, 0.71], [-0.96, 0.97, -2.33, 1.04]],
+  rytir: [[-1, 1.1, -1.57, 0.71], [-1.08, 0.97, -1.76, 1.04]],
+  kkouzelnik: [[-1.37, 1.1, -1.57, 0.71], [-1.2, 1.2, -1.94, 1.04]],
+  panda: [[-1, 1.1, -1.31, 0.71], [-0.96, 0.97, -0.99, 1.04]],
+  bublina: [[-1, 1.1, -1.11, 0.71], [-1.08, 0.97, -1.16, 1.04]],
+  karamelka: [[-1, 1.1, -1.23, 0.71], [-0.96, 0.97, -1.26, 1.04]],
+  dj: [[-1, 1.1, -1.08, 0.71], [-1.09, 1.09, -1.18, 1.04]],
+  kometa: [[-2.19, 1.1, -1.32, 0.71], [-0.96, 1.63, -1.34, 1.04]],
+  liska: [[-1.72, 1.1, -1.4, 0.71], [-0.96, 1.52, -1.31, 1.04]],
+};
 function thumbFit(item, w, h) {
-  const key = item.id + '|' + w;
-  if (fits.has(key)) return fits.get(key);
-  const e = extent((g, r) => drawHamster(g, VARIANTS[0], r, { outfit: { [item.slot]: item } }));
-  let fit = { r: Math.min(46, w / 3.5), x: w / 2, y: h * 0.57 };
-  if (e) {
-    const rH = (h * 0.9) / (e.B - e.T), rW = (w - 4) / (e.R - e.L);
-    // a long tail or trail may run out of the picture a little rather than shrink the hamster
-    const r = rH <= rW ? rH : Math.max(rW, Math.min(rH, 54 * w / 158));
-    fit = { r, x: r > rW ? w - 2 - e.R * r : w / 2 - (e.L + e.R) / 2 * r, y: h - (h - (e.B - e.T) * r) / 2 - e.B * r + 1 };
-  }
-  fits.set(key, fit);
-  return fit;
+  const [L, R, T, B] = (FITS[item.id] || FITS.plain)[0];
+  const rH = (h * 0.9) / (B - T), rW = (w - 4) / (R - L);
+  // a long tail or trail may run out of the picture a little rather than shrink the hamster
+  const r = rH <= rW ? rH : Math.max(rW, Math.min(rH, 54 * w / 158));
+  return { r, x: r > rW ? w - 2 - R * r : w / 2 - (L + R) / 2 * r, y: h - (h - (B - T) * r) / 2 - B * r + 1 };
 }
 // How far the big preview figure reaches around its centre (from the side and from the front),
 // so that it can be kept clear of the caption whatever it wears
 function previewSpan(outfit) {
-  const key = SLOTS.map(sl => (outfit && outfit[sl] ? outfit[sl].id : '')).join('|');
-  if (spans.has(key)) return spans.get(key);
-  const a = extent((g, r) => drawHamster(g, VARIANTS[0], r, { outfit, t: 0, pose: 'idle' }));
-  const b = extent((g, r) => drawHamsterFront(g, VARIANTS[0], r, 0, { outfit, seed: false, shadow: false, pose: 'sit' }));
-  const span = !a || !b ? { up: 2.15, L: -1.3, R: 1.3 }
-    : { up: Math.max(-a.T, 0.2 - 0.88 * b.T) + 0.1, L: Math.min(a.L, b.L * 0.88), R: Math.max(a.R, b.R * 0.88) };
-  spans.set(key, span);
+  const span = { up: 0, L: 0, R: 0 };
+  for (const id of ['plain', ...SLOTS.map(sl => outfit?.[sl]?.id)]) {
+    if (!FITS[id]) continue;
+    const [a, b] = FITS[id];
+    span.up = Math.max(span.up, -a[2], 0.2 - 0.88 * b[2]);
+    span.L = Math.min(span.L, a[0], b[0] * 0.88);
+    span.R = Math.max(span.R, a[1], b[1] * 0.88);
+  }
+  span.up += 0.1;
   return span;
 }
 
@@ -56,7 +73,7 @@ export class Shop {
     this.previewCanvas = previewCanvas;
     this.progress = progress;
     this.onClose = onClose;
-    this._animRaf = null;
+    this._previewLoop = screenAnimation(previewCanvas, (now, w, h) => this._drawPreview(now / 1000, w, h), 30);
     this._list = null;
     this._sel = null;        // id of an item being tried on (not bought yet)
     this._tabs = [];         // quick jumps at the top of the list: { btn, target }
@@ -64,19 +81,51 @@ export class Shop {
     this._onResize = () => this._updateCue();
   }
 
-  open() {
+  open(viewEpoch) {
+    this.close(true);
+    const { coins, owned, equipped } = this.progress;
+    const sig = JSON.stringify([coins, owned, equipped, canvasScale(), viewEpoch]);
+    const cached = this._art && this._sel === null && this._builtFor === sig;
     this._sel = null;
-    this._build();
-    this._startPreviewLoop();
+    this._builtFor = sig;
+    const ready = cached ? this._resume() : this._build(), art = this._art;
+    ready.then(() => {
+      if (this._art === art && this.el.classList.contains('active')) {
+        this.el.dataset.artLayout = '';
+        this._previewLoop.setActive(true);
+      }
+    });
     window.addEventListener('resize', this._onResize);
+    return ready;
   }
 
-  close() {
-    this._stopPreviewLoop();
+  close(keep = false) {
+    this._previewLoop();
+    if (keep && this._list?.hasAttribute('data-art-layout')) this._art?.pause();
+    else {
+      this._art?.close();
+      this._art = null;
+      delete this.el.dataset.artLayout;
+    }
+    this._barObserver?.disconnect();
     window.removeEventListener('resize', this._onResize);
   }
 
+  invalidate() { this._builtFor = null; }
+
+  _resume() {
+    for (const canvas of this._list.querySelectorAll('canvas[data-art-ready]:not([data-art-cached])')) canvas.dataset.artCached = '';
+    this._art.resume();
+    this._barObserver.observe(this._bar);
+    if (this._listTop) requestAnimationFrame(() => {
+      if (this.el.classList.contains('active')) this._list.scrollTop = 0;
+    });
+    return Promise.resolve();
+  }
+
   _build() {
+    this._art?.close();
+    delete this.el.dataset.artLayout;
     this.el.innerHTML = '';
 
     // Header
@@ -103,6 +152,9 @@ export class Shop {
     // Try on first, buy on purpose: the buy bar shows up under the preview
     const bar = this._bar = document.createElement('div');
     bar.className = 'shop-buy-bar';
+    this._barHeight = 0;
+    this._barObserver = new ResizeObserver(() => { this._barHeight = bar.offsetHeight; });
+    this._barObserver.observe(bar);
     preview.appendChild(bar);
     body.appendChild(preview);
 
@@ -125,12 +177,19 @@ export class Shop {
     body.appendChild(wrap);
     this.el.appendChild(body);
 
-    this._renderList();
+    this._art = new MenuArt(list, SHOP_PAINT_MS);
+    return this._art.build(this._listSteps(0));
   }
 
   _renderList() {
+    const scroll = this._list.scrollTop;
+    this._art.close();
+    this._art = new MenuArt(this._list, SHOP_PAINT_MS);
+    for (const step of this._listSteps(scroll)) { /* refresh after changing an item */ }
+  }
+
+  *_listSteps(scroll) {
     const list = this._list;
-    const scroll = list.scrollTop;
     list.innerHTML = '';
     const p = this.progress;
 
@@ -151,7 +210,6 @@ export class Shop {
       jump.appendChild(b);
       this._tabs.push({ text, btn: b, target });
     };
-    const thumbs = [];
 
     for (const slot of SLOTS) {
       const all = SHOP_ITEMS.filter(i => i.slot === slot);
@@ -176,6 +234,7 @@ export class Shop {
         }
         const sec = document.createElement('div');
         sec.className = 'shop-section';
+        list.appendChild(sec);
         for (const item of items) {
           const owned = p.owned.includes(item.id);
           const equipped = p.equipped[slot] === item.id;
@@ -203,7 +262,7 @@ export class Shop {
               (poor ? `<button class="item-action none" disabled>Chybí ${icon('coin', 16)}${item.price - p.coins}</button>`
                     : `<button class="item-action buy" data-do="buy">Koupit za ${icon('coin', 16)}${item.price}</button>`);
           }
-          btn.innerHTML = `<canvas class="item-thumb"></canvas><span class="item-name">${item.name}</span>${status}<span class="item-actions">${actions}</span>`;
+          btn.innerHTML = `<canvas class="item-thumb" width="1" height="1"></canvas><span class="item-name">${item.name}</span>${status}<span class="item-actions">${actions}</span>`;
           btn.addEventListener('click', (e) => {
             const b = e.target.closest('button');
             if (b && b.disabled) return;
@@ -211,9 +270,10 @@ export class Shop {
             this._onItemClick(item);
           });
           sec.appendChild(btn);
-          thumbs.push([btn.querySelector('canvas'), item]);
+          this._art.add(btn.querySelector('canvas'), canvas => `shop|${item.id}|${this._thumbWidth(canvas)}`,
+            (art, canvas) => { const w = this._thumbWidth(canvas); return spritePicture(c => this._drawThumb(c, item, w), art); });
+          yield;
         }
-        list.appendChild(sec);
       }
     }
 
@@ -232,17 +292,13 @@ export class Shop {
     footer.appendChild(resetBtn);
     list.appendChild(footer);
 
-    // the pictures are as wide as the cards let them be (measured once)
-    const card = list.querySelector('.shop-item');
-    const tw = card ? Math.max(120, Math.min(170, card.clientWidth - 8)) : 132;
-    for (const [c, item] of thumbs) this._drawThumb(c, item, tw);
-
     // what the costume does
     const sel = SHOP_ITEMS.find(i => i.id === this._sel);
     const worn = SHOP_ITEMS.find(i => i.id === p.equipped.costume);
     const shown = sel || worn;
     this._cap.textContent = shown ? (shown.perk ? `${shown.name}: ${shown.perk}` : shown.name) : 'Tvůj křeček';
     this._renderBuyBar(sel);
+    this._previewOutfit = outfitFrom(sel ? { ...p.equipped, [sel.slot]: sel.id } : p.equipped);
 
     list.scrollTop = scroll;
     const coins = this.el.querySelector('#shop-coins');
@@ -276,7 +332,8 @@ export class Shop {
   _updateCue() {
     const l = this._list;
     if (!l || !this._cue) return;
-    const more = l.scrollHeight - l.scrollTop - l.clientHeight > 12;
+    this._listTop = l.scrollTop;
+    const more = l.scrollHeight - this._listTop - l.clientHeight > 12;
     this._cue.parentElement.classList.toggle('has-more', more);
   }
 
@@ -335,9 +392,14 @@ export class Shop {
     this._renderList();
   }
 
+  // The pictures are as wide as the cards let them be
+  _thumbWidth(canvas) {
+    return Math.max(120, Math.min(170, (canvas.parentElement?.clientWidth || 140) - 8));
+  }
+
   // Small picture of a hamster wearing just this item: as big as the picture lets it be
   _drawThumb(c, item, w = 132) {
-    const h = THUMB_H, dpr = window.devicePixelRatio || 1;
+    const h = THUMB_H, dpr = canvasScale();
     c.style.width = w + 'px'; c.style.height = h + 'px';
     c.width = Math.round(w * dpr); c.height = Math.round(h * dpr);
     const ctx = c.getContext('2d');
@@ -347,24 +409,9 @@ export class Shop {
     drawHamster(ctx, VARIANTS[0], r, { outfit: { [item.slot]: item } });
   }
 
-  _startPreviewLoop() {
-    this._stopPreviewLoop();
-    const draw = (now) => {
-      this._animRaf = requestAnimationFrame(draw);
-      this._drawPreview(now / 1000);
-    };
-    this._animRaf = requestAnimationFrame(draw);
-  }
-
-  _stopPreviewLoop() {
-    if (this._animRaf) { cancelAnimationFrame(this._animRaf); this._animRaf = null; }
-  }
-
-  _drawPreview(t) {
+  _drawPreview(t, W, H) {
     const c = this.previewCanvas;
-    const W = c.clientWidth, H = c.clientHeight;
-    if (!c.isConnected || !W || !H) return;
-    const dpr = window.devicePixelRatio || 1;
+    const dpr = Math.min(1.25, canvasScale());
     if (c.width !== Math.round(W * dpr) || c.height !== Math.round(H * dpr)) {
       c.width = Math.round(W * dpr); c.height = Math.round(H * dpr);
     }
@@ -374,10 +421,9 @@ export class Shop {
 
     // Hamster 3–4× the in-game size; leave head-room for tall hats and wings
     // while trying something on, keep the hamster above the buy bar
-    const barH = this._sel && this._bar ? this._bar.offsetHeight + 16 : 0;
+    const barH = this._sel ? this._barHeight + 16 : 0;
     const Hs = H - barH;
-    const sel = this._sel && SHOP_ITEMS.find(i => i.id === this._sel);
-    const outfit = outfitFrom(sel ? { ...this.progress.equipped, [sel.slot]: sel.id } : this.progress.equipped);
+    const outfit = this._previewOutfit;
     // (the block and stage costumes have tails, trails and flags: a little more room around)
     const roomy = outfit && outfit.costume && outfit.costume.set;
     let r = Math.min(W / (roomy ? 3.4 : 2.7), Hs / (roomy ? 3.1 : 2.75), 160);
@@ -418,6 +464,6 @@ export class Shop {
       drawHamsterFront(ctx, VARIANTS[0], fr, t, { outfit, seed: false, shadow: false, pose: turn > 6.4 && turn < 8.4 ? 'wash' : 'sit' });
     }
     frameBudget(Infinity);
-    pumpSprites();
+    pumpSprites(3);
   }
 }

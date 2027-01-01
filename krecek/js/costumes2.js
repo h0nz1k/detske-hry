@@ -193,14 +193,14 @@ export function c2Behind(ctx, id, r, m, t, F, cx) {
     enter(ctx, F, m, r, 'body');
     const w = Math.sin(t * 4.5) * 0.04 * (0.4 + P.mv);
     if (side) {
-      poly(ctx, [[0.12, -0.66], [-0.55, -1.02], [-1.30, -0.62 + w], [-1.34, -0.20 + w], [-1.16, -0.20 + w], [-1.16, 0.02 + w], [-0.98, 0.02 + w], [-0.98, 0.24], [-0.2, 0.3]]);
-      paint(ctx, NAVY, '#161F47');
-      ctx.fillStyle = GOLD; ctx.fillRect(-1.34, -0.27 + w, 0.18, 0.07); ctx.fillRect(-1.16, -0.05 + w, 0.18, 0.07);
+      ctx.beginPath(); ctx.moveTo(0.05, -0.6); ctx.lineTo(-0.5, -0.74); ctx.bezierCurveTo(-0.92, -0.66, -1.08, -0.3, -1.16, 0.3 + w);
+      for (const [x, y] of [[-1.02, 0.3], [-1.02, 0.4], [-0.86, 0.4], [-0.86, 0.48], [-0.5, 0.48]]) ctx.lineTo(x, y + w);
+      ctx.closePath(); paint(ctx, NAVY, '#161F47');
     } else {
       for (const d of [-1, 1]) {
-        poly(ctx, [[d * 0.55, -0.1], [d * 1.18, 0.50 + w * d], [d * 1.18, 0.68 + w * d], [d * 1.02, 0.68 + w * d], [d * 1.02, 0.84], [d * 0.5, 0.84]]);
+        ctx.beginPath(); ctx.moveTo(d * 0.5, 0); ctx.bezierCurveTo(d * 0.95, 0.1, d * 1.04, 0.5, d * 1.08, 0.86 + w * d);
+        ctx.lineTo(d * 0.9, 0.86 + w * d); ctx.lineTo(d * 0.9, 0.95); ctx.lineTo(d * 0.5, 0.95); ctx.closePath();
         paint(ctx, NAVY, '#161F47');
-        ctx.fillStyle = GOLD; ctx.fillRect(d > 0 ? 1.02 : -1.18, 0.62 + w * d, 0.16, 0.06);
       }
     }
     ctx.restore();
@@ -1053,13 +1053,24 @@ export function c2Body(ctx, id, r, m, t, F, cx) {
   } else if (id === 'kkouzelnik') {
     body();
     if (side) {
-      ctx.beginPath(); ctx.moveTo(0.12, -1.3); ctx.quadraticCurveTo(0.24, -0.6, 0.16, -0.22); ctx.lineTo(-1.9, -0.36); ctx.lineTo(-1.9, -1.3); ctx.closePath();
-      paint(ctx, NAVY, '#161F47', 0.05);
+      ctx.beginPath(); ctx.moveTo(0.12, -1.3); ctx.quadraticCurveTo(0.24, -0.6, 0.16, -0.22);
+      for (const [x, y] of [[-0.1, -0.22], [-0.1, 0], [-0.36, 0], [-0.36, 0.2], [-0.62, 0.2], [-0.62, 0.38], [-1.9, 0.38], [-1.9, -1.3]]) ctx.lineTo(x, y);
+      ctx.closePath(); paint(ctx, NAVY, '#161F47', 0.05);
+      ctx.beginPath(); ctx.moveTo(0.1, -0.3);
+      for (const [x, y] of [[-0.18, -0.3], [-0.18, -0.08], [-0.44, -0.08], [-0.44, 0.12], [-0.7, 0.12], [-0.7, 0.3], [-1.9, 0.3]]) ctx.lineTo(x, y);
+      ctx.strokeStyle = GOLD; L(ctx, 0.045); ctx.stroke();
+      ctx.fillStyle = GOLD; star(ctx, -0.86, -0.1, 0.09); ctx.fill();
       ctx.fillStyle = GOLD; star(ctx, -0.34, -0.62, 0.11); ctx.fill(); star(ctx, -0.72, -0.46, 0.07); ctx.fill();
       cube(ctx, 0.2, -0.3, 0.16, GOLD);
     } else {
-      ctx.beginPath(); ctx.moveTo(-1.4, 0.16); ctx.quadraticCurveTo(0, 0.5, 1.4, 0.16); ctx.lineTo(1.4, 0.3); ctx.quadraticCurveTo(0, 0.68, -1.4, 0.3); ctx.closePath();
-      paint(ctx, NAVY, '#161F47', 0.04);
+      for (const d of [-1, 1]) {
+        ctx.beginPath(); ctx.moveTo(0, 0.4); ctx.quadraticCurveTo(d * 0.5, 0.36, d * 1.5, -0.1);
+        for (const [x, y] of [[1.5, 1.3], [0.58, 1.3], [0.58, 0.84], [0.4, 0.84], [0.4, 0.66], [0.2, 0.66], [0.2, 0.52], [0, 0.52]]) ctx.lineTo(d * x, y);
+        ctx.closePath();
+        paint(ctx, NAVY, '#161F47', 0.05);
+        ctx.fillStyle = GOLD; star(ctx, d * 0.7, 0.58, 0.08); ctx.fill();
+      }
+      ctx.fillStyle = GOLD; star(ctx, 0.76, 0.84, 0.06); ctx.fill();
       cube(ctx, 0, 0.47, 0.17, GOLD);
     }
     ctx.restore();
@@ -1439,15 +1450,16 @@ export function c2Front(ctx, id, r, m, t, hasHat, F, cx) {
     ctx.restore();
     hairCap(ctx, side, hair, hd, '#A9D6FF');
     ctx.restore();
-    if (side ? still : true) {
-      // microphone at the mouth
-      enter(ctx, F, m, r, side ? 'head' : 'body');
-      const [x0, y0, x1, y1] = side ? [0.7, 0.42, 0.86, 0.2] : [-0.13, 0.42 + (m.up || 0) * 0.5, -0.3, 0.17 + (m.up || 0) * 0.5];
-      ctx.strokeStyle = '#2B2F3A'; L(ctx, 0.1); ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
-      oval(ctx, x1, y1, 0.1, 0.1); paint(ctx, '#C9CED8', '#5D6573', 0.03);
-      ctx.strokeStyle = '#8C93A1'; L(ctx, 0.02); ctx.beginPath(); ctx.moveTo(x1 - 0.08, y1); ctx.lineTo(x1 + 0.08, y1); ctx.moveTo(x1, y1 - 0.08); ctx.lineTo(x1, y1 + 0.08); ctx.stroke();
-      ctx.restore();
-    }
+    // microphone on a red headset: an ear cup and an arm along the cheek
+    head();
+    const [ex, ey, qx, qy, x1, y1] = side ? [0.2, -0.3, 0.3, 0.2, 0.74, 0.14] : [-0.84, -0.3, -0.84, 0.16, -0.36, 0.12];
+    ctx.beginPath(); ctx.moveTo(ex, ey); ctx.quadraticCurveTo(qx, qy, x1, y1);
+    ctx.strokeStyle = '#9E1F28'; L(ctx, 0.085); ctx.stroke(); ctx.strokeStyle = '#E8394A'; L(ctx, 0.045); ctx.stroke();
+    oval(ctx, ex, ey, 0.12, 0.15); paint(ctx, '#E8394A', '#9E1F28', 0.035);
+    oval(ctx, ex, ey, 0.05, 0.07); ctx.fillStyle = '#FFB3BC'; ctx.fill();
+    oval(ctx, x1, y1, 0.095, 0.085); paint(ctx, '#3A3F4C', '#1E222B', 0.03);
+    oval(ctx, x1 - 0.03, y1 - 0.03, 0.03, 0.025); ctx.fillStyle = 'rgba(255,255,255,0.6)'; ctx.fill();
+    ctx.restore();
   } else if (id === 'dj') {
     head();
     if (side) {

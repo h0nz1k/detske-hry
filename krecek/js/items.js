@@ -27,7 +27,6 @@ export const SHOP_ITEMS = [
   { id: 'astronaut', slot: 'costume', name: 'Astronaut',      price: 120, color: '#F4F6FA', perk: 'Skáče jako na Měsíci.' },
   // Block set: chunky toy cubes (drawings and perks in costumes2.js)
   { id: 'zahradnik',  slot: 'costume', set: 'kostky', name: 'Kostkový zahradník', price: 90,  color: '#F08A2E', perk: 'Za ním vyrůstají kostkové kytičky.' },
-  { id: 'kacenka',    slot: 'costume', set: 'kostky', name: 'Kostková kačenka',   price: 100, color: '#FFD23F', perk: 'Kolébá se a kváká.' },
   { id: 'dracek',     slot: 'costume', set: 'kostky', name: 'Cihlový dráček',     price: 110, color: '#C8643C', perk: 'Kýchá barevné konfety.' },
   { id: 'veznik',     slot: 'costume', set: 'kostky', name: 'Věžník',             price: 120, color: '#C3C8D1', perk: 'Vlaječka ukazuje, kam poběží.' },
   { id: 'rytir',      slot: 'costume', set: 'kostky', name: 'Mozaikový rytíř',    price: 130, color: '#C77B3F', perk: 'Když do něčeho ťukne, brnění zacinká.' },

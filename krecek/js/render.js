@@ -397,10 +397,17 @@ function drawRocketFront(ctx, home, lidAngle, u, glow) {
 }
 
 // The "Domov" pill under the home (also sets the label font)
+const homeTextWidths = new Map();
+
 export function homeLabelBox(ctx, home, u) {
   const fs = Math.round(14 * u), h = fs * 1.75;
   ctx.font = `800 ${fs}px ${FONT}`;
-  const w = h * 1.2 + ctx.measureText('Domov').width + fs * 0.8;
+  let textWidth = homeTextWidths.get(fs);
+  if (textWidth === undefined) {
+    textWidth = ctx.measureText('Domov').width;
+    homeTextWidths.set(fs, textWidth);
+  }
+  const w = h * 1.2 + textWidth + fs * 0.8;
   // (under the rocket it sits just below the engine bell)
   const y = home.hull ? home.hull.y + home.hull.h + home.hull.w * 0.16 + 1 * u : home.y + home.h - 3 * u;
   return { x: home.x + home.w / 2 - w / 2, y, w, h, fs };
@@ -426,9 +433,14 @@ function floorShadow(ctx, cx, cy, rx, ry) {
   ctx.beginPath(); ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2); ctx.fill();
 }
 
+// Hiding places and tubes of the newer worlds are drawn in their own module (worlds3.js)
+const SKINS = { house: {}, tube: {} };
+export function registerSkin(kind, name, draw) { SKINS[kind][name] = draw; }
+
 // Tube: opaque plastic pipe with two open mouths. `inside` are the hamsters
 // travelling through — only the part poking out of a mouth is visible.
 export function drawTube(ctx, s, u, inside, outfit) {
+  if (s.skin && SKINS.tube[s.skin]) { SKINS.tube[s.skin](ctx, s, u, inside, outfit); return; }
   const r = s.r, len = s.length, mrx = r * 0.42;
   ctx.save();
   ctx.translate(s.px1, s.py1);
@@ -502,6 +514,7 @@ export function drawTube(ctx, s, u, inside, outfit) {
 export function drawHouse(ctx, s, u, occupants, t, outfit) {
   const { px, py, w, h } = s;
   const skin = s.skin || 'house';
+  if (SKINS.house[skin]) { SKINS.house[skin](ctx, s, u, occupants, t, outfit); return; }
   ctx.lineJoin = 'round'; ctx.lineCap = 'round';
   floorShadow(ctx, px, py + 2 * u, w * 0.58, 9 * u);
   const peeking = occupants.filter(o => o.peekTimer > 0)[0];

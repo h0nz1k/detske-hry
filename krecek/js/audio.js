@@ -15,7 +15,7 @@ function getCtx() {
 }
 
 export function unlockAudio() {
-  if (!_unlocked) {
+  if (!_muted && !_unlocked) {
     _unlocked = true;
     try { getCtx(); } catch (e) {}
   }
@@ -170,6 +170,11 @@ const SFX = {
   ufo:    ac => { tone(ac, { f0: 580, f1: 880, dur: 0.22, vol: 0.09, type: 'sine' }); tone(ac, { f0: 880, f1: 620, dur: 0.24, vol: 0.08, type: 'sine', at: 0.2 }); },
   secret: ac => [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, i) => tone(ac, { f0: f, dur: 0.28, vol: 0.14, type: 'triangle', at: i * 0.08 })),
 };
+
+// Effects of the newer worlds (worlds3.js): fn(ac, tone, noise) with the two voices above
+export function addSfx(name, fn) {
+  SFX[name] = ac => fn(ac, (o) => tone(ac, o), (o) => noise(ac, o));
+}
 
 // Named effect; k shifts the pitch (combo: each one a note higher)
 export function sfx(name, k = 0) {

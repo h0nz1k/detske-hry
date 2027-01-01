@@ -1,3 +1,4 @@
+import { contactShadow, softStamp, warmSoftStamps } from './material.js';
 // Hamster entity: personalities, AI states, drawing in the scene
 import { drawHamster, drawHamsterFront, VARIANTS } from './hamsterart.js';
 export { VARIANTS, drawHamster, drawHamsterFront, mountMascot, mountTitleScene, warmJobs, spriteCount, frameBudget, takeUrgent, pumpSprites } from './hamsterart.js';
@@ -40,6 +41,8 @@ const ACT_BIAS = {
   dvojce:   [3, 2, 3, 2, 2, 1, 1],
   zlaty:    [2, 2, 3, 2, 2, 1, 0],
 };
+// Personalities of the newer worlds (worlds3.js): fn(hamster, dt) → true when it took over this frame
+export const PERSONALITIES = {};
 const SAWDUST = 'rgba(226,190,128,0.6)';
 const RISE_T = 0.3;
 const ACT_SAY = { stand: 'actStand', nibble: 'actNibble', wash: 'actWash', yawn: 'actYawn' };
@@ -112,6 +115,7 @@ export class Hamster {
     const a = this.area;
     x = clamp(x, a.minX, a.maxX);
     y = clamp(y, a.minY, a.maxY);
+    if (this.g.w4) return this.g.w4.fit(x, y, this.radius);
     if (a.block && x > a.block.x0 && y < a.block.y1) {
       // out of the home corner by the shorter way
       if (a.block.y1 - y < x - a.block.x0) y = a.block.y1; else x = a.block.x0;
@@ -255,8 +259,11 @@ export class Hamster {
     if (this.foamT > 0) this.foamT -= dt;
     if (this.riseT > 0) this.riseT -= dt;
     this.sayCd -= dt; this.fxCd -= dt; this.dodgeCd -= dt; this.sneezeCd -= dt; this.curiousCd -= dt; this.rideCd -= dt;
-    // squash & stretch spring
-    this.sqv += (-220 * this.sq - 14 * this.sqv) * dt; this.sq += this.sqv * dt;
+    // squash & stretch spring (in steps of at most 1/60 s: one long frame on a slow phone would make it blow up)
+    for (let left = dt; left > 1e-6; left -= 1 / 60) {
+      const s = Math.min(left, 1 / 60);
+      this.sqv += (-220 * this.sq - 14 * this.sqv) * s; this.sq += this.sqv * s;
+    }
     if (g.costume2) perkUpdate(this, dt);   // block and stage costumes (costumes2.js)
 
     if (this.state === 'home') {
@@ -318,6 +325,7 @@ export class Hamster {
     this.footPhase += dt * (fast ? 20 : 11);
     this.stateTimer -= dt;
 
+    if (this.state === 'liana') return;
     if (this.state === 'in_tube') { this._updateTube(dt); return; }
     if (this.state === 'burrow') { this._updateBurrow(dt); return; }
 
@@ -362,12 +370,13 @@ export class Hamster {
       return;
     }
 
-    // The watching cat: everybody plays statue
+    // The watching cat: everybody plays statue (on the stage: everybody strikes a dance pose on the big beat)
     const cat = g.cat;
-    this.frozen = !!(cat && cat.mode === 'watch' && cat.state === 'awake');
+    this.dance = g.statue > 0;
+    this.frozen = !!(cat && cat.mode === 'watch' && cat.state === 'awake') || this.dance;
     if (this.frozen) {
       this._steer(dt, 0, 0);
-      if (this.sayCd <= 0 && Math.random() < dt * 0.25) g.say(this, 'freeze');
+      if (this.sayCd <= 0 && Math.random() < dt * 0.25) g.say(this, this.dance ? 'dance' : 'freeze');
       return;
     }
     this.freeTime += dt;
@@ -419,6 +428,8 @@ export class Hamster {
   _steer(dt, dvx, dvy) {
     const lv = this.g.level;
     const k = lv.slippery ? 1.7 : lv.space ? 3.4 : 16;
+    const pace = this.g.w4 && (dvx || dvy) ? this.g.w4.pace(this) : 1;
+    dvx *= pace; dvy *= pace;
     this.vx += (dvx - this.vx) * Math.min(1, dt * k);
     this.vy += (dvy - this.vy) * Math.min(1, dt * k);
     if (Math.abs(this.vx) + Math.abs(this.vy) < 0.5) return;
@@ -643,9 +654,10 @@ export class Hamster {
     for (const s of g.structures) {
       if (s.type === 'house') {
         const dx = this.x - s.doorX, dy = this.y - (s.py + r * 0.2);
-        const rr = s.w * 0.42;
+        const rr = this.g.w4 ? s.w * .42 + r * .75 : s.w * .42;
         // (newer worlds: one at a time, two heads in one door read as one blob)
         if ((g.level.num || g.levelNum) > 30 && g.hamsters.some(o => o.inHouse === s && o.state === 'hiding')) continue;
+        if (s.away) continue;   // a toy cube knocked aside hides nobody
         if (dx * dx + dy * dy < rr * rr && Math.random() < dt * (this.type === 'utekar' ? 0.8 : 0.4)) {
           // Leave snow footprints leading right up to the birdhouse doorway!
           if (g.level.snow && g.footprints) {
@@ -677,7 +689,7 @@ export class Hamster {
       }
       if (s.type === 'wheel' && this.state === 'wander' && !s.occupied) {
         const dx = this.x - s.px, dy = this.y - s.py;
-        const rr = s.R * 1.2;
+        const rr = s.R * 1.2 + (g.w4 ? r * .38 : 0);
         if (dx * dx + dy * dy < rr * rr && Math.random() < dt * 0.5) {
           this.state = 'in_wheel'; this.inWheel = s; s.occupied = true;
           this.x = s.px; this.y = s.cy + s.R * 0.84 - r * 0.70; this.lift = 0; this.vx = this.vy = 0;
@@ -695,6 +707,7 @@ export class Hamster {
   _personality(dt) {
     const g = this.g, u = g.u, r = this.radius, ptr = g.pointer;
     const near = (x, y, d) => (this.x - x) ** 2 + (this.y - y) ** 2 < d * d;
+    if (PERSONALITIES[this.type] && PERSONALITIES[this.type](this, dt)) return;
 
     if (this.type === 'spac') {
       this.sleepCd -= dt;
@@ -968,7 +981,7 @@ export class Hamster {
     else if (this.asleep) g.say(this, 'grabSpac');
     else if (this.cheeks > 0.6) g.say(this, 'grabJedlik');
     else {
-      const key = { sprinter: 'grabSprinter', zvedavec: 'grabZvedavec', utekar: 'grabUtekar', kral: 'grabKral', prevlek: 'grabPrevlek', kouzelnik: 'grabKouzelnik', kopac: 'grabKopac', maminka: 'grabMaminka', dvojce: 'grabDvojce', zlaty: 'grabZlaty' }[this.type];
+      const key = { sprinter: 'grabSprinter', zvedavec: 'grabZvedavec', utekar: 'grabUtekar', kral: 'grabKral', prevlek: 'grabPrevlek', kouzelnik: 'grabKouzelnik', kopac: 'grabKopac', maminka: 'grabMaminka', dvojce: 'grabDvojce', zlaty: 'grabZlaty', kotrmelec: 'grabKotrmelec', tanecnik: 'grabTanecnik', surfar: 'grabSurfar', lianar: 'liana', straspytel: 'straspytel', mlsoun: 'mlsoun' }[this.type];
       g.say(this, key && Math.random() < 0.6 ? key : 'grab');
     }
   }
@@ -1030,6 +1043,7 @@ export class Hamster {
   }
 
   isGrabbable() {
+    if (this.state === 'liana') return this.g.w4.canPluck();
     return this.isVisible() && this.state !== 'home' && this.state !== 'in_ball' && this.state !== 'fly' && this.state !== 'grabbed' && this.state !== 'carried';
   }
 
@@ -1107,7 +1121,10 @@ export class Hamster {
     }
 
     // Ground shadow (shrinks while up in the air)
-    if (st !== 'in_wheel' && st !== 'home' && st !== 'riding') {
+    if (g.w4) {
+      const lift = st === 'grabbed' ? r * .8 : this.lift;
+      contactShadow(ctx, 0, r * .68 + lift, r * .71, r * .14, lift);
+    } else if (st !== 'in_wheel' && st !== 'home' && st !== 'riding' && !this.noShadow) {
       const far = st === 'grabbed' ? r * 1.2 : this.lift;
       const k = clamp(1 - far / (r * 4), 0.45, 1);
       ctx.fillStyle = `rgba(90,60,30,${0.18 * k})`;
@@ -1134,9 +1151,9 @@ export class Hamster {
     // the magician fades into glitter at the end of the spell
     if (st === 'conjure') ctx.globalAlpha = clamp(this.stateTimer / 0.18, 0, 1);
 
-    if (st === 'grabbed' || st === 'carried') {
+    if (st === 'grabbed' || st === 'carried' || st === 'liana') {
       // dangling from the hand (or gently carried by the magpie), legs paddling
-      ctx.translate(0, -r * 0.9); ctx.rotate(this.swing); ctx.translate(0, r * 0.9);
+      ctx.translate(0, -r * 0.9); ctx.rotate(st === 'liana' ? this.rot : this.swing); ctx.translate(0, r * 0.9);
       ctx.scale(sx, sy);
       drawHamsterFront(ctx, this.variant, r * 0.98, this.t, { ...o, pose: 'held', phase: this.footPhase, fist: this.fist,
         eyes: this.asleep > 0 ? 'closed' : this.cheeks > 0.6 ? 'open' : 'wide', mouth: this.asleep > 0 ? 'smile' : 'o', shadow: false });
@@ -1145,7 +1162,8 @@ export class Hamster {
     }
     const act = st === 'sniff' ? this.act : null;
     const actK = act ? clamp(1 - this.stateTimer / this.actT, 0, 0.999) : 0;
-    const wantFront = st === 'home' || (st === 'sleep' && !(this.yawnT > 0)) || st === 'eat' || st === 'dizzy' || st === 'disguise' || st === 'riding' || st === 'fly' || st === 'conjure' || st === 'dig' || !!(act && ACTS[act][1] === 'front' && !this.frozen);
+    const dancing = this.dance && g.statue > 0 && this.free;
+    const wantFront = dancing || st === 'home' || (st === 'sleep' && !(this.yawnT > 0)) || st === 'eat' || st === 'dizzy' || st === 'disguise' || st === 'riding' || st === 'fly' || st === 'conjure' || st === 'dig' || !!(act && ACTS[act][1] === 'front' && !this.frozen);
     // turning between profile and facing us: a quick squeeze, the view swaps half-way
     if (this._front !== wantFront) {
       this._turnAt = this._front === undefined || st === 'home' || st === 'fly' || st === 'riding' || st === 'in_wheel' || st === 'tumble' ? -9 : this.t;
@@ -1176,6 +1194,7 @@ export class Hamster {
       else if (st === 'disguise') { hop = Math.max(0, Math.sin(this.t * 1.6 + this.id)) ** 20 * r * 0.10; }   // a tiny tell-tale wiggle
       else if (st === 'conjure') { fo.pose = 'stand'; fo.k = 0.5; fo.eyes = 'happy'; hop = Math.abs(Math.sin(this.t * 14)) * r * 0.06; }
       else if (st === 'dig') { fo.pose = 'wash'; fo.k = this.t * 7; fo.eyes = 'squint'; }
+      else if (dancing) { fo.pose = 'stand'; fo.k = 0.5; fo.eyes = 'happy'; fo.mouth = 'grin'; ctx.rotate((this.id % 2 ? 1 : -1) * (0.1 + (this.id % 3) * 0.05)); }
       else if (act === 'stand') { fo.pose = 'stand'; fo.k = actK; }
       else if (act === 'nibble') { fo.pose = 'nibble'; fo.k = actK * this.actT * 1.6; }
       else if (act === 'wash') { fo.pose = 'wash'; fo.k = actK * this.actT * 1.7; }
@@ -1242,28 +1261,100 @@ export class Hamster {
 }
 
 // Golden-amber aura under a catchable hamster and a ring of sparkles around it
+const catchHalos = [];
+let catchStar;
+function catchHalo(index) {
+  if (catchHalos[index]) return catchHalos[index];
+  const art = document.createElement('canvas'), half = 128, k = index / 16;
+  art.width = art.height = half * 2;
+  const c = art.getContext('2d');
+  const g = c.createRadialGradient(half, half, half * .3 / (1.62 + .12 * k), half, half, half);
+  g.addColorStop(0, `rgba(255,240,170,${.62 + .14 * k})`);
+  g.addColorStop(.5, `rgba(255,208,84,${.40 + .14 * k})`);
+  g.addColorStop(.8, `rgba(255,186,48,${.16 + .08 * k})`);
+  g.addColorStop(1, 'rgba(255,170,30,0)');
+  c.fillStyle = g;
+  c.fillRect(0, 0, art.width, art.height);
+  art.addEventListener('contextlost', () => { catchHalos[index] = null; });
+  return catchHalos[index] = art;
+}
+
 export function drawCatchGlow(ctx, r, t, disc = 1) {
-  const k = 0.5 + 0.5 * Math.sin(t * 3.4), R = r * (1.62 + 0.12 * k);
-  const gr = ctx.createRadialGradient(0, 0, r * 0.3, 0, 0, R);
-  gr.addColorStop(0, `rgba(255,240,170,${(0.62 + 0.14 * k) * disc})`);
-  gr.addColorStop(0.5, `rgba(255,208,84,${(0.40 + 0.14 * k) * disc})`);
-  gr.addColorStop(0.8, `rgba(255,186,48,${(0.16 + 0.08 * k) * disc})`);
-  gr.addColorStop(1, 'rgba(255,170,30,0)');
+  const k = .5 + .5 * Math.sin(t * 3.4), R = r * (1.62 + .12 * k);
   ctx.save();
-  ctx.translate(0, r * 0.08); ctx.scale(1, 0.84);
-  ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(0, 0, R, 0, Math.PI * 2); ctx.fill();
-  // sparkles: little four-point stars going round, each twinkling in its own time
-  const n = 6;
-  for (let i = 0; i < n; i++) {
-    const a = t * 0.9 + i * Math.PI * 2 / n, tw = 0.5 + 0.5 * Math.sin(t * 5 + i * 2.4);
-    const x = Math.cos(a) * r * 1.42, y = Math.sin(a) * r * 1.42, s = r * (0.10 + 0.11 * tw), q = s * 0.26;
-    ctx.beginPath();
-    ctx.moveTo(x, y - s); ctx.lineTo(x + q, y - q); ctx.lineTo(x + s, y); ctx.lineTo(x + q, y + q);
-    ctx.lineTo(x, y + s); ctx.lineTo(x - q, y + q); ctx.lineTo(x - s, y); ctx.lineTo(x - q, y - q); ctx.closePath();
-    ctx.fillStyle = `rgba(255,250,224,${0.55 + 0.45 * tw})`; ctx.fill();
-    ctx.strokeStyle = `rgba(240,160,20,${0.55 + 0.45 * tw})`; ctx.lineWidth = Math.max(1, r * 0.035); ctx.lineJoin = 'round'; ctx.stroke();
+  ctx.translate(0, r * .08); ctx.scale(1, .84);
+  const alpha = ctx.globalAlpha;
+  ctx.globalAlpha = alpha * disc;
+  softStamp(ctx, catchHalo(Math.round(k * 16)), -R, -R, R * 2, R * 2);
+  const m = ctx.getTransform(), lw = Math.max(1, r * .035);
+  for (let i = 0; i < 6; i++) {
+    const a = t * .9 + i * Math.PI / 3, tw = .5 + .5 * Math.sin(t * 5 + i * 2.4);
+    const s = r * (.10 + .11 * tw), x = Math.cos(a) * r * 1.42, y = Math.sin(a) * r * 1.42;
+    ctx.globalAlpha = alpha * (.55 + .45 * tw);
+    if (m.b || m.c) {
+      ctx.save();
+      ctx.translate(x, y); ctx.scale(s, s);
+      ctx.lineWidth = lw / s;
+      paintStar(ctx);
+      ctx.restore();
+      continue;
+    }
+    // a small picture of the star at its size on the screen, laid on whole pixels
+    const art = starArt(s * Math.abs(m.a), s * Math.abs(m.d), lw * Math.abs(m.a));
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.drawImage(art, Math.round(m.a * x + m.c * y + m.e - art.width / 2), Math.round(m.b * x + m.d * y + m.f - art.height / 2));
+    ctx.setTransform(m);
   }
   ctx.restore();
+}
+
+function paintStar(c) {
+  catchStar ||= new Path2D('M0 -1 L.26 -.26 L1 0 L.26 .26 L0 1 L-.26 .26 L-1 0 L-.26 -.26 Z');
+  c.fillStyle = '#FFFAE0';
+  c.strokeStyle = '#F0A014';
+  c.lineJoin = 'round';
+  c.fill(catchStar); c.stroke(catchStar);
+}
+
+const stars = new Map();
+// sx, sy: half size of the star in device pixels, lw: its outline in device pixels
+function starArt(sx, sy, lw) {
+  const qx = Math.round(sx * 2), qy = Math.round(sy * 2), ql = Math.round(lw * 4), key = (qx * 512 + qy) * 256 + ql;
+  let art = stars.get(key);
+  if (art) return art;
+  const hx = qx / 2, hy = qy / 2, line = ql / 4 / Math.max(.5, hx);
+  art = document.createElement('canvas');
+  art.width = 2 * Math.ceil(hx * (1 + line) + 2);
+  art.height = 2 * Math.ceil(hy * (1 + line) + 2);
+  const c = art.getContext('2d');
+  c.setTransform(hx, 0, 0, hy, art.width / 2, art.height / 2);
+  c.lineWidth = line;
+  paintStar(c);
+  art.addEventListener('contextlost', () => stars.delete(key));
+  if (stars.size > 400) stars.delete(stars.keys().next().value);
+  stars.set(key, art);
+  return art;
+}
+
+// While a level loads: the halo of every breath and the sparkles of every twinkle at the
+// sizes the level will draw them (r: radius of a hamster, sc: device pixels per unit)
+export function* catchGlowSteps(r, sc) {
+  const c = document.createElement('canvas').getContext('2d');
+  warmSoftStamps(true);
+  try {
+    for (let i = 0; i <= 16; i++) {
+      const R = r * (1.62 + .12 * i / 16);
+      c.setTransform(sc, 0, 0, sc * .84, 0, 0);
+      softStamp(c, catchHalo(i), -R, -R, R * 2, R * 2);
+      yield;   // (one halo a step: on a large screen one costs ~6 ms)
+    }
+  } finally { warmSoftStamps(false); }
+  const lw = Math.max(1, r * .035) * sc;
+  for (let i = 0; i <= 24; i++) {
+    const s = r * (.10 + .11 * i / 24);
+    starArt(s * sc, s * sc * .84, lw);
+  }
+  yield;
 }
 
 export function drawDizzyStars(ctx, x, y, r, t) {

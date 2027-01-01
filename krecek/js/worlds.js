@@ -2,6 +2,7 @@
 // flashlight, moonlight on the floor, the owl Hu-Hu) and the workshop (the
 // remote-control car, the conveyor belt)
 import { FONT, roundRect } from './render.js';
+import { softStamp } from './material.js';
 
 const TAU = Math.PI * 2;
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -24,31 +25,110 @@ export function drawDarkness(ctx, W, H, top, a, holes) {
   c.fillStyle = `rgba(15,13,42,${a.toFixed(3)})`; c.fillRect(0, top, W, H - top);
   c.globalCompositeOperation = 'destination-out';
   for (const h of holes) {
-    c.save(); c.translate(h.x, h.y); c.scale(1, h.ry / h.rx);
-    const g = c.createRadialGradient(0, 0, h.rx * 0.2, 0, 0, h.rx);
-    g.addColorStop(0, `rgba(0,0,0,${h.k})`);
-    if (h.flat) g.addColorStop(h.flat, `rgba(0,0,0,${h.k})`); else g.addColorStop(0.6, `rgba(0,0,0,${h.k * 0.82})`);
-    g.addColorStop(1, 'rgba(0,0,0,0)');
-    c.fillStyle = g; c.beginPath(); c.arc(0, 0, h.rx, 0, TAU); c.fill();
-    c.restore();
+    c.globalAlpha = h.k;
+    softStamp(c, lightMask(h.flat || 0), h.x - h.rx, h.y - h.ry, h.rx * 2, h.ry * 2);
   }
-  ctx.drawImage(darkCv, 0, 0, W, H);
+  c.globalAlpha = 1;
+  const m = ctx.getTransform();
+  if (m.b || m.c || ctx.globalAlpha !== 1 || ctx.globalCompositeOperation !== 'source-over') { ctx.drawImage(darkCv, 0, 0, W, H); return; }
+  // The upscaled layer is one even colour away from the holes and the edges. There it is laid
+  // as a plain fill on whole device pixels; only the tiles near a light are filtered from the layer.
+  const T = 48, cols = Math.ceil(ctx.canvas.width / T), rows = Math.ceil(ctx.canvas.height / T);
+  const pad = 3 / q, x0 = Math.min(m.e, m.e + m.a * W), x1 = Math.max(m.e, m.e + m.a * W);
+  const y0 = Math.min(m.f + m.d * top, m.f + m.d * H), y1 = Math.max(m.f + m.d * top, m.f + m.d * H);
+  const boxes = [];
+  for (const h of holes) {
+    const ax = m.e + m.a * (h.x - h.rx - pad), bx = m.e + m.a * (h.x + h.rx + pad);
+    const ay = m.f + m.d * (h.y - h.ry - pad), by = m.f + m.d * (h.y + h.ry + pad);
+    boxes.push(Math.min(ax, bx), Math.max(ax, bx), Math.min(ay, by), Math.max(ay, by));
+  }
+  const edge = pad * Math.abs(m.a), rects = [[], [], []], open = [];
+  for (let r = 0; r <= rows; r++) {
+    const ty = r * T, tb = ty + T, runs = [];
+    if (r < rows && tb > y0 - edge && ty < y1 + edge) {
+      let run = -1, kind = 0;
+      for (let col = 0; col <= cols; col++) {
+        let k = 0;
+        if (col < cols) {
+          const tx = col * T, tr = tx + T;
+          if (tr > x0 - edge && tx < x1 + edge) {
+            k = tx < x0 + edge || tr > x1 - edge || ty < y0 + edge || tb > y1 - edge ? 2 : 1;
+            for (let i = 0; k === 1 && i < boxes.length; i += 4) {
+              if (tx < boxes[i + 1] && tr > boxes[i] && ty < boxes[i + 3] && tb > boxes[i + 2]) k = 2;
+            }
+          }
+        }
+        if (k !== kind) {
+          if (kind) runs.push(kind, run, col);
+          run = col; kind = k;
+        }
+      }
+    }
+    // a run that continues the same columns of the row above grows downwards
+    for (let i = open.length - 1; i >= 0; i--) {
+      const o = open[i];
+      let j = 0;
+      while (j < runs.length && !(runs[j] === o[0] && runs[j + 1] === o[1] && runs[j + 2] === o[2])) j += 3;
+      if (j < runs.length) { o[4] = r + 1; runs.splice(j, 3); continue; }
+      rects[o[0]].push(o);
+      open.splice(i, 1);
+    }
+    for (let j = 0; j < runs.length; j += 3) open.push([runs[j], runs[j + 1], runs[j + 2], r, r + 1]);
+  }
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.fillStyle = `rgba(15,13,42,${a.toFixed(3)})`;
+  for (const [, c0, c1, r0, r1] of rects[1]) ctx.fillRect(c0 * T, r0 * T, (c1 - c0) * T, (r1 - r0) * T);
+  for (const [, c0, c1, r0, r1] of rects[2]) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(c0 * T, r0 * T, (c1 - c0) * T, (r1 - r0) * T);
+    ctx.clip();
+    ctx.setTransform(m);
+    ctx.drawImage(darkCv, 0, 0, W, H);
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
+const lights = new Map();
+function radialLight(key, inner, stops) {
+  let art = lights.get(key);
+  if (art) return art;
+  const n = 128;
+  art = document.createElement('canvas');
+  art.width = art.height = n * 2;
+  const c = art.getContext('2d'), g = c.createRadialGradient(n, n, n * inner, n, n, n);
+  for (const [pos, color] of stops) g.addColorStop(pos, color);
+  c.fillStyle = g;
+  c.fillRect(0, 0, art.width, art.height);
+  art.addEventListener('contextlost', () => lights.delete(key));
+  lights.set(key, art);
+  return art;
+}
+
+function lightMask(flat) {
+  return lights.get(flat) || radialLight(flat, .2, [
+    [0, '#000'], [flat || .6, flat ? '#000' : 'rgba(0,0,0,.82)'], [1, 'rgba(0,0,0,0)'],
+  ]);
 }
 
 // The warm cone of the flashlight (over the darkness, barely there)
 export function drawFlashlight(ctx, x, y, R) {
-  const g = ctx.createRadialGradient(x, y, R * 0.1, x, y, R);
-  g.addColorStop(0, 'rgba(255,238,170,0.16)'); g.addColorStop(0.7, 'rgba(255,230,150,0.07)'); g.addColorStop(1, 'rgba(255,230,150,0)');
-  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, R, 0, TAU); ctx.fill();
+  const art = lights.get('flash') || radialLight('flash', .1, [
+    [0, 'rgba(255,238,170,.16)'], [.7, 'rgba(255,230,150,.07)'], [1, 'rgba(255,230,150,0)'],
+  ]);
+  softStamp(ctx, art, x - R, y - R, R * 2, R * 2);
 }
 
-// A warm glimmer round something that must not get lost in the dark (over the darkness)
 export function drawWarmGlow(ctx, x, y, rx, ry, a) {
-  if (a <= 0.01) return;
-  ctx.save(); ctx.translate(x, y); ctx.scale(1, ry / rx);
-  const g = ctx.createRadialGradient(0, 0, rx * 0.2, 0, 0, rx);
-  g.addColorStop(0, `rgba(255,214,140,${0.10 * a})`); g.addColorStop(0.7, `rgba(255,196,110,${0.13 * a})`); g.addColorStop(1, 'rgba(255,190,100,0)');
-  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, rx, 0, TAU); ctx.fill();
+  if (a <= .01) return;
+  const art = lights.get('warm') || radialLight('warm', .2, [
+    [0, 'rgba(255,214,140,.10)'], [.7, 'rgba(255,196,110,.13)'], [1, 'rgba(255,190,100,0)'],
+  ]);
+  ctx.save();
+  ctx.globalAlpha *= a;
+  softStamp(ctx, art, x - rx, y - ry, rx * 2, ry * 2);
   ctx.restore();
 }
 

@@ -139,7 +139,7 @@ function* furLayer(ctx, L, R, box, rand) {
       return col < 0 || row < 0 || col >= w || row >= h ? -1 : (row * w + col) * 4;
     };
     for (let i = 0; i < count; i++) {
-      if (i && i % 600 === 0) yield;
+      if (i && i % 256 === 0) yield;
       let x = left + rand() * (right - left), y = top + rand() * (bottom - top);
       const turn = rand(), tone = rand(), size = rand(), glint = rand();
       if (L.warp) [x, y] = L.warp(x, y);
@@ -170,6 +170,7 @@ function* furLayer(ctx, L, R, box, rand) {
     const sign = Math.sign(area);
     let offset = 0;
     for (let i = 0; i < path.length; i++) {
+      if (i && i % 48 === 0) yield;
       const [x, y] = path[i], q = path[(i + 1) % path.length];
       const dx = q[0] - x, dy = q[1] - y, dist = Math.hypot(dx, dy);
       if (!dist) continue;
@@ -1227,6 +1228,13 @@ const cache = new Map();
 let gen = 0;               // bumped by flushSprites
 const MAX_PIXELS = 18e6;   // about 72 MB of sprites; the oldest go first
 let pixels = 0;
+const pinned = new Map();
+
+export function pinRestingSprite(view, variant, sprite) {
+  pinned.set(view + variant.id, sprite);
+}
+
+export function clearPinnedSprites() { pinned.clear(); }
 const SEEDS = {};
 const seedOf = (s) => { if (!(s in SEEDS)) { let h = 7; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; SEEDS[s] = h; } return SEEDS[s]; };
 
@@ -1240,17 +1248,50 @@ function* renderSteps(spec, R, seed) {
   const c = document.createElement('canvas');
   c.addEventListener('contextlost', flushSprites);
   c.width = Math.ceil((x1 - x0) * R); c.height = Math.ceil((y1 - y0) * R);
-  const g = c.getContext('2d', { willReadFrequently: true });
+  const g = c.getContext('2d');
   g.setTransform(R, 0, 0, R, -x0 * R, -y0 * R);
   g.lineJoin = 'round'; g.lineCap = 'round';
   const rand = mulberry(seed), born = gen;
-  if (spec.under) spec.under(g, R, rand);
+  if (spec.under) { spec.under(g, R, rand); yield; }
   // Keep the roots stable even if a different stride changes the number
   // of strokes on the paws underneath the coat.
   const coatRand = mulberry(seed ^ 0x92c51ab);
   for (const L of spec.layers) yield* furLayer(g, L, R, spec.box, coatRand);
   if (spec.over) spec.over(g, R, rand);
-  return { c, R, box: spec.box, meta: spec.meta, born };
+  yield;
+  return trim({ c, R, box: spec.box, meta: spec.meta, born });
+}
+
+// The finished sprite is copied into a canvas just around its pixels: a third of
+// the box is empty, and every frame filters the whole canvas. The copy is never
+// read back, so it can stay on the GPU.
+function trim(s) {
+  const { c, R, box } = s, w = c.width, h = c.height;
+  const scan = swatch || (swatch = document.createElement('canvas'));
+  if (scan.width !== w || scan.height !== h) { scan.width = w; scan.height = h; }
+  const g = scan.getContext('2d', { willReadFrequently: true });
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.clearRect(0, 0, w, h);
+  g.drawImage(c, 0, 0);
+  const d = g.getImageData(0, 0, w, h).data;
+  const row = (y) => { for (let i = y * w * 4 + 3, end = i + w * 4; i < end; i += 4) if (d[i]) return true; return false; };
+  const col = (x, top, bottom) => { for (let y = top; y <= bottom; y++) if (d[(y * w + x) * 4 + 3]) return true; return false; };
+  let top = 0, bottom = h - 1, left = 0, right = w - 1;
+  while (top < h && !row(top)) top++;
+  if (top === h) return s;
+  while (!row(bottom)) bottom--;
+  while (!col(left, top, bottom)) left++;
+  while (!col(right, top, bottom)) right--;
+  left = Math.max(0, left - 1); top = Math.max(0, top - 1);
+  right = Math.min(w - 1, right + 1); bottom = Math.min(h - 1, bottom + 1);
+  const tw = right - left + 1, th = bottom - top + 1;
+  if (tw * th > w * h * .9) return s;
+  const t = document.createElement('canvas');
+  t.addEventListener('contextlost', flushSprites);
+  t.width = tw; t.height = th;
+  t.getContext('2d').drawImage(c, -left, -top);
+  c.width = c.height = 0;
+  return { ...s, c: t, box: [box[0] + left / R, box[1] + top / R, box[0] + (right + 1) / R, box[1] + (bottom + 1) / R] };
 }
 const finish = (it) => { for (;;) { const r = it.next(); if (r.done) return r.value; } };
 
@@ -1264,7 +1305,7 @@ let budget = Infinity;
 export function frameBudget(n) { budget = n; }
 const urgent = [], asked = new Set();   // asked: already handed out, still being rendered
 export function takeUrgent() { return urgent.splice(0); }
-export function dropUrgent() { urgent.length = 0; asked.clear(); }
+export function dropUrgent() { urgent.length = 0; pumpQ.length = 0; asked.clear(); }
 // For screens without a queue of their own: render what was asked for, a few ms at a time
 const pumpQ = [];
 export function pumpSprites(ms = 7) {
@@ -1273,7 +1314,22 @@ export function pumpSprites(ms = 7) {
   while (pumpQ.length && performance.now() - t0 < ms) if (pumpQ[0].next().done) pumpQ.shift();
 }
 
-const hit = (key, b) => cache.get(key + b) || cache.get(key + (b + 1)) || cache.get(key + (b - 1));
+function hit(key, b) {
+  const exact = key + b, above = key + (b + 1), below = key + (b - 1);
+  const found = cache.has(exact) ? exact : cache.has(above) ? above : below;
+  const sprite = cache.get(found);
+  if (sprite) { cache.delete(found); cache.set(found, sprite); }
+  return sprite;
+}
+
+function resting(view, v, b) {
+  const key = `${view}|${v.id}|${view === 'side' ? 'idle' : 'sit'}|0|0|0|0|`;
+  for (let d = 0; d <= 19; d++) {
+    const s = hit(key, b + d) || hit(key, b - d);
+    if (s) return s;
+  }
+  return pinned.get(view + v.id) || null;
+}
 
 // What to draw for a request: cache key, size bucket and the steps that render it
 function plan(view, v, pose, k, o, Rdev) {
@@ -1296,7 +1352,7 @@ function plan(view, v, pose, k, o, Rdev) {
 function store(key, s) {
   if (s.born !== gen) return s;   // begun before a GPU reset: may be blank, do not keep
   pixels += s.c.width * s.c.height;
-  if (pixels > MAX_PIXELS) for (const [k2, old] of cache) { cache.delete(k2); pixels -= old.c.width * old.c.height; if (pixels < MAX_PIXELS * 0.7) break; }
+  if (pixels > MAX_PIXELS) for (const [k2, old] of cache) { cache.delete(k2); pixels -= old.c.width * old.c.height; if (pixels <= MAX_PIXELS) break; }
   cache.set(key, s);
   return s;
 }
@@ -1310,7 +1366,11 @@ export function getSprite(view, v, pose, k, o, Rdev) {
   if (budget <= 0) {
     for (let i = 1; i < def.n && !s; i++) s = hit(head + ((f - i + def.n) % def.n) + tail, b);
     s = s || hit(`${view}|${v.id}|${view === 'side' ? 'idle' : 'sit'}|0|${ch}|0|0|`, b) || hit(`${view}|${v.id}|${view === 'side' ? 'idle' : 'sit'}|0|0|0|0|`, b);
-    if (s) { if (asked.size < 24 && !asked.has(q.key + b)) { asked.add(q.key + b); urgent.push(spriteSteps(view, v, pose, k, o, Rdev)); } return s; }
+    if (asked.size < 24 && !asked.has(q.key + b)) {
+      asked.add(q.key + b);
+      urgent.push(spriteSteps(view, v, pose, k, o, Rdev));
+    }
+    return s || resting(view, v, b);
   }
   budget--;
   return store(q.key + b, finish(q.steps()));
@@ -1365,8 +1425,8 @@ export function warmJobs(variants, R, cheeks = [0]) {
 // the cache but are empty, and only what is drawn straight onto the game canvas
 // (eyes, shadows) is left. Forget them all; they are rendered again on demand.
 export function flushSprites() {
-  cache.clear(); pixels = 0; gen++;
-  dropUrgent(); pumpQ.length = 0;
+  cache.clear(); clearPinnedSprites(); pixels = 0; gen++;
+  dropUrgent();
 }
 
 export const spriteCount = () => cache.size;

@@ -275,14 +275,15 @@ export function drawFood(ctx, f, u) {
 }
 
 // ───── Speech bubble ─────
-// Where a bubble for (x, y) = point above the speaker's head would sit (the font must fit the unit u).
-export function bubbleBox(ctx, x, y, text, u, W, minY) {
-  const fs = Math.max(16, Math.round(15.5 * u));
+const bubbleMetrics = new Map();
+
+function bubbleText(ctx, fs, maxW, text) {
+  const key = `${fs}|${maxW}|${text}`;
+  if (bubbleMetrics.has(key)) return bubbleMetrics.get(key);
   ctx.save();
   ctx.font = `800 ${fs}px ${FONT}`;
   // wrap into two lines when too long
   let lines = [text];
-  const maxW = Math.min(W - 24, 230 * u);
   if (ctx.measureText(text).width > maxW) {
     const words = text.split(' '); let best = 1, bd = 1e9;
     for (let i = 1; i < words.length; i++) {
@@ -293,25 +294,138 @@ export function bubbleBox(ctx, x, y, text, u, W, minY) {
   }
   const tw = Math.max(...lines.map(l => ctx.measureText(l).width));
   ctx.restore();
+  const result = { lines, tw };
+  if (bubbleMetrics.size >= 256) bubbleMetrics.delete(bubbleMetrics.keys().next().value);
+  bubbleMetrics.set(key, result);
+  return result;
+}
+
+// Where a bubble for (x, y) = point above the speaker's head would sit.
+export function bubbleBox(ctx, x, y, text, u, W, minY) {
+  const fs = Math.max(16, Math.round(15.5 * u));
+  const { lines, tw } = bubbleText(ctx, fs, Math.min(W - 24, 230 * u), text);
   const bw = tw + fs * 1.3, bh = lines.length * fs * 1.22 + fs * 0.75, tail = 9 * u;
   const bx = Math.max(6, Math.min(W - bw - 6, x - bw / 2));
   const by = Math.max(minY + 4, y - bh - tail);
   return { fs, lines, bw, bh, tail, bx, by };
 }
+// The body a hamster covers on screen (ears to feet), or null when nothing of it shows.
+export function hamsterRect(h, u) {
+  const st = h.state, r = h.radius;
+  if (st === 'home' || st === 'burrow' || (h.isVisible && !h.isVisible())) return null;
+  if (st === 'in_tube') {
+    // it pokes out of the mouths: drawn below the tube's axis, kept clear along the whole way
+    const s = h.tunnelData && h.tunnelData.tube;
+    const off = s ? s.r - r * 0.68 - 4 * u : 0, dx = s ? -Math.sin(s.angle) * off : 0, dy = s ? Math.cos(s.angle) * off : 0;
+    const x0 = Math.min(h.x, h.x + dx) - r * 1.1, x1 = Math.max(h.x, h.x + dx) + r * 1.1;
+    const y0 = Math.min(h.y, h.y + dy) - r * 1.1 - 3 * u, y1 = Math.max(h.y, h.y + dy) + r * 0.78;
+    return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+  }
+  if (st === 'hiding') {
+    const s = h.inHouse;
+    return s ? { x: s.px - s.w * 0.32, y: s.py - s.h - r * 0.9, w: s.w * 0.64, h: r * 0.9 + s.h * 0.25 } : null;
+  }
+  const big = st === 'in_ball' ? 1.3 : 1.1;
+  const top = Math.min(h.topY, h.y - h.lift - r * big) - (h.star ? r * 0.55 : 3 * u);
+  return { x: h.x - r * big, y: top, w: r * big * 2, h: h.y - h.lift + r * 0.78 - top };
+}
+
+function bubbleTail(bx, by, w, h, ax, ay, u) {
+  const edge = 7 * u;
+  if (ay >= by + h || ay <= by) {
+    const x = Math.max(bx + 14 * u, Math.min(bx + w - 14 * u, ax));
+    const y = ay >= by + h ? by + h - 1 : by + 1;
+    return [[x - edge, y], [ax, ay], [x + edge, y]];
+  }
+  if (ax >= bx && ax <= bx + w) return null;
+  const x = ax < bx ? bx + 1 : bx + w - 1;
+  const y = Math.max(by + 10 * u, Math.min(by + h - 10 * u, ay));
+  return [[x, y - edge], [ax, ay], [x, y + edge]];
+}
+
+// Choose a clear top-left position and tail for a speech bubble or pop-up.
+export function bubbleRect(x, y, w, h, hamsters, home, o = {}) {
+  const { u = 1, W = 1e4, minY = 0, maxY = 1e4, speaker, prev, avoid = [], withTail = true, fixed = false } = o;
+  const ax = o.ax ?? x + w / 2, ay = o.ay ?? y + h;
+  const margin = 6, gap = 5 * u;
+  const tailObstacles = [...avoid, ...(Array.isArray(home) ? home : home ? [home] : [])];
+  let speakerRect;
+  for (const q of hamsters) {
+    const r = hamsterRect(q, u);
+    if (!r) continue;
+    if (q === speaker) speakerRect = r;
+    else tailObstacles.push(r);
+  }
+  const obstacles = speakerRect ? [...tailObstacles, speakerRect] : tailObstacles;
+  const overlaps = (rects, x0, y0, x1, y1, pad) => rects.some(r =>
+    x0 < r.x + r.w + pad && r.x < x1 + pad && y0 < r.y + r.h + pad && r.y < y1 + pad);
+  const spot = (bx, by) => {
+    if (bx < margin || bx + w > W - margin || by < minY + 4 || by + h > maxY - 4 ||
+      overlaps(obstacles, bx, by, bx + w, by + h, gap)) return null;
+    const ty = speakerRect && by >= speakerRect.y + speakerRect.h ? speakerRect.y + speakerRect.h + 2 * u : ay;
+    const points = withTail ? bubbleTail(bx, by, w, h, ax, ty, u) : null;
+    let tail = null;
+    if (points) {
+      // Include the stroke around the same triangle that drawBubble paints.
+      const [xs, ys] = [points.map(p => p[0]), points.map(p => p[1])];
+      const l = Math.min(...xs) - 2, r = Math.max(...xs) + 2;
+      const t = Math.min(...ys) - 2, b = Math.max(...ys) + 2;
+      if (overlaps(tailObstacles, l, t, r, b, 0) || t < minY || b > maxY) return null;
+      tail = { x: l, y: t, w: r - l, h: b - t };
+    }
+    return { x: bx, y: by, ax, ay: ty, points, tail };
+  };
+
+  if (fixed) return spot(x, y);
+  const last = prev && spot(x + prev.dx, y + prev.dy);
+  if (last) return last;
+  const clampX = bx => Math.max(margin, Math.min(W - w - margin, bx));
+  const left = clampX(ax + 18 * u - w), right = clampX(ax - 18 * u), step = h * 0.55;
+  const shifted = k => [clampX(x), left, right].map(bx => [bx, y + k * step]);
+  const side = (speaker?.radius ?? 20 * u) * 1.15 + 12 * u;
+  const beside = k => [[ax - side - w, ay - h / 2 + k * step], [ax + side, ay - h / 2 + k * step]];
+  const candidates = [...shifted(0), ...shifted(-1), ...beside(0), ...beside(-1),
+    ...shifted(-2), ...beside(1), ...shifted(-3), ...shifted(-4)];
+  if (speakerRect) {
+    const below = speakerRect.y + speakerRect.h + 12 * u;
+    candidates.push([clampX(x), below], [left, below], [right, below]);
+  } else if (!withTail) {
+    candidates.push(...shifted(1), ...shifted(2));
+  }
+  for (const [bx, by] of candidates) {
+    const free = spot(bx, by);
+    if (free) return free;
+  }
+  return null;
+}
+
 // k: 0..1 pop-in / fade. lift: the bubble sits this much higher (the tail grows) to make room for another one.
-export function drawBubble(ctx, x, y, text, u, k, W, minY, lift = 0) {
-  const { fs, lines, bw, bh, tail: tail0, bx, by: by0 } = bubbleBox(ctx, x, y, text, u, W, minY);
-  const by = by0 - lift, tail = tail0 + lift;
+// at: { x, y } top-left chosen by bubbleRect; the tail then runs from the nearest edge to (x, y).
+export function drawBubble(ctx, x, y, text, u, k, W, minY, lift = 0, at = null) {
+  const { fs, lines, bw, bh, tail: tail0, bx: bx0, by: by0 } = bubbleBox(ctx, x, y, text, u, W, minY);
+  const bx = at ? at.x : bx0, by = at ? at.y : by0 - lift, tail = tail0 + lift;
   ctx.save();
   ctx.font = `800 ${fs}px ${FONT}`;
-  const s = k < 1 ? 0.6 + 0.4 * (1 - (1 - k) ** 3) : 1;
-  ctx.globalAlpha = Math.min(1, k * 1.5);
-  ctx.translate(x, by + bh + tail); ctx.scale(s, s); ctx.translate(-x, -(by + bh + tail));
+  if (at) {
+    // worlds 11+: it pops out of its tail and is never see-through, not even for a frame
+    if (k <= 0.02) { ctx.restore(); return; }
+    const s = k < 1 ? 0.35 + 0.65 * (1 - (1 - k) ** 3) : 1;
+    const [ox, oy] = at.points ? at.points[1] : [bx + bw / 2, by + bh / 2];
+    ctx.translate(ox, oy); ctx.scale(s, s); ctx.translate(-ox, -oy);
+  } else {
+    ctx.globalAlpha = Math.min(1, k * 1.5);
+    const s = k < 1 ? 0.6 + 0.4 * (1 - (1 - k) ** 3) : 1;
+    const oy = by + bh + tail;
+    ctx.translate(x, oy); ctx.scale(s, s); ctx.translate(-x, -oy);
+  }
   ctx.lineJoin = 'round';
   const tx = Math.max(bx + 14 * u, Math.min(bx + bw - 14 * u, x));
+  const points = at ? at.points : [[tx - 7 * u, by + bh - 1], [tx, by + bh + tail], [tx + 7 * u, by + bh - 1]];
   const path = () => {
     roundRect(ctx, bx, by, bw, bh, Math.min(16 * u, bh / 2));
-    ctx.moveTo(tx - 7 * u, by + bh - 1); ctx.lineTo(tx, by + bh + tail); ctx.lineTo(tx + 7 * u, by + bh - 1); ctx.closePath();
+    if (points) {
+      ctx.moveTo(...points[0]); ctx.lineTo(...points[1]); ctx.lineTo(...points[2]); ctx.closePath();
+    }
   };
   path(); ctx.strokeStyle = '#8A5A48'; ctx.lineWidth = 3.5; ctx.stroke();
   path(); ctx.fillStyle = '#FFFFFF'; ctx.fill();

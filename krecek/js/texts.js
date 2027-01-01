@@ -25,6 +25,9 @@ export const TYPES = {
   kopac:    { name: 'Kopáč',          tip: 'Zavrtá se a vykoukne jinde. Chyť ho nahoře!', fact: 'Hledá poklad. Zatím vykopal knoflík, dvě piliny a vlastní ocásek.' },
   maminka:  { name: 'Maminka',        tip: 'Mláďátka jdou za ní. Chyť maminku a jdou s ní!', fact: 'Má oči i vzadu na hlavičce. Žádné mrně se jí ještě neztratilo.' },
   dvojce:   { name: 'Dvojčata',       tip: 'Chodí pořád ve dvojici. Dones obě domů!', fact: 'Nikdo neví, které je které. Ani ony samy, ale smějí se tomu.' },
+  lianar:   { name: 'Lianář', tip: 'Chyť ho v nejnižším bodě zhoupnutí!', fact: 'Nejdřív se houpal na stéble. Když vyrostlo semínko, pořídil si liánu.' },
+  straspytel: { name: 'Strašpytel', tip: 'Po „Baf!“ ztuhne jako socha. Teď ho chyť!', fact: 'Bojí se duchů, hodin i vlastního stínu. Nejvíc ale prázdné misky.' },
+  mlsoun:   { name: 'Mlsoun', tip: 'Jde po drobečkách. Když si sedne a mlsá, neuteče!', fact: 'Tvrdí, že drobečky jen uklízí. Do pusy. Ať je v cukrárně čisto.' },
   zlaty:    { name: 'Zlatý křeček',   tip: 'Třpytí se a rozdává extra semínka!',        fact: 'Všude, kudy běží, padají zlatá semínka. Prý má kapsy v kožíšku.' },
 };
 
@@ -35,6 +38,12 @@ export const LINES = {
     'Já nic, já křeček.', 'Lechtá to!', 'Jééé, letím!', 'Ještě jsem nedoběhal!', 'Máte tu semínka?',
     'A sakra.', 'Tak jo, vyhrálas.', 'Jsem jen velká myš. Ne, počkat…', 'Kdopak mě chytil?', 'Jé, to jsi ty!',
   ],
+  liana: ['Já se jen větrám!', 'Další zastávka: semínko!', 'Pozor, letí chlupatá šiška!', 'Kdo mi rozkýval džungli?',
+    'V kapse mám svačinu. Dole v kapse!', 'Křečku, drž se! Aha, to jsem já.', 'To je výhled! Vidím i vlastní tlapky.'],
+  straspytel: ['Já se nebojím. Jen se mi klepou fousky.', 'Byl to duch? Nebo moje bříško?', 'Schovám se za tebe, ty jsi větší!', 'Kdo zhasl? Aha, to jsem zavřel oči.',
+    'Ten stín mě sleduje! Jo tak, to je můj.', 'Statečný budu zítra. Dneska mám volno.', 'Neviděl mě nikdo? Výborně, to byl plán.'],
+  mlsoun: ['Jen ochutnávám. Už podvacáté.', 'Ten větrník na mě mrkl první!', 'Drobeček k drobečku a je z toho svačina.', 'Mmm… teď nemůžu utíkat, mlsám.',
+    'Cukr mám jen na fouskách. A na bříšku. A všude.', 'Kdo najde drobeček, ten ho sní. Tak zní zákon.', 'Dietu držím pevně. V obou tlapkách.'],
   pet:        ['To lechtá!', 'Ještě podrbat!', 'Mňam, pohlazení!', 'Tady jsem!', 'Hihi, za ouškem!', 'Kdopak mě hladí?'],
   grabSpac:   ['Chrrr… pšššt…', 'Ještě pět minut!', 'Zzz… semínko… zzz…'],
   wake:       ['Co? Kde to jsem?', 'Já nespal! Jen jsem mrkal dlouho.', 'Už je ráno?'],
@@ -169,7 +178,9 @@ export const LEVELS_NEXT = (n) => `Zkus úroveň ${n}!`;
 export const LEVELS_WAIT = '6 dalších úrovní';
 export const LEVELS_GO = 'Hraj!';
 export const LEVELS_FIRST = (n) => `Nejdřív dokonči úroveň ${n}`;
-export const LEVELS_SOON = 'Všech 10 světů je tady — najdeš i tajné úrovně?';
+export const LEVELS_SOON = (worlds, more) => more
+  ? `Všech ${worlds} světů je tady a křečci už staví další. Najdeš i tajné úrovně?`
+  : `Všech ${worlds} světů je tady — najdeš i tajné úrovně?`;
 export const HINT_NEED_STARS = (n) => `Ještě ${n} ${n === 1 ? 'hvězdička' : n < 5 ? 'hvězdičky' : 'hvězdiček'}`;
 
 // Coat colours (album)
